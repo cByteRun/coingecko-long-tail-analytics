@@ -6,8 +6,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --filter @long-tail/dashboard dev",
-    "pilot": "pnpm --filter @long-tail/coingecko pilot",
-    "usage": "pnpm --filter @long-tail/coingecko usage"
+    "dev": "pnpm --filter @long-tail/server dev",
+    "pilot": "pnpm --filter @long-tail/server pilot",
+    "usage": "pnpm --filter @long-tail/server usage"
   }
 }

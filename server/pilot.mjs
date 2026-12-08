@@ -1,4 +1,4 @@
-import { getCoinGecko, getSolanaPools } from './client.mjs';
+import { getCoinGecko, getSolanaPools } from './coingecko.mjs';
 
 const step = 15 * 60;
 const windowLength = 24 * step;

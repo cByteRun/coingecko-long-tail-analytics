@@ -5,3 +5,4 @@
 /.codex/config.toml
 node_modules/
 /data/
+.codex

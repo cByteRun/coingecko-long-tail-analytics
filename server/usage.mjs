@@ -1,4 +1,4 @@
-import { getCoinGecko } from './client.mjs';
+import { getCoinGecko } from './coingecko.mjs';
 
 const {
   plan,

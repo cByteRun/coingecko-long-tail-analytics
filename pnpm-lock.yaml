@@ -8,10 +8,4 @@ importers:
 
   .: {}
 
-  apps/dashboard:
-    dependencies:
-      '@long-tail/coingecko':
-        specifier: workspace:*
-        version: link:../../packages/coingecko
-
-  packages/coingecko: {}
+  server: {}

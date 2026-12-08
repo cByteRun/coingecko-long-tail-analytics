@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { getSolanaPools, solanaPoolsPath, solanaPoolSelection } from '@long-tail/coingecko';
+import { getSolanaPools, solanaPoolsPath, solanaPoolSelection } from './coingecko.mjs';
 
-const directory = new URL('../../../data/', import.meta.url);
+const directory = new URL('../data/', import.meta.url);
 const snapshotFile = new URL('solana-pools.json', directory);
 
 function numberOrNull(value) {

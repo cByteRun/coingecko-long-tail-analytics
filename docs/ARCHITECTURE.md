@@ -1,54 +1,47 @@
 # Техническая концепция
 
-Solana Long Tail Analytics состоит из локального дашборда, REST-клиента CoinGecko и JSON-снимка. Документ описывает текущую сборку. Следующий пользовательский сценарий описан в [продуктовой концепции](CONCEPT.md).
+Рабочее направление — **Solana Alpha Desk**, терминал, который собирает данные Solana в одном рабочем экране. Текущая сборка показывает таблицу DEX-пулов и сохраняет JSON-снимок. [Продуктовая концепция](CONCEPT.md) описывает предыдущую гипотезу и план аналитического выпуска.
 
 ## Компоненты
 
+Node.js отдаёт готовые HTML, CSS и JavaScript из `public/`. Браузер загружает данные из REST API через `public/api.js`. Интерфейс формируется в браузере, сервер отвечает за статику, данные и ключ CoinGecko.
+
 ```mermaid
 flowchart LR
-    Browser["HTML / CSS / JavaScript"] -->|"Просмотр · GET /api/pools"| Server["Node.js · dev.mjs"]
+    Browser["public/ · HTML / CSS / JavaScript"] -->|"api.js · GET /api/pools"| Server["Node.js · server/dev.mjs"]
     Browser -->|"Refresh snapshot · POST /api/pools/refresh"| Server
     Server --> Store["Нормализация и запись · snapshot.mjs"]
     Store <-->|"Чтение / замена"| Data["data/solana-pools.json"]
-    Store --> Client["REST-клиент · client.mjs"]
-    Client -->|"Megafilter · networks=solana"| Gecko["CoinGecko API"]
+    Store --> Client["REST-клиент · server/coingecko.mjs"]
+    Client -->|"HTTPS · серверный ключ · networks=solana"| Gecko["CoinGecko API"]
     CLI["pnpm usage / pnpm pilot"] --> Client
 ```
 
 ## Карта файлов
 
 ```text
-package.json                          команды dev, pilot, usage и версия pnpm
-pnpm-workspace.yaml                   расположение пакетов в apps/ и packages/
-pnpm-lock.yaml                        единый lockfile монорепозитория
-.nvmrc                                версия Node.js для nvm
-.env.example                          имена переменных для локальной настройки
-.gitignore                            правила исключения ключей и локальных данных
+package.json                   команды pnpm dev, pilot и usage
+pnpm-workspace.yaml            корень и приватный workspace server/
+pnpm-lock.yaml                 lockfile для всего репозитория
+.nvmrc                         версия Node.js
+.env.example, .gitignore       шаблон настройки и исключения Git
 
-apps/dashboard/package.json           точка запуска дашборда и workspace-зависимость
-apps/dashboard/src/dev.mjs            HTTP-сервер, статика, REST, обработка ошибок
-apps/dashboard/src/snapshot.mjs       нормализация, JSON, атомарная замена снимка
-apps/dashboard/public/index.html      разметка экрана, действия и атрибуция
-apps/dashboard/public/app.js          чтение и обновление снимка, вывод таблицы
-apps/dashboard/public/styles.css      оформление экрана и таблицы
+public/index.html              разметка рабочего экрана
+public/styles.css              оформление
+public/app.js                  действия пользователя и отображение данных
+public/api.js                  запросы браузера к локальному REST API
 
-packages/coingecko/package.json       публичный импорт клиента и команды пакета
-packages/coingecko/client.mjs         REST-запросы, тайм-аут и фильтры Solana-пулов
-packages/coingecko/pilot.mjs          проверка полноты двух окон OHLCV
-packages/coingecko/usage.mjs          проверка минутного лимита и кредитов
-scripts/coingecko-mcp.mjs             запуск локального CoinGecko MCP из Codex
+server/package.json            команды серверного workspace
+server/dev.mjs                 точка входа Node.js, статика и REST
+server/coingecko.mjs           серверный клиент CoinGecko с ключом из окружения
+server/snapshot.mjs            нормализация и сохранение JSON-снимка
+server/pilot.mjs               проверка покрытия OHLCV
+server/usage.mjs               проверка квоты CoinGecko
 
-README.md                             обзор, запуск и проверка глазами пользователя
-AGENTS.md                             правила ведения и обновления документации
-docs/BRIEF.md                         требования конкурса и комплект подачи
-docs/CONCEPT.md                       продуктовый сценарий и границы MVP
-docs/ARCHITECTURE.md                  устройство приложения и контракт данных
-docs/PRODUCT.md                       варианты продукта и результаты проверки данных
-docs/ROADMAP.md                       этапы реализации и подготовки демо
-
-.env                                  локальный ключ CoinGecko
-.codex/config.toml                    локальные настройки MCP для этого компьютера
-data/solana-pools.json                последний успешный снимок, создаётся при обновлении
+data/solana-pools.json         локальный снимок, создаётся при обновлении
+.env, .codex/config.toml       локальный ключ и настройки MCP
+scripts/coingecko-mcp.mjs       запуск MCP для Codex
+README.md, AGENTS.md, docs/    запуск, правила работы и документация
 ```
 
 ## Выбор технологий
@@ -57,7 +50,7 @@ data/solana-pools.json                последний успешный сни
 | --- | --- |
 | Node.js 24 и `node:http` | Локальная раздача статики и серверные REST-запросы к CoinGecko |
 | HTML, CSS и JavaScript | Таблица и действия в браузере без шага сборки |
-| pnpm Workspace | Дашборд подключает общий клиент `@long-tail/coingecko` через `workspace:*` |
+| pnpm Workspace | Корневые команды запускают приватный workspace `server/`. Браузерные файлы сгруппированы в `public/`. |
 | JSON на диске | Повторяемый срез для просмотра, скачивания и расчёта метрик |
 
 [Документация pnpm Workspace](https://pnpm.io/workspaces/)
@@ -88,9 +81,41 @@ data/solana-pools.json                последний успешный сни
 
 ## Интеграции и доступ
 
-- Локальный сервер слушает `127.0.0.1`. Браузер работает с ним по HTTP, а сервер обращается к CoinGecko с `COINGECKO_API` из `.env`. Статика отдаётся по трём явным маршрутам. Ссылки на пулы и атрибуция лежат в интерфейсе. [Атрибуция](https://brand.coingecko.com/resources/attribution-guide)
+- Дашборд показывает ссылки на пулы и атрибуцию CoinGecko API и GeckoTerminal. Правила хранения ключа и доступа описаны в разделе [Безопасность и ответственность](#безопасность-и-ответственность).
 - Данные Solana приходят через CoinGecko Onchain API. Прямой RPC и транзакции относятся к будущим интеграциям. Для них можно рассмотреть `@solana/kit`. [Solana JavaScript SDK](https://solana.com/developers/docs/clients/official/javascript)
 - MCP используется в Codex отдельно от дашборда. Локальный `.codex/config.toml` подключает удалённый Docs MCP и официальный пакет CoinGecko MCP через `scripts/coingecko-mcp.mjs`. На Windows для локального MCP проверена версия `1.11.3`. [CoinGecko MCP](https://docs.coingecko.com/ai-integration/mcp-server)
+
+## Безопасность и ответственность
+
+**Модель приложения.** Клиент на HTML, CSS и JavaScript обращается к REST API бэкенда Node.js на том же адресе. Веб-запросы к CoinGecko отправляет бэкенд по HTTPS. Бриф допускает разные способы интеграции API. В нашей архитектуре сервер хранит ключ и прикладывает заголовок `x-cg-pro-api-key` только к запросу в CoinGecko.
+
+### Требования хакатона
+
+| Требование | Кто и как выполняет |
+| --- | --- |
+| Хранить ключ приватно | Владелец ключа использует его только для своего проекта, хранит в серверном окружении и исключает из публикаций. Утечка ключа или выдуманные результаты исключают проект из конкурса. |
+| Соблюдать условия Analyst | Команда соблюдает лимиты и условия использования CoinGecko. Передача и продажа ключа, перепродажа данных и обход лимитов запрещены. Доступ по ключу хакатона заканчивается **31 декабря 2026 года**. |
+| Подготовить проверяемую подачу | Команда публикует инструкции запуска и `.env.example` с пустым значением ключа. Дашборд показывает фактический срез, время получения и источник. Для публичных выпусков и карточек атрибуция CoinGecko API или GeckoTerminal размещается рядом с данными по правилам провайдера. |
+
+[Условия трека](https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data) · [Атрибуция ончейн-данных](https://brand.coingecko.com/resources/attribution-guide)
+
+### Границы доступа в текущем коде
+
+| Зона | Ответственность |
+| --- | --- |
+| `.env` и окружение Node.js | `pnpm dev` загружает локальный `COINGECKO_API`. `.gitignore` исключает `.env`, локальные варианты окружения и `.codex/`. В Git хранится `.env.example` с именем переменной и пустым значением. |
+| `server/coingecko.mjs` | Серверный клиент берёт ключ из `process.env`, подключается к фиксированному адресу `pro-api.coingecko.com`, использует HTTPS и отклоняет перенаправления. Путь CoinGecko и параметры запроса выбирает код сервера. |
+| `server/dev.mjs` | Сервер слушает `127.0.0.1` и раздаёт только явно перечисленные страницы, статику и JSON-маршруты. При обновлении сторонний браузерный `Origin` получает `403`. Одновременные обновления разделяют один запрос, а ответ CoinGecko `429` передаётся клиенту вместе с `Retry-After`, если он задан. |
+| `public/api.js` | Браузер вызывает `GET /api/pools` и `POST /api/pools/refresh`. Ключ остаётся в серверном окружении. |
+| `data/solana-pools.json` | Снимок содержит нормализованные поля пулов, параметры выборки, время и источник. Каталог `data/` исключён из Git. Ошибка обновления оставляет предыдущий снимок доступным. |
+
+Заголовок авторизации и значения переменных окружения остаются вне логов, скриншотов и видео демо. При утечке владелец отзывает ключ и заменяет его в серверном окружении.
+
+### Публичное демо и Phantom
+
+Для публичного демо проектируем открытое чтение опубликованных снимков по HTTPS. Обновление CoinGecko выполняет серверная задача или авторизованный оператор. Текущая проверка `Origin` ограничивает браузерные запросы локального прототипа. Она сама по себе не удостоверяет личность пользователя. Ключ при развёртывании задаётся как серверный секрет.
+
+Подключение Phantom запланировано для персонализации. Для сопоставления токенов нужны публичный адрес и балансы. Получать их можно после подключения или ручного ввода адреса, без подписи и операций с активами. Публичные выпуски и изображения для X и Telegram содержат агрегированные рыночные данные. Адрес и балансы пользователя остаются в его персональном представлении. [Подключение Phantom](https://docs.phantom.com/solana/establishing-a-connection)
 
 ## Лимиты и частота
 

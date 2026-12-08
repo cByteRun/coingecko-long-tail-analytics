@@ -1,3 +1,5 @@
+import { fetchSnapshot } from './api.js';
+
 const loadButton = document.querySelector('#load');
 const download = document.querySelector('#download');
 const attribution = document.querySelector('#attribution');
@@ -39,11 +41,7 @@ async function loadSnapshot(refresh = false) {
   loadButton.disabled = true;
   statusLine.textContent = refresh ? 'Refreshing from CoinGecko…' : 'Loading local snapshot…';
   try {
-    const response = refresh
-      ? await fetch('/api/pools/refresh', { method: 'POST' })
-      : await fetch('/api/pools');
-    const snapshot = await response.json();
-    if (!response.ok) throw new Error(snapshot.error);
+    const snapshot = await fetchSnapshot(refresh);
 
     if (snapshot) showSnapshot(snapshot);
     else statusLine.textContent = 'No snapshot yet. Refresh to fetch one from CoinGecko.';
