@@ -91,7 +91,7 @@ export function overview(main, snapshot) {
       </div>
       <dl class="overview-stats" aria-label="Snapshot totals">
         ${stat('chart-no-axes-column', '24h turnover', usd(volume), snapshot ? numeral(volumeCount) + ' pools with volume' : 'USD')}
-        ${stat('droplets', 'Reported reserves', usd(reserves), snapshot ? numeral(reserveCount) + ' pools with reserves' : 'USD')}
+        ${stat('droplets', 'Reserves', usd(reserves), snapshot ? numeral(reserveCount) + ' pools reporting' : 'USD')}
         ${stat('layers', 'Pools sampled', snapshot ? numeral(pools.length) : '—', snapshot ? coverage : 'Solana DEXs')}
       </dl>
     </section>

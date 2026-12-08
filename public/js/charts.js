@@ -1,4 +1,4 @@
-import { chartEmpty, usd } from './state.js';
+import { chartEmpty, color, usd } from './state.js';
 
 const mounted = new Map();
 export function clearCharts() {
@@ -26,17 +26,21 @@ export async function candleChart(node, feed, interval) {
   const { createChart, CandlestickSeries, HistogramSeries, CrosshairMode } = await chartAsset();
   if (!node.isConnected || node.dataset.interval !== interval) return;
   node.replaceChildren();
+  const lineColor = color('line');
+  const upColor = color('positive');
+  const downColor = color('negative');
+  const volumeColor = color('series-5');
   const chart = createChart(node, {
     autoSize: true,
-    layout: { background: { color: '#11141c' }, textColor: '#9aa3b7', attributionLogo: true },
-    grid: { vertLines: { color: '#1b2130' }, horzLines: { color: '#1b2130' } },
-    timeScale: { timeVisible: interval !== '1d', secondsVisible: false, borderColor: '#272d3c' },
-    rightPriceScale: { borderColor: '#272d3c', scaleMargins: { top: .1, bottom: .26 } },
+    layout: { background: { color: color('panel') }, textColor: color('muted'), attributionLogo: true },
+    grid: { vertLines: { color: lineColor }, horzLines: { color: lineColor } },
+    timeScale: { timeVisible: interval !== '1d', secondsVisible: false, borderColor: lineColor },
+    rightPriceScale: { borderColor: lineColor, scaleMargins: { top: .1, bottom: .26 } },
     crosshair: { mode: CrosshairMode.Normal },
   });
   const values = chart.addSeries(CandlestickSeries, {
-    upColor: '#62eac0', downColor: '#fa8da5', borderVisible: false,
-    wickUpColor: '#62eac0', wickDownColor: '#fa8da5', priceFormat: { type: 'custom', formatter: (x) => usd(x, false) },
+    upColor, downColor, borderVisible: false,
+    wickUpColor: upColor, wickDownColor: downColor, priceFormat: { type: 'custom', formatter: (x) => usd(x, false) },
   });
   const volume = chart.addSeries(HistogramSeries, { priceScaleId: 'volume', priceFormat: { type: 'volume' }, lastValueVisible: false });
   volume.priceScale().applyOptions({ scaleMargins: { top: .8, bottom: 0 } });
@@ -50,7 +54,7 @@ export async function candleChart(node, feed, interval) {
       volumes.push({ time: last + feed.step });
     }
     prices.push({ time, open, high, low, close });
-    volumes.push({ time, value, color: close >= open ? '#62eac064' : '#fa8da568' });
+    volumes.push({ time, value, color: volumeColor });
     last = time;
   }
   if (!prices.length) {

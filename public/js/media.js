@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { state, empty, panel, safe, utc, usd, percent, signed, sign, poolUrl, source, numeral, table, poolIdentity } from './state.js';
+import { state, color, empty, panel, safe, utc, usd, percent, signed, sign, poolUrl, source, numeral, table, poolIdentity } from './state.js';
 
 function reportLines(report) {
   const rotation = report.sector?.delta;
@@ -46,21 +46,22 @@ function reportPng(report) {
   canvas.width = 1200;
   canvas.height = 660;
   const context = canvas.getContext('2d');
-  context.fillStyle = '#11141c';
+  context.fillStyle = color('panel');
   context.fillRect(0, 0, 1200, 660);
-  context.fillStyle = '#b5a4ff';
-  context.fillRect(0, 0, 1200, 9);
+  context.fillStyle = color('line-strong');
+  context.fillRect(0, 0, 1200, 2);
+  context.fillStyle = color('sub');
   context.font = '600 21px monospace';
   context.fillText('SOLANA ALPHA DESK  /  ' + utc(report.snapshot.asOf), 55, 72);
-  context.fillStyle = '#f3f1fb';
+  context.fillStyle = color('text');
   context.font = '600 55px system-ui';
   context.fillText(report.title, 55, 151, 1090);
   context.font = '27px system-ui';
   reportLines(report).forEach((line, i) => context.fillText(line, 55, 226 + i * 42, 1090));
-  context.fillStyle = '#aab3c6';
+  context.fillStyle = color('sub');
   context.font = '22px monospace';
   report.leaders.forEach((pool, i) => context.fillText(leadLine(pool), 55, 462 + i * 39, 1090));
-  context.fillStyle = '#b5a4ff';
+  context.fillStyle = color('accent');
   context.fillText('Powered by CoinGecko API', 55, 618);
   return canvas.toDataURL('image/png');
 }

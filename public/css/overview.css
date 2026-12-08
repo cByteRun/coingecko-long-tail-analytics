@@ -1,20 +1,12 @@
 .overview {
   --overview-gap: 14px;
   --overview-inset: 18px;
-  --overview-border: #2b3140;
-  --overview-surface: #131721;
-  --overview-emphasis: #cdc1ff;
   display: grid;
   gap: var(--overview-gap);
 }
 .shell[data-page="overview"] { grid-template-columns: 196px minmax(0, 1fr); }
 [data-page="overview"] .sidebar { padding-inline: 12px; }
 [data-page="overview"] .topline { min-height: 59px; }
-[data-page="overview"] .nav-link[aria-current] {
-  background: #221d34;
-  border-color: #3e3358;
-  color: var(--overview-emphasis, #cdc1ff);
-}
 [data-page="overview"] #main { padding-top: 24px; }
 .overview-heading {
   display: flex;
@@ -30,14 +22,14 @@
 .overview-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.03fr) minmax(0, 1fr);
-  border: 1px solid var(--overview-border);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
   overflow: hidden;
-  background: var(--overview-surface);
+  background: var(--panel);
 }
-.overview-insight { padding: var(--overview-inset); background: #19172a; }
+.overview-insight { padding: var(--overview-inset); }
 .overview-kicker {
-  color: var(--overview-emphasis);
+  color: var(--sub);
   display: flex;
   align-items: center;
   gap: 7px;
@@ -57,7 +49,7 @@
 }
 .overview-insight p { color: var(--sub); font-size: .86rem; line-height: 1.45; }
 .overview-inline-link {
-  color: var(--overview-emphasis);
+  color: var(--accent);
   display: inline-flex;
   gap: 5px;
   align-items: center;
@@ -74,7 +66,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0,1fr));
   margin: 0;
-  border-left: 1px solid var(--overview-border);
+  border-left: 1px solid var(--line);
 }
 .overview-stat {
   display: flex;
@@ -84,7 +76,7 @@
   padding: 12px 13px;
   min-width: 0;
 }
-.overview-stat + .overview-stat { border-left: 1px solid var(--overview-border); }
+.overview-stat + .overview-stat { border-left: 1px solid var(--line); }
 .overview-stat dt { color: var(--sub); font-size: .78rem; }
 .overview-stat dd {
   margin: 5px 0 4px;
@@ -134,7 +126,7 @@
   background: transparent;
   font-size: .8rem;
 }
-.overview-sector-list button:hover { background: #191d2a; }
+.overview-sector-list button:hover { background: var(--hover); }
 .overview-sector-list button span:first-child { margin-right: auto; text-align: left; }
 .overview-detail-meta {
   display: flex;
@@ -171,7 +163,7 @@
   .overview-heading { flex-wrap: wrap; align-items: start; }
   .overview-heading .overview-mobile-snapshot { display: block; font: 500 .72rem var(--mono); }
   .overview-hero { grid-template-columns: minmax(0,1fr); }
-  .overview-stats { border-left: none; border-top: 1px solid var(--overview-border); }
+  .overview-stats { border-left: none; border-top: 1px solid var(--line); }
   .overview-stat { padding-inline: 9px; }
   #overview-scanner .table { min-width: 410px; }
   #overview-scanner .pool-name > span:last-child { min-width: 0; max-width: 113px; }
