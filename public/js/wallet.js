@@ -19,7 +19,7 @@ function alignment(data, sector) {
 }
 
 export function wallet(main, title) {
-  main.innerHTML = title('Wallet Alignment', 'Read Solana holdings and see their exposure to tracked sectors.') +
+  main.innerHTML = title('Wallet Alignment', 'See which tracked Solana sectors your priced holdings are exposed to.') +
     panel('Solana wallet', `<div class="panel-pad"><form><label>Public wallet address<input name="owner" required value="${safe(state.wallet)}" placeholder="Paste a Solana address"></label><button class="button">Load portfolio</button><button type="button" class="button button-primary" id="phantom">Connect Phantom</button><button type="button" class="button" id="wallet-clear">Clear wallet</button></form><p class="muted">Read-only. Load a public address from Phantom, Solflare or another Solana wallet. CoinGecko and Solana RPC receive the address to retrieve positions.</p></div>`) +
     '<div class="module-stack module-result" id="wallet-result"></div>';
   const form = main.querySelector('form');

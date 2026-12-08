@@ -15,9 +15,12 @@ const status = document.querySelector('#snapshot-status');
 let message = '';
 
 function title(heading, description, action = '') {
-  const glyph = modules[currentPage()]?.[1] ?? 'image';
-  return `<div class="page-title"><div class="module-heading"><span class="title-icon">${icon(glyph)}</span>
-    <div><h1>${heading}</h1><p>${description}</p></div></div>${action}</div>`;
+  const page = currentPage();
+  const glyph = modules[page]?.[1] ?? 'image';
+  const art = page === 'report' ? 'media' : page;
+  return `<header class="page-title page-hero"><img class="page-hero-art" src="/illustrations/${art}.webp" alt="" width="780" height="240" draggable="false">
+    <div class="module-heading"><span class="title-icon">${icon(glyph)}</span>
+      <div><h1>${heading}</h1><p>${description}</p></div></div>${action}</header>`;
 }
 
 function render() {

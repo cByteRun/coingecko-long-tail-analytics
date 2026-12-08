@@ -50,6 +50,7 @@ solana-alpha-desk/
 │   ├── alpha-desk.png           растровый знак 512 × 512 для экспорта и iOS
 │   ├── desk-flow.svg            анимированная иллюстрация для Overview
 │   ├── fonts/                   локальные WOFF2 и лицензии шрифтов
+│   ├── illustrations/           фоны заголовков аналитических модулей и выпусков
 │   ├── tokens/                  изображения активов и лицензия каталога
 │   ├── css/
 │   │   ├── fonts.css            регистрация локальных шрифтов
@@ -100,6 +101,8 @@ solana-alpha-desk/
 Общие токены оболочки, типографики, поверхностей, действий и графиков заданы в `public/css/style.css`. Мятный `--action` выделяет основное действие, фиолетовый `--accent` обозначает выбор. `--positive` и `--negative` различают направление движения и стороны сделок, `--warning` обозначает предупреждение и возраст среза. Карты, свечи и PNG используют общие токены. Компоненты заданы в `public/css/components.css`. Иллюстрация Overview и раскрытие полосы сделок учитывают `prefers-reduced-motion`.
 
 Space Grotesk используется в фирменной надписи и заголовках, Inter в интерфейсе и подписях графиков, IBM Plex Mono в котировках, адресах и времени среза. Браузер загружает шрифты из `public/fonts/` с системными запасными шрифтами. Canvas-экспорт выпуска использует те же семейства и локальный PNG-знак. [Solana Brand Guidelines](https://solana.com/branding) · [CoinGecko Typography](https://brand.coingecko.com/visual-identity/typography/primary-typeface)
+
+У каждого модуля фоновая иллюстрация в заголовке. Narrative Pulse показывает разветвление оборота, DEX Radar — обнаружение пула, Risk & Holders — слои проверки, Wallet Alignment — пересечение секторов и позиций, Media Studio — сборку карточки выпуска. Публичный выпуск использует иллюстрацию Media Studio. Общий компонент заголовка загружает локальный WebP, приглушает его на узких экранах и учитывает `prefers-reduced-motion`. [Иллюстрации shadcnstudio](https://shadcnstudio.com/illustrations)
 
 ## Строгие требования
 

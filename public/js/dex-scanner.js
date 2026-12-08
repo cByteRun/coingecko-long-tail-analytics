@@ -182,7 +182,7 @@ export function poolChart(host, pool, { summary = '', actions = '' } = {}) {
 }
 
 export function radar(main, poolsFromSnapshot, select, title) {
-  main.innerHTML = title('Live DEX Radar', 'Screen liquidity, activity and new Solana pools.');
+  main.innerHTML = title('Live DEX Radar', 'Compare turnover, reserves and trades, then follow new pools through D7 and D30.');
   main.insertAdjacentHTML('beforeend', `<div class="module-stack"><div class="toolbar module-tabs">${Object.entries(modes).map(([key, label]) =>
     `<button class="button" data-mode="${key}" data-active="${key === state.mode}">${label}</button>`).join('')}</div>
     <div class="module-stack" id="scan-content"></div><div class="module-grid"><div id="pool-chart"></div><div id="pool-details"></div></div></div>`);

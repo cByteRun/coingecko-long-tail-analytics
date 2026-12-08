@@ -46,7 +46,7 @@ export function narratives(main, title, render) {
     ['Classification coverage', classified + ' / ' + pools.length, 'Pools assigned by base mint'],
   ]) : '';
 
-  main.innerHTML = title('Narrative Pulse', 'Choose a story by volume share, sector rotation and the pools behind it.') +
+  main.innerHTML = title('Narrative Pulse', 'Follow shifts in Solana DEX turnover and inspect the pools behind each move.') +
     `<div class="module-stack">
       ${focus}
       <div class="module-grid module-grid-balanced">

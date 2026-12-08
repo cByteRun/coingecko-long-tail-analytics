@@ -118,7 +118,7 @@ function reportControls(host, report, published = false) {
 }
 
 export function media(main, title) {
-  main.innerHTML = title('Media Studio', 'Turn a Solana market snapshot into a sourced story for X or Telegram.') +
+  main.innerHTML = title('Media Studio', 'Turn a Solana market finding into a sourced card and draft for X or Telegram.') +
     panel('Create a recap', `<div class="panel-pad"><form><label>Market scope<select name="sector"><option value="">All sampled pools</option>
     ${(state.market?.sectors ?? []).map((sector) => `<option ${sector.name === state.sector ? 'selected' : ''} value="${safe(sector.name)}">${safe(sector.name)}</option>`).join('')}</select></label>
     <button class="button button-primary" ${state.market?.pools.length ? '' : 'disabled'}>Generate recap</button></form>
