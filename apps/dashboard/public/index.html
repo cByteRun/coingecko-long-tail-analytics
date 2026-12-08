@@ -11,15 +11,16 @@
     <main>
       <h1>Solana Pool Explorer</h1>
       <p>Inspect a sample of Solana DEX pools created 12–72 hours ago.</p>
-      <button id="load" type="button">Load pool sample</button>
+      <button id="load" type="button" disabled>Refresh snapshot</button>
+      <a id="download" href="/api/pools" download="solana-pools.json" hidden>Download JSON</a>
       <p id="status" role="status"></p>
       <div class="results" hidden>
         <table aria-label="Sample of Solana DEX pools">
-          <thead><tr><th>Pool</th><th>Reserve</th><th>24h volume</th></tr></thead>
+          <thead><tr><th>Pool</th><th>Reserve</th><th>6h volume</th><th>24h volume</th></tr></thead>
           <tbody id="pools"></tbody>
         </table>
-        <p>On-chain data provided by <a href="https://www.geckoterminal.com">GeckoTerminal</a> via <a href="https://www.coingecko.com/en/api">CoinGecko API</a>.</p>
       </div>
+      <p id="attribution" hidden>On-chain data provided by <a href="https://www.geckoterminal.com">GeckoTerminal</a> via <a href="https://www.coingecko.com/en/api">CoinGecko API</a>.</p>
     </main>
   </body>
 </html>

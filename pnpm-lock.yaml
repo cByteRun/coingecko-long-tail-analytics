@@ -1,0 +1,17 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .: {}
+
+  apps/dashboard:
+    dependencies:
+      '@long-tail/coingecko':
+        specifier: workspace:*
+        version: link:../../packages/coingecko
+
+  packages/coingecko: {}

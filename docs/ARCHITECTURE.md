@@ -1,33 +1,45 @@
 # Архитектура окружения
 
-## Что работает локально
+## Структура
 
-Интерфейс использует HTML, CSS и JavaScript. Node.js 24 обслуживает статические файлы и выполняет запрос к CoinGecko на серверной стороне. Прототип работает без сборщика и npm-зависимостей.
+| Путь | Назначение |
+| --- | --- |
+| `apps/dashboard/public/` | Интерфейс на HTML, CSS и JavaScript |
+| `apps/dashboard/src/` | Локальный HTTP-сервер и запись JSON-снимка |
+| `packages/coingecko/` | Общий REST-клиент, пилот OHLCV и проверка квоты |
+| `data/solana-pools.json` | Последний успешный снимок, создаётся локально |
+| `scripts/coingecko-mcp.mjs` | Локальный запуск официального MCP с Analyst-ключом |
+
+В корне один `pnpm-lock.yaml`. Дашборд подключает клиент как `@long-tail/coingecko` через `workspace:*`. [Документация pnpm Workspace](https://pnpm.io/workspaces/)
+
+## Поток данных
 
 ```mermaid
 flowchart LR
-    UI["HTML / CSS / JavaScript"] --> API["Локальный Node · GET /api/pools"]
-    API --> CG["CoinGecko Pro · Megafilter Solana"]
-    CG --> API
-    API --> UI
-    Pilot["Node · пилот OHLCV"] --> CG2["CoinGecko Pro · Pool OHLCV"]
+    UI["Дашборд"] -->|"Открытие страницы · GET /api/pools"| Server["Локальный сервер Node"]
+    UI -->|"Refresh snapshot · POST /api/pools/refresh"| Server
+    Server -->|"Один запрос на обновление"| CG["CoinGecko Megafilter"]
+    CG --> Server
+    Server <-->|"Чтение и атомарная замена"| Snapshot["data/solana-pools.json"]
 ```
 
-| Файл | Назначение |
+Снимок содержит версию схемы, время получения в UTC, источник, параметры отбора и до 20 пулов, созданных 12–72 часа назад. Для каждого пула сохраняем адрес, DEX, пару, время создания, цену, резерв в USD, оборот и изменение цены за 1, 6 и 24 часа, покупки и продажи за сутки. Пропущенные значения остаются `null`.
+
+Первый `GET /api/pools` возвращает `null`, пока файла нет. После обновления страница читает файл без сети. Успешное обновление атомарно заменяет файл. При ошибке прежний снимок доступен для просмотра и скачивания. Одновременные нажатия делят один запрос. Источник указан рядом с данными. [Megafilter](https://docs.coingecko.com/reference/pools-megafilter) · [Атрибуция](https://brand.coingecko.com/resources/attribution-guide)
+
+## Лимиты и частота
+
+При проверке 8 декабря 2026 года `/key` показал **500 запросов в минуту** и **499 901 из 500 000 месячных кредитов** в остатке. Получить текущий остаток можно через `pnpm usage`. Минутный лимит общий для ключа и учитывает ошибки API. [CoinGecko API Usage](https://docs.coingecko.com/reference/api-usage) · [Правила учёта частоты](https://docs.coingecko.com/docs/errors-and-rate-limits)
+
+| Сценарий | Расход |
 | --- | --- |
-| `public/index.html`, `public/styles.css`, `public/app.js` | Просмотр выборки пулов и переход на GeckoTerminal |
-| `scripts/dev.mjs` | Локальный сервер, 60-секундный кэш выборки, явные маршруты для публичных ресурсов |
-| `scripts/coingecko.mjs` | REST-клиент с тайм-аутом и заголовком `x-cg-pro-api-key` |
-| `scripts/pilot.mjs` | Проверка покрытия истории на двух страницах пулов |
-| `scripts/coingecko-mcp.mjs` | Локальный запуск официального MCP с Analyst-ключом |
-| `.codex/config.toml` | Локальная конфигурация MCP с путями этого компьютера и адресом Docs MCP |
+| Открытие страницы, GET или скачивание | 0 запросов к CoinGecko |
+| Одно ручное обновление | 1 запрос Megafilter |
+| Гипотетическое обновление раз в минуту | 44 640 запросов за 31 день, около 9% месячной квоты |
+| Отдельный пилот OHLCV на 40 пулах | До 42 запросов за запуск |
 
-## Данные и ключ
+Отдельный TTL-кэш для ручного обновления не требуется. Снимок нужен для разработки и воспроизводимости. Фонового обновления нет. Megafilter не указывает в документации фиксированную частоту пересчёта, поэтому на странице показано время получения снимка. [Megafilter](https://docs.coingecko.com/reference/pools-megafilter)
 
-REST использует `COINGECKO_API` из локального `.env`. Браузер запрашивает `/api/pools` и получает только название, адрес, резерв, оборот и время получения выборки. Локальный сервер слушает `127.0.0.1:4173`. В интерфейсе отображается атрибуция CoinGecko и GeckoTerminal. [Megafilter](https://docs.coingecko.com/reference/pools-megafilter) · [Атрибуция](https://brand.coingecko.com/resources/attribution-guide)
+## Solana
 
-Пилот использует `/onchain/networks/solana/pools/{address}/ohlcv/minute` с `aggregate=15`. Он проверяет все 24 отметки времени в каждом шестичасовом окне. Запросы ограничены четырьмя одновременными на пачку. [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address)
-
-## Путь до публичного демо
-
-Если выбираем ежедневный обзор, ближайший срез можно считать отдельным Node-скриптом с серверным ключом и отдавать статическому интерфейсу как JSON с уже подготовленным результатом. В каждом выпуске сохраняем время среза, фильтры, число пулов, суммы и ссылки на источники. Частоту обновления и размещение определяем после первого работающего выпуска.
+Источник уже отдаёт ончейн-данные Solana. Кошелёк, RPC-клиент и отправка транзакций не входят в текущую архитектуру. При появлении прямых RPC-вызовов или транзакций можно добавить `@solana/kit` как отдельную workspace-зависимость. [Solana JavaScript SDK](https://solana.com/developers/docs/clients/official/javascript)

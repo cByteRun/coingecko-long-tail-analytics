@@ -1,0 +1,11 @@
+{
+  "name": "@long-tail/dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node --use-system-ca --env-file-if-exists=../../.env src/dev.mjs"
+  },
+  "dependencies": {
+    "@long-tail/coingecko": "workspace:*"
+  }
+}

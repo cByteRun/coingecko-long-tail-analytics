@@ -1,0 +1,13 @@
+{
+  "name": "solana-long-tail-analytics",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @long-tail/dashboard dev",
+    "pilot": "pnpm --filter @long-tail/coingecko pilot",
+    "usage": "pnpm --filter @long-tail/coingecko usage"
+  }
+}
