@@ -229,7 +229,9 @@ export function radar(main, poolsFromSnapshot, select, title) {
         const rows = await api('/survival');
         if (!content.isConnected || request !== requestCount) return;
         content.insertAdjacentHTML('beforeend', panel('Launchpad survival', table(['Window', 'Matured pools', 'Measured', 'Reserve ≥ $10K'], rows.map((row) =>
-          `<tr><td>D${row.days}</td><td>${row.eligible}</td><td>${row.observed}</td><td>${row.observed ? row.survived + ' / ' + row.observed : 'Awaiting observations'}</td></tr>`).join('')), 'Collected Solana launches · up to ±1 hour at target age'));
+          `<tr><td>D${row.days}</td><td>${row.eligible}</td><td>${row.observed}</td><td>${row.observed ? row.survived + ' / ' + row.observed
+            : row.eligible ? 'No samples at target age' : row.nextTargetAt ? 'First target ' + utc(row.nextTargetAt)
+              : 'Waiting for a launch snapshot'}</td></tr>`).join('')), 'Collected Solana launches · up to ±1 hour at target age'));
       }
     } catch (error) {
       if (content.isConnected && request === requestCount) content.innerHTML = panel('Pool scanner', empty(error.message));

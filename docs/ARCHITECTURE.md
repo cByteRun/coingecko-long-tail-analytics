@@ -114,7 +114,7 @@ solana-alpha-desk/
 | `GET /api/market`, `GET /api/pools` | Чтение SQLite или совместимого JSON версии 1. Первый маршрут возвращает агрегаты по секторам и данные сравнения, второй — снимок. При пустом хранилище ответ `null`. |
 | `POST /api/pools/refresh` | `/onchain/pools/megafilter`, `{solana}/pools/multi/{addresses}`, `{solana}/new_pools`, `/coins/categories/list`, `/coins/list` и `/coins/markets`. |
 | `GET /api/scan/{mode}` | `scanner` читает срез. `trending` использует `{solana}/trending_pools`, `new` — `{solana}/new_pools`. |
-| `GET /api/survival` | D7/D30 по сохранённым данным новых пулов и наблюдениям резервов. |
+| `GET /api/survival` | D7/D30 по сохранённым данным новых пулов и наблюдениям резервов. Ответ включает число отслеживаемых запусков, зрелых пулов и замеров, порог резерва и ближайшую будущую целевую дату `nextTargetAt`. |
 | `GET /api/pool/{address}` | `{solana}/pools/{address}` и `/simple/token_price/solana` для отклонения. Опорная цена с пропущенной датой или старше 15 минут исключается из сравнения. |
 | `GET /api/pool/{address}/candles?interval=1h` | `{solana}/pools/{address}/ohlcv/{timeframe}`. Ответ содержит время наблюдения, шаг в секундах и свечи в USD. |
 | `GET /api/token/{mint}` | `{solana}/tokens/{mint}`, `/info`, `/top_holders`, `/holders_chart`, `/trades`, `/top_traders` по тому же mint. Модуль показывает доступные части ответа. |

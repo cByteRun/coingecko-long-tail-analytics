@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { saveSnapshot } from '../src/database.js';
 import { rotation } from '../src/market/history.js';
+import { launchSurvival } from '../src/dex/survival.js';
 
 const first = 'So11111111111111111111111111111111111111112';
 const second = '11111111111111111111111111111111';
@@ -90,4 +91,19 @@ test('REST validates input and snapshots remain reproducible after refresh', asy
   const saved = await fetch(root + '/api/reports/' + report.id).then((entry) => entry.json());
   assert.deepEqual(saved, report);
   assert.equal((await fetch(root + '/report/' + report.id)).status, 200);
+});
+
+test('launch survival reports the next target and uses only in-window reserve observations', () => {
+  const createdAt = '2026-11-01T12:00:00.000Z';
+  const day7 = '2026-11-08T12:00:00.000Z';
+  const day30 = '2026-12-01T12:00:00.000Z';
+  saveSnapshot({ ...baseline, asOf: createdAt, launches: [{ address: first, createdAt }] });
+  saveSnapshot({ ...baseline, asOf: day7, launchChecks: [{ address: first, reserveUsd: 10000 }] });
+  saveSnapshot({ ...baseline, asOf: '2026-12-01T10:00:00.000Z', launchChecks: [{ address: first, reserveUsd: 15000 }] });
+  const before = launchSurvival(Date.parse('2026-11-08T11:59:59.000Z'));
+  assert.deepEqual(before.map(({ tracked, eligible, nextTargetAt }) => [tracked, eligible, nextTargetAt]),
+    [[1, 0, day7], [1, 0, day30]]);
+  const after = launchSurvival(Date.parse(day30));
+  assert.deepEqual(after.map(({ eligible, observed, survived, nextTargetAt }) => [eligible, observed, survived, nextTargetAt]),
+    [[1, 1, 1, null], [1, 0, 0, null]]);
 });

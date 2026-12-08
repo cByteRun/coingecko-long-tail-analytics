@@ -31,11 +31,16 @@ function poolSummary(pool) {
 
 function survivalSummary(rows) {
   if (!rows?.length) return empty('Launch history is unavailable.');
+  const tracked = rows[0].tracked;
   return `<dl class="desk-survival-results">${rows.map((row) =>
-    `<div><dt>D${row.days}</dt><dd class="num">${row.observed ? percent(row.survived / row.observed * 100) : '—'}</dd>
-      <small>${row.observed ? row.survived + ' / ' + row.observed + ' measured met threshold' : 'No measurements at target age'}
-      · ${row.eligible} matured</small></div>`).join('')}</dl>
-    <p class="desk-method">Survival threshold ${usd(rows[0].threshold)} reserve · measured within ±1h of target age</p>`;
+    `<div><dt>D${row.days}</dt><dd class="${row.observed ? 'num' : 'desk-survival-status'}">
+      ${row.observed ? percent(row.survived / row.observed * 100) : row.eligible ? 'No samples' : 'Pending'}</dd>
+      <dd class="desk-survival-note">${row.observed
+        ? row.survived + ' passed · ' + row.observed + ' / ' + row.eligible + ' measured'
+        : row.eligible ? '0 / ' + row.eligible + ' matured pools measured'
+          : row.nextTargetAt ? 'First target ' + utc(row.nextTargetAt) : 'Waiting for a launch snapshot'}</dd></div>`).join('')}</dl>
+    <p class="desk-method">${Number.isFinite(tracked) ? numeral(tracked) + ' launches in saved snapshots · ' : ''}
+      Reserve ≥ ${usd(rows[0].threshold)} within ±1h of target age</p>`;
 }
 
 export function overview(main, snapshot) {

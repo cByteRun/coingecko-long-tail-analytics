@@ -139,8 +139,9 @@
 .desk-survival-results > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 7px; padding: 7px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--field); }
 .desk-survival-results dt { color: var(--accent); font: 600 .85rem var(--mono); }
 .desk-survival-results dd { margin: 0; font-size: 1rem; }
-.desk-survival-results small { grid-column: 1 / -1; font-size: .71rem; }
-.desk-survival-results small, .desk-method { color: var(--muted); }
+.desk-survival-results .desk-survival-status { color: var(--sub); font-size: .73rem; }
+.desk-survival-results .desk-survival-note { grid-column: 1 / -1; font-size: .71rem; }
+.desk-survival-note, .desk-method { color: var(--muted); }
 .desk-method { padding: 0 var(--space-panel) 12px; font-size: .76rem; }
 .desk-proof { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px 12px; color: var(--muted); font: .72rem var(--mono); }
 
