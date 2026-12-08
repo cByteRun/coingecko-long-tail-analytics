@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Solana Pool Explorer</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Solana Pool Explorer</h1>
+      <p>Inspect a sample of Solana DEX pools created 12–72 hours ago.</p>
+      <button id="load" type="button">Load pool sample</button>
+      <p id="status" role="status"></p>
+      <div class="results" hidden>
+        <table aria-label="Sample of Solana DEX pools">
+          <thead><tr><th>Pool</th><th>Reserve</th><th>24h volume</th></tr></thead>
+          <tbody id="pools"></tbody>
+        </table>
+        <p>On-chain data provided by <a href="https://www.geckoterminal.com">GeckoTerminal</a> via <a href="https://www.coingecko.com/en/api">CoinGecko API</a>.</p>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,5 @@
+.env
+ТЗ
+.env.*
+!.env.example
+/.codex/config.toml
