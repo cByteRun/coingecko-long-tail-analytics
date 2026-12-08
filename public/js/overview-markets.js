@@ -1,4 +1,4 @@
-import { empty, icon, safe, sign, signed, usd } from './state.js';
+import { color, empty, icon, safe, sign, signed, usd } from './state.js';
 
 const columns = [
   ['symbol', 'Market'], ['name', 'Asset'], ['group', 'Group'], ['price', 'Price'],
@@ -18,7 +18,7 @@ function sparkline(canvas, prices, positive) {
   if (finite.length < 2) { canvas.replaceWith('—'); return; }
   const low = Math.min(...finite), range = Math.max(...finite) - low;
   const ctx = canvas.getContext('2d');
-  ctx.strokeStyle = positive ? '#41d49d' : '#f45c8b';
+  ctx.strokeStyle = color(positive ? 'positive' : 'negative');
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   let continuous = false;
@@ -57,10 +57,10 @@ export function tokenTable(host, tokens, options, search) {
       '" target="_blank" rel="noopener noreferrer"><strong>' + safe(t.symbol) + '</strong><small> / USD</small></a></div></td>' +
       '<td>' + safe(t.name) + '</td><td><button class="group-filter" data-group="' + safe(t.group) + '">' + safe(t.group) + '</button></td>' +
       [t.price, t.low, t.high].map((value) => '<td>' + usd(value, false) + '</td>').join('') +
-      '<td class="' + sign(t.change) + '">' + signed(t.change) + '</td><td><canvas width="188" height="40" role="img" aria-label="' +
+      '<td><span class="delta ' + sign(t.change) + '">' + signed(t.change) + '</span></td><td><canvas width="188" height="40" role="img" aria-label="' +
       safe(t.symbol) + ' · last 24 hourly prices"></canvas></td><td>' + usd(t.volume) + '</td><td>' + usd(t.cap) + '</td></tr>';
   });
-  host.innerHTML = rows.length ? '<div class="table-scroll"><table class="quotes-table"><thead><tr>' + headers +
+  host.innerHTML = rows.length ? '<div class="table-scroll"><table class="table quotes-table"><thead><tr>' + headers +
     '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' : empty(tokens.length ? 'No tokens match these filters.' : 'Refresh data to load token markets.');
   host.querySelectorAll('canvas').forEach((canvas, i) => sparkline(canvas, visible[i].prices, visible[i].change >= 0));
 }

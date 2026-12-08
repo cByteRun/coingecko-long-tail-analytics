@@ -17,7 +17,7 @@ function activityTable(rows) {
 export function intelligence(main, title) {
   main.innerHTML = title('Risk & Holders X-Ray', 'Inspect Solana token signals and their source coverage.') +
     panel('Inspect a mint', `<div class="panel-pad"><form><label>Solana token mint<input name="mint" required value="${safe(state.pool?.mint)}" placeholder="Paste a token mint"></label><button class="button button-primary">Inspect token</button></form></div>`) +
-    '<div id="xray-results" class="module-stack" style="margin-top:14px"></div>';
+    '<div id="xray-results" class="module-stack module-result"></div>';
   const host = main.querySelector('#xray-results');
   let sequence = 0;
   async function load(mint) {

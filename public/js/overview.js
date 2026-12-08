@@ -8,8 +8,8 @@ const view = {
   hours: 168, metric: 'volume', scaled: true, charts: true, map: 'tokens', tab: 'tokens', search: '',
   favorites: false, group: '', direction: '', sort: { key: 'cap', desc: true },
 };
-const button = (label, attr, active, glyph = '') => `<button type="button" ${attr} aria-pressed="${active}" class="desk-chip">${glyph ? icon(glyph) : ''}${label}</button>`;
-const expand = (target) => `<button class="desk-icon" data-expand="${target}" aria-label="Expand chart" title="Expand chart">${icon('maximize-2')}</button>`;
+const button = (label, attr, active, glyph = '') => `<button type="button" ${attr} aria-pressed="${active}" class="button button-chip">${glyph ? icon(glyph) : ''}${label}</button>`;
+const expand = (target) => `<button class="button button-chip button-icon" data-expand="${target}" aria-label="Expand chart" title="Expand chart">${icon('maximize-2')}</button>`;
 
 export function overview(main, snapshot) {
   const pools = snapshot?.pools ?? [], sectors = snapshot?.sectors ?? [];
@@ -18,22 +18,42 @@ export function overview(main, snapshot) {
   const sector = [...sectors].filter((s) => s.name !== 'Unclassified' && s.volume > 0)
     .sort((a, b) => Math.abs(b.delta ?? 0) - Math.abs(a.delta ?? 0))[0];
   const rotation = Number.isFinite(sector?.delta);
+  const sol = tokens.find((token) => token.id === 'solana');
   const tokenView = () => view.tab === 'tokens' && (tokens.length || !pools.length);
   const search = document.querySelector('#market-search');
   search.value = view.search;
   main.innerHTML = `<div class="overview">
-    <div class="desk-summary"><div class="desk-context"><h1>Market overview</h1><span class="network-tag">${icon('layers')} Solana</span>
-      <span class="sample-volume">${icon('chart-no-axes-column-increasing')} ${usd(total.length ? total.reduce((a,b)=>a+b) : null)} <small>pool vol. 24h</small></span></div>
-      <div class="pulse-link" id="sector-pulse"></div><label class="desk-switch"><input type="checkbox" id="show-charts" ${view.charts ? 'checked' : ''}> Market charts</label></div>
-    <div class="desk-charts" ${view.charts ? '' : 'hidden'}>
-      <section class="desk-chart" id="basket-panel"><header><div><h2>Sector performance</h2>
-        <small>Equal-weight token baskets · USD</small></div><div class="chart-tools"><div class="segments" id="periods"></div>${expand('basket-panel')}</div></header>
-        <div class="desk-plot" id="basket-chart" role="img" aria-label="Relative returns of tracked Solana token baskets"></div></section>
-      <section class="desk-chart" id="map-panel"><header><div><h2 id="map-title">Ecosystem heatmap</h2><small id="map-note"></small></div>
-        <div class="chart-tools"><label class="desk-switch"><input id="scale-map" type="checkbox" ${view.scaled ? 'checked' : ''}> Scaled</label>
-        <div class="segments" id="map-metrics"></div>${expand('map-panel')}</div></header><div class="desk-plot" id="market-map"></div></section>
+    <div class="page-title desk-summary"><div class="desk-context"><h1>Market overview</h1><span class="tag network-tag"><img class="network-icon" src="/tokens/solana.png" alt="">Solana</span></div>
+      <label class="switch"><input type="checkbox" id="show-charts" ${view.charts ? 'checked' : ''}> Market charts</label></div>
+    <div class="desk-highlights">
+      <section class="metric highlight" data-highlight="price">
+        <h2 class="metric-label"><span class="highlight-icon">${icon('activity')}</span> SOL price</h2>
+        <div class="highlight-values"><strong class="metric-value">${usd(sol?.price, false)}</strong>
+          ${Number.isFinite(sol?.change) ? `<span class="delta ${sign(sol.change)}">${signed(sol.change)}</span>` : ''}</div>
+        <small>CoinGecko · 24h change</small>
+      </section>
+      <section class="metric highlight" data-highlight="volume">
+        <h2 class="metric-label"><span class="highlight-icon">${icon('chart-no-axes-column-increasing')}</span> DEX volume · 24h</h2>
+        <div class="highlight-values"><strong class="metric-value">${usd(total.length ? total.reduce((sum, value) => sum + value) : null)}</strong></div>
+        <small>${total.length ? total.length + ' Solana pools with volume data' : 'Awaiting pool data'}</small>
+      </section>
+      <section class="metric highlight" data-highlight="sector">
+        <h2 class="metric-label"><span class="highlight-icon">${icon('layers')}</span> ${rotation ? 'Largest sector shift' : 'Leading classified sector'}</h2>
+        <div class="highlight-values"><strong class="metric-value">${safe(sector?.name ?? '—')}</strong>
+          ${sector ? `<span class="delta ${rotation ? sign(sector.delta) : ''}">${rotation ? signed(sector.delta, ' pp') : percent(sector.share)}</span>` : ''}</div>
+        ${sector ? '<button type="button" class="highlight-link" data-pulse>Open Narrative Pulse ' + icon('arrow-up-right') + '</button>'
+          : '<small>Awaiting sector data</small>'}
+      </section>
     </div>
-    <section class="desk-board"><header class="board-head"><div id="desk-filters" class="desk-filters"></div><div class="desk-tabs" id="market-tabs"></div></header>
+    <div class="desk-charts" ${view.charts ? '' : 'hidden'}>
+      <section class="panel desk-chart" id="basket-panel"><header><div><h2>Sector performance</h2>
+        <small>Equal-weight token baskets · USD</small></div><div class="chart-tools"><div class="control-group" id="periods"></div>${expand('basket-panel')}</div></header>
+        <div class="desk-plot" id="basket-chart" role="img" aria-label="Relative returns of tracked Solana token baskets"></div></section>
+      <section class="panel desk-chart" id="map-panel"><header><div><h2 id="map-title">Ecosystem heatmap</h2><small id="map-note"></small></div>
+        <div class="chart-tools"><label class="switch"><input id="scale-map" type="checkbox" ${view.scaled ? 'checked' : ''}> Scaled</label>
+        <div class="control-group" id="map-metrics"></div>${expand('map-panel')}</div></header><div class="desk-plot" id="market-map"></div></section>
+    </div>
+    <section class="panel desk-board"><header class="board-head"><div class="control-group desk-tabs" id="market-tabs"></div><div id="desk-filters" class="desk-filters"></div></header>
       <div id="market-results"></div>
     </section>
     <div class="moving-strip" aria-label="Top 24 hour token movers"></div>
@@ -102,9 +122,6 @@ export function overview(main, snapshot) {
       '</select><span class="desk-count">' + tokens.length + ' Solana assets · Global quotes in USD</span>';
     tokenTable(result, tokens, view, view.search);
   }
-  const pulse = $('#sector-pulse');
-  pulse.innerHTML = sector ? `<button type="button" data-pulse title="Inspect sampled sector share and contributing pools">${icon('activity')}
-    ${rotation ? 'Rotation' : 'Volume share'} <strong>${safe(sector.name)}</strong> <b class="${rotation ? sign(sector.delta) : ''}">${rotation ? signed(sector.delta, ' pp') : percent(sector.share)}</b>${icon('arrow-up-right')}</button>` : '';
   const movers = [...tokens].filter((t) => Number.isFinite(t.change)).sort((a,b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, 10);
   $('.moving-strip').innerHTML = '<strong>' + icon('activity') + ' 24h movers</strong><div>' + movers.map((t) =>
     `<button data-mover="${safe(t.id)}">${safe(t.symbol)}<b class="${sign(t.change)}">${signed(t.change)}</b></button>`).join('') +

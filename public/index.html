@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Solana Alpha Desk</title>
-  <link rel="icon" href="/icons/radio.svg">
+  <meta name="theme-color" content="#0b1017">
+  <link rel="icon" href="/alpha-desk.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/layout.css">
   <link rel="stylesheet" href="/css/components.css">
@@ -15,19 +16,19 @@
 <body>
   <div class="shell">
     <aside class="sidebar">
-      <a class="brand" href="/#overview"><span class="brand-icon"><img src="/icons/radio.svg" alt=""></span><span>Solana<br><small>ALPHA DESK</small></span></a>
+      <a class="brand" href="/#overview" aria-label="Solana Alpha Desk"><img class="brand-icon" src="/alpha-desk.svg" alt=""><span class="brand-name">Solana Alpha Desk<small>Research terminal</small></span></a>
       <nav id="navigation" aria-label="Terminal modules"></nav>
-      <div class="sidebar-note"><span class="network-dot"></span><div><strong>Solana Mainnet</strong><small>On-chain analytics</small></div></div>
+      <div class="sidebar-note" title="Solana Mainnet"><img class="network-icon" src="/tokens/solana.png" alt=""><span>Solana Mainnet</span><span class="network-dot" aria-hidden="true"></span></div>
     </aside>
     <div class="workspace">
       <header class="topline">
-        <label class="overview-search"><img src="/icons/search.svg" alt=""><input type="search" id="market-search" placeholder="Search for a market" aria-label="Search the active market table"><kbd>Ctrl K</kbd></label>
         <div class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumb">Overview</strong></div>
+        <label class="overview-search"><img class="control-icon" src="/icons/search.svg" alt=""><input type="search" id="market-search" placeholder="Search markets" aria-label="Search the active market table"><kbd>Ctrl K</kbd></label>
         <div class="actions">
           <span class="snapshot-status" id="snapshot-status" role="status">Loading snapshot</span>
           <button class="button" id="refresh"><img src="/icons/refresh-cw.svg" alt=""> <span>Refresh data</span></button>
           <a href="/#wallet" class="button wallet-action"><img src="/icons/wallet.svg" alt=""> Wallet</a>
-          <a href="/#media" class="button" id="top-recap"><img src="/icons/image.svg" alt="">Create recap</a>
+          <a href="/#media" class="button button-primary" id="top-recap"><img src="/icons/image.svg" alt="">Create recap</a>
         </div>
       </header>
       <main id="main" tabindex="-1"></main>

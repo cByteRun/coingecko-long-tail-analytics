@@ -29,7 +29,7 @@ export async function candleChart(node, feed, interval) {
   const lineColor = color('line');
   const upColor = color('positive');
   const downColor = color('negative');
-  const volumeColor = color('series-5');
+  const volumeColor = color('chart-volume');
   const chart = createChart(node, {
     autoSize: true,
     layout: { background: { color: color('panel') }, textColor: color('muted'), attributionLogo: true },

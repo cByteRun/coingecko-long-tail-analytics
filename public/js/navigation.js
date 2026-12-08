@@ -12,6 +12,7 @@ export const currentPage = () => location.pathname.startsWith('/report/') ? 'rep
 export function navigation(page) {
   document.querySelector('#navigation').innerHTML = '<div class="nav-label">Terminal</div>' +
     Object.entries(modules).map(([id, [name, glyph]]) =>
-      `<a class="nav-link" href="/#${id}" ${id === page ? 'aria-current="page"' : ''}>${icon(glyph)}<span>${name}</span></a>`).join('');
+      `<a class="nav-link" data-module="${id}" href="/#${id}" title="${name}" ${id === page ? 'aria-current="page"' : ''}>
+        <span class="nav-icon">${icon(glyph)}</span><span class="nav-name">${name}</span></a>`).join('');
   document.querySelector('#breadcrumb').textContent = modules[page]?.[0] ?? 'Published recap';
 }

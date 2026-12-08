@@ -1,6 +1,6 @@
 import { api } from './api.js';
-import { currentPage, navigation } from './navigation.js';
-import { state, utc, safe } from './state.js';
+import { currentPage, modules, navigation } from './navigation.js';
+import { icon, state, utc, safe } from './state.js';
 import { radar } from './dex-scanner.js';
 import { clearCharts } from './charts.js';
 import { overview } from './overview.js';
@@ -15,7 +15,9 @@ const status = document.querySelector('#snapshot-status');
 let message = '';
 
 function title(heading, description, action = '') {
-  return `<div class="page-title"><div><h1>${heading}</h1><p>${description}</p></div>${action}</div>`;
+  const glyph = modules[currentPage()]?.[1] ?? 'image';
+  return `<div class="page-title"><div class="module-heading"><span class="title-icon">${icon(glyph)}</span>
+    <div><h1>${heading}</h1><p>${description}</p></div></div>${action}</div>`;
 }
 
 function render() {
@@ -29,7 +31,15 @@ function render() {
   document.querySelector('#top-recap').hidden = page !== 'overview' || !snapshot?.pools.length;
   const old = snapshot && Date.now() - Date.parse(snapshot.asOf) > 3600000;
   status.toggleAttribute('data-stale', Boolean(old || !snapshot));
-  status.textContent = snapshot ? (old ? 'Saved · ' : 'Snapshot · ') + utc(snapshot.asOf) : state.loading ? 'Loading snapshot' : 'No market snapshot';
+  if (snapshot) {
+    const time = utc(snapshot.asOf);
+    const full = (old ? 'Saved · ' : 'Snapshot · ') + time;
+    status.title = full;
+    status.innerHTML = `<span class="snapshot-full">${full}</span><span class="snapshot-compact" aria-hidden="true">${time.slice(11)}</span>`;
+  } else {
+    status.removeAttribute('title');
+    status.textContent = state.loading ? 'Loading snapshot' : 'No market snapshot';
+  }
   const pools = snapshot?.pools ?? [];
   const select = (pool) => { state.pool = pool; };
   if (page === 'report') { void published(main, title); return; }
@@ -53,6 +63,7 @@ function render() {
 
 refresh.onclick = async () => {
   refresh.disabled = true;
+  refresh.setAttribute('aria-busy', 'true');
   refresh.querySelector('span').textContent = 'Refreshing…';
   try {
     await api('/pools/refresh', { method: 'POST' });
@@ -62,6 +73,7 @@ refresh.onclick = async () => {
   } catch (error) { message = error.message + (state.market ? ' Showing the saved market snapshot.' : ''); }
   finally {
     refresh.disabled = false;
+    refresh.removeAttribute('aria-busy');
     refresh.querySelector('span').textContent = 'Refresh data';
     render();
   }

@@ -19,7 +19,7 @@ function leadLine(pool) {
 }
 
 function recap(report) {
-  return `<article class="recap"><small class="num">SOLANA ALPHA DESK · ${utc(report.snapshot.asOf)}</small>
+  return `<article class="recap"><small class="recap-brand num"><img src="/alpha-desk.svg" alt="">SOLANA ALPHA DESK · ${utc(report.snapshot.asOf)}</small>
     <h2>${safe(report.title)}</h2>${reportLines(report).map((line) => `<p>${safe(line)}</p>`).join('')}
     ${report.leaders.map((pool) => `<p>${safe(leadLine(pool))} · ${source(pool.address)}</p>`).join('')}
     <p class="muted"><a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Powered by CoinGecko API</a></p></article>`;
@@ -48,8 +48,8 @@ function reportPng(report) {
   const context = canvas.getContext('2d');
   context.fillStyle = color('panel');
   context.fillRect(0, 0, 1200, 660);
-  context.fillStyle = color('line-strong');
-  context.fillRect(0, 0, 1200, 2);
+  context.fillStyle = color('action');
+  context.fillRect(0, 0, 1200, 5);
   context.fillStyle = color('sub');
   context.font = '600 21px monospace';
   context.fillText('SOLANA ALPHA DESK  /  ' + utc(report.snapshot.asOf), 55, 72);
@@ -61,7 +61,7 @@ function reportPng(report) {
   context.fillStyle = color('sub');
   context.font = '22px monospace';
   report.leaders.forEach((pool, i) => context.fillText(leadLine(pool), 55, 462 + i * 39, 1090));
-  context.fillStyle = color('accent');
+  context.fillStyle = color('mint');
   context.fillText('Powered by CoinGecko API', 55, 618);
   return canvas.toDataURL('image/png');
 }
@@ -103,7 +103,7 @@ export function media(main, title) {
     ${(state.market?.sectors ?? []).map((sector) => `<option ${sector.name === state.sector ? 'selected' : ''} value="${safe(sector.name)}">${safe(sector.name)}</option>`).join('')}</select></label>
     <button class="button button-primary" ${state.market?.pools.length ? '' : 'disabled'}>Generate recap</button></form>
     <p class="muted">Snapshot ${utc(state.market?.asOf)} · Only market data is included.</p></div>`) +
-    '<div id="report-result" class="module-stack" style="margin-top:14px"></div>';
+    '<div id="report-result" class="module-stack module-result"></div>';
   const form = main.querySelector('form');
   const host = main.querySelector('#report-result');
   if (state.report) reportControls(host, state.report);

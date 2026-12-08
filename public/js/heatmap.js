@@ -27,7 +27,7 @@ function display(node, option, onClick) {
 export function sectorMap(node, sectors, select) {
   const shown = sectors.filter((item) => item.volume > 0);
   if (!shown.length) { node.innerHTML = chartEmpty('A market snapshot is needed to map sectors.'); return; }
-  const fills = { up: color('positive-bg'), down: color('negative-bg'), neutral: color('series-5'), unclassified: color('series-6') };
+  const fills = { up: color('positive-bg'), down: color('negative-bg'), neutral: color('accent-bg'), unclassified: color('unknown-bg') };
   display(node, { tooltip: { ...tooltip, formatter: ({ data }) => data.name + ' · ' + usd(data.value) + '\nShare ' + percent(data.share) +
     (Number.isFinite(data.delta) ? '\nRotation ' + signed(data.delta, ' pp') : '') },
     series: [{
@@ -38,7 +38,7 @@ export function sectorMap(node, sectors, select) {
       },
       itemStyle: { borderColor: color('panel'), borderWidth: 2, gapWidth: 4, borderRadius: 3 },
       data: shown.map((item) => ({ name: item.name, value: item.volume, share: item.share, delta: item.delta,
-        label: { show: item.share >= 16 },
+        label: { show: item.share >= 8 },
         itemStyle: { color: item.delta > 0 ? fills.up : item.delta < 0 ? fills.down
           : item.name === 'Unclassified' ? fills.unclassified : fills.neutral } })),
     }],
@@ -83,8 +83,6 @@ export function holderHistory(node, history) {
   });
 }
 
-const marketColors = ['#a678ff', '#ffb14f', '#48c9ae', '#ef658d', '#75a9fe', '#d2cf64', '#54c5df', '#ed83e3'];
-
 export function basketChart(node, tokens, hours) {
   const groups = new Map();
   for (const token of tokens) {
@@ -99,16 +97,16 @@ export function basketChart(node, tokens, hours) {
     data: members[0].map((_, i) => members.reduce((sum, prices) => sum + (prices[i] / prices[0] - 1) * 100, 0) / members.length),
   }));
   display(node, {
-    color: marketColors, grid: { left: 10, right: 55, top: 12, bottom: 59 },
+    color: Array.from({ length: 8 }, (_, index) => color('series-' + (index + 1))), grid: { left: 10, right: 55, top: 12, bottom: 59 },
     legend: { type: 'scroll', bottom: 4, left: 4, right: 6, icon: 'roundRect', itemHeight: 7, itemWidth: 9,
-      textStyle: { color: '#c8c3d5', fontSize: 11 }, pageTextStyle: { color: '#c8c3d5' }, pageIconColor: '#a678ff' },
-    tooltip: { ...tooltip, trigger: 'axis', backgroundColor: '#252131', textStyle: { color: '#fff' },
+      textStyle: { color: color('sub'), fontSize: 11 }, pageTextStyle: { color: color('muted') }, pageIconColor: color('accent') },
+    tooltip: { ...tooltip, trigger: 'axis', backgroundColor: color('panel2'), textStyle: { color: color('text') },
       valueFormatter: (value) => signed(value) },
     xAxis: { type: 'category', boundaryGap: false, data: Array.from({ length: hours }, (_, i) => i === hours - 1 ? 'Latest' : '−' + (hours - i - 1) + 'h'),
-      axisTick: { show: false }, axisLine: { show: false }, axisLabel: { interval: Math.max(1, Math.floor(hours / 4) - 1), color: '#90899e' },
-      splitLine: { show: true, lineStyle: { color: '#292337' } } },
-    yAxis: { type: 'value', position: 'right', splitNumber: 5, axisLabel: { color: '#b1a9bf', formatter: (v) => v + '%' },
-      splitLine: { lineStyle: { color: '#292337' } } }, series,
+      axisTick: { show: false }, axisLine: { show: false }, axisLabel: { interval: Math.max(1, Math.floor(hours / 4) - 1), color: color('muted') },
+      splitLine: { show: true, lineStyle: { color: color('line') } } },
+    yAxis: { type: 'value', position: 'right', splitNumber: 5, axisLabel: { color: color('sub'), formatter: (v) => v + '%' },
+      splitLine: { lineStyle: { color: color('line') } } }, series,
   });
 }
 

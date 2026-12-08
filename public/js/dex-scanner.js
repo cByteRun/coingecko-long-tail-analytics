@@ -24,7 +24,7 @@ const columns = [
   { id: 'sector', header: 'Sector', accessorKey: 'sector', display: (value) => safe(value ?? 'Unclassified') },
   { id: 'created', header: 'Created · UTC', accessorKey: 'createdAt', display: (value) => value ? utc(value).replace(' UTC', '') : '—' },
   { id: 'price', header: 'Price', accessorKey: 'baseTokenPriceUsd', display: (value) => usd(value, false) },
-  { id: 'change', header: '24h change', accessorFn: (pool) => pool.priceChangePct.h24, display: (value) => `<span class="${sign(value)}">${signed(value)}</span>` },
+  { id: 'change', header: '24h change', accessorFn: (pool) => pool.priceChangePct.h24, display: (value) => `<span class="delta ${sign(value)}">${signed(value)}</span>` },
   { id: 'volume', header: '24h volume', accessorFn: (pool) => pool.volumeUsd.h24, display: usd },
   { id: 'liquidity', header: 'Liquidity', accessorKey: 'reserveUsd', display: usd },
   { id: 'buys', header: 'Buys / sells', accessorFn: (pool) => pool.trades24h.buys, display: (value, pool) =>
