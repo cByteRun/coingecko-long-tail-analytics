@@ -4,15 +4,14 @@ import { scanPools, selection, megafilter, cohortPools } from './dex/megafilter.
 import { newPools } from './dex/new-pools.js';
 import { dueLaunches } from './dex/survival.js';
 import { categoryIndex } from './market/categories.js';
-import { tokenMarkets } from './market/tokens.js';
 
 let pending;
 async function collect() {
   const now = Date.now();
   const history = launchHistory(now - 32 * 86400000);
   const previous = latestSnapshot();
-  const [pools, categories, launches, markets] = await Promise.all([
-    scanPools(), categoryIndex().catch(() => null), newPools().catch(() => null), tokenMarkets().catch(() => null),
+  const [pools, categories, launches] = await Promise.all([
+    scanPools(), categoryIndex().catch(() => null), newPools().catch(() => null),
   ]);
   const primary = previous?.schemaVersion === 2 ? [...new Set([...pools, ...previous.pools].map((pool) => pool.address))] : [];
   const checks = dueLaunches(history, now);
@@ -24,7 +23,7 @@ async function collect() {
   ]);
   return saveSnapshot({
     schemaVersion: 2, asOf: observed(), source: { provider: 'CoinGecko Onchain API', endpoint: megafilter },
-    selection, pools, tokenMarkets: markets ?? previous?.tokenMarkets ?? null,
+    selection, pools,
     cohort: [...new Map([...cohort, ...pools].map((pool) => [pool.address, pool])).values()],
     launches: launches?.pools ?? [], launchChecks,
     launchStatus: launches ? 'available' : 'unavailable',

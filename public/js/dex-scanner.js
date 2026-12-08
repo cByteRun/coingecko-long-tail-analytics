@@ -9,17 +9,17 @@ let tableSettings = { sorting: [{ id: 'volume', desc: true }], globalFilter: '',
 
 export const poolTitle = (pool) => safe(pool.name || short(pool.address));
 
-function poolButton(pool, compact = false) {
+function poolButton(pool, showDex = false) {
   const name = pool.name || short(pool.address);
   const address = safe(short(pool.address));
-  const sublabel = compact && pool.dexId ? safe(pool.dexId) + ' · ' + address : address;
+  const sublabel = showDex && pool.dexId ? safe(pool.dexId) + ' · ' + address : address;
   return `<button data-pool="${safe(pool.address)}" class="pool-name" aria-pressed="${state.pool?.address === pool.address}">
     <span class="pool-mark" aria-hidden="true">${safe(name.slice(0, 2).toUpperCase())}</span>
     <span><span class="pool-label">${safe(name)}</span><small class="num">${sublabel}</small></span></button>`;
 }
 
 const columns = [
-  { id: 'pair', header: 'Pair / pool', accessorKey: 'name', display: (_value, pool, compact) => poolButton(pool, compact) },
+  { id: 'pair', header: 'Pair / pool', accessorKey: 'name', display: (_value, pool, showDex) => poolButton(pool, showDex) },
   { id: 'dex', header: 'DEX', accessorKey: 'dexId', display: (value) => safe(value ?? '—') },
   { id: 'sector', header: 'Sector', accessorKey: 'sector', display: (value) => safe(value ?? 'Unclassified') },
   { id: 'created', header: 'Created · UTC', accessorKey: 'createdAt', display: (value) => value ? utc(value).replace(' UTC', '') : '—' },
@@ -27,27 +27,35 @@ const columns = [
   { id: 'change', header: '24h change', accessorFn: (pool) => pool.priceChangePct.h24, display: (value) => `<span class="delta ${sign(value)}">${signed(value)}</span>` },
   { id: 'volume', header: '24h volume', accessorFn: (pool) => pool.volumeUsd.h24, display: usd },
   { id: 'liquidity', header: 'Liquidity', accessorKey: 'reserveUsd', display: usd },
+  { id: 'turnover', header: 'Vol / reserve', accessorFn: (pool) =>
+    Number.isFinite(pool.volumeUsd.h24) && pool.reserveUsd > 0 ? pool.volumeUsd.h24 / pool.reserveUsd : null,
+    display: (value) => Number.isFinite(value) ? (value > 0 && value < .001 ? '&lt;0.001' : numeral(value)) + '×' : '—' },
   { id: 'buys', header: 'Buys / sells', accessorFn: (pool) => pool.trades24h.buys, display: (value, pool) =>
     `<span class="up">${numeral(value)}</span> / <span class="down">${numeral(pool.trades24h.sells)}</span>` },
 ];
 
-export function scanner(host, pools, select, compact = false) {
+export function scanner(host, pools, select, { searchInput, initialSector = '', onSectorChange } = {}) {
+  const overview = Boolean(searchInput);
   const exchanges = [...new Set(pools.map((pool) => pool.dexId).filter(Boolean))].sort();
-  const overviewColumns = ['pair', 'liquidity', 'volume', 'change'];
-  const shown = compact ? overviewColumns.map((id) => columns.find((column) => column.id === id)) : columns;
+  const sectors = [...new Set(pools.map((pool) => pool.sector).filter(Boolean))].sort();
+  const overviewColumns = ['pair', 'sector', 'volume', 'liquidity', 'turnover', 'price', 'change', 'buys'];
+  const shown = overview ? overviewColumns.map((id) => columns.find((column) => column.id === id))
+    : columns.filter((column) => column.id !== 'turnover');
   host.innerHTML = `<section class="panel"><div class="panel-head">
-    <div><h2>${compact ? 'DEX pool activity' : 'Pool scanner'}</h2><p>${compact ? 'Select a pool to inspect its candles' : 'Filter and compare pools on Solana'}</p></div>
+    <div><h2>${overview ? 'Solana DEX scanner' : 'Pool scanner'}</h2><p>${overview ? 'Compare 24h turnover with reserves and trade counts' : 'Filter and compare pools on Solana'}</p></div>
     <div class="toolbar">
-      <input type="search" id="pool-search" aria-label="Search pools" placeholder="Pair or address">
-      ${compact ? '<a class="button" href="#dex">Open radar ↗</a>' : `<select aria-label="Filter DEX"><option value="">All DEXs</option>${exchanges.map((dex) => `<option value="${safe(dex)}">${safe(dex)}</option>`).join('')}</select>
-      <input type="number" min="0" placeholder="Min. liquidity" aria-label="Minimum liquidity in USD" style="width:125px">`}
+      ${overview ? `<select data-sector-filter aria-label="Filter pool sector"><option value="">All sectors</option>${sectors.map((sector) => `<option value="${safe(sector)}" ${sector === initialSector ? 'selected' : ''}>${safe(sector)}</option>`).join('')}</select>`
+        : '<input type="search" id="pool-search" aria-label="Search pools" placeholder="Pair or address">'}
+      <select data-exchange-filter aria-label="Filter DEX"><option value="">All DEXs</option>${exchanges.map((dex) => `<option value="${safe(dex)}">${safe(dex)}</option>`).join('')}</select>
+      <input class="liquidity-filter" type="number" min="0" placeholder="Min. liquidity" aria-label="Minimum liquidity in USD">
     </div></div><div data-results></div></section>`;
-  const search = host.querySelector('input[type=search]');
-  const exchange = host.querySelector('select');
+  const search = searchInput ?? host.querySelector('input[type=search]');
+  const exchange = host.querySelector('[data-exchange-filter]');
+  const sector = host.querySelector('[data-sector-filter]');
   const liquidity = host.querySelector('input[type=number]');
   const results = host.querySelector('[data-results]');
-  let current = compact ? { sorting: [{ id: 'volume', desc: true }], globalFilter: '',
-    pagination: { pageIndex: 0, pageSize: 6 }, rowSelection: {} } : state.mode === 'new'
+  let current = overview ? { sorting: [{ id: 'volume', desc: true }], globalFilter: search.value,
+    pagination: { pageIndex: 0, pageSize: 8 }, rowSelection: {} } : state.mode === 'new'
       ? { ...tableSettings, sorting: [{ id: 'created', desc: true }], pagination: { pageIndex: 0, pageSize: 8 } } : tableSettings;
   search.value = current.globalFilter;
   const instance = createTable({
@@ -62,13 +70,14 @@ export function scanner(host, pools, select, compact = false) {
     enableMultiRowSelection: false,
     onStateChange: (updater) => {
       current = typeof updater === 'function' ? updater(current) : updater;
-      if (!compact) tableSettings = current;
+      if (!overview) tableSettings = current;
       draw();
     },
   });
   current = { ...instance.initialState, ...current };
   function draw() {
-    const selected = pools.filter((pool) => (!exchange?.value || exchange.value === pool.dexId) &&
+    const selected = pools.filter((pool) => (!exchange.value || exchange.value === pool.dexId) &&
+      (!sector?.value || sector.value === pool.sector) &&
       (!Number(liquidity?.value) || pool.reserveUsd >= Number(liquidity.value)));
     instance.setOptions((old) => ({ ...old, data: selected, state: current }));
     const headers = instance.getFlatHeaders().map(({ column }) => {
@@ -80,7 +89,7 @@ export function scanner(host, pools, select, compact = false) {
     const pageCount = instance.getPageCount();
     results.innerHTML = (rows.length ? table(headers, rows.map((row) =>
       `<tr data-selected="${row.original.address === state.pool?.address}">${row.getVisibleCells().map((cell) =>
-        `<td class="${cell.column.id === 'pair' ? '' : 'num'}">${cell.column.columnDef.display(cell.getValue(), row.original, compact)}</td>`).join('')}</tr>`).join('')) : empty('No pools match this view.'))
+        `<td class="${['pair', 'dex', 'sector', 'created'].includes(cell.column.id) ? '' : 'num'}">${cell.column.columnDef.display(cell.getValue(), row.original, overview)}</td>`).join('')}</tr>`).join('')) : empty('No pools match this view.'))
       + `<div class="table-foot"><span>${instance.getFilteredRowModel().rows.length} pools</span><div class="toolbar">
       <button class="button" data-page="prev" aria-label="Previous page" ${instance.getCanPreviousPage() ? '' : 'disabled'}>‹</button>
       <span class="num">${pageCount ? current.pagination.pageIndex + 1 : 0} / ${pageCount}</span>
@@ -102,14 +111,21 @@ export function scanner(host, pools, select, compact = false) {
       }
     }
   });
-  search.addEventListener('input', () => { instance.setPageIndex(0); instance.setGlobalFilter(search.value); });
-  exchange?.addEventListener('change', () => instance.setPageIndex(0));
+  search.oninput = () => { instance.setPageIndex(0); instance.setGlobalFilter(search.value); };
+  exchange.onchange = () => instance.setPageIndex(0);
+  if (sector) sector.onchange = () => { instance.setPageIndex(0); onSectorChange?.(sector.value); };
   liquidity?.addEventListener('input', () => instance.setPageIndex(0));
   instance.setOptions((old) => ({ ...old, autoResetPageIndex: false }));
   if (current.pagination.pageIndex * current.pagination.pageSize >= pools.length) {
     current = { ...current, pagination: { ...current.pagination, pageIndex: 0 } };
   }
   draw();
+  function setSector(name) {
+    if (!sector) return;
+    sector.value = name;
+    sector.onchange();
+  }
+  return { setSector, redraw: draw };
 }
 
 function liveDetails(pool, response) {
@@ -130,12 +146,14 @@ function liveDetails(pool, response) {
   ])}</div><div class="proof">Pool data observed ${utc(live.observedAt)} · CoinGecko Onchain API</div>`;
 }
 
-export function poolChart(host, pool) {
+export function poolChart(host, pool, { summary = '', actions = '' } = {}) {
   const buttons = intervals.map((interval) =>
     `<button class="button" data-interval="${interval}" data-active="${interval === state.interval}">${interval}</button>`).join('');
   host.innerHTML = panel(pool ? poolTitle(pool) : 'Pool price & volume',
-    `<div class="chart" data-candles>${chartEmpty(pool ? 'Loading pool candles…' : 'Select a pool to chart its price and volume.')}</div><div class="proof" data-chart-source>${pool ? source(pool.address) : 'Pool OHLCV · USD'}</div>`,
-    pool ? 'Solana · OHLCV and volume' : 'Solana pool analytics', pool ? `<div class="tabs">${buttons}</div>` : '');
+    `${summary}<div class="chart" data-candles>${chartEmpty(pool ? 'Loading pool candles…' : 'Select a pool to chart its price and volume.')}</div>
+    <div class="pool-chart-foot"><div class="proof" data-chart-source>${pool ? source(pool.address) : 'Pool OHLCV · USD'}</div>${actions}</div>`,
+    pool ? (pool.dexId ? safe(pool.dexId) + ' · ' : '') + 'Solana · OHLCV and volume' : 'Solana pool analytics',
+    pool ? `<div class="tabs">${buttons}</div>` : '');
   if (!pool) return;
   const chart = host.querySelector('[data-candles]');
   const proof = host.querySelector('[data-chart-source]');

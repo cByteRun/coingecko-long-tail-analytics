@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 155">
+  <defs>
+    <linearGradient id="trace">
+      <stop stop-color="#9945ff" stop-opacity="0"/>
+      <stop offset=".45" stop-color="#b37aff"/>
+      <stop offset="1" stop-color="#14f195" stop-opacity=".72"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#9945ff" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#9945ff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="21" height="21" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#b79af1" fill-opacity=".24"/>
+    </pattern>
+  </defs>
+  <style>
+    .pulse { animation: trace 5s linear infinite; }
+    @keyframes trace { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+    @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+  </style>
+  <ellipse cx="362" cy="79" rx="235" ry="110" fill="url(#glow)"/>
+  <rect x="95" width="505" height="155" fill="url(#grid)" opacity=".64"/>
+  <g fill="none" stroke="url(#trace)" stroke-width="1.2">
+    <path d="M7 135h129l48-39h76l43-58h127l39 24h131"/>
+    <path d="M22 122h109l44-33h78l40-58h139l43 24h125" opacity=".48"/>
+    <path d="M19 148h121l50-43h76l42-59h119l41 25h132" opacity=".55"/>
+    <path d="M109 76h134l29-26h45l51 54h115l39-31h78" opacity=".55"/>
+  </g>
+  <path class="pulse" d="M7 135h129l48-39h76l43-58h127l39 24h131" pathLength="100" fill="none" stroke="#76ffd0" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="5 95"/>
+  <circle cx="184" cy="96" r="3.5" fill="#be99ff"/>
+  <circle cx="303" cy="38" r="4" fill="#79ffd1"/>
+  <circle cx="368" cy="104" r="3" fill="#be99ff"/>
+</svg>

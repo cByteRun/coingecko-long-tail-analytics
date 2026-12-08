@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { saveSnapshot } from '../src/database.js';
 import { rotation } from '../src/market/history.js';
-import { tokenMarkets } from '../src/market/tokens.js';
 
 const first = 'So11111111111111111111111111111111111111112';
 const second = '11111111111111111111111111111111';
@@ -58,31 +57,6 @@ test('provider downtime and a missing local key produce distinct messages', asyn
   assert.match((await outage.json()).error, /temporarily unavailable/);
 });
 
-test('token markets require a Solana mint for curated non-native assets', async (t) => {
-  const key = process.env.COINGECKO_API;
-  t.after(() => {
-    if (key === undefined) delete process.env.COINGECKO_API;
-    else process.env.COINGECKO_API = key;
-  });
-  process.env.COINGECKO_API = 'local-test';
-  const ids = ['solana', 'bonk', 'render-token', 'bitcoin'];
-  t.mock.method(globalThis, 'fetch', async (input) => {
-    const url = new URL(input);
-    if (url.pathname.endsWith('/coins/list')) {
-      assert.equal(url.searchParams.get('include_platform'), 'true');
-      return Response.json([
-        { id: 'bonk', platforms: { solana: first, ethereum: '0x1' } },
-        { id: 'render-token', platforms: { ethereum: '0x2' } },
-      ]);
-    }
-    assert.equal(url.pathname.endsWith('/coins/markets'), true);
-    assert.equal(url.searchParams.get('ids'), 'solana,bonk');
-    return Response.json(ids.map((id) => ({ id, name: id, symbol: id })));
-  });
-  const result = await tokenMarkets();
-  assert.deepEqual(result.tokens.map(({ id, mint }) => [id, mint]), [['solana', null], ['bonk', first]]);
-});
-
 test('REST validates input and snapshots remain reproducible after refresh', async (t) => {
   process.env.ALPHA_DB_PATH = ':memory:';
   const server = createApp().listen(0, '127.0.0.1');
@@ -93,7 +67,12 @@ test('REST validates input and snapshots remain reproducible after refresh', asy
   assert.equal((await fetch(root + '/api/token/invalid')).status, 400);
   assert.equal((await fetch(root + '/api/pools/refresh', { method: 'POST', headers: { Origin: 'https://other.example' } })).status, 403);
   saveSnapshot(baseline);
-  saveSnapshot(current);
+  saveSnapshot({ ...current, tokenMarkets: { tokens: [] } });
+  const view = await fetch(root + '/api/market').then((response) => response.json());
+  assert.equal(view.pools.length, current.pools.length);
+  assert.equal(Object.hasOwn(view, 'tokenMarkets'), false);
+  const survival = await fetch(root + '/api/survival').then((response) => response.json());
+  assert.deepEqual(survival.map(({ days, observed, survived }) => [days, observed, survived]), [[7, 0, 0], [30, 0, 0]]);
   saveSnapshot({ ...current, asOf: '2026-12-10T10:00:00.000Z', pools: [pool(first, 900)] });
   const response = await fetch(root + '/api/reports', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sector: 'Solana', asOf: current.asOf }),

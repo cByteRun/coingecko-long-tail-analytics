@@ -1,7 +1,6 @@
 import { snapshots, latestSnapshot, snapshotAt } from '../database.js';
 import { classify } from './sectors.js';
 import { pct, sum } from '../intelligence/metrics.js';
-import { readTokenMarkets } from './tokens.js';
 
 const day = 86400000;
 const tolerance = 30 * 60000;
@@ -50,7 +49,7 @@ export function market(asOf) {
     .filter((item) => item.schemaVersion === 2 && Math.abs(Date.parse(item.asOf) - target) <= tolerance)
     .sort((a, b) => Math.abs(Date.parse(a.asOf) - target) - Math.abs(Date.parse(b.asOf) - target))[0] : null;
   return { asOf: current.asOf, source: current.source, selection: current.selection,
-    sectorContext: current.sectorContext ?? null, tokenMarkets: readTokenMarkets(current.tokenMarkets),
+    sectorContext: current.sectorContext ?? null,
     legacy: current.schemaVersion === 1, categoryStatus: current.categoryStatus ?? 'unavailable',
     launchStatus: current.launchStatus ?? 'unavailable', ...rotation(current, previous) };
 }
