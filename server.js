@@ -14,5 +14,5 @@ const server = createApp().listen(Number(process.env.PORT || 4173), host, (error
     return;
   }
   console.log('Solana Alpha Desk · http://' + host + ':' + server.address().port);
+  server.once('close', startScheduler());
 });
-server.on('close', startScheduler());
