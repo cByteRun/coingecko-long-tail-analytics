@@ -1,0 +1,1 @@
+# coingecko-long-tail-analytics
