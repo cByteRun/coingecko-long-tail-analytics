@@ -89,7 +89,7 @@ export function scanner(host, pools, select, { searchInput, initialSector = '', 
     const pageCount = instance.getPageCount();
     results.innerHTML = (rows.length ? table(headers, rows.map((row) =>
       `<tr data-selected="${row.original.address === state.pool?.address}">${row.getVisibleCells().map((cell) =>
-        `<td class="${['pair', 'dex', 'sector', 'created'].includes(cell.column.id) ? '' : 'num'}">${cell.column.columnDef.display(cell.getValue(), row.original, overview)}</td>`).join('')}</tr>`).join('')) : empty('No pools match this view.'))
+        `<td class="${['pair', 'dex', 'sector'].includes(cell.column.id) ? '' : 'num'}">${cell.column.columnDef.display(cell.getValue(), row.original, overview)}</td>`).join('')}</tr>`).join('')) : empty('No pools match this view.'))
       + `<div class="table-foot"><span>${instance.getFilteredRowModel().rows.length} pools</span><div class="toolbar">
       <button class="button" data-page="prev" aria-label="Previous page" ${instance.getCanPreviousPage() ? '' : 'disabled'}>‹</button>
       <span class="num">${pageCount ? current.pagination.pageIndex + 1 : 0} / ${pageCount}</span>

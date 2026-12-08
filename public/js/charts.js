@@ -26,13 +26,13 @@ export async function candleChart(node, feed, interval) {
   const { createChart, CandlestickSeries, HistogramSeries, CrosshairMode } = await chartAsset();
   if (!node.isConnected || node.dataset.interval !== interval) return;
   node.replaceChildren();
-  const lineColor = cssToken('line');
-  const upColor = cssToken('positive');
-  const downColor = cssToken('negative');
+  const lineColor = cssToken('border-subtle');
+  const upColor = cssToken('data-positive');
+  const downColor = cssToken('data-negative');
   const volumeColor = cssToken('chart-volume');
   const chart = createChart(node, {
     autoSize: true,
-    layout: { background: { color: cssToken('panel') }, textColor: cssToken('muted'), fontFamily: cssToken('sans'), attributionLogo: true },
+    layout: { background: { color: cssToken('bg-surface') }, textColor: cssToken('text-muted'), fontFamily: cssToken('font-mono'), attributionLogo: true },
     grid: { vertLines: { color: lineColor }, horzLines: { color: lineColor } },
     timeScale: { timeVisible: interval !== '1d', secondsVisible: false, borderColor: lineColor },
     rightPriceScale: { borderColor: lineColor, scaleMargins: { top: .1, bottom: .26 } },
@@ -40,6 +40,7 @@ export async function candleChart(node, feed, interval) {
   });
   const values = chart.addSeries(CandlestickSeries, {
     upColor, downColor, borderVisible: false,
+    priceLineVisible: false, lastValueVisible: false,
     wickUpColor: upColor, wickDownColor: downColor, priceFormat: { type: 'custom', formatter: (x) => usd(x, false) },
   });
   const volume = chart.addSeries(HistogramSeries, { priceScaleId: 'volume', priceFormat: { type: 'volume' }, lastValueVisible: false });
@@ -63,6 +64,14 @@ export async function candleChart(node, feed, interval) {
     return;
   }
   values.setData(prices);
+  const lastCandle = prices.at(-1);
+  const lastColor = lastCandle.close >= lastCandle.open ? upColor : downColor;
+  values.createPriceLine({
+    price: lastCandle.close,
+    color: lastColor,
+    axisLabelColor: lastColor,
+    axisLabelTextColor: cssToken('text-on-data'),
+  });
   volume.setData(volumes);
   chart.timeScale().fitContent();
   mountChart(node, () => chart.remove());

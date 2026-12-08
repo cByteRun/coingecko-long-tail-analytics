@@ -10,7 +10,7 @@ const flag = (value) => value === null ? 'Unavailable' : typeof value === 'boole
 function activityTable(rows) {
   if (!rows?.length) return empty(rows ? 'No recent trades returned.' : 'Recent trade data unavailable.');
   return table(['Time', 'Side', 'Value', 'Transaction', 'Pool'], rows.map((row) =>
-    `<tr><td>${utc(row.time)}</td><td><span class="audit-tag ${row.side === 'buy' ? 'up' : row.side === 'sell' ? 'down' : ''}">${safe(row.side ?? '—')}</span></td>
+    `<tr><td class="num">${utc(row.time)}</td><td><span class="audit-tag ${row.side === 'buy' ? 'up' : row.side === 'sell' ? 'down' : ''}">${safe(row.side ?? '—')}</span></td>
     <td class="num">${usd(row.value)}</td><td>${addressLink(row.hash, 'tx')}</td><td>${row.pool ? source(row.pool) : '—'}</td></tr>`).join(''));
 }
 

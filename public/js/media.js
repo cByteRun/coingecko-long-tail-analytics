@@ -43,7 +43,7 @@ function evidence(report) {
 }
 
 async function reportPng(report) {
-  const display = cssToken('display'), sans = cssToken('sans'), mono = cssToken('mono');
+  const display = cssToken('font-display'), sans = cssToken('font-sans'), mono = cssToken('font-mono');
   const mark = new Image();
   mark.src = '/alpha-desk.png';
   await Promise.allSettled([
@@ -56,28 +56,28 @@ async function reportPng(report) {
   canvas.width = 1200;
   canvas.height = 660;
   const context = canvas.getContext('2d');
-  context.fillStyle = cssToken('panel');
+  context.fillStyle = cssToken('bg-surface');
   context.fillRect(0, 0, 1200, 660);
-  context.fillStyle = cssToken('action');
+  context.fillStyle = cssToken('accent-primary');
   context.fillRect(0, 0, 1200, 5);
   if (mark.naturalWidth) context.drawImage(mark, 55, 40, 42, 42);
-  context.fillStyle = cssToken('text');
+  context.fillStyle = cssToken('text-primary');
   context.font = '700 34px ' + display;
   context.fillText('Alpha Desk', mark.naturalWidth ? 111 : 55, 73);
-  context.fillStyle = cssToken('sub');
+  context.fillStyle = cssToken('text-secondary');
   context.font = '400 22px ' + mono;
   context.textAlign = 'right';
   context.fillText(utc(report.snapshot.asOf), 1145, 70);
   context.textAlign = 'left';
-  context.fillStyle = cssToken('text');
+  context.fillStyle = cssToken('text-primary');
   context.font = '700 54px ' + display;
   context.fillText(report.title, 55, 151, 1090);
   context.font = '400 27px ' + sans;
   reportLines(report).forEach((line, i) => context.fillText(line, 55, 226 + i * 42, 1090));
-  context.fillStyle = cssToken('sub');
+  context.fillStyle = cssToken('text-secondary');
   context.font = '400 22px ' + mono;
   report.leaders.forEach((pool, i) => context.fillText(leadLine(pool), 55, 462 + i * 39, 1090));
-  context.fillStyle = cssToken('mint');
+  context.fillStyle = cssToken('accent-primary');
   context.fillText('Powered by CoinGecko API', 55, 618);
   return canvas.toDataURL('image/png');
 }

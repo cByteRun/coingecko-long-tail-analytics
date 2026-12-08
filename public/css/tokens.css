@@ -1,0 +1,220 @@
+:root {
+  color-scheme: dark;
+
+  /* 1. Primitives */
+  --obsidian-950: #090b10;
+  --obsidian-900: #10121a;
+  --obsidian-850: #12151e;
+  --slate-800: #1b2130;
+  --slate-750: #242c3d;
+  --slate-700: #303a50;
+  --slate-550: #676f87;
+  --slate-400: #adb5ca;
+  --slate-200: #d5dcee;
+  --slate-50: #f5f7ff;
+  --mint-950: #091711;
+  --mint-900: #173a31;
+  --mint-400: #65f5b0;
+  --mint-250: #9dffd0;
+  --violet-900: #281d42;
+  --violet-600: #8064b2;
+  --violet-350: #b694ff;
+  --violet-250: #c7abff;
+  --green-400: #57e895;
+  --rose-900: #462434;
+  --rose-350: #ff849e;
+  --amber-900: #352b20;
+  --amber-250: #ffd17a;
+  --aqua-300: #79dae7;
+  --teal-300: #57ebcb;
+  --orange-300: #ffba78;
+  --sky-300: #71cfff;
+  --pink-300: #ec91d6;
+  --lime-300: #d0e677;
+  --blue-600: #4d6b8d;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-11: 44px;
+  --space-12: 48px;
+  --space-13: 52px;
+  --space-14: 56px;
+  --space-15: 60px;
+  --space-16: 64px;
+  --space-half: 2px;
+
+  --family-inter: "Inter", system-ui, sans-serif;
+  --family-grotesk: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --family-plex: "IBM Plex Mono", Consolas, monospace;
+  --size-11: .6875rem;
+  --size-12: .75rem;
+  --size-13: .8125rem;
+  --size-14: .875rem;
+  --size-16: 1rem;
+  --size-18: 1.125rem;
+  --size-20: 1.25rem;
+  --size-22: 1.375rem;
+  --size-display-hero: clamp(1.75rem, 3.2vw, 3.125rem);
+  --size-display-hero-compact: clamp(1.625rem, 2.7vw, 2.75rem);
+  --size-display-page: clamp(1.5rem, 2.6vw, 2.125rem);
+  --size-display-page-compact: clamp(1.375rem, 2.3vw, 1.875rem);
+  --size-display-metric: clamp(1rem, 1.55vw, 1.5rem);
+  --size-display-metric-compact: clamp(.9375rem, 1.4vw, 1.375rem);
+  --leading-tight: 1.12;
+  --leading-dense: 1.3;
+  --leading-normal: 1.45;
+  --letter-tight: -.04em;
+  --letter-snug: -.022em;
+  --curve-4: 4px;
+  --curve-8: 8px;
+  --curve-12: 12px;
+  --curve-full: 999px;
+  --stroke-1: 1px;
+  --stroke-2: 2px;
+  --shadow-low: 0 8px 24px rgb(0 0 0 / 18%);
+
+  /* 2. Semantic roles. Data colors are for direction, violet is for selection. */
+  --bg-canvas: var(--obsidian-950);
+  --bg-shell: var(--obsidian-900);
+  --bg-surface: var(--obsidian-850);
+  --bg-surface-elevated: var(--slate-800);
+  --bg-field: var(--obsidian-900);
+  --bg-hover: var(--slate-750);
+  --bg-selection: var(--violet-900);
+  --border-subtle: var(--slate-700);
+  --border-control: var(--slate-550);
+  --border-focus: var(--mint-400);
+  --border-selection: var(--violet-600);
+  --border-width: var(--stroke-1);
+  --indicator-width: var(--stroke-2);
+  --surface-shadow: var(--shadow-low);
+  --text-primary: var(--slate-50);
+  --text-secondary: var(--slate-200);
+  --text-muted: var(--slate-400);
+  --text-on-accent: var(--mint-950);
+  --text-on-data: var(--obsidian-950);
+  --accent-primary: var(--mint-400);
+  --accent-primary-hover: var(--mint-250);
+  --accent-secondary: var(--violet-250);
+  --accent-informational: var(--aqua-300);
+  --data-positive: var(--green-400);
+  --data-negative: var(--rose-350);
+  --data-pending: var(--amber-250);
+  --data-positive-surface: var(--mint-900);
+  --data-negative-surface: var(--rose-900);
+  --data-pending-surface: var(--amber-900);
+  --data-unclassified-surface: var(--slate-700);
+  --chart-volume: var(--blue-600);
+  --series-1: var(--violet-350);
+  --series-2: var(--teal-300);
+  --series-3: var(--orange-300);
+  --series-4: var(--sky-300);
+  --series-5: var(--pink-300);
+  --series-6: var(--lime-300);
+
+  --font-sans: var(--family-inter);
+  --font-display: var(--family-grotesk);
+  --font-mono: var(--family-plex);
+  --text-size-meta: var(--size-12);
+  --text-size-label: var(--size-13);
+  --text-size-body: var(--size-14);
+  --text-size-section: var(--size-18);
+  --text-size-brand: var(--size-22);
+  --text-size-page: var(--size-display-page);
+  --text-size-hero: var(--size-display-hero);
+  --text-size-metric: var(--size-display-metric);
+  --line-height-title: var(--leading-tight);
+  --line-height-dense: var(--leading-dense);
+  --line-height-body: var(--leading-normal);
+  --tracking-title: var(--letter-tight);
+  --tracking-section: var(--letter-snug);
+
+  --gap-hairline: var(--space-half);
+  --gap-xs: var(--space-1);
+  --gap-sm: var(--space-2);
+  --gap-md: var(--space-3);
+  --gap-lg: var(--space-4);
+  --gap-xl: var(--space-6);
+  --sidebar-width: calc(var(--space-16) * 3 + var(--space-8));
+  --sidebar-rail-width: calc(var(--space-16) + var(--space-1));
+  --topbar-height: var(--space-14);
+  --grid-gap: var(--space-4);
+  --page-gutter: clamp(var(--space-3), 2vw, var(--space-7));
+  --page-padding-block: var(--space-6);
+  --card-padding: var(--space-4);
+  --card-padding-compact: var(--space-3);
+  --card-radius: var(--curve-8);
+  --control-radius: var(--curve-8);
+  --tile-radius: var(--curve-12);
+  --inset-radius: var(--curve-4);
+  --pill-radius: var(--curve-full);
+  --control-height: var(--space-9);
+  --control-height-small: var(--space-7);
+  --hero-padding-block: var(--space-5);
+  --hero-padding-inline: clamp(var(--space-4), 2.2vw, var(--space-7));
+  --hero-min-height: calc(var(--space-16) + var(--space-14));
+  --detail-pane-min-width: calc(var(--space-16) * 5);
+  --chart-min-height: clamp(calc(var(--space-12) * 5), 32vh, calc(var(--space-16) * 5));
+  --scanner-min-width: 58rem;
+  --scanner-max-height: calc(var(--space-16) * 6 + var(--space-8));
+}
+
+/* Set on <html> to resize the entire terminal, including the app shell. */
+[data-density="compact"] {
+  --topbar-height: var(--space-12);
+  --grid-gap: var(--space-3);
+  --page-gutter: clamp(var(--space-3), 1.75vw, var(--space-6));
+  --page-padding-block: var(--space-4);
+  --card-padding: var(--space-3);
+  --card-padding-compact: var(--space-2);
+  --control-height: var(--space-8);
+  --control-height-small: var(--space-6);
+  --hero-padding-block: var(--space-4);
+  --hero-padding-inline: clamp(var(--space-3), 2vw, var(--space-6));
+  --hero-min-height: calc(var(--space-16) + var(--space-10));
+  --text-size-meta: var(--size-11);
+  --text-size-label: var(--size-12);
+  --text-size-body: var(--size-13);
+  --text-size-section: var(--size-16);
+  --text-size-brand: var(--size-20);
+  --text-size-page: var(--size-display-page-compact);
+  --text-size-hero: var(--size-display-hero-compact);
+  --text-size-metric: var(--size-display-metric-compact);
+}
+
+/* Reset and shared helpers */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font: var(--text-size-body)/var(--line-height-body) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+[hidden] { display: none !important; }
+a { color: var(--accent-secondary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: var(--indicator-width) solid var(--border-focus); outline-offset: var(--indicator-width); }
+h1, h2, h3, p { margin: 0; }
+h1, h2 { font-family: var(--font-display); }
+h1 { font-size: var(--text-size-page); line-height: var(--line-height-title); letter-spacing: var(--tracking-title); font-weight: 700; }
+h2 { font-size: var(--text-size-section); line-height: var(--line-height-title); letter-spacing: var(--tracking-section); font-weight: 650; }
+h3 { font-size: var(--text-size-body); line-height: var(--line-height-dense); font-weight: 650; }
+small { font-size: var(--text-size-meta); }
+.muted { color: var(--text-muted); }
+.tabular { font-variant-numeric: tabular-nums; }
+.num, time, .delta { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.up { color: var(--data-positive); }
+.down { color: var(--data-negative); }
+.warn { color: var(--data-pending); }

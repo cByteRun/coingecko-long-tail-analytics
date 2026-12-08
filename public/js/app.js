@@ -12,7 +12,30 @@ import { media, published } from './media.js';
 const main = document.querySelector('#main');
 const refresh = document.querySelector('#refresh');
 const status = document.querySelector('#snapshot-status');
+const densityToggle = document.querySelector('#density-toggle');
+const densityKey = 'alpha-desk-density';
 let message = '';
+
+function setDensity(density) {
+  document.documentElement.dataset.density = density;
+  densityToggle.setAttribute('aria-pressed', String(density === 'compact'));
+}
+
+try {
+  if (localStorage.getItem(densityKey) === 'compact') setDensity('compact');
+} catch {
+  // The density control still works for this session when storage is unavailable.
+}
+
+densityToggle.addEventListener('click', () => {
+  const density = document.documentElement.dataset.density === 'compact' ? 'standard' : 'compact';
+  setDensity(density);
+  try {
+    localStorage.setItem(densityKey, density);
+  } catch {
+    // Preserve the current in-memory selection.
+  }
+});
 
 function title(heading, description, action = '') {
   const page = currentPage();

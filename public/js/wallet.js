@@ -75,7 +75,7 @@ export function wallet(main, title) {
         metricStrip([['Realized PnL', usd(history.pnl?.realized), 'CoinGecko indexed trades', sign(history.pnl?.realized)],
           ['Unrealized PnL', usd(history.pnl?.unrealized), 'CoinGecko indexed positions', sign(history.pnl?.unrealized)]]) +
         (history.trades?.length ? table(['Time', 'Side', 'Value', 'Transaction'], history.trades.map((row) =>
-          `<tr><td>${utc(row.time)}</td><td>${safe(row.side)}</td><td class="num">${row.value == null ? '—' : usd(Number(row.value))}</td>
+          `<tr><td class="num">${utc(row.time)}</td><td>${safe(row.side)}</td><td class="num">${row.value == null ? '—' : usd(Number(row.value))}</td>
           <td>${row.hash ? `<a href="${scanLink('tx', row.hash)}" target="_blank" rel="noopener noreferrer">${safe(short(row.hash))} ↗</a>` : '—'}</td></tr>`).join(''))
           : empty('No recent indexed trades available.')), 'CoinGecko Wallet API · partial coverage');
     } catch (error) {
