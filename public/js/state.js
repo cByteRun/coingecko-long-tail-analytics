@@ -10,7 +10,7 @@ export const numeral = (value) => Number.isFinite(value) ? new Intl.NumberFormat
 export const percent = (value, suffix = '%') => Number.isFinite(value) ? value.toFixed(2) + suffix : '—';
 export const signed = (value, suffix = '%') => Number.isFinite(value) ? (value > 0 ? '+' : '') + percent(value, suffix) : '—';
 export const sign = (value) => value > 0 ? 'up' : value < 0 ? 'down' : '';
-export const color = (token) => getComputedStyle(document.documentElement).getPropertyValue('--' + token).trim();
+export const cssToken = (token) => getComputedStyle(document.documentElement).getPropertyValue('--' + token).trim();
 export const utc = (date) => date && Number.isFinite(new Date(date).getTime())
   ? new Date(date).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '—';
 export const safe = (value) => String(value ?? '').replace(/[&<>"']/g,

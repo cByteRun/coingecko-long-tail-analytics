@@ -1,4 +1,4 @@
-import { chartEmpty, color, usd } from './state.js';
+import { chartEmpty, cssToken, usd } from './state.js';
 
 const mounted = new Map();
 export function clearCharts() {
@@ -26,13 +26,13 @@ export async function candleChart(node, feed, interval) {
   const { createChart, CandlestickSeries, HistogramSeries, CrosshairMode } = await chartAsset();
   if (!node.isConnected || node.dataset.interval !== interval) return;
   node.replaceChildren();
-  const lineColor = color('line');
-  const upColor = color('positive');
-  const downColor = color('negative');
-  const volumeColor = color('chart-volume');
+  const lineColor = cssToken('line');
+  const upColor = cssToken('positive');
+  const downColor = cssToken('negative');
+  const volumeColor = cssToken('chart-volume');
   const chart = createChart(node, {
     autoSize: true,
-    layout: { background: { color: color('panel') }, textColor: color('muted'), attributionLogo: true },
+    layout: { background: { color: cssToken('panel') }, textColor: cssToken('muted'), fontFamily: cssToken('sans'), attributionLogo: true },
     grid: { vertLines: { color: lineColor }, horzLines: { color: lineColor } },
     timeScale: { timeVisible: interval !== '1d', secondsVisible: false, borderColor: lineColor },
     rightPriceScale: { borderColor: lineColor, scaleMargins: { top: .1, bottom: .26 } },

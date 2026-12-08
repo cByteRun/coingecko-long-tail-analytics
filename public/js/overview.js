@@ -65,8 +65,8 @@ export function overview(main, snapshot) {
   main.innerHTML = `<div class="overview">
     <header class="desk-hero">
       <div class="desk-hero-copy">
-        <h1>Solana DEX overview</h1>
-        <p>Trace sector flows, inspect the pools behind them, and follow launch liquidity.</p>
+        <h1>Solana research desk</h1>
+        <p>Trace sector flows, check wallet exposure, and build a recap from the same Solana snapshot.</p>
       </div>
       <img class="desk-hero-art" src="/desk-flow.svg" alt="" width="520" height="152">
       <a class="button desk-hero-link" href="#dex" data-open-radar>${icon('radar')} Open DEX Radar ${icon('arrow-up-right')}</a>

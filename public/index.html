@@ -6,6 +6,8 @@
   <title>Solana Alpha Desk</title>
   <meta name="theme-color" content="#0a0a12">
   <link rel="icon" href="/alpha-desk.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/alpha-desk.png">
+  <link rel="stylesheet" href="/css/fonts.css">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/layout.css">
   <link rel="stylesheet" href="/css/components.css">
@@ -16,13 +18,16 @@
 <body>
   <div class="shell">
     <aside class="sidebar">
-      <a class="brand" href="/#overview" aria-label="Solana Alpha Desk"><img class="brand-icon" src="/alpha-desk.svg" alt=""><span class="brand-name">Alpha Desk<small>Solana analytics</small></span></a>
+      <a class="brand" href="/#overview" aria-label="Solana Alpha Desk">
+        <img class="brand-icon" src="/alpha-desk.svg" alt="" width="43" height="43">
+        <span class="brand-name">Alpha Desk<small>Solana research &amp; media</small></span>
+      </a>
       <nav id="navigation" aria-label="Terminal modules"></nav>
       <div class="sidebar-note" title="Solana Mainnet"><img class="network-icon" src="/tokens/solana.png" alt=""><span>Solana Mainnet</span><span class="network-dot" aria-hidden="true"></span></div>
     </aside>
     <div class="workspace">
       <header class="topline">
-        <div class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumb">Overview</strong></div>
+        <div class="breadcrumb"><span id="breadcrumb-group">Market research</span> <span class="breadcrumb-divider" aria-hidden="true">/</span> <strong id="breadcrumb">Overview</strong></div>
         <label class="overview-search"><img class="control-icon" src="/icons/search.svg" alt=""><input type="search" id="market-search" placeholder="Search pools by pair or address" aria-label="Search Solana DEX pools" aria-controls="desk-scanner"><kbd>Ctrl K</kbd></label>
         <div class="actions">
           <span class="snapshot-status" id="snapshot-status" role="status">Loading snapshot</span>

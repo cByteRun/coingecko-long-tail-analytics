@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { state, color, empty, panel, safe, utc, usd, percent, signed, sign, poolUrl, source, numeral, table, poolIdentity } from './state.js';
+import { state, cssToken, empty, panel, safe, utc, usd, percent, signed, sign, poolUrl, source, numeral, table, poolIdentity } from './state.js';
 
 function reportLines(report) {
   const rotation = report.sector?.delta;
@@ -19,7 +19,8 @@ function leadLine(pool) {
 }
 
 function recap(report) {
-  return `<article class="recap"><small class="recap-brand num"><img src="/alpha-desk.svg" alt="">SOLANA ALPHA DESK · ${utc(report.snapshot.asOf)}</small>
+  return `<article class="recap"><header class="recap-brand"><img src="/alpha-desk.svg" alt=""><strong>Alpha Desk</strong>
+    <time class="num" datetime="${safe(report.snapshot.asOf)}">${utc(report.snapshot.asOf)}</time></header>
     <h2>${safe(report.title)}</h2>${reportLines(report).map((line) => `<p>${safe(line)}</p>`).join('')}
     ${report.leaders.map((pool) => `<p>${safe(leadLine(pool))} · ${source(pool.address)}</p>`).join('')}
     <p class="muted"><a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Powered by CoinGecko API</a></p></article>`;
@@ -41,27 +42,42 @@ function evidence(report) {
     matched ? 'Pools ranked by absolute contribution to sector change' : 'Pools ranked by observed 24h volume');
 }
 
-function reportPng(report) {
+async function reportPng(report) {
+  const display = cssToken('display'), sans = cssToken('sans'), mono = cssToken('mono');
+  const mark = new Image();
+  mark.src = '/alpha-desk.png';
+  await Promise.allSettled([
+    mark.decode(),
+    document.fonts.load('700 54px ' + display),
+    document.fonts.load('400 27px ' + sans),
+    document.fonts.load('400 22px ' + mono),
+  ]);
   const canvas = document.createElement('canvas');
   canvas.width = 1200;
   canvas.height = 660;
   const context = canvas.getContext('2d');
-  context.fillStyle = color('panel');
+  context.fillStyle = cssToken('panel');
   context.fillRect(0, 0, 1200, 660);
-  context.fillStyle = color('action');
+  context.fillStyle = cssToken('action');
   context.fillRect(0, 0, 1200, 5);
-  context.fillStyle = color('sub');
-  context.font = '600 21px monospace';
-  context.fillText('SOLANA ALPHA DESK  /  ' + utc(report.snapshot.asOf), 55, 72);
-  context.fillStyle = color('text');
-  context.font = '600 55px system-ui';
+  if (mark.naturalWidth) context.drawImage(mark, 55, 40, 42, 42);
+  context.fillStyle = cssToken('text');
+  context.font = '700 34px ' + display;
+  context.fillText('Alpha Desk', mark.naturalWidth ? 111 : 55, 73);
+  context.fillStyle = cssToken('sub');
+  context.font = '400 22px ' + mono;
+  context.textAlign = 'right';
+  context.fillText(utc(report.snapshot.asOf), 1145, 70);
+  context.textAlign = 'left';
+  context.fillStyle = cssToken('text');
+  context.font = '700 54px ' + display;
   context.fillText(report.title, 55, 151, 1090);
-  context.font = '27px system-ui';
+  context.font = '400 27px ' + sans;
   reportLines(report).forEach((line, i) => context.fillText(line, 55, 226 + i * 42, 1090));
-  context.fillStyle = color('sub');
-  context.font = '22px monospace';
+  context.fillStyle = cssToken('sub');
+  context.font = '400 22px ' + mono;
   report.leaders.forEach((pool, i) => context.fillText(leadLine(pool), 55, 462 + i * 39, 1090));
-  context.fillStyle = color('mint');
+  context.fillStyle = cssToken('mint');
   context.fillText('Powered by CoinGecko API', 55, 618);
   return canvas.toDataURL('image/png');
 }
@@ -79,14 +95,18 @@ function reportControls(host, report, published = false) {
     ${panel('Post draft', `<div class="panel-pad"><label for="copy-text">Text for X / Telegram</label><textarea readonly class="copy-field" id="copy-text"></textarea>
     <div class="toolbar"><button class="button" data-copy="x">Copy for X</button><button class="button" data-copy="telegram">Copy for Telegram</button><span role="status" data-copy-status></span></div></div>`,
       'Uses the same evidence as the exported card')}</div>
-    <div class="toolbar recap-open-actions"><a class="button button-primary" download="solana-dex-recap.png" data-export>Download PNG</a>
+    <div class="toolbar recap-open-actions"><a class="button button-primary" aria-disabled="true" download="solana-dex-recap.png" data-export>Download PNG</a>
     ${published ? '' : `<a class="button" href="${url}">Open saved recap ↗</a>`}
     <a class="button" download="snapshot.json" href="/api/reports/${safe(report.id)}">Download evidence JSON</a></div>
     ${evidence(report)}`;
   const field = host.querySelector('textarea');
   field.value = short;
   const png = host.querySelector('[data-export]');
-  png.href = reportPng(report);
+  void reportPng(report).then((url) => {
+    if (!png.isConnected) return;
+    png.href = url;
+    png.removeAttribute('aria-disabled');
+  }).catch(() => { if (png.isConnected) png.textContent = 'PNG unavailable'; });
   for (const button of host.querySelectorAll('[data-copy]')) {
     button.onclick = async () => {
       field.value = button.dataset.copy === 'x' ? short : long;
@@ -98,7 +118,7 @@ function reportControls(host, report, published = false) {
 }
 
 export function media(main, title) {
-  main.innerHTML = title('1-Click Media Studio', 'Turn the saved Solana snapshot into a sourced market recap.') +
+  main.innerHTML = title('Media Studio', 'Turn a Solana market snapshot into a sourced story for X or Telegram.') +
     panel('Create a recap', `<div class="panel-pad"><form><label>Market scope<select name="sector"><option value="">All sampled pools</option>
     ${(state.market?.sectors ?? []).map((sector) => `<option ${sector.name === state.sector ? 'selected' : ''} value="${safe(sector.name)}">${safe(sector.name)}</option>`).join('')}</select></label>
     <button class="button button-primary" ${state.market?.pools.length ? '' : 'disabled'}>Generate recap</button></form>
