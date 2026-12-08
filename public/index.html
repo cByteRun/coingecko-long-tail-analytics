@@ -1,26 +1,35 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Solana Pool Explorer</title>
-    <link rel="stylesheet" href="/styles.css">
-    <script type="module" src="/app.js"></script>
-  </head>
-  <body>
-    <main>
-      <h1>Solana Pool Explorer</h1>
-      <p>Inspect a sample of Solana DEX pools created 12–72 hours ago.</p>
-      <button id="load" type="button" disabled>Refresh snapshot</button>
-      <a id="download" href="/api/pools" download="solana-pools.json" hidden>Download JSON</a>
-      <p id="status" role="status"></p>
-      <div class="results" hidden>
-        <table aria-label="Sample of Solana DEX pools">
-          <thead><tr><th>Pool</th><th>Reserve</th><th>6h volume</th><th>24h volume</th></tr></thead>
-          <tbody id="pools"></tbody>
-        </table>
-      </div>
-      <p id="attribution" hidden>On-chain data provided by <a href="https://www.geckoterminal.com">GeckoTerminal</a> via <a href="https://www.coingecko.com/en/api">CoinGecko API</a>.</p>
-    </main>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solana Alpha Desk</title>
+  <link rel="icon" href="/icons/radio.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/overview.css">
+  <script src="/build/app.js" type="module"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/#overview"><span class="brand-icon"><img src="/icons/radio.svg" alt=""></span><span>Solana<span class="brand-accent">.</span><br><small>ALPHA DESK</small></span></a>
+      <nav id="navigation" aria-label="Terminal modules"></nav>
+      <div class="sidebar-note"><span class="network-dot"></span><div><strong>Solana Mainnet</strong><small>On-chain analytics</small></div></div>
+    </aside>
+    <div class="workspace">
+      <header class="topline">
+        <div class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumb">Overview</strong></div>
+        <div class="actions">
+          <span class="snapshot-status" id="snapshot-status" role="status">Loading snapshot</span>
+          <button class="button" id="refresh"><img src="/icons/refresh-cw.svg" alt=""> <span>Refresh data</span></button>
+          <a href="/#wallet" class="button button-primary"><img src="/icons/wallet.svg" alt=""> Wallet</a>
+        </div>
+      </header>
+      <main id="main" tabindex="-1"></main>
+      <footer class="footer"><span>Solana Alpha Desk</span><a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Powered by CoinGecko API</a><span>USD · UTC</span></footer>
+    </div>
+  </div>
+</body>
 </html>

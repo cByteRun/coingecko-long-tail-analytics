@@ -1,4 +1,5 @@
-import { getCoinGecko, getSolanaPools } from './coingecko.mjs';
+import { getCoinGecko } from '../src/coingecko.js';
+import { getSolanaPools } from '../src/dex/megafilter.js';
 
 const step = 15 * 60;
 const windowLength = 24 * step;

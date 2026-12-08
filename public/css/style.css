@@ -1,0 +1,17 @@
+@import url('https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap');
+:root{
+  color-scheme:dark;--bg:#0b0d12;--side:#0e1016;--panel:#11141c;--panel2:#151923;
+  --line:#232836;--text:#eef0f5;--muted:#939caf;--sub:#aab3c6;--violet:#b5a4ff;--violet-deep:#28223f;
+  --teal:#62eac0;--red:#fa8da5;--amber:#f8c67b;
+  --mono:"Geist Mono","SFMono-Regular",Consolas,monospace;
+  font:14px "Geist",Inter,system-ui,sans-serif;
+}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}
+[hidden]{display:none!important}a{color:var(--violet);text-decoration:none}a:hover{text-decoration:underline}
+button,select,input,textarea{font:inherit;color:inherit}button,select{cursor:pointer}
+button:disabled{cursor:default;opacity:.48}
+:focus-visible{outline:2px solid var(--violet);outline-offset:3px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(2rem,3vw,2.85rem);line-height:1.04;letter-spacing:-.066em;font-weight:600}
+h2{font-size:1.04rem;letter-spacing:-.015em;font-weight:650}h3{font-size:.96rem}
+small{font-size:.79rem}.muted{color:var(--muted)}.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.up{color:var(--teal)}.down{color:var(--red)}.warn{color:var(--amber)}

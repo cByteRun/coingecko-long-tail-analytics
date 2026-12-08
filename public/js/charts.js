@@ -1,0 +1,65 @@
+import { chartEmpty, usd } from './state.js';
+
+const mounted = new Map();
+export function clearCharts() {
+  for (const destroy of mounted.values()) destroy();
+  mounted.clear();
+}
+
+export function mountChart(node, destroy) {
+  unmountChart(node);
+  mounted.set(node, destroy);
+}
+
+export function unmountChart(node) {
+  mounted.get(node)?.();
+  mounted.delete(node);
+}
+
+const chartAsset = () => import('lightweight-charts');
+
+export async function candleChart(node, feed, interval) {
+  if (!feed?.candles?.length) {
+    node.innerHTML = chartEmpty('No recorded candles for this interval.');
+    return;
+  }
+  const { createChart, CandlestickSeries, HistogramSeries, CrosshairMode } = await chartAsset();
+  if (!node.isConnected || node.dataset.interval !== interval) return;
+  node.replaceChildren();
+  const chart = createChart(node, {
+    autoSize: true,
+    layout: { background: { color: '#11141c' }, textColor: '#9aa3b7', attributionLogo: true },
+    grid: { vertLines: { color: '#1b2130' }, horzLines: { color: '#1b2130' } },
+    timeScale: { timeVisible: interval !== '1d', secondsVisible: false, borderColor: '#272d3c' },
+    rightPriceScale: { borderColor: '#272d3c', scaleMargins: { top: .1, bottom: .26 } },
+    crosshair: { mode: CrosshairMode.Normal },
+  });
+  const values = chart.addSeries(CandlestickSeries, {
+    upColor: '#62eac0', downColor: '#fa8da5', borderVisible: false,
+    wickUpColor: '#62eac0', wickDownColor: '#fa8da5', priceFormat: { type: 'custom', formatter: (x) => usd(x, false) },
+  });
+  const volume = chart.addSeries(HistogramSeries, { priceScaleId: 'volume', priceFormat: { type: 'volume' }, lastValueVisible: false });
+  volume.priceScale().applyOptions({ scaleMargins: { top: .8, bottom: 0 } });
+  const prices = [];
+  const volumes = [];
+  let last;
+  for (const [time, open, high, low, close, value] of feed.candles) {
+    if (![time, open, high, low, close, value].every(Number.isFinite) || (last && time <= last)) continue;
+    if (last && time - last > feed.step) {
+      prices.push({ time: last + feed.step });
+      volumes.push({ time: last + feed.step });
+    }
+    prices.push({ time, open, high, low, close });
+    volumes.push({ time, value, color: close >= open ? '#62eac064' : '#fa8da568' });
+    last = time;
+  }
+  if (!prices.length) {
+    chart.remove();
+    node.innerHTML = chartEmpty('No valid candles for this interval.');
+    return;
+  }
+  values.setData(prices);
+  volume.setData(volumes);
+  chart.timeScale().fitContent();
+  mountChart(node, () => chart.remove());
+}

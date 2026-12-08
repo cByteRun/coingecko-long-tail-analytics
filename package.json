@@ -1,13 +1,28 @@
 {
-  "name": "solana-long-tail-analytics",
+  "name": "solana-alpha-desk",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@11.25.0",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --filter @long-tail/server dev",
-    "pilot": "pnpm --filter @long-tail/server pilot",
-    "usage": "pnpm --filter @long-tail/server usage"
+    "build": "node scripts/build.mjs",
+    "dev": "pnpm run build && node --use-system-ca --env-file-if-exists=.env server.js",
+    "pilot": "node --use-system-ca --env-file-if-exists=.env scripts/pilot.mjs",
+    "usage": "node --use-system-ca --env-file-if-exists=.env scripts/usage.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@coingecko/coingecko-typescript": "^9.1.0",
+    "@solana/kit": "^8.6.0",
+    "@tanstack/table-core": "^8.21.3",
+    "echarts": "^6.1.0",
+    "esbuild": "^0.28.2",
+    "express": "^5.3.0",
+    "lightweight-charts": "^5.3.0",
+    "lru-cache": "^11.5.4",
+    "lucide-static": "^1.88.0",
+    "zod": "^4.6.7"
   }
 }
