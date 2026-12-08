@@ -26,6 +26,7 @@ function render() {
   refresh.hidden = page === 'report';
   status.hidden = page === 'report';
   const snapshot = state.market;
+  document.querySelector('#top-recap').hidden = page !== 'overview' || !snapshot?.pools.length;
   const old = snapshot && Date.now() - Date.parse(snapshot.asOf) > 3600000;
   status.toggleAttribute('data-stale', Boolean(old || !snapshot));
   status.textContent = snapshot ? (old ? 'Saved · ' : 'Snapshot · ') + utc(snapshot.asOf) : state.loading ? 'Loading snapshot' : 'No market snapshot';
@@ -66,6 +67,12 @@ refresh.onclick = async () => {
   }
 };
 window.addEventListener('hashchange', () => { render(); main.focus({ preventScroll: true }); });
+window.addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && currentPage() === 'overview') {
+    event.preventDefault();
+    document.querySelector('#market-search').focus();
+  }
+});
 render();
 if (currentPage() !== 'report') {
   api('/market').then((market) => { state.market = market; }).catch((error) => { message = error.message; })

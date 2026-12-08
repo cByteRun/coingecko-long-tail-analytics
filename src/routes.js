@@ -59,13 +59,15 @@ api.get('/reports/:id', (request, response) => {
 api.use((_request, response) => response.status(404).json({ error: 'Route not found.' }));
 api.use((error, _request, response, _next) => {
   if (error.name === 'ZodError') return response.status(400).json({ error: 'Invalid Solana address or query.' });
-  const status = [400, 403, 404, 413, 429, 503].includes(error.status) ? error.status : 502;
+  const status = [400, 401, 403, 404, 413, 429, 503].includes(error.status) ? error.status : 502;
   const retry = error.headers?.get?.('retry-after');
   if (retry) response.set('Retry-After', retry);
   const message = {
-    400: 'Invalid request.', 403: 'Data unavailable for this endpoint or API plan.',
+    400: 'Invalid request.', 401: 'CoinGecko rejected the configured Pro API key. Check its credentials and plan.',
+    403: 'Data unavailable for this endpoint or API plan.',
     404: 'No data found.', 413: 'Request is too large.', 429: 'CoinGecko rate limit reached. Try again later.',
-    503: 'Set COINGECKO_API in .env and restart to fetch provider data.',
+    503: error.code === 'MISSING_COINGECKO_KEY' ? 'Set COINGECKO_API in the project .env and restart the server.'
+      : 'CoinGecko is temporarily unavailable. Try refreshing again shortly.',
   }[status] ?? 'Unable to retrieve provider data. Try again shortly.';
   response.status(status).json({ error: message });
 });

@@ -21,11 +21,13 @@
     </aside>
     <div class="workspace">
       <header class="topline">
+        <label class="overview-search"><img src="/icons/search.svg" alt=""><input type="search" id="market-search" placeholder="Search for a market" aria-label="Search the active market table"><kbd>Ctrl K</kbd></label>
         <div class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumb">Overview</strong></div>
         <div class="actions">
           <span class="snapshot-status" id="snapshot-status" role="status">Loading snapshot</span>
           <button class="button" id="refresh"><img src="/icons/refresh-cw.svg" alt=""> <span>Refresh data</span></button>
-          <a href="/#wallet" class="button"><img src="/icons/wallet.svg" alt=""> Wallet</a>
+          <a href="/#wallet" class="button wallet-action"><img src="/icons/wallet.svg" alt=""> Wallet</a>
+          <a href="/#media" class="button" id="top-recap"><img src="/icons/image.svg" alt="">Create recap</a>
         </div>
       </header>
       <main id="main" tabindex="-1"></main>

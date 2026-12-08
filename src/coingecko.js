@@ -3,7 +3,7 @@ export const solana = '/onchain/networks/solana';
 let client;
 export async function getCoinGecko(path, query) {
   const key = process.env.COINGECKO_API?.trim();
-  if (!key) throw Object.assign(new Error('Set COINGECKO_API in .env.'), { status: 503 });
+  if (!key) throw Object.assign(new Error('Set COINGECKO_API in .env.'), { status: 503, code: 'MISSING_COINGECKO_KEY' });
   client ??= new Coingecko({
     proAPIKey: key, environment: 'pro', timeout: 12000, maxRetries: 1,
     fetch: (input, init) => fetch(input, { ...init, redirect: 'error' }),

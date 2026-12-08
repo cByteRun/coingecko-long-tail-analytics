@@ -7,13 +7,17 @@ export const taxonomy = [
   ['RWA', 'real-world-assets-rwa'], ['DeFi', 'decentralized-finance-defi'], ['Stablecoins', 'stablecoins'],
 ];
 
-const catalog = () => cached('solana-category-catalog', () => Promise.all([
-    getCoinGecko('/coins/categories/list'), getCoinGecko('/coins/list', { include_platform: true }),
-]), 12 * 60 * 60000);
+const catalogTtl = 12 * 60 * 60000;
+const categoryCatalog = () => cached('solana-category-catalog',
+  () => getCoinGecko('/coins/categories/list'), catalogTtl);
+
+export const solanaTokenMints = () => cached('solana-token-mints', async () => {
+  const coins = await getCoinGecko('/coins/list', { include_platform: true });
+  return new Map(coins.filter((coin) => coin.platforms?.solana).map((coin) => [coin.id, coin.platforms.solana]));
+}, catalogTtl);
 
 export const categoryIndex = () => cached('solana-sector-index', async () => {
-  const [categories, coins] = await catalog();
-  const mints = new Map(coins.filter((coin) => coin.platforms?.solana).map((coin) => [coin.id, coin.platforms.solana]));
+  const [categories, mints] = await Promise.all([categoryCatalog(), solanaTokenMints()]);
   const results = await Promise.all(taxonomy.map(async ([sector, category]) => {
     if (!categories.some((item) => item.category_id === category)) return [];
     const tokens = await getCoinGecko('/coins/markets', { vs_currency: 'usd', category, per_page: 250, page: 1 });

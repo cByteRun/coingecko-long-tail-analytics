@@ -24,6 +24,7 @@ solana-alpha-desk/
 │   ├── validators.js            схемы Zod и проверка адресов Solana
 │   ├── market/
 │   │   ├── categories.js        категории CoinGecko и сопоставление по mint
+│   │   ├── tokens.js            рыночные котировки и история 16 токенов
 │   │   ├── sectors.js           основной сектор каждого базового токена
 │   │   └── history.js           доли и вклад пулов между срезами
 │   ├── dex/
@@ -46,6 +47,7 @@ solana-alpha-desk/
 │       └── infographic.js       выбор показателей и пулов для карточки
 ├── public/
 │   ├── index.html               оболочка терминала
+│   ├── tokens/                  логотипы по CoinGecko ID и лицензия каталога
 │   ├── css/
 │   │   ├── style.css            цвета, шрифты и состояния
 │   │   ├── layout.css           адаптивная сетка и боковая панель
@@ -56,6 +58,7 @@ solana-alpha-desk/
 │   │   ├── app.js               маршрутизация экранов и обновление среза
 │   │   ├── api.js               клиент REST API
 │   │   ├── overview.js          вывод по срезу и детализация выбранного пула
+│   │   ├── overview-markets.js  таблица котировок, избранное и спарклайны
 │   │   ├── narratives.js        сравнение секторов и вклад пулов
 │   │   ├── navigation.js        адреса экранов и меню
 │   │   ├── state.js             состояние и отображение показателей
@@ -86,6 +89,7 @@ solana-alpha-desk/
 | --- | --- |
 | TradingView Lightweight Charts (`lightweight-charts`) | Свечи OHLCV и столбцы объёма, crosshair, переключение 15m / 1h / 4h / 1d, масштабирование и панорамирование. |
 | Apache ECharts (`echarts`) | Treemap секторов, столбцы ротации, распределение портфеля и предложения по адресам, линия количества держателей. |
+| D3 Hierarchy (`d3-hierarchy`) | Раскладка плиток токенов по капитализации или обороту. Каждая плитка доступна с клавиатуры и фильтрует таблицу. |
 | TanStack Table Core (`@tanstack/table-core`) | Сортировка, поиск, фильтры, колонки, постраничный просмотр и выбор пула. Разметка таблицы остаётся HTML. |
 | Express, Zod, LRU Cache, `node:sqlite` | Маршруты, валидация, кэш до 256 записей и хранение наблюдений с выпусками. |
 | CoinGecko SDK и Solana Kit | HTTPS к CoinGecko Pro и чтение нативного SOL через RPC, если Wallet API не вернул позицию SOL. |
@@ -122,6 +126,12 @@ solana-alpha-desk/
 Навигация использует фрагменты URL. Приложение проверяет адреса, UUID и интервалы. POST проверяет браузерный `Origin`. Локальный сервер по умолчанию слушает loopback. Для публичного запуска требуется отдельно определить доступ к обновлению и созданию выпусков. [CoinGecko API](https://docs.coingecko.com/reference/endpoint-overview) · [Megafilter](https://docs.coingecko.com/reference/pools-megafilter) · [Phantom](https://docs.phantom.com/solana/establishing-a-connection)
 
 ## Хранилище и расчёты
+
+Сервер читает `.env` рядом с `server.js` при запуске, в том числе через `node server.js`. Ошибки отсутствующего ключа, отказа авторизации, квоты и недоступности CoinGecko имеют разные сообщения.
+
+В снимке и ответе `GET /api/market` поле `tokenMarkets` содержит `observedAt` и массив `tokens`. Запрос `/coins/markets` передаёт `vs_currency=usd`, `sparkline=true` и ID нативного SOL и выбранных токенов, для которых общий с Narrative Pulse каталог `/coins/list?include_platform=true` подтверждает Solana mint. Каждая строка содержит ID, тикер, название, редакционную группу, Solana mint для SPL-токенов, цену, минимум, максимум и изменение за сутки, объём, капитализацию, время обновления и до 168 часовых цен. Котировки и оборот CoinGecko охватывают все рынки этих активов. При сбое источника сохраняются предыдущие котировки с их исходным временем. Срезы без котировок открываются на таблице пулов. [CoinGecko Coins List](https://docs.coingecko.com/reference/coins-list) · [CoinGecko Coins Markets](https://docs.coingecko.com/reference/coins-markets)
+
+График берёт последние 24, 72 или 168 часовых точек. Участник с неполным рядом исключается из корзины. В карте токенов площадь пропорциональна выбранному показателю, при включённом Scaled — его кубическому корню. Цвет показывает изменение цены за сутки. Режим Sectors использует доли оборота пулов из Narrative Pulse. Спарклайны таблицы используют последние 24 точки токена. Избранное хранится в браузере. Логотипы поставляются локально из каталога Trust Wallet по Solana mint и из официального набора Meteora. [Trust Wallet Assets](https://github.com/trustwallet/assets) · [Meteora](https://meteora.ag)
 
 | Запись | Содержимое |
 | --- | --- |

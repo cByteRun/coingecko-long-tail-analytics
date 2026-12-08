@@ -2,7 +2,8 @@ import * as echarts from 'echarts/core';
 import { BarChart, LineChart, PieChart, TreemapChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
-import { chartEmpty, color, percent, signed, usd } from './state.js';
+import { hierarchy, treemap } from 'd3-hierarchy';
+import { chartEmpty, color, percent, signed, usd, safe } from './state.js';
 import { mountChart } from './charts.js';
 
 echarts.use([BarChart, LineChart, PieChart, TreemapChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
@@ -80,4 +81,69 @@ export function holderHistory(node, history) {
     yAxis: { type: 'value', scale: true, axisLabel: { color: axisColor }, splitLine: { lineStyle: { color: color('line') } } },
     series: [{ type: 'line', data, symbol: 'none', lineStyle: { color: color('accent') } }],
   });
+}
+
+const marketColors = ['#a678ff', '#ffb14f', '#48c9ae', '#ef658d', '#75a9fe', '#d2cf64', '#54c5df', '#ed83e3'];
+
+export function basketChart(node, tokens, hours) {
+  const groups = new Map();
+  for (const token of tokens) {
+    const prices = token.prices.slice(-hours);
+    if (prices.length !== hours || prices.some((price) => !(price > 0))) continue;
+    if (!groups.has(token.group)) groups.set(token.group, []);
+    groups.get(token.group).push(prices);
+  }
+  if (!groups.size) { node.innerHTML = chartEmpty('Refresh data to load CoinGecko token price history.'); return; }
+  const series = [...groups].map(([name, members]) => ({
+    name, type: 'line', symbol: 'none', lineStyle: { width: 1.8 }, emphasis: { focus: 'series' },
+    data: members[0].map((_, i) => members.reduce((sum, prices) => sum + (prices[i] / prices[0] - 1) * 100, 0) / members.length),
+  }));
+  display(node, {
+    color: marketColors, grid: { left: 10, right: 55, top: 12, bottom: 59 },
+    legend: { type: 'scroll', bottom: 4, left: 4, right: 6, icon: 'roundRect', itemHeight: 7, itemWidth: 9,
+      textStyle: { color: '#c8c3d5', fontSize: 11 }, pageTextStyle: { color: '#c8c3d5' }, pageIconColor: '#a678ff' },
+    tooltip: { ...tooltip, trigger: 'axis', backgroundColor: '#252131', textStyle: { color: '#fff' },
+      valueFormatter: (value) => signed(value) },
+    xAxis: { type: 'category', boundaryGap: false, data: Array.from({ length: hours }, (_, i) => i === hours - 1 ? 'Latest' : '−' + (hours - i - 1) + 'h'),
+      axisTick: { show: false }, axisLine: { show: false }, axisLabel: { interval: Math.max(1, Math.floor(hours / 4) - 1), color: '#90899e' },
+      splitLine: { show: true, lineStyle: { color: '#292337' } } },
+    yAxis: { type: 'value', position: 'right', splitNumber: 5, axisLabel: { color: '#b1a9bf', formatter: (v) => v + '%' },
+      splitLine: { lineStyle: { color: '#292337' } } }, series,
+  });
+}
+
+export function marketMap(node, tokens, metric, scaled, select) {
+  const rows = tokens.filter((token) => token[metric] > 0);
+  if (!rows.length) { node.innerHTML = chartEmpty('No token market values in this snapshot.'); return; }
+  const root = hierarchy({ children: rows }).sum((token) => {
+    const value = token[metric] ?? 0;
+    return scaled ? Math.cbrt(value) : value;
+  }).sort((a, b) => b.value - a.value);
+  const leaves = root.leaves();
+  const buttons = leaves.map(({ data: token }) => {
+    const tile = document.createElement('button');
+    const change = token.change;
+    tile.className = 'market-tile';
+    tile.dataset.tone = !Number.isFinite(change) || Math.abs(change) < 0.1 ? 'neutral'
+      : change > 0 ? (change > 4 ? 'gain-strong' : 'gain') : (change < -4 ? 'loss-strong' : 'loss');
+    tile.title = token.name + ' · ' + (metric === 'cap' ? 'Market cap ' : '24h volume ') + usd(token[metric]) + ' · 24h ' + signed(change);
+    tile.setAttribute('aria-label', 'Filter ' + tile.title);
+    tile.innerHTML = `<img alt="" class="token-logo" src="/tokens/${encodeURIComponent(token.id)}.png">
+      <strong>${safe(token.symbol)}</strong><small>${usd(token[metric])}</small><small>${signed(change)}</small>`;
+    tile.onclick = () => select(token);
+    node.append(tile);
+    return tile;
+  });
+  function layout() {
+    treemap().size([node.clientWidth, node.clientHeight]).paddingInner(2).round(true)(root);
+    leaves.forEach(({ x0, x1, y0, y1 }, i) => {
+      const tile = buttons[i], width = x1 - x0, height = y1 - y0;
+      Object.assign(tile.style, { left: x0 + 'px', top: y0 + 'px', width: width + 'px', height: height + 'px' });
+      tile.dataset.compact = width < 53 || height < 65 ? 'symbol' : height < 85 ? 'numbers' : 'full';
+    });
+  }
+  layout();
+  const observer = new ResizeObserver(layout);
+  observer.observe(node);
+  mountChart(node, () => observer.disconnect());
 }
