@@ -6,3 +6,7 @@ export const publicKey = z.string().refine((value) => {
 export const scanMode = z.enum(['scanner', 'trending', 'new']);
 export const interval = z.enum(['15m', '1h', '4h', '1d']);
 export const reportId = z.uuid();
+export const reportInput = z.object({
+  sector: z.string().max(80).nullable().optional(),
+  asOf: z.iso.datetime().optional(),
+});

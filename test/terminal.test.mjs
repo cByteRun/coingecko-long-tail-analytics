@@ -25,7 +25,10 @@ test('rotation uses matched pools and retains the wider denominator for the curr
   const solana = result.sectors.find((sector) => sector.name === 'Solana');
   assert.equal(solana.share, 25);
   assert.equal(solana.delta, 25);
+  assert.equal(solana.previousShare, 25);
+  assert.equal(solana.currentShare, 50);
   assert.equal(solana.drivers[0].delta, 25);
+  assert.equal(solana.drivers[0].previousVolume, 25);
   assert.equal(result.comparison.matched, 2);
   assert.equal(result.comparison.excluded, 1);
   assert.equal(result.comparison.inputs[0].priorVolume, 25);
@@ -43,14 +46,20 @@ test('REST validates input and snapshots remain reproducible after refresh', asy
   assert.equal((await fetch(root + '/api/pools/refresh', { method: 'POST', headers: { Origin: 'https://other.example' } })).status, 403);
   saveSnapshot(baseline);
   saveSnapshot(current);
+  saveSnapshot({ ...current, asOf: '2026-12-10T10:00:00.000Z', pools: [pool(first, 900)] });
   const response = await fetch(root + '/api/reports', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sector: 'Solana' }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sector: 'Solana', asOf: current.asOf }),
   });
   assert.equal(response.status, 201);
   const report = await response.json();
   assert.equal(report.snapshot.comparison.inputs.length, 2);
   assert.equal(report.summary.volume, 50);
-  saveSnapshot({ ...current, asOf: '2026-12-10T10:00:00.000Z', pools: [pool(first, 900)] });
+  assert.equal(report.snapshot.asOf, current.asOf);
+  const missing = await fetch(root + '/api/reports', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sector: 'Solana', asOf: '2026-12-08T12:00:00.000Z' }),
+  });
+  assert.equal(missing.status, 409);
   const saved = await fetch(root + '/api/reports/' + report.id).then((entry) => entry.json());
   assert.deepEqual(saved, report);
   assert.equal((await fetch(root + '/report/' + report.id)).status, 200);

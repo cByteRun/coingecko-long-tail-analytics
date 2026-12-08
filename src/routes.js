@@ -12,7 +12,7 @@ import { balances } from './wallet/balances.js';
 import { exposure } from './wallet/exposure.js';
 import { activity } from './wallet/activity.js';
 import { createReport } from './media/recap.js';
-import { interval, publicKey, reportId, scanMode } from './validators.js';
+import { interval, publicKey, reportId, reportInput, scanMode } from './validators.js';
 
 export const api = Router();
 api.use((request, response, next) => {
@@ -47,8 +47,10 @@ api.get('/wallet/:address', async (request, response) => {
 });
 api.get('/wallet/:address/activity', async (request, response) => response.json(await activity(publicKey.parse(request.params.address))));
 api.post('/reports', (request, response) => {
-  const report = createReport(typeof request.body?.sector === 'string' ? request.body.sector : null);
-  return report ? response.status(201).json(report) : response.status(409).json({ error: 'A market snapshot is required.' });
+  const { sector, asOf } = reportInput.parse(request.body ?? {});
+  const report = createReport(sector, asOf);
+  return report ? response.status(201).json(report)
+    : response.status(409).json({ error: 'This snapshot or sector is unavailable. Refresh the market view and try again.' });
 });
 api.get('/reports/:id', (request, response) => {
   const report = readReport(reportId.parse(request.params.id));

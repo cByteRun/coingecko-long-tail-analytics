@@ -26,7 +26,8 @@ async function collect() {
     selection, pools, cohort: [...new Map([...cohort, ...pools].map((pool) => [pool.address, pool])).values()],
     launches: launches?.pools ?? [], launchChecks,
     launchStatus: launches ? 'available' : 'unavailable',
-    sectorIndex: categories ?? previous?.sectorIndex ?? {},
+    sectorIndex: categories?.index ?? previous?.sectorIndex ?? {},
+    sectorContext: categories ? { observedAt: categories.asOf, sectors: categories.context } : previous?.sectorContext ?? null,
     categoryStatus: categories ? 'available' : previous?.sectorIndex ? 'cached' : 'unavailable',
   });
 }

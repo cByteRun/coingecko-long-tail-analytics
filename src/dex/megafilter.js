@@ -1,5 +1,5 @@
 import { cached } from '../cache.js';
-import { getCoinGecko, mintOf, number, solana } from '../coingecko.js';
+import { getCoinGecko, mintOf, number, observed, solana } from '../coingecko.js';
 
 export const selection = Object.freeze({ networks: 'solana', reserve_in_usd_min: 10000, sort: 'h24_volume_usd_desc', page: 1 });
 const legacy = { networks: 'solana', pool_created_hour_min: 12, pool_created_hour_max: 72, sort: 'pool_created_at_desc' };
@@ -11,6 +11,7 @@ export function normalizePool({ attributes: a, relationships: r }) {
     baseTokenId, quoteTokenId: r?.quote_token?.data?.id ?? null, mint: mintOf(baseTokenId),
     createdAt: a.pool_created_at ?? null, reserveUsd: number(a.reserve_in_usd),
     baseTokenPriceUsd: number(a.base_token_price_usd),
+    marketCapUsd: number(a.market_cap_usd), fdvUsd: number(a.fdv_usd),
     volumeUsd: Object.fromEntries(['h1', 'h6', 'h24'].map((window) => [window, number(a.volume_usd?.[window])])),
     priceChangePct: Object.fromEntries(['h1', 'h6', 'h24'].map((window) => [window, number(a.price_change_percentage?.[window])])),
     trades24h: { buys: number(a.transactions?.h24?.buys), sells: number(a.transactions?.h24?.sells) },
@@ -34,5 +35,5 @@ export async function cohortPools(addresses) {
 }
 export const poolDetails = (address) => cached('pool:' + address, async () => {
   const { data } = await getCoinGecko(solana + '/pools/' + address);
-  return normalizePool(data);
+  return { ...normalizePool(data), observedAt: observed() };
 });

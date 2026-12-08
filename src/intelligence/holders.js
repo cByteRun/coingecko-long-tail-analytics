@@ -10,7 +10,7 @@ export function holderData(mint) {
     ]);
     const holders = distribution.value?.data?.attributes?.holders ?? null;
     return {
-      asOf: observed(),
+      holdersObservedAt: observed(),
       holders: holders?.map((item) => ({ address: item.address, share: number(item.percentage) })) ?? null,
       history: history.value?.data?.attributes?.token_holders_list ?? null,
     };

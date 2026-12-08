@@ -1,7 +1,7 @@
 import { createTable, getCoreRowModel, getFilteredRowModel, getSortedRowModel, getPaginationRowModel } from '@tanstack/table-core';
 import { api } from './api.js';
 import { candleChart, unmountChart } from './charts.js';
-import { state, usd, numeral, signed, sign, safe, source, short, utc, icon, empty, chartEmpty, panel, detail, table } from './state.js';
+import { state, usd, numeral, percent, signed, sign, safe, source, short, utc, icon, empty, chartEmpty, panel, detail, table, metricStrip } from './state.js';
 
 const modes = { scanner: 'Advanced scanner', trending: 'Trending pools', new: 'New launches' };
 const intervals = ['15m', '1h', '4h', '1d'];
@@ -22,6 +22,7 @@ const columns = [
   { id: 'pair', header: 'Pair / pool', accessorKey: 'name', display: (_value, pool, compact) => poolButton(pool, compact) },
   { id: 'dex', header: 'DEX', accessorKey: 'dexId', display: (value) => safe(value ?? '—') },
   { id: 'sector', header: 'Sector', accessorKey: 'sector', display: (value) => safe(value ?? 'Unclassified') },
+  { id: 'created', header: 'Created · UTC', accessorKey: 'createdAt', display: (value) => value ? utc(value).replace(' UTC', '') : '—' },
   { id: 'price', header: 'Price', accessorKey: 'baseTokenPriceUsd', display: (value) => usd(value, false) },
   { id: 'change', header: '24h change', accessorFn: (pool) => pool.priceChangePct.h24, display: (value) => `<span class="${sign(value)}">${signed(value)}</span>` },
   { id: 'volume', header: '24h volume', accessorFn: (pool) => pool.volumeUsd.h24, display: usd },
@@ -46,7 +47,8 @@ export function scanner(host, pools, select, compact = false) {
   const liquidity = host.querySelector('input[type=number]');
   const results = host.querySelector('[data-results]');
   let current = compact ? { sorting: [{ id: 'volume', desc: true }], globalFilter: '',
-    pagination: { pageIndex: 0, pageSize: 6 }, rowSelection: {} } : tableSettings;
+    pagination: { pageIndex: 0, pageSize: 6 }, rowSelection: {} } : state.mode === 'new'
+      ? { ...tableSettings, sorting: [{ id: 'created', desc: true }], pagination: { pageIndex: 0, pageSize: 8 } } : tableSettings;
   search.value = current.globalFilter;
   const instance = createTable({
     data: pools, columns: shown.map((column) => ({ ...column, sortUndefined: 'last',
@@ -112,11 +114,20 @@ export function scanner(host, pools, select, compact = false) {
 
 function liveDetails(pool, response) {
   const { pool: live, reference } = response;
-  return detail([['Pool price', usd(live.baseTokenPriceUsd, false)], ['CoinGecko reference', usd(reference.price, false)],
+  const { buys, sells } = live.trades24h;
+  const buyShare = Number.isFinite(buys) && Number.isFinite(sells) && buys + sells > 0 ? buys / (buys + sells) * 100 : null;
+  return metricStrip([
+    ['24h volume', usd(live.volumeUsd.h24), '1h ' + usd(live.volumeUsd.h1) + ' · 6h ' + usd(live.volumeUsd.h6)],
+    ['Reported reserve', usd(live.reserveUsd), 'Indexed pool reserve'],
+  ]) + `<div class="panel-pad">${detail([
+    ['Pool price', usd(live.baseTokenPriceUsd, false)], ['CoinGecko reference', usd(reference.price, false)],
     ['Price deviation', `<span class="${Math.abs(reference.deviation) > 2 ? 'warn' : ''}">${signed(reference.deviation)}</span>`],
     ['Reference time', utc(reference.updatedAt ? reference.updatedAt * 1000 : null)],
-    ['24h buys / sells', numeral(live.trades24h.buys) + ' / ' + numeral(live.trades24h.sells)],
-    ['Pool source', source(pool.address)]]);
+    ['24h buys / sells', numeral(buys) + ' / ' + numeral(sells)],
+    ['Buy share of trade count', percent(buyShare)], ['Created', utc(live.createdAt)],
+    ['Reported market cap', usd(live.marketCapUsd)], ['Fully diluted valuation', usd(live.fdvUsd)],
+    ['Pool source', source(pool.address)],
+  ])}</div><div class="proof">Pool data observed ${utc(live.observedAt)} · CoinGecko Onchain API</div>`;
 }
 
 export function poolChart(host, pool) {
@@ -154,9 +165,9 @@ export function poolChart(host, pool) {
 
 export function radar(main, poolsFromSnapshot, select, title) {
   main.innerHTML = title('Live DEX Radar', 'Screen liquidity, activity and new Solana pools.');
-  main.insertAdjacentHTML('beforeend', `<div class="toolbar" style="margin-bottom:14px">${Object.entries(modes).map(([key, label]) =>
+  main.insertAdjacentHTML('beforeend', `<div class="module-stack"><div class="toolbar module-tabs">${Object.entries(modes).map(([key, label]) =>
     `<button class="button" data-mode="${key}" data-active="${key === state.mode}">${label}</button>`).join('')}</div>
-    <div class="chart-grid"><div id="pool-chart"></div><div id="pool-details"></div></div><div class="stack" id="scan-content"></div>`);
+    <div class="module-stack" id="scan-content"></div><div class="module-grid"><div id="pool-chart"></div><div id="pool-details"></div></div></div>`);
   const content = main.querySelector('#scan-content');
   const chart = main.querySelector('#pool-chart');
   const attributes = main.querySelector('#pool-details');
@@ -171,7 +182,7 @@ export function radar(main, poolsFromSnapshot, select, title) {
     const holderLink = pool.mint ? '<a class="button" href="#intelligence">Open X-Ray</a>' : '';
     api('/pool/' + encodeURIComponent(pool.address)).then((response) => {
       if (attributes.isConnected && state.pool?.address === pool.address) {
-        attributes.innerHTML = panel('Pool analytics', `<div class="panel-pad">${liveDetails(pool, response)}</div>`,
+        attributes.innerHTML = panel('Pool analytics', liveDetails(pool, response),
           'Deviation compares two USD price sources', holderLink);
       }
     }).catch((error) => {
@@ -193,6 +204,7 @@ export function radar(main, poolsFromSnapshot, select, title) {
       let pools = mode === 'scanner' ? poolsFromSnapshot : feed?.pools ?? [];
       const index = new Map(state.market?.pools.map((item) => [item.mint, item.sector]));
       pools = pools.map((pool) => ({ ...pool, sector: pool.sector ?? index.get(pool.mint) }));
+      if (!pools.some((pool) => pool.address === state.pool?.address)) showPool(pools[0] ?? null);
       scanner(content.querySelector('[data-scanner]'), pools, showPool);
       if (feed?.asOf) content.insertAdjacentHTML('beforeend', `<div class="proof">Feed observed ${utc(feed.asOf)} · CoinGecko Onchain API</div>`);
       if (mode === 'new') {
@@ -206,6 +218,7 @@ export function radar(main, poolsFromSnapshot, select, title) {
     }
   }
   for (const button of main.querySelectorAll('[data-mode]')) button.onclick = () => void loadMode(button.dataset.mode);
-  showPool(state.pool ?? poolsFromSnapshot[0] ?? null);
+  showPool(state.mode === 'scanner'
+    ? poolsFromSnapshot.find((pool) => pool.address === state.pool?.address) ?? poolsFromSnapshot[0] ?? null : null);
   void loadMode(state.mode);
 }

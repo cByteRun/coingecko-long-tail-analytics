@@ -1,5 +1,5 @@
 import { cached } from '../cache.js';
-import { getCoinGecko, observed, solana } from '../coingecko.js';
+import { getCoinGecko, number, observed, solana } from '../coingecko.js';
 
 export function traderData(mint) {
   return cached('traders:' + mint, async () => {
@@ -9,12 +9,14 @@ export function traderData(mint) {
       getCoinGecko(path + '/top_traders'),
     ]);
     return {
-      asOf: observed(),
+      tradesObservedAt: observed(),
       trades: activity.value?.data?.slice(0, 20).map(({ attributes }) => ({
-        side: attributes.kind, value: attributes.volume_in_usd, time: attributes.block_timestamp,
+        side: attributes.kind, value: number(attributes.volume_in_usd), time: attributes.block_timestamp,
+        hash: attributes.tx_hash, pool: attributes.pool_address,
       })) ?? null,
       traders: leaders.value?.data?.attributes?.traders?.slice(0, 10).map((row) => ({
-        address: row.address ?? row.wallet_address, tradeCount: row.trade_count ?? row.total_trade_count,
+        address: row.address ?? row.wallet_address, buys: number(row.total_buy_count), sells: number(row.total_sell_count),
+        realized: number(row.realized_pnl_usd),
       })) ?? null,
     };
   });

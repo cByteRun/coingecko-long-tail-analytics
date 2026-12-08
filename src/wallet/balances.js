@@ -9,6 +9,7 @@ export async function balances(owner) {
     mint: row.token_type === 'native' ? solMint : row.address,
     symbol: row.symbol ?? row.name ?? row.address, name: row.name,
     amount: number(row.balance), price: number(row.price_usd), value: number(row.value_usd),
+    priceChange: number(row.h24_price_change_percentage),
   }));
   let rpcFallback = false;
   if (!info.balances.some((row) => row.network === 'solana' && row.token_type === 'native')) {

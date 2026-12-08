@@ -42,6 +42,12 @@ export function latestSnapshot() {
   const row = db().prepare('SELECT payload FROM snapshots ORDER BY time DESC LIMIT 1').get();
   return row ? JSON.parse(row.payload) : legacySnapshot();
 }
+export function snapshotAt(asOf) {
+  const row = db().prepare('SELECT payload FROM snapshots WHERE time = ?').get(asOf);
+  if (row) return JSON.parse(row.payload);
+  const legacy = legacySnapshot();
+  return legacy?.asOf === asOf ? legacy : null;
+}
 export function saveReport(report) {
   db().prepare('INSERT INTO reports VALUES (?, ?)').run(report.id, JSON.stringify(report));
   return report;
