@@ -1,6 +1,17 @@
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const full = new Intl.NumberFormat('en-US');
 
+export const researchPng = (id: string) => `/api/research/${id}/card.png?v=3`;
+
+export function researchPost(post: string, link: string) {
+  const finding = post.replace(
+    /^(\d+ of \d+) trending Solana tokens are trading like zombies today \((\d+%)\)\.[\s\S]*$/,
+    'Token Pulse: $1 trending Solana tokens ($2) showed at least 3 of 5 zombie signals. Heuristic, manipulation not proven.',
+  );
+  const publicLink = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(link).hostname) ? '' : `\n${link}`;
+  return `${finding}\n\nPowered by CoinGecko API @coingecko_api\nhttps://www.coingecko.com/en/api\nBuilt for Long Tail with @superteam${publicLink}`;
+}
+
 export const usd = (value: number | null | undefined, digits = 1) => {
   if (value == null || !Number.isFinite(value)) return '—';
   const sign = value < 0 ? '-' : '';

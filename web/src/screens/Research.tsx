@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Attribution, Empty, PageHeader, StateBadge, TokenAvatar } from '@/components/common';
 import { PulseLogo } from '@/components/shell';
 import { post, useResearch } from '@/lib/api';
-import { count, date, dateTime, day, pct, pp, signedPct, usd } from '@/lib/format';
+import { count, date, dateTime, day, pct, pp, researchPng, researchPost, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const value = (kpi: ResearchReport['kpis'][number]) => (kpi.format === 'usd' ? usd(kpi.value, 2) : kpi.format === 'pct' ? pct(kpi.value) : count(kpi.value));
@@ -121,8 +121,8 @@ function CardPreview({ report }: { report: ResearchReport }) {
 function ShareExport({ report, onRegenerate, regenerating }: { report: ResearchReport; onRegenerate: () => void; regenerating: boolean }) {
   const [copied, setCopied] = useState('');
   const link = `${location.origin}/research/${report.id}`;
-  const text = `${report.post}\n${link}`;
-  const png = `/api/research/${report.id}/card.png`;
+  const text = researchPost(report.post, link);
+  const png = researchPng(report.id);
   const copy = async (content: string, what: string) => { await navigator.clipboard.writeText(content); setCopied(what); setTimeout(() => setCopied(''), 1400); };
   const embed = `<iframe src="${link}" width="600" height="400" title="${report.title}"></iframe>`;
   return (
@@ -141,14 +141,14 @@ function ShareExport({ report, onRegenerate, regenerating }: { report: ResearchR
         <TabsContent value="export" className="text-[12.5px] text-foreground/85">PNG card 1200×675 for X, PDF via print, permanent link and embed code. Every export carries CoinGecko attribution and the snapshot time.</TabsContent>
       </Tabs>
       <div className="mt-3 rounded-xl border p-3">
-        <div className="flex items-center justify-between text-[13px]"><span className="flex items-center gap-2 font-semibold"><span className="text-[16px] font-black">𝕏</span> X / Twitter Post Preview</span><span className="num">{text.length} / 280</span></div>
+        <div className="flex items-center justify-between text-[13px]"><span className="flex items-center gap-2 font-semibold"><span className="text-[16px] font-black">𝕏</span> X / Twitter Post Preview</span></div>
         <div className="mt-2 flex gap-2.5">
           <span className="grid size-9 shrink-0 place-items-center rounded-full border border-primary/40 bg-primary/10"><PulseLogo className="h-4 w-6" /></span>
           <div className="min-w-0 text-[13px]">
             <p><b>Token Pulse</b> <BadgeCheck className="inline size-3.5 text-primary" /> <span className="text-foreground/70">@TokenPulse</span></p>
-            <p className="mt-0.5 whitespace-pre-line leading-snug">{report.post}</p>
+            <p className="mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere] leading-snug">{text}</p>
             <a href={link} className="mt-2 flex overflow-hidden rounded-lg border">
-              <img src={png} alt="" className="h-[74px] w-[130px] object-cover" />
+              <img src={png} alt="" className="h-[74px] w-[130px] shrink-0 object-contain" />
               <span className="min-w-0 p-2 text-[11.5px] leading-tight"><b className="block truncate">{report.title}</b><span className="line-clamp-2 text-foreground/75">{report.dek}</span><span className="block truncate text-primary">{link.replace(/^https?:\/\//, '')}</span></span>
             </a>
           </div>
@@ -159,7 +159,7 @@ function ShareExport({ report, onRegenerate, regenerating }: { report: ResearchR
         <Button variant="outline" size="sm" onClick={() => window.print()}><FileText /> PDF</Button>
         <Button variant="outline" size="sm" onClick={() => copy(link, 'link')}><Link2 /> {copied === 'link' ? 'Copied' : 'Link'}</Button>
         <Button variant="outline" size="sm" onClick={() => copy(embed, 'embed')}><Code2 /> {copied === 'embed' ? 'Copied' : 'Embed'}</Button>
-        <Button size="sm" asChild><a href={`https://x.com/intent/post?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer"><CalendarClock /> Post</a></Button>
+        <Button size="sm" asChild><a href={`https://x.com/intent/tweet?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer"><CalendarClock /> Post</a></Button>
       </div>
     </Card>
   );

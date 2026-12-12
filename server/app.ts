@@ -41,7 +41,13 @@ app.get('/api/research/:id', async (c) => {
 app.get('/api/research/:id/card.png', async (c) => {
   const report = await readReport(uuid.parse(c.req.param('id')));
   if (!report) return c.json({ error: 'Report not found.' }, 404);
-  return c.body(new Uint8Array(await renderCard(report)), 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' });
+  try {
+    const png = await renderCard(report);
+    return c.body(new Uint8Array(png), 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' });
+  } catch (error) {
+    console.error('Research PNG rendering failed:', report.id, error);
+    return c.json({ error: 'The server could not render the research card.' }, 500);
+  }
 });
 
 /** Writes are allowed from the app's own origin only. */

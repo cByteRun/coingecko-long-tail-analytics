@@ -96,7 +96,7 @@ export async function buildReport(): Promise<ResearchReport | null> {
     post: '',
     url: `/research/${id}`,
   };
-  report.post = `${today.zombies} of ${today.trending.length} trending Solana tokens are trading like zombies today (${pct(zShare)}). Narrow wallets, thin liquidity, little real demand.\n\nData: @coingecko onchain API · Token Pulse`;
+  report.post = `Token Pulse: ${today.zombies} of ${today.trending.length} trending Solana tokens (${pct(zShare)}) showed at least 3 of 5 zombie signals. Heuristic, manipulation not proven.`;
   return report;
 }
 
