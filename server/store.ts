@@ -3,7 +3,7 @@ import { methodology } from '../shared/methodology.ts';
 import type { Meta, Metrics, Sector, Signal, Source, State, TokenRow, Transition } from '../shared/types.ts';
 import { sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
-import { snapshots, tokens, tokenStates } from './db/schema.ts';
+import { snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
 
 export interface SnapshotRef { id: number; asOf: Date; source: string }
 
@@ -69,6 +69,19 @@ export async function recentTransitions(limit: number, since?: Date, mint?: stri
     marketCapUsd: row.metrics?.marketCapUsd ?? row.metrics?.fdvUsd ?? null, volume24h: row.metrics?.volume?.h24 ?? null,
     poolCreatedAt: row.pool_created_at ? new Date(row.pool_created_at).toISOString() : null,
   }));
+}
+
+export async function screenerTransitionCounts(since: Date) {
+  const database = await db();
+  const recent = database.select({
+    fromState: transitions.fromState,
+    toState: transitions.toState,
+  }).from(transitions).where(sql`${transitions.asOf} >= ${since}`).orderBy(desc(transitions.asOf)).limit(5000).as('recent');
+  const [counts] = await database.select({
+    total: sql<number>`count(*)::int`,
+    reviving: sql<number>`(count(*) filter (where ${recent.fromState} = 'Zombie' and ${recent.toState} = 'Reviving'))::int`,
+  }).from(recent);
+  return counts;
 }
 
 export async function tokenHistory(mint: string) {

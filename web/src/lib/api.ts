@@ -3,9 +3,11 @@ import type { Autopsy, Candle, Pulse, ResearchReport, ResearchSummary, ScreenerR
 
 export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, { headers: { accept: 'application/json' }, signal });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error ?? `Request failed (${response.status})`);
-  return body as T;
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error ?? `Request failed (HTTP ${response.status}).`);
+  }
+  return await response.json() as T;
 }
 
 export async function post<T>(path: string): Promise<T> {
@@ -18,7 +20,26 @@ export async function post<T>(path: string): Promise<T> {
 const live = { refetchInterval: 60000, placeholderData: keepPreviousData };
 
 export const usePulse = (compare: string) => useQuery({ queryKey: ['pulse', compare], queryFn: () => get<Pulse>(`/api/pulse?compare=${compare}`), ...live });
-export const useTokens = () => useQuery({ queryKey: ['tokens'], queryFn: () => get<ScreenerResponse>('/api/tokens'), ...live });
+export const tokenLoadTimeoutSeconds = 15;
+
+export const useTokens = () => useQuery({
+  queryKey: ['tokens'], ...live, retry: false, networkMode: 'always',
+  queryFn: async ({ signal }) => {
+    const timeout = AbortSignal.timeout(tokenLoadTimeoutSeconds * 1000);
+    try {
+      const data = await get<ScreenerResponse>('/api/tokens', AbortSignal.any([signal, timeout]));
+      if (!Array.isArray(data?.tokens) || !data.meta || !data.context) {
+        throw new Error('The server returned an invalid token snapshot.');
+      }
+      return data;
+    } catch (error) {
+      if (timeout.aborted) throw new Error(`The server did not finish sending the token list within ${tokenLoadTimeoutSeconds} seconds.`);
+      if (error instanceof SyntaxError) throw new Error('The server returned an unreadable token snapshot.');
+      if (error instanceof TypeError) throw new Error('The token API could not be reached. Check the connection and try again.');
+      throw error;
+    }
+  },
+});
 export const useAutopsy = (mint: string | undefined) => useQuery({
   queryKey: ['autopsy', mint], queryFn: () => get<Autopsy>(`/api/tokens/${mint}`), enabled: !!mint, refetchInterval: 120000, retry: 1,
 });

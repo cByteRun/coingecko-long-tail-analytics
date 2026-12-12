@@ -20,7 +20,14 @@ app.use('/api/*', async (c, next) => {
 });
 
 app.get('/api/pulse', async (c) => c.json(await pulse(Math.min(90, Math.max(1, Number(c.req.query('compare') ?? 7) || 7)))));
-app.get('/api/tokens', async (c) => c.json(await screener()));
+app.get('/api/tokens', async (c) => {
+  try {
+    return c.json(await screener());
+  } catch (error) {
+    console.error('Token snapshot read failed:', error);
+    return c.json({ error: 'The server could not read the saved token snapshot.' }, 503);
+  }
+});
 app.get('/api/tokens/:mint/chart', async (c) => {
   const pool = c.req.query('pool');
   return c.json(await tokenChart(mint.parse(c.req.param('mint')), mint.parse(pool)));

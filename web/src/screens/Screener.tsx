@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   AlertTriangle, ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Droplet, Grid2x2, Info, List,
@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, TokenAvatar, stateColor } from '@/components/common';
-import { useTokenChart, useTokens } from '@/lib/api';
+import { tokenLoadTimeoutSeconds, useTokenChart, useTokens } from '@/lib/api';
 import { age, ago, count, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { ChainSelect } from './MarketPulse';
@@ -277,9 +277,27 @@ function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClos
   );
 }
 
+function LoadingTokens() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const since = Date.now();
+    const timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - since) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <Empty className="h-[240px]">
+      <div className="flex flex-col items-center gap-2">
+        <RefreshCw aria-hidden="true" className="size-5 text-primary motion-safe:animate-spin" />
+        <p role="status">Loading tokens from the latest saved snapshot…</p>
+        <p className="text-xs text-muted-foreground">{seconds}s elapsed · Up to {tokenLoadTimeoutSeconds}s</p>
+      </div>
+    </Empty>
+  );
+}
+
 export function Screener() {
   const [params, setParams] = useSearchParams();
-  const { data, isLoading, error } = useTokens();
+  const { data, isFetching, error, refetch } = useTokens();
   const [watch, setWatch] = useState(readWatch);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
@@ -329,9 +347,22 @@ export function Screener() {
         </ToggleGroup>
         <ChainSelect />
       </PageHeader>
-      {error && <Empty>{(error as Error).message}</Empty>}
-      {isLoading && <Empty className="h-[300px]">Loading tokens…</Empty>}
-      {data && (
+      {!data && isFetching && <LoadingTokens />}
+      {error && (!isFetching || data) && (
+        <div className="panel flex flex-wrap items-center gap-3 p-4">
+          <p role="status" className="flex-1 text-sm">{data ? 'Showing the last loaded snapshot. Refresh failed.' : 'Could not load tokens.'} {error.message}</p>
+          <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>Retry loading tokens</Button>
+        </div>
+      )}
+      {data && !data.meta.asOf && (
+        <Empty className="h-[240px]">
+          <div className="flex flex-col items-center gap-3">
+            <p role="status">No token snapshot has been saved yet. This screen checks again every minute while it is open.</p>
+            <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>{isFetching ? 'Checking…' : 'Check now'}</Button>
+          </div>
+        </Empty>
+      )}
+      {data?.meta.asOf && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-3">
             <section className="panel-glow relative flex items-center gap-4 overflow-hidden px-5 py-4">
