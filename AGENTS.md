@@ -1,43 +1,40 @@
-# Token Pulse — правила работы с проектом
+# Token Pulse repository instructions
 
-**Token Pulse — Solana Token Lifecycle Intelligence.** Исследовательская платформа жизнеспособности токенов Solana на данных CoinGecko: каждый новый токен получает состояние Alive, Declining, Zombie, Dormant, Reviving или Unknown с объяснением. Отличительная функция — Zombie Detector. Продукт создаётся для трека Long Tail хакатона CoinGecko × Superteam. Подача — до 15 декабря 2026 года, 23:59 UTC.
+**Token Pulse — Solana Token Lifecycle Intelligence.** A CoinGecko-powered research platform that explains the lifecycle of observed Solana tokens through six states: Alive, Declining, Zombie, Dormant, Reviving and Unknown. Zombie Detector is the signature feature. The project is for the CoinGecko × Superteam Long Tail track. Submission deadline: December 15, 2026, 23:59 UTC.
 
-## Что сдаём организаторам
+## Hackathon deliverables
 
-Судья должен понять ценность за минуту и почти не думать:
+- Answer two questions in Token Autopsy: what drives trading, and how large is a holder position relative to the pool reserve?
+- Track lifecycle transitions and publish Daily Research so there is a reason to return.
+- Provide evidence-backed PNG cards and X drafts with CoinGecko attribution.
+- Demo the path from the market finding to a segment, token evidence and a share draft.
+- Map each judging criterion to a runnable screen, route or source file.
+- Track manual validation in the planned `validation/labels.csv` and measure outcomes after seven days. Report their actual status.
 
-- **Узкий и понятный вопрос:** «торговля настоящая? смогу выйти?» — Zombie Detector и Exit Capacity в Token Autopsy.
-- **Доказанная точность:** валидационный набор `validation/labels.csv` и форвард-тест состояний через 7 дней.
-- **Повод вернуться:** ежедневная лента переходов токенов между состояниями и Daily Research.
-- **Распространение:** share-карточки для X с доказательством и атрибуцией CoinGecko.
-- **Сквозной сценарий в демо:** вывод дня → сегмент → доказательство → пост, по [концепции](docs/CONCEPT.md#сценарии).
-- **README по критериям:** для каждого критерия жюри указано, где и как его проверить — экран, маршрут или файл.
+## Development and product scope
 
-Каждое решение сверяйте с таблицей «Связь с требованиями организаторов» в [концепции](docs/CONCEPT.md#связь-с-требованиями-организаторов), модули и эндпоинты CoinGecko — с [архитектурой](docs/ARCHITECTURE.md#модули-и-бизнес-ценность).
+Use Node.js 24 and pnpm 11.25.0 in Ubuntu. Run `pnpm install --frozen-lockfile` and `pnpm dev` from the repository root. Keep credentials in local `.env` or deployment secrets. Exclude local `data/` from Git. Route CoinGecko calls through the shared server client.
 
-## Запуск
+Start with the [judging criteria](docs/BRIEF.md#what-judges-look-for). Each feature should turn market data into a finding and show the evidence. Preserve the scope of Market Pulse, Token Screener, Token Autopsy, Survival Study and Daily Research. Other networks, wallet connection, trading, a general-purpose terminal and standalone narrative rotation are outside the MVP. Use sectors to segment lifecycle and survival research.
 
-Стек: TypeScript, Node.js 24 и Hono на сервере, React, Vite, Tailwind CSS, shadcn/ui и Recharts в браузере, Postgres с Drizzle (Neon по `DATABASE_URL`, иначе PGlite в `data/pglite`), официальный TypeScript SDK CoinGecko, деплой на Vercel. Обоснование и то, что не используем, — в [архитектуре](docs/ARCHITECTURE.md#стек).
+Use the CoinGecko Pump.fun study as published, with its sample and cutoff. Keep Token Pulse cohort results tied to their own inputs and snapshot. Describe anomaly scores as counts of heuristic signals and state that manipulation is unproven. Reserve probability claims for calibrated models. Use Unknown for insufficient classification inputs. Real CoinGecko snapshots power the interface and exports. Clearly label synthetic examples in documentation.
 
-В Ubuntu из корня репозитория выполните `pnpm install --frozen-lockfile` и `pnpm dev`. Ключ `COINGECKO_API` и строка `DATABASE_URL` хранятся только в локальном `.env` и не попадают в Git, как и `data/`. Все вызовы CoinGecko идут через один серверный модуль, браузер к CoinGecko не обращается.
+## Writing and maintaining the README
 
-## Продуктовая рамка
+Write repository documentation in English. Use the product’s UI names and preserve API paths, source labels and command names as written in code.
 
-1. **Начинать с требований организаторов.** Любая функция должна отвечать на критерий из [docs/BRIEF.md](docs/BRIEF.md#what-judges-look-for): польза, работа данных CoinGecko, исполнение, интеграция Solana, дизайн и демо, оригинальный и распространяемый инсайт.
-2. **Ценность — аналитика, а не сухие цифры.** Судьи оценивают не сложность продукта, число экранов или архитектуру, а аналитику, которую невозможно получить простым просмотром CoinGecko или DexScreener. Цифра, видная на странице токена или пула, не является результатом: каждая функция должна давать вывод о состоянии рынка и его объяснение. Приоритеты и предлагаемые веса критериев — в [концепции](docs/CONCEPT.md#scope-ценности-аналитика-а-не-сухие-цифры).
-3. **Опорный референс — исследование CoinGecko** о сроке жизни 18,67 млн токенов Pump.fun. [The Average Lifespan of Pump.fun Memecoins Is Less Than a Day](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens). Цифры исследования приводить без изменений и не смешивать с собственными расчётами.
-4. **Экраны MVP:** Market Pulse, Token Screener, Token Autopsy, Survival Study, Daily Research. Функции вне этих экранов не добавлять без изменения концепции.
-5. **Вне рамок:** ротация нарративов как отдельный продукт, кошелёк и Phantom, торговля, другие сети, универсальный терминал, rug checker без объяснения природы активности. Секторы входят в scope только как разрез состояний и выживаемости токенов.
-6. **Честность классификации.** Состояние — эвристика. Писать «обнаружено N из 5 признаков, манипуляция не доказана». Процент вероятности не выводить до калибровки на размеченном датасете. Отсутствие данных — Unknown.
-7. **Синтетические данные** допускаются только в примерах документации с явной пометкой. В интерфейсе и отчётах — только реальные срезы CoinGecko с атрибуцией.
+1. **Header.** Center the project mark, name, tagline and main user question. Use compact badges for the track, data provider and network. Link to quickstart, judging criteria, demo and documents. Use the product palette and reserve emoji for major headings. Add public app and video links after verifying unauthenticated access.
+2. **Product case.** Lead with the organizer’s business goal from the brief, then the user’s decision or pain point, then what the product delivers. List concrete business opportunities with the feature, audience and resulting user value. Attribute external research and label product findings with the snapshot and sample.
+3. **Quickstart.** Put the five-minute local check near the top. Give exact prerequisites, commands, a link to `.env.example`, the Analyst and keyless modes, what the user should see, and how first-snapshot wait times affect the check.
+4. **Judging and demo.** Map every criterion to the product behavior and a concrete verification step. Include a three-minute flow from finding to evidence and share export. Use 2–4 screenshots or GIFs from the running product in `docs/screenshots/`, with relative paths, descriptive alt text and real attributed data.
+5. **Integration and methodology.** Keep the exact headings `How CoinGecko API is used` and `How Solana is used`. For CoinGecko, show endpoints, data, cache location and TTL, product use, user value and organizer goal. Separate response caching from persistent snapshots and HTTP asset caching. For Solana, identify the network, mints, pools, wallet data, transaction links and libraries actually used. State the limits of Anomaly Score, Exit Capacity and cohort coverage, plus the current validation status.
+6. **Architecture and submission.** Link to the brief, concept and architecture, and give the shortest useful flow of data. For a continuation of an existing project, summarize the work done since December 1, 2026 using repository history. Check the [submission requirements](docs/BRIEF.md#what-to-submit), internal links and published assets before submission.
 
-## Документы
+| Document | Owns | Update when |
+| --- | --- | --- |
+| [README.md](README.md) | Product case, opportunities, quickstart, judging map, demo and integrations | User-visible features, setup, endpoints, TTLs or submission links change |
+| [Product concept](docs/CONCEPT.md) | Organizer goals, audience, hypotheses, scope, methodology and validation plan | The audience, criteria, rules, thresholds or MVP scope changes |
+| [Architecture](docs/ARCHITECTURE.md) | Runtime, file map, data flow, integrations, storage and HTTP behavior | Significant files move or integration, deployment, cache, contracts or storage changes |
+| [Track brief](docs/BRIEF.md) | Organizer’s published requirements | The organizer changes the track requirements |
 
-| Файл                                    | Что писать                                                                                                                                                                                                                                                                              | Когда обновлять                                                                                                                                                          |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [README.md](README.md)                       | Таблица «критерий жюри → где проверить», быстрая проверка, команды запуска, сценарии доступных экранов, разделы «How CoinGecko API is used» и «How Solana is used», ссылки на документы                                                                 | При изменении установки, команд, демо или доступных функций                                                                          |
-| [docs/CONCEPT.md](docs/CONCEPT.md)           | Требования организаторов и связь с ними, исследование CoinGecko, пользователь и боль, сквозной и соседние сценарии, состояния токена, Zombie Detector, Exit Capacity, экраны со статусом, отличие от GeckoTerminal, метрики и риски                              | При изменении аудитории, методики, порогов состояний или границ MVP                                                              |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Стек и причины выбора, модули и их бизнес-ценность, карта файлов в выровненном блоке `text` с метками `[есть]`, `[переделать]`, `[из …]`, `[новый]`, поток данных, эндпоинты CoinGecko, REST, схема Postgres и JSON, строгие требования | При добавлении, переносе или удалении значимого файла, изменении HTTP, данных, интеграции или запуска |
-| [docs/BRIEF.md](docs/BRIEF.md)               | Копия условий трека от организаторов                                                                                                                                                                                                                             | Только при изменении условий на странице трека                                                                                                 |
-
-Описывайте фактическое поведение по коду. Когда файл из карты реализован, меняйте его метку на `[есть]`, а удалённые файлы убирайте из карты. Планируемые функции помечайте статусом в концепте. При изменении нескольких уровней обновляйте документы вместе и проверяйте относительные ссылки и пути в карте файлов.
+Document implemented behavior from code. Mark planned features explicitly. Keep the architecture file map current and verify relative links and anchors whenever you revise the documentation.

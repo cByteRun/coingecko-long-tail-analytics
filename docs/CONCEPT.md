@@ -1,239 +1,88 @@
-# Token Pulse — продуктовая концепция
+# Token Pulse product concept
 
-**Token Pulse — Solana Token Lifecycle Intelligence.** Исследовательская платформа жизнеспособности токенов Solana: для каждого нового токена она показывает статус — жив, угасает, торгуется искусственно или уже мёртв — и объясняет, на каких данных CoinGecko и Solana основан вывод. Отличительная функция — **Zombie Detector**, который отделяет органическую торговлю от активности, поддерживаемой узким кругом кошельков.
+Token Pulse is a submission to the Long Tail Analytics, Data & Media track. It turns CoinGecko Solana observations into research about which markets still trade, how that activity changes and whether the main pool reserve is large relative to a holder’s estimated position. [Organizer brief](BRIEF.md#about-this-track)
 
-Это не универсальный криптотерминал и не очередной rug checker, а специализированная лаборатория жизненного цикла токенов Solana. Концепция зафиксирована 12 декабря 2026 года и заменяет прежнее позиционирование Solana Alpha Desk.
+## Organizer goals and product opportunities
 
-## От требований организаторов
+| Organizer objective | Product response | User value |
+| --- | --- | --- |
+| Useful insight for a specific user | Lifecycle Screener and Token Autopsy | A token hunter can triage markets quickly and investigate the reason for a flag |
+| Meaningful use of CoinGecko data | Join pool observations over time and add targeted trade and holder evidence | Market conditions become interpretable across snapshots |
+| Original, accurate insight | Explain Zombie signals, distinguish Unknown, compare observed launch cohorts | A reader can inspect evidence and identify coverage limits |
+| Meaningful Solana integration | Identify tokens by mint, use Solana DEX pools and link addresses and signatures to Solscan | Users can inspect the accounts and transactions behind a finding |
+| Clear design and execution | Finding → segment → evidence → export | Judges can complete the research flow and export a result |
+| Shareability and return visits | Daily Research, state transitions and evidence-backed PNG cards | Writers can share a finding, and users have a reason to revisit on later snapshots |
 
-Продукт строится для трека **Long Tail: Analytics, Data & Media with CoinGecko Data**. Организаторы ждут материал, который люди читают, смотрят и пересылают, и оценивают, **оригинален ли и точен ли инсайт и захотят ли им поделиться**. Бизнес-цель CoinGecko — показать, что данные длинного хвоста (пулы, сделки, кошельки, OHLCV) становятся продуктом, к которому возвращаются, и контентом, который распространяется в X с упоминанием @coingecko_api. Цель Superteam — осмысленное использование Solana. [Условия трека](BRIEF.md) · [Superteam Earn](https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data)
+## Research baseline
 
-| Критерий жюри | Чем отвечает Token Pulse |
-| --- | --- |
-| Usefulness — реальная проблема конкретного пользователя | Token Hunter каждый день отсеивает мёртвые и подозрительные рынки быстрее, чем вручную по кошелькам и ликвидности |
-| CoinGecko data at work | Статус считается только из данных CoinGecko: новые пулы, Megafilter, сделки с адресами отправителей, OHLCV, резервы, держатели |
-| Execution | Четыре экрана на одном сохранённом срезе, запуск по README |
-| Solana integration | Вселенная — mint и пулы Solana, включая токены после миграции с bonding curve на DEX; доказательства ведут в Solscan и GeckoTerminal |
-| Design and demo | Трёхминутная история по [сквозному сценарию](#сквозной-сценарий-вывод-дня--доказательство--пост): вывод дня → сегмент → доказательство → пост |
-| Линза трека: оригинальный, точный, распространяемый инсайт | Ежедневный Daily Research продолжает исследование CoinGecko живыми цифрами и готов к публикации в X |
+CoinGecko analyzed **18.67 million Pump.fun tokens** created between January 14, 2024 and June 18, 2026. It measured calendar days from creation to the last bonding-curve trade.
 
-### Связь с требованиями организаторов
-
-| Что хочет CoinGecko | Наше решение |
-| --- | --- |
-| Оригинальная аналитика | Собственные детекторы рыночных событий |
-| Достоверность | Evidence Engine и бизнес-инварианты |
-| Распространение контента | Media Studio |
-| Возвращаемость пользователя | Отслеживание развития событий |
-| Раскрытие CoinGecko API | Аналитика секторов, пулов, объёмов и ликвидности |
-| Качественный дизайн | Профессиональный аналитический терминал |
-
-Модули кода, которые реализуют каждую строку, и используемые эндпоинты CoinGecko — в [архитектуре](ARCHITECTURE.md#модули-и-бизнес-ценность).
-
-### Scope ценности: аналитика, а не сухие цифры
-
-Судьи оценивают не сложность продукта, число экранов или качество архитектуры, а **ценность аналитики, которую невозможно получить простым просмотром CoinGecko или DexScreener**. Цифры, которые видны на странице токена или пула, сами по себе не являются результатом Token Pulse. Результат — вывод о состоянии рынка и его объяснение.
-
-| Критерий | Предлагаемый вес |
+| Last trade | Share |
 | --- | ---: |
-| Оригинальность и достоверность аналитики | 25% |
-| Полезность и возвращаемость пользователя | 25% |
-| Раскрытие возможностей CoinGecko API | 20% |
-| Работоспособность продукта | 15% |
-| Интеграция с Solana | 10% |
-| UX, презентация и распространение контента | 5% |
+| Creation day | 68.67% |
+| Next day | 11.70% |
+| 2–89 days later | 15.08% |
+| 90 days or later | 4.55% |
 
-Критерии основаны на [официальных требованиях трека](https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data), но процентные веса — наша интерпретация: организаторы их не публикуют.
+**80.37%** last traded on the creation day or the next calendar day. These figures describe bonding-curve activity. The study excludes external DEX trades after migration. Token Pulse measures its own observed cohort, including post-migration trading where available. [CoinGecko Research](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens)
 
-## Фундамент: исследование CoinGecko
+## Users and hypothesis
 
-CoinGecko проанализировал **18,67 млн** токенов Pump.fun, созданных с 14 января 2024 по 18 июня 2026 года. Срок жизни измерялся в календарных днях от создания до последней сделки на bonding curve. [CoinGecko Research — The Average Lifespan of Pump.fun Memecoins Is Less Than a Day](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens)
+The primary user is a **Solana token hunter** who scans new and trending markets. Old tokens can resurface, high turnover can coexist with a thin pool, and repeated trading can make a small circle of wallets appear broad. Checking the reason manually means inspecting trades, wallets and reserve history across tools.
 
-| Последняя сделка | Доля токенов |
-| --- | ---: |
-| В день создания | 68,67% |
-| На следующий день | 11,70% |
-| Через 2–89 дней | 15,08% |
-| Через 90 дней и позже | 4,55% |
+The secondary user is a **crypto analyst or writer** who needs a timely finding with inspectable evidence. The product hypothesis is that an explainable lifecycle view reduces time and tabs needed for triage, while a daily snapshot and export create reasons to return and publish. Regular demand for Token Pulse still needs validation.
 
-**80,37%** токенов совершили последнюю сделку в день создания или на следующий календарный день. Исследование учитывает сделки на bonding curve и не учитывает торговлю на внешних DEX после миграции, поэтому срок жизни мигрировавших токенов занижен.
+## Workflows and MVP scope
 
-Другие материалы CoinGecko, на которые опирается концепция:
-
-| Исследование или кейс | Что подтверждает |
+| Screen | Implemented workflow |
 | --- | --- |
-| Dead Coins | 11,6 млн криптопроектов прекратили торговую активность в 2025 году |
-| Liquidity Depth vs Trading Volume | Высокий объём не гарантирует возможность исполнить крупную сделку без существенных потерь |
-| Gauntlet Case Study | Реальный бизнес использует CoinGecko для оценки ликвидности, стоимости активов и рисков |
-| Loky Case Study | On-chain данные CoinGecko API применяются в AI-аналитике для трейдеров |
+| Market Pulse | Read the finding for trending markets, see state transitions and open the corresponding Screener segment |
+| Token Screener | Filter by lifecycle and additional market attributes. Review reasons, scores, reserves and exit estimates. Select a token or export the filtered CSV |
+| Token Autopsy | Investigate the token’s state using trade and wallet evidence, reserve trend, Exit Capacity and explorer links |
+| Survival Study | Compare retention and launchpad, DEX and sector outcomes for observed launch cohorts. Export the selected scope |
+| Daily Research | Open an immutable saved report or latest report and prepare its PNG and X draft |
 
-**Возможность:** превратить ретроспективное исследование в живую аналитику, которая обновляется каждый день и дополнительно учитывает активность токена после миграции на DEX.
+The demo follows **Market Pulse → Token Screener → Token Autopsy → share card**. Adjacent workflows include checking whether a token revived, comparing launchpads and publishing a daily market finding from Daily Research.
 
-## Пользователь и его нужда
+GeckoTerminal provides current market context, chart indicators and GT Score. Token Pulse adds a time dimension through stored lifecycle states, transitions and observed cohort retention, alongside evidence for its own rules. The MVP covers Solana only. Wallet connection, trading, other chains, standalone narrative rotation, messenger alerts and predictive machine learning are outside scope.
 
-**Основной клиент — Solana Token Hunter.** Каждый день просматривает новые токены в скринерах и хочет быстрее отсеивать бесперспективные и подозрительные рынки, прежде чем тратить время на ручную проверку.
+## Lifecycle methodology v0
 
-| Боль | Где проявляется |
+The [classifier](../server/lifecycle/classify.ts) applies rules in priority order. The [thresholds](../shared/methodology.ts) define the values used by the implementation.
+
+| State | Rule |
 | --- | --- |
-| Старые и мёртвые токены снова всплывают в скринерах | Пользователь не отличает реальный интерес от искусственного оживления |
-| Непонятна природа повторяющихся сделок | По одним и тем же сделкам участники предлагают разные объяснения. [Reddit](https://www.reddit.com/r/solana/comments/1bir3gb) |
-| Кошельки и ликвидность приходится разбирать вручную | Проверка токена перед покупкой идёт в нескольких сервисах. [Reddit — проверка токена](https://www.reddit.com/r/solana/comments/1tbre5z/before_buying_a_solana_token_how_do_you_check_if/) · [Reddit — инструменты проверки](https://www.reddit.com/r/solana/comments/1ue5um6/whats_everyone_actually_using_to_vet_solana/) |
-| Искусственный объём создаёт иллюзию спроса | Новые токены показывают высокий оборот при малом резерве и узком круге участников, и это выглядит как живой рынок |
-| Токен не получается продать | Пользователь узнаёт о нехватке ликвидности только при попытке выхода |
-| Крупные кошельки моментально выводят внесённые средства | Резерв пула резко падает сразу после пополнения |
+| Unknown | Reserve or 24-hour trade count missing, or only 1–9 trades observed |
+| Dormant | Zero trades in 24 hours with usable reserve and trade counts |
+| Zombie | At least three of five heuristic signals fire |
+| Reviving | At least 24 hours old, previously Dormant or Declining when known, with a recent 6-hour volume rate at least twice the preceding 18-hour rate and at least 40% of the 24-hour wallet count in the recent window |
+| Declining | Reserve fell at least 30% since the previous snapshot, or a pool at least 12 hours old has a 6-hour hourly volume rate at most half its 24-hour average |
+| Alive | Remaining classified pools |
 
-**Вторичный клиент — криптоаналитики и авторы контента в X.** Им нужны оригинальные исследования с проверяемыми цифрами: сколько токенов умерло за сутки, сколько стали зомби, сколько ожили.
+Survival maps Alive, Reviving and Declining into the active group. Curves require at least three observations old enough for the point. History grows across snapshots. Analyst Megafilter age buckets can seed older cohorts, and narrow source coverage limits the generality of rates.
 
-Проблема подтверждена качественно: это сигналы проблемы, но не доказательство спроса на конкретный продукт. Спрос именно на Token Pulse и готовность регулярно им пользоваться пока не доказаны — это главная гипотеза для проверки.
+### Zombie Detector
 
-## Решение и продуктовая гипотеза
+1. **Trade repetition proxy.** At least six trades per unique wallet in 24 hours. Autopsy separately inspects repeated sizes in recent trades.
+2. **Buy/sell overlap.** At least half of unique wallets estimated to participate on both sides, based on buyer and seller counts.
+3. **Volume concentration.** At least 70% of sampled volume attributed to the top five wallets. Available from the Autopsy trade sample.
+4. **Turnover relative to reserve.** 24-hour USD volume at least ten times the reserve.
+5. **Lack of participant expansion.** At least 70% of 24-hour wallets also present in the last six hours, with at least five wallets in 24 hours and at least one quarter of 24-hour volume in the last six hours.
 
-**Гипотеза:** если превратить исследования выживаемости токенов CoinGecko в непрерывную объяснимую аналитику, Token Hunter быстрее отсеет неактивные и подозрительные рынки, а аналитик получит материал для ежедневных публикаций. Повод вернуться — новый срез каждый день и переходы токенов между состояниями.
+Anomaly Score is a count of triggered signals. Snapshot classification uses aggregate evidence, and Autopsy can add trade-level concentration. Manipulation is not proven. Confidence and prediction claims require calibration.
 
-**Ключевой вопрос продукта:** Is this market alive, artificial or coming back?
+### Exit Capacity
 
-Рассмотренные гипотезы и оценка их соответствия треку хакатона. Оценки экспертные, не результат исследования.
+Screener estimates a sale size associated with roughly a 10% price move under a constant-product assumption. Autopsy compares the estimated value of a holder position to the main pool reserve. It uses a reported top-holder position when available and can fall back to an estimated average top-ten position from metadata. The ratio yields High at up to 10%, Medium at up to 35%, Low above that and Unknown when inputs are insufficient. Route, fees and actual pool depth affect execution.
 
-| Концепция | Ключевой вопрос | Потенциал |
-| --- | --- | :---: |
-| Token Survival | Токен умирает или сохраняет активность? | ★★★★☆ |
-| Organic Demand | Реальный спрос или искусственная активность? | ★★★★☆ |
-| Whale Exit | Может ли рынок поглотить продажу крупного держателя? | ★★★★☆ |
-| Token Revival | Возвращается ли реальный интерес к угасающему токену? | ★★★★★ |
-| **Token Lifecycle** — выбрана | На какой стадии жизненного цикла находится токен и почему? | ★★★★★ |
+## Validation plan
 
-Token Lifecycle объединяет остальные гипотезы в четыре аналитических модуля:
-
-| Модуль | Вопрос | Где в MVP |
-| --- | --- | --- |
-| **Market Vitality** | Жива ли торговля? | Состояния Alive, Declining, Dormant |
-| **Organic Demand** | Есть ли признаки искусственной активности? | Zombie Detector |
-| **Exit Capacity** | Способен ли рынок поглотить крупную продажу? | Token Autopsy: позиция крупного держателя против резерва пула |
-| **Revival Radar** | Появляются ли признаки возвращения спроса? | Состояние Reviving |
-
-## Сценарии
-
-Решение складывается из двух требований. Организаторам нужен инсайт на данных CoinGecko о Solana, который люди читают и пересылают: «Show what the numbers mean, not just the numbers». Пользователю нужно быстрее отсеять мёртвые и фейковые рынки. Трек Analytics означает, что люди в первую очередь читают то, что производит продукт. Поэтому сквозной сценарий начинается с вывода дня, а не с поиска токена. [Условия трека](BRIEF.md#about-this-track)
-
-### Сквозной сценарий: вывод дня → доказательство → пост
-
-**Пользователь:** Solana Token Hunter или автор в X. **Триггер:** утром открывает Token Pulse, чтобы понять, что происходит с новыми токенами. Этот сценарий и есть трёхминутное демо.
-
-| Шаг | Экран | Что видит и делает | Ценность пользователю | Цель организаторов | Данные CoinGecko |
-| --- | --- | --- | --- | --- | --- |
-| 1. Вывод дня | Market Pulse | Главный вывод среза одной фразой, например «41 из 100 трендовых пулов торгуются как зомби». Рядом поток когорты Launchpad → пул DEX → состояние. Открывает вывод | За 10 секунд понимает состояние рынка | Инсайт вместо цифр, оригинальность | `trending_pools`, `new_pools`, Megafilter, `pools/multi` |
-| 2. Сегмент | Token Screener с готовым фильтром | Токены вывода с причиной состояния и всеми пулами каждого. Выбирает токен | Отсев без ручной проверки кошельков и ликвидности | Usefulness | `pools/multi`, `tokens/{mint}/pools` |
-| 3. Доказательство | Token Autopsy | Ответы «торговля настоящая?» и «смогу выйти?»: признаки, кошельки, события ликвидности, ссылки на Solscan | Решение по токену на доказательствах | Точность инсайта, Solana integration | `trades/range`, `top_holders`, `liquidity_events`, Solana RPC |
-| 4. Пост | Share из Autopsy или Daily Research | Для токена — признаки состояния и Exit Capacity по его пулу. Для рынка — вывод из сохранённого отчёта. В обоих случаях доступны отдельный PNG и текстовый черновик для X с атрибуцией CoinGecko | Готовый контент для публикации | «Would people share it?», упоминание @coingecko_api | текущий анализ токена или неизменяемый отчёт |
-
-### Соседние сценарии
-
-| Сценарий | Пользователь и триггер | Путь | Ценность пользователю | Цель организаторов |
-| --- | --- | --- | --- | --- |
-| **Проверка токена перед покупкой** | Token Hunter увидел mint в X или скринере | Поиск по mint → Token Autopsy → карточка | Ответ на два вопроса за минуту | Usefulness, данные CoinGecko и Solana в деле |
-| **Выживаемость по launchpad** | Аналитик или автор | Market Pulse → выживаемость по launchpad, DEX и сектору → карточка для поста | Где токены живут дольше | Идея трека Launchpad survival study, раскрытие API |
-| **Что изменилось со вчера** | Вернувшийся пользователь | Лента переходов → новые Zombie и Reviving → Token Autopsy | Повод вернуться каждый день | «Would someone use it next week?» |
-| **Можно ли доверять** | Судья или скептичный читатель | Блок точности → разметка и форвард-тест в репозитории | Доверие к выводам | Accuracy в линзе трека |
-
-## Состояния токена
-
-Каждый токен когорты получает ровно одно состояние на момент среза. Правила применяются по приоритету сверху вниз. Пороги — версия методики v0 и требуют калибровки.
-
-| Состояние | Смысл | Правило v0 |
-| --- | --- | --- |
-| **Unknown** | Недостаточно данных | Нет резерва или сделок в ответе источника, либо меньше 10 сделок за окно анализа |
-| **Dormant** | Нет недавних сделок | Последняя сделка старше 24 часов |
-| **Zombie** | Подозрительная активность | Anomaly Score от 3 из 5 признаков Zombie Detector |
-| **Reviving** | Признаки восстановления | В прошлом срезе Dormant или Declining, сейчас растут оборот и число уникальных кошельков |
-| **Declining** | Угасание спроса | Оборот или число уникальных кошельков за последние 24 часа упали на 50% и больше к предыдущим 24 часам, либо резерв снизился на 30% и больше |
-| **Alive** | Устойчивая активность | Остальные токены со сделками |
-
-Переход между состояниями — отдельное событие. Его фиксируют в истории, чтобы показывать путь токена, например `Alive → Declining → Zombie`.
-
-## Zombie Detector
-
-Аналитический движок проверяет комбинацию признаков за окно 48 часов по сделкам пула с адресами отправителей:
-
-1. **Повторяемость.** Повторяющиеся размеры сделок в USD и регулярные интервалы между ними.
-2. **Циклическая торговля.** Одни и те же кошельки и покупают, и продают в окне.
-3. **Концентрация объёма.** Большая часть оборота приходится на пять кошельков.
-4. **Оборот против ликвидности.** Суточный оборот многократно превышает резерв, а резерв снижается.
-5. **Нет расширения участников.** Оборот растёт или держится, а число уникальных кошельков не растёт.
-
-**Anomaly Score** — число сработавших признаков из пяти с перечнем доказательств. Карточка всегда говорит, что обнаружено N из 5 признаков и что манипуляция не доказана. Алгоритмическая торговля сама по себе не является манипуляцией. Процент вероятности появится только после калибровки на размеченном датасете.
-
-CoinGecko отдельно помечает аномальные сделки полем `is_anomalous`. Token Pulse показывает долю таких сделок как внешний контекст и не подменяет им собственный расчёт.
-
-### Пример карточки · синтетические данные
-
-| Поле | Значение |
+| Question | Planned check |
 | --- | --- |
-| Токен | `$DEMO` · **Zombie** · окно 48 часов |
-| Торговый объём | $240K |
-| Ликвидность | $3,2K, изменение −64% |
-| Концентрация объёма | 91% у 5 кошельков |
-| Why Zombie? | Высокий оборот поддерживается небольшим числом кошельков. Повторяющиеся сделки и снижение ликвидности указывают на потенциально неорганическую активность. Обнаружено 3 из 5 признаков. Манипуляция не доказана. |
+| Is triage faster? | Give 3–5 token hunters the same list of new tokens and compare completion time and opened tabs with and without Screener |
+| Are states accurate? | Manually label 30–50 tokens from trades and wallets. Store labels in `validation/labels.csv` and publish agreement by state |
+| Do states hold up over time? | Freeze states at a snapshot and measure persistence or recovery seven days later, including Zombie, Dormant and Reviving |
+| Is research shared? | Measure saves, reposts and link clicks on Daily Research posts |
+| Do users return? | Measure repeat visits to Market Pulse and Autopsy on a later snapshot |
 
-## Exit Capacity
-
-Отвечает на вопрос Token Hunter «смогу ли я выйти?». Детектор сравнивает позицию крупнейших держателей из `top_holders` с резервом основного пула и с размером продаж в сделках за 48 часов. Показывается отношение позиции к резерву и доказательства, а не гарантия исполнения и не симуляция проскальзывания. Если держатели или резерв недоступны, Exit Capacity — Unknown.
-
-## MVP Scope
-
-| Компонент | Бизнес-ценность |
-| --- | --- |
-| **Lifecycle Screener** | Найти живые, угасающие и восстанавливающиеся токены |
-| **Token Autopsy** | Понять причины изменения статуса |
-| **Zombie Detector** | Выявить подозрительные паттерны активности |
-| **Exit Capacity** | Понять, выдержит ли резерв пула продажу крупного держателя |
-| **Survival Analytics** | Исследовать выживаемость по DEX, launchpad и сектору |
-| **Daily Research** | Получать новую аналитику ежедневно и делиться ею |
-
-Покрытие всех DEX — целевой scope. Для MVP необходимо честно обозначить фактическое покрытие API и доступную историю данных. Уникальность концепции и возвращаемость пользователей пока остаются гипотезами.
-
-**Главное позиционирование:** GeckoTerminal tracks prices. Token Pulse tracks the life of markets.
-
-**Hook:** обычные скринеры показывают, сколько стоит токен. Token Pulse объясняет, существует ли за этой ценой жизнеспособный рынок.
-
-Для организаторов продукт работает как автоматизированная исследовательская лаборатория на данных CoinGecko: ежедневный отчёт о выживаемости токенов Solana, рейтинг токенов с признаками возвращения спроса, исследования аномальной торговой активности и распространяемые аналитические карточки с доказательствами.
-
-## Экраны MVP
-
-| Экран | Ценность | Статус на 12 декабря 2026 |
-| --- | --- | --- |
-| **Market Pulse** | Ежедневная статистика жизнеспособности рынка Solana: число токенов в каждом состоянии, переходы за сутки, распределение последней сделки D0 / D1 / 2–89 / 90+ рядом с цифрами CoinGecko, выживаемость по DEX, launchpad и сектору | Работает на живых срезах. Сравнение с исследованием CoinGecko не выведено |
-| **Token Screener** | Фильтрация новых токенов по состоянию, сектору, Anomaly Score, резерву, обороту и возрасту | Работает на живых срезах |
-| **Token Autopsy** | Объяснение статуса: сработавшие признаки, Exit Capacity, кошельки, сделки, резерв во времени, ссылки на Solscan и GeckoTerminal | Работает: выборка 300 последних сделок, свечи, держатели из `/info`, top_holders с ключом Analyst |
-| **Daily Research** | Автоматический отчёт дня и инфографика для X с атрибуцией CoinGecko и постоянной ссылкой | Работает: отчёт раз в сутки, PNG-карточка, текст для X |
-| **Survival Study** | Выживаемость когорты запусков по launchpad, DEX и сектору, кривые D0–D90+ | Работает. Корзины D7+ заполняются по мере старения когорты или через Megafilter с ключом Analyst |
-
-Пример заголовков Market Pulse (синтетические данные): Alive 124, Declining 86, Zombie 217, Dormant 573.
-
-## GeckoTerminal и отличие
-
-Единственный конкурент, с которым сравнивается продукт, — сам GeckoTerminal. Его GT Score учитывает ликвидность, торговую активность, концентрацию держателей, ботов и риски манипуляций, а бета-функция предупреждает о подозрительном графике по свечам и объёму. Поэтому ещё один Token Health Score или простое распознавание ботов недостаточно оригинальны. [GT Score](https://support.coingecko.com/articles/4338257779-what-is-the-gt-score-how-is-the-gt-score-calculated) · [Suspicious chart detection](https://support.coingecko.com/articles/3453829235-what-is-the-suspicious-chart-detection-on-geckoterminal-about) · [Индикаторы безопасности GT](https://support.coingecko.com/articles/2660221561-what-are-the-security-indicators-that-gt-tracks)
-
-| GeckoTerminal | Token Pulse |
-| --- | --- |
-| Оценка токена в моменте: GT Score, индикаторы безопасности, предупреждение о подозрительном графике | Жизненный цикл токена: состояние, переходы между состояниями и объяснение природы активности на уровне кошельков и сделок |
-
-## Метрики проверки
-
-| Вопрос | Как проверить |
-| --- | --- |
-| Быстрее ли отсев? | Дать 3–5 Token Hunter один список новых токенов. Сравнить время отсева и число открытых вкладок вручную и через Screener. |
-| Можно ли доверять статусу? | Вручную разметить 30–50 токенов по сделкам и кошелькам и сравнить с состояниями. Считать долю совпадений по каждому состоянию. Набор хранится в `validation/labels.csv`. |
-| Подтверждается ли состояние со временем? | Форвард-тест: зафиксировать состояния среза и через 7 дней проверить, сколько Zombie и Dormant так и не вернулись к органической торговле, а сколько Reviving сохранили рост. |
-| Распространяется ли исследование? | Публиковать Daily Research в X и считать сохранения, репосты и переходы по ссылке. |
-| Возвращаются ли пользователи? | Считать повторные открытия Market Pulse и Autopsy на следующий срез. |
-
-## Допущения и риски
-
-- **Главный риск — достоверность классификации.** Пороги v0 эвристические. До калибровки продукт показывает признаки и счёт, а не вероятность.
-- **Приход китов не прогнозируется.** Вероятность будущего прихода крупного капитала нельзя достоверно определить без исторической модели и её валидации. MVP не выводит такую вероятность, допустимы только наблюдаемые признаки накопления капитала.
-- **Глубина истории зависит от тарифа.** Сделки за 7 и 30 дней, курсор и выборка по диапазону времени требуют плана Analyst. Хакатонный ключ Analyst действует до 31 декабря 2026 года. [Pool trades](https://docs.coingecko.com/reference/pool-trades-contract-address)
-- **Когорта молодая.** Наблюдения начались в декабре 2026 года, поэтому корзина 90+ дней в живых данных недоступна и сравнивается с исследованием CoinGecko только по D0, D1 и 2–89.
-- **Покрытие bonding curve.** SDK описывает у пулов и токенов поле `launchpad_details`: процент до миграции и адрес пула назначения. Нужно проверить на живых данных, какую долю пулов Pump.fun до миграции отдаёт onchain API. Без них когорта начинается с первого пула, который видит источник.
-- **За рамками MVP:** другие сети, торговля, алерты в мессенджеры, подключение кошелька, ML-модель.
-
-[Архитектура](ARCHITECTURE.md) · [Запуск](../README.md)
+The principal risks are heuristic misclassification, limited endpoint entitlements, young cohorts, incomplete pre-migration pool coverage and insufficient measured demand. Treat the first observed pool as a coverage boundary. [Architecture](ARCHITECTURE.md) · [Quickstart](../README.md#setup)

@@ -1,40 +1,160 @@
-# Token Pulse
+<div align="center">
+  <img src="web/public/token-pulse.svg" width="64" height="64" alt="">
+  <h1>Token Pulse</h1>
+  <p><strong>Solana Token Lifecycle Intelligence</strong></p>
+  <p>Is this market alive, and can its pool absorb a large sale?</p>
+  <p>
+    <a href="docs/BRIEF.md#about-this-track"><img alt="Long Tail hackathon" src="https://img.shields.io/badge/Hackathon-Long%20Tail-27e38a?style=flat-square&amp;labelColor=08150f"></a>
+    <a href="#how-coingecko-api-is-used"><img alt="CoinGecko Onchain API" src="https://img.shields.io/badge/Data-CoinGecko%20Onchain%20API-27e38a?style=flat-square&amp;labelColor=08150f"></a>
+    <a href="#how-solana-is-used"><img alt="Solana network" src="https://img.shields.io/badge/Network-Solana-9945ff?style=flat-square&amp;labelColor=08150f"></a>
+  </p>
+  <p><a href="#setup">5-minute quickstart</a> · <a href="#judges">For judges</a> · <a href="#demo">Demo</a> · <a href="#docs">Documentation</a></p>
+</div>
 
-**Solana Token Lifecycle Intelligence.** Исследовательская платформа жизнеспособности токенов Solana на данных CoinGecko. Каждый новый токен получает состояние — Alive, Declining, Zombie, Dormant, Reviving или Unknown — с объяснением, почему. Zombie Detector отделяет органическую торговлю от активности, которую поддерживает узкий круг кошельков. [Трек Long Tail на Superteam Earn](https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data)
+## 🎯 The challenge, the user, and the product
 
-Основа — [исследование CoinGecko](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens): у 68,67% из 18,67 млн токенов Pump.fun последняя сделка приходится на день создания. Token Pulse превращает этот ретроспективный срез в ежедневную аналитику и учитывает торговлю после миграции на DEX.
+**Organizer goal.** The CoinGecko × Superteam Earn Long Tail track asks builders to turn Solana market data into original, accurate insights people can use and share. Token Pulse combines two directions from the brief: launchpad survival research and a daily market recap. [Track brief](docs/BRIEF.md#about-this-track)
 
-> **Статус на 12 декабря 2026 года.** Пять экранов Token Pulse работают на живых данных CoinGecko: Market Pulse, Token Screener, Token Autopsy, Survival Study и Daily Research. Стек и карта файлов — в [архитектуре](docs/ARCHITECTURE.md#стек).
+**User need.** A Solana token hunter screens new and trending tokens before spending time on individual trades and wallets. High turnover can hide a thin reserve or a small group of traders repeatedly buying and selling. Analysts and writers face the same evidence problem when they want to explain a market finding publicly.
 
-## Запуск в Ubuntu
+**Product.** Token Pulse classifies observed tokens as **Alive, Declining, Zombie, Dormant, Reviving,** or **Unknown** and gives the reason. Zombie Detector shows the signals behind the state. Exit Capacity puts the main pool’s reserve in context. Snapshots track changes over time, and share cards carry the findings and attribution into a draft for X.
 
-Требуются Node.js 24 и pnpm 11.25.0. Скопируйте `.env.example` в `.env`. `COINGECKO_API` включает план Analyst; без ключа сервер читает публичный onchain API GeckoTerminal медленнее, с паузами из-за лимита. `DATABASE_URL` подключает Neon; без него данные хранятся во встроенном Postgres (PGlite) в `data/pglite`.
+**Research baseline.** CoinGecko studied **18.67 million** Pump.fun tokens and found that **68.67%** last traded on the bonding curve on their creation day. Token Pulse tracks its own observed cohorts and includes activity after DEX migration where the API provides coverage. [CoinGecko Research](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens)
+
+## 💼 Business opportunities
+
+- **Faster token triage.** Screen for weak, suspicious or reviving markets before reviewing trades manually. **Token Screener** makes the short list actionable with a reason for each state.
+- **Evidence-led liquidity research.** Open **Token Autopsy** to see which wallets drive volume and how an estimated holder position compares with the pool reserve. This turns raw volume into a question the user can investigate.
+- **Launchpad benchmarking.** Compare observed survival by launchpad, DEX, sector and age in **Survival Study**. Researchers can see where activity persists after launch and which cohorts are still too small or young to assess.
+- **A reason to return.** **Market Pulse** tracks lifecycle transitions and **Daily Research** saves a daily finding. Users can revisit the same markets to see which states changed.
+- **Distribution for researchers and writers.** Export a token, filtered cohort or market finding as a PNG and an X draft. Each publication can carry the source, snapshot and supporting metrics, turning CoinGecko data into shareable research.
+
+<a id="setup"></a>
+
+## 🚀 Run and check it in five minutes
+
+Use **Ubuntu, Node.js 24 and pnpm 11.25.0**. Start in a checkout of the repository.
 
 ```sh
+[ -f .env ] || cp .env.example .env
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Откройте [http://localhost:5173](http://localhost:5173). Сервер API слушает `127.0.0.1:8787`, первый срез собирается при запуске и затем каждые `SNAPSHOT_INTERVAL_MINUTES` (по умолчанию 15). Переходы состояний появляются со второго среза. `pnpm snapshot` собирает срез вручную, `pnpm build && pnpm start` запускает собранную версию на порту 8787, `pnpm typecheck` проверяет типы.
+For the quickest data-backed check, set `COINGECKO_API` to an Analyst key in your local `.env` before starting. Use [`.env.example`](.env.example) as the template. Leave `DATABASE_URL` empty to use embedded Postgres via PGlite. Keyless mode uses the rate-limited public GeckoTerminal API. Installation and the first live snapshot depend on network and API response times.
 
-**Vercel.** `vercel.json` собирает `web/dist`, отдаёт `/api` функцией `api/index.ts` и раз в час вызывает `/api/cron/snapshot`. Для деплоя нужны `DATABASE_URL` (Neon), `COINGECKO_API` и `CRON_SECRET`.
-
-## Экраны
-
-| Экран | Маршрут | Что показывает |
+| Time | What to do | What to check |
 | --- | --- | --- |
-| **Market Pulse** | `/pulse` | Вывод дня «N из M трендовых пулов торгуются как зомби», состояния trending-токенов, поток когорты Launchpad → DEX → состояние, выживаемость по возрасту, секторы и launchpad, последние переходы. `View full analysis` открывает превью PNG и текст для X. Оба используют сохранённый срез CoinGecko: долю токенов с зомби-сигналами, ликвидность, объём за 24 часа и число активных кошельков по пулам за 24 часа. `Post on X` открывает текстовый черновик, `Export PNG` скачивает карточку. |
-| **Token Screener** | `/screener` | Готовые запросы, фильтры, Anomaly Score, Exit Capacity, панель токена, экспорт CSV. `Share Token Card` открывает карточку выбранного токена. Экран показывает время загрузки среза и предлагает повторить запрос при ошибке или по истечении 15 секунд |
-| **Token Autopsy** | `/autopsy/{mint}` | Причина состояния, торговые признаки, Exit Capacity и журнал доказательств. `Create Token Share Card` готовит текст и PNG с состоянием токена, зомби-сигналами, резервом пула и оценкой выхода. `Market Share Card` открывает общий отчёт |
-| **Survival Study** | `/survival` | Кривые выживаемости, сравнение launchpad, Launchpad × Sector, поток когорты. `Share Study` готовит карточку и текст по выбранным фильтрам |
-| **Daily Research** | `/research/{id}` | Неизменяемый отчёт дня, PNG-карточка и текст поста для X с атрибуцией CoinGecko |
+| 0–2 min | Start the dev server and open [Market Pulse](http://localhost:5173/pulse) | Vite serves the UI on port 5173 and proxies requests to Hono on port 8787 |
+| 2–3 min | Wait for a snapshot timestamp, then open [Token Screener](http://localhost:5173/screener) | Review the state, reason and anomaly score in a real token row |
+| 3–4 min | Select a token and click **Open Autopsy** | Read the signal evidence and **Exit Capacity**. Follow a wallet or transaction link if available |
+| 4–5 min | Click **Create Token Share Card**, or open [Daily Research](http://localhost:5173/research) | Inspect the evidence and CoinGecko attribution, then export the PNG |
+
+On a clean database, the app shows its first-snapshot state until ingestion finishes. Transition history starts with the second snapshot. With the dev server running, trigger collection manually through its API:
+
+```sh
+curl -fsS -X POST http://localhost:5173/api/snapshots/refresh
+```
+
+| Setting or command | Purpose |
+| --- | --- |
+| `COINGECKO_API` | Analyst access for Megafilter and paid evidence. Optional for public mode |
+| `DATABASE_URL` | Neon connection string. Omit locally to store data in `data/pglite` |
+| `SNAPSHOT_INTERVAL_MINUTES` | Local snapshot interval. Defaults to 15 minutes |
+| `CRON_SECRET` | Protects the Vercel snapshot cron |
+| `pnpm typecheck` | Checks TypeScript |
+| `pnpm build && pnpm start` | Builds and serves the production UI and API locally on port 8787 |
+
+Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`. The deployment builds `web/dist`, routes API requests to Hono and schedules an hourly snapshot. [Vercel configuration](vercel.json)
+
+<a id="judges"></a>
+
+## 🏁 For judges
+
+| Judging criterion | What Token Pulse delivers | Where to verify |
+| --- | --- | --- |
+| Usefulness | A reason to investigate or skip a market, plus an estimate of exit capacity | Filter `/screener?state=Zombie&trending=1`, select a token and compare **Why flagged** with **Exit Capacity** in Autopsy |
+| CoinGecko data at work | Pool snapshots, wallet-level evidence and cohort analysis drive the findings | Trace the inputs and outputs in the [API table](#how-coingecko-api-is-used) |
+| Execution | A working path from a live snapshot to an evidence-backed export | Follow the [quickstart](#setup) and download a token PNG |
+| Solana integration | Mint-level analysis, DEX pools, trader addresses and transaction signatures | Open a wallet or transaction from the Autopsy evidence panels. [Solana integration](#how-solana-is-used) |
+| Design and demo | The finding comes first, with evidence and export within the same workflow | Run the [three-minute demo](#demo) and view the screenshots |
+| Originality | Lifecycle changes, launchpad survival and wallet-level activity in a single workflow | Compare states in [Market Pulse](http://localhost:5173/pulse) and cohorts in [Launchpad Comparison](http://localhost:5173/survival#launchpads) |
+| Accuracy | Inspectable heuristics, explicit missing data and a documented validation plan | Compare Autopsy evidence with the [detector](server/detectors/zombie.ts) and [thresholds](shared/methodology.ts). Manual labeling and the seven-day forward test are planned |
+| Shareability | 1200 × 675 PNG and X draft for a token, a filtered cohort or the daily report | Use **Create Token Share Card**, **Share Study** or the Daily Research share controls |
+
+<a id="demo"></a>
+
+## 🎬 Three-minute demo
+
+1. **0:00–0:35 · Finding.** In Market Pulse, read how many trending markets show Zombie signals and click **Inspect … Tokens**.
+2. **0:35–1:05 · Segment.** In Token Screener, compare **Why flagged**, **Anomaly Score** and **Exit Capacity**. Select a token and click **Open Autopsy**.
+3. **1:05–2:15 · Evidence.** In Token Autopsy, compare the signal explanations, wallet concentration and holder position against the pool reserve. Open a transaction from **Evidence Log** when one is available.
+4. **2:15–3:00 · Share.** Open **Create Token Share Card** and check the finding and attribution. **Export PNG** downloads the artwork. **Post on X** opens a draft for the user to publish.
+
+## 🖼️ Product screens
+
+Screenshots from locally running Token Pulse with saved CoinGecko snapshots.
+
+![Market Pulse with a daily finding, lifecycle states and recent transitions](docs/screenshots/market-pulse.jpg)
+
+<details>
+<summary>Token Autopsy and Survival Study</summary>
+
+![Token Autopsy with trading signals, wallet concentration and exit capacity](docs/screenshots/token-autopsy.jpg)
+
+![Survival Study with retention curves, launchpad outcomes and cohort flow](docs/screenshots/survival-study.jpg)
+
+</details>
+
+| Screen | Route | What it does |
+| --- | --- | --- |
+| Market Pulse | `/pulse` | Shows the current market finding and recent state changes |
+| Token Screener | `/screener` | Filters observed tokens and exports the selected universe as CSV |
+| Token Autopsy | `/autopsy/{mint}` | Explains the state using trades, wallet concentration and exit capacity |
+| Survival Study | `/survival` | Compares observed cohorts by launchpad, DEX, sector and age |
+| Daily Research | `/research`, `/research/{id}` | Opens the latest or a saved report and its share artwork |
 
 ## How CoinGecko API is used
 
-Onchain API CoinGecko даёт новые пулы Solana, Megafilter, резервы и оборот, сделки с адресами отправителей, OHLCV и держателей. Сервер сохраняет срезы в Postgres и по ним считает состояния токенов, Anomaly Score и переходы. Цифры исследования CoinGecko о сроке жизни токенов Pump.fun служат точкой сравнения. [Эндпоинты и поток данных](docs/ARCHITECTURE.md#coingecko-api)
+The [server client](server/coingecko.ts) uses the official TypeScript SDK in Analyst mode and public GeckoTerminal HTTP endpoints when the key is absent. The browser calls Hono. Successful upstream responses sit in a **server-side in-memory LRU** keyed by path and query, with a maximum of 2,000 entries. Concurrent identical requests share a promise. Postgres stores observations, transitions and reports separately from this response cache.
+
+Paths below use `{solana}` for `/onchain/networks/solana`. TTLs are configured in [snapshot ingestion](server/snapshot.ts) or [Token Autopsy](server/views/autopsy.ts).
+
+| CoinGecko endpoint | Data and response TTL | Product result and user value | Organizer goal |
+| --- | --- | --- | --- |
+| `{solana}/trending_pools`, `{solana}/new_pools` | Trending ranks, new pool creation times, reserves and trading counts · **5 min** | Market Pulse and Screener show which markets are attracting attention and why they were flagged | Daily market insight from live data |
+| `/onchain/pools/megafilter` | Solana pools sampled by age · **5 min**, Analyst | Survival Study seeds older launch cohorts for earlier comparison | Launchpad survival research |
+| `{solana}/pools/multi/{pools}` | Batch reserves, volume and trading activity · **5 min** | Refreshes previously observed pools so users can track state changes beyond the trending list | Repeatable insight across snapshots |
+| `{solana}/tokens/{mint}/pools` | Token pools and DEX metadata · **10 min** | Gives Autopsy a main pool for a mint outside the latest snapshot | Useful, verifiable Solana coverage |
+| `{solana}/pools/{pool}/trades` | Recent sides, USD values, wallet addresses and transaction hashes · **5 min** | Autopsy shows repeated trades, top-five wallet concentration and transactions the user can inspect | Evidence behind the finding |
+| `{solana}/pools/{pool}/ohlcv/hour` | Hourly pool candles · **10 min** | Screener and Autopsy show recent price and volume context | Readable data storytelling |
+| `{solana}/pools/{pool}/liquidity_events` | Liquidity additions and removals, when available · **30 min**, Analyst | Autopsy connects liquidity changes to an evidence log | Traceable on-chain evidence |
+| `{solana}/tokens/{mint}/info` | Categories, metadata and holder distribution · **6 hours** | Adds sector context to Survival Study and holder evidence to Autopsy | Cohort comparisons and useful context |
+| `{solana}/tokens/{mint}/top_holders` | Up to ten holders with position values or supply shares · **60 min**, Analyst | Autopsy compares a holder position with the main pool reserve | Actionable interpretation of pool data |
+
+The daily report PNG has a separate, versioned HTTP cache of **one year**. Other API responses default to `no-store`. CoinGecko attribution appears in the product and share cards. [HTTP routes and cache rules](docs/ARCHITECTURE.md#application-api)
 
 ## How Solana is used
 
-Вселенная продукта — mint и пулы сети Solana, включая токены после миграции с bonding curve Pump.fun на DEX. Token Autopsy ведёт к кошелькам и транзакциям в Solscan и сверяет последнюю активность пула через Solana RPC.
+- **Network and assets.** All observations come from Solana pools. Token mint addresses identify assets, and pool and DEX identifiers connect them to observed launchpad and trading activity.
+- **Wallets and transactions.** CoinGecko supplies trade sender addresses, transaction signatures and holder information. Autopsy uses those addresses for concentration and exit context, with Solscan links for inspection.
+- **Integration libraries.** The CoinGecko SDK supplies network data, and Zod validates the base58-shaped mint input. The current flow is read-only and requires no wallet connection, transaction signing or direct RPC calls. [API routes](server/app.ts) · [Autopsy analysis](server/views/autopsy.ts)
 
-[Концепция](docs/CONCEPT.md) · [Архитектура](docs/ARCHITECTURE.md) · [Требования трека](docs/BRIEF.md)
+## 🔎 Reading the findings
+
+- **Anomaly Score** counts up to five heuristics: trade frequency per wallet, buy/sell overlap, top-five wallet concentration, turnover relative to reserve and lack of participant expansion. Concentration is evaluated in Autopsy when the trade sample is available. Detected signals describe the observed activity. Manipulation is not proven.
+- **Exit Capacity** in Screener estimates a sale size for an approximately 10% price move in a constant-product pool. Autopsy compares a holder position with the main pool reserve and uses **Unknown** when the estimate lacks inputs. Actual execution depends on the route and available liquidity.
+- **Survival Study** measures observed cohorts and requires at least three eligible tokens for a retention point. Missing points remain pending. Manual labels and the seven-day forward test are planned. [Validation plan](docs/CONCEPT.md#validation-plan)
+
+<a id="docs"></a>
+
+## 🧱 Architecture and documentation
+
+**Data flow** · CoinGecko → snapshot collector and lifecycle rules → Postgres → Hono → React and server-rendered PNGs.
+
+- [Track brief](docs/BRIEF.md) · organizer goals, judging criteria and submission requirements
+- [Product concept](docs/CONCEPT.md) · user needs, product scope and research methodology
+- [Architecture](docs/ARCHITECTURE.md) · runtime, data contracts, storage and cache behavior
+- [Repository instructions](AGENTS.md) · documentation and product rules
+
+Repository history starts on December 8, 2026. Work during the track includes Solana snapshot collection, lifecycle classification, five research screens and evidence-backed exports for X.
