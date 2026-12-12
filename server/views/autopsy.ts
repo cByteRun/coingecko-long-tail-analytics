@@ -4,9 +4,10 @@ import type { Autopsy, Candle, EvidenceItem, LiquidityEvent, Metrics, State, Tok
 import { cg, num, solana, sourceMode } from '../coingecko.ts';
 import { db } from '../db/client.ts';
 import { tokens } from '../db/schema.ts';
-import { scoreOf, walletConcentration, zombieSignals } from '../detectors/zombie.ts';
+import { poolAge, scoreOf, walletConcentration, zombieSignals } from '../detectors/zombie.ts';
 import { constants, nearest, rates, stateShort } from '../copy/narratives.ts';
 import { join, say, slot, type Slots } from '../copy/render.ts';
+import { exitEstimate, type HolderInput } from '../exit.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { latestSnapshot, meta, recentTransitions, rowsOf, tokenHistory } from '../store.ts';
 import { launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
@@ -122,37 +123,23 @@ export async function autopsy(mint: string): Promise<Autopsy> {
     candlesOf(token.pool).catch(() => [] as Candle[]),
     tokenHistory(mint),
   ]);
-  const signals = zombieSignals(token.metrics, trades);
+  const signals = zombieSignals(token.metrics, trades, poolAge(token.poolCreatedAt, Date.parse(info.asOf ?? new Date().toISOString())));
   const score = scoreOf(signals);
   const wallets = walletConcentration(trades);
   const reserve = token.metrics.reserveUsd;
 
   // Exit Capacity: holder position against the pool reserve.
   const seed = `${mint}|${info.asOf ?? 'live'}`;
-  let holderValue: number | null = null;
-  let holderBasis = say('EXIT_BASIS_NONE', 'exit_basis', {}, seed)!;
-  const cap = token.metrics.marketCapUsd ?? token.metrics.fdvUsd;
+  const top10 = num(details?.holders?.distribution_percentage?.top_10);
+  const holders: HolderInput = { top: null, top10Percent: top10, marketCapUsd: token.metrics.marketCapUsd, fdvUsd: token.metrics.fdvUsd };
   if (sourceMode() === 'pro') {
     try {
-      const top = (await cg(`${solana}/tokens/${mint}/top_holders`, { holders: 10 }, 3600000))?.data?.attributes?.holders ?? [];
-      const largest = top.find((holder: any) => !String(holder.label ?? '').toLowerCase().includes('pool')) ?? top[0];
-      if (largest) {
-        holderValue = num(largest.value) ?? (num(largest.percentage) != null && cap ? num(largest.percentage)! / 100 * cap : null);
-        holderBasis = say('EXIT_BASIS_TOP', 'exit_basis', { supply_share: slot.pct(num(largest.percentage) == null ? null : num(largest.percentage)! / 100) }, seed) ?? holderBasis;
-      }
+      holders.top = ((await cg(`${solana}/tokens/${mint}/top_holders`, { holders: 10 }, 3600000))?.data?.attributes?.holders ?? [])
+        .map((holder: any) => ({ value: num(holder.value), percentage: num(holder.percentage), label: holder.label ?? null }));
     } catch { /* fall back to the holder distribution */ }
   }
-  const top10 = num(details?.holders?.distribution_percentage?.top_10);
-  if (holderValue == null && top10 != null && cap) {
-    holderValue = (top10 / 100) * cap / 10;
-    holderBasis = say('EXIT_BASIS_TOP10', 'exit_basis', { supply_share: slot.pct(top10 / 100) }, seed) ?? holderBasis;
-  }
-  const ratio = holderValue != null && reserve ? holderValue / reserve : null;
-  const level = ratio == null ? 'Unknown' : ratio <= methodology.exit.high ? 'High' : ratio <= methodology.exit.medium ? 'Medium' : 'Low';
-  const exitSlots: Slots = { ...constants, share: slot.pct(ratio), basis: slot.text(holderBasis), holder_usd: slot.usd(holderValue), reserve_usd: slot.usd(reserve) };
-  const exitCode = `EXIT_${level.toUpperCase()}`;
-  const exitHeadline = say(exitCode, 'exit_headline', exitSlots, seed) ?? '';
-  const exitText = say(exitCode, 'autopsy_exit', exitSlots, seed) ?? say('EXIT_UNKNOWN', 'autopsy_exit', exitSlots, seed) ?? '';
+  const exit = exitEstimate(holders, reserve, seed);
+  const { level } = exit;
 
   const moves = await recentTransitions(20, undefined, mint);
   const timeline: Autopsy['timeline'] = [];
@@ -198,6 +185,7 @@ export async function autopsy(mint: string): Promise<Autopsy> {
   return {
     meta: info,
     token: { ...token, signals, score },
+    snapshotScore: token.score,
     info: {
       description: details?.description ?? null, holders: details?.holders?.count ?? null, top10Share: top10,
       gtScore: details?.gtScore ?? null, websites: details?.websites ?? [],
@@ -215,16 +203,13 @@ export async function autopsy(mint: string): Promise<Autopsy> {
     repeating: repeat,
     wallets: { top: wallets.top.slice(0, 5).map(({ wallet, volume, share, trades: count }) => ({ wallet, volume, share, trades: count })), top5Share: wallets.top5Share, top5Volume: wallets.top5Volume },
     liquidity,
-    exit: {
-      level, reserveUsd: reserve, holderValueUsd: holderValue, holderBasis, shareOfReserve: ratio,
-      buffer2x: holderValue != null ? holderValue * 2 : null, headline: exitHeadline, text: exitText,
-    },
+    exit,
     narrative: { why },
     evidence,
     summary: [
       { title: `Why it's ${token.state}:`, text: join([token.why, hits.length && score !== token.score
         ? say('AUTOPSY_SAMPLE', 'autopsy_why', { ...constants, sample_n: slot.count(trades.length), score: slot.count(score) }, `${seed}|summary`) : null]) },
-      { title: `Risk: ${{ Unknown: 'Unknown', Low: 'High', Medium: 'Medium', High: 'Low' }[level]}.`, text: join([exitHeadline, exitText]) },
+      { title: `Risk: ${{ Unknown: 'Unknown', Low: 'High', Medium: 'Medium', High: 'Low' }[level]}.`, text: join([exit.headline, exit.text]) },
       { title: 'Outlook:', text: watch(token.state, token.metrics, signals, seed) },
     ],
   };

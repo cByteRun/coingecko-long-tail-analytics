@@ -8,7 +8,9 @@ export const constants: Slots = {
   zombie_score: slot.count(m.zombieScore),
   min_trades: slot.count(m.minTrades24h),
   min_wallets: slot.count(m.expansionWallets),
+  expansion_age: slot.count(m.expansionAgeHours),
   revival_rate: slot.x(m.revivalRate),
+  decline_hold: slot.pct(1 - m.declineHoldRate),
   exit_high: slot.pct(m.exit.high),
   exit_medium: slot.pct(m.exit.medium),
   zombie_share_high: slot.pct(m.zombieShareHigh),
@@ -32,6 +34,12 @@ export function rates(metrics: Metrics) {
   };
 }
 
+/** The 6h hourly volume rate is at most `limit` (default `declineRate`) of the 24h rate. */
+export function volumeDecay(metrics: Metrics, limit: number = m.declineRate) {
+  const { rate6, rate24 } = rates(metrics);
+  return !!rate24 && rate6 != null && rate6 <= limit * rate24;
+}
+
 /** Fired signals ordered by how far each value sits above its threshold. */
 export const strongestHits = (signals: Signal[]) => signals.filter((signal) => signal.hit && signal.value != null)
   .sort((a, b) => b.value! / b.threshold - a.value! / a.threshold);
@@ -47,9 +55,11 @@ export interface StateInput {
   signals: Signal[];
   previousState?: State | null;
   reserveChange?: number | null;
+  /** 6h against 24h volume rate change in the token's previous observation. */
+  previousRateChange?: number | null;
 }
 
-function stateSlots({ metrics, score, signals, previousState, reserveChange }: StateInput, short: boolean): Slots {
+function stateSlots({ metrics, score, signals, previousState, reserveChange, previousRateChange }: StateInput, short: boolean): Slots {
   const r = rates(metrics);
   const hits = strongestHits(signals);
   const evidence = (short ? hits.slice(0, 2) : hits).map((signal) => signal.evidence.charAt(0).toLowerCase() + signal.evidence.slice(1));
@@ -66,6 +76,7 @@ function stateSlots({ metrics, score, signals, previousState, reserveChange }: S
     previous_state: slot.text(previousState ?? null),
     reserve_drop: slot.pct(reserveChange == null ? null : Math.abs(reserveChange)),
     reserve_change: slot.change(reserveChange ?? null),
+    previous_rate_change: slot.change(previousRateChange ?? null),
   };
 }
 
@@ -78,8 +89,7 @@ export function legacyCode(row: Pick<TokenRow, 'state' | 'metrics' | 'poolCreate
   const { state, metrics } = row;
   if (state === 'Unknown') return metrics.reserveUsd == null || metrics.trades.h24 == null ? 'STATE_UNKNOWN_NO_DATA' : 'STATE_UNKNOWN_FEW_TRADES';
   if (state === 'Declining') {
-    const { rate6, rate24 } = rates(metrics);
-    return rate6 != null && rate24 && rate6 <= m.declineRate * rate24 ? 'STATE_DECLINING_VOLUME' : 'STATE_DECLINING_RESERVE';
+    return volumeDecay(metrics) ? 'STATE_DECLINING_VOLUME' : 'STATE_DECLINING_RESERVE';
   }
   return `STATE_${state.toUpperCase()}` as StateCode;
 }

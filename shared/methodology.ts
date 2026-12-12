@@ -1,6 +1,6 @@
 /** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/METHODOLOGY.md#parameters. */
 export const methodology = {
-  version: 'v0',
+  version: 'v0.2',
   /** Fewer trades than this in 24h and the pool is Unknown, not classified. */
   minTrades24h: 10,
   /** Zombie when at least this many of five signals fire. */
@@ -21,9 +21,16 @@ export const methodology = {
   },
   /** No-expansion applies only with at least this many 24h wallets and this share of 24h volume in the last 6h. */
   expansionWallets: 5,
+  /** ...and only on pools at least this old: a younger pool has every wallet inside its last 6h. */
+  expansionAgeHours: 24,
   expansionVolume: 0.25,
-  /** Declining when the hourly volume rate of the last 6h is at most this share of the 24h rate. */
+  /**
+   * Declining when the hourly volume rate of the last 6h is at most this share of the 24h rate,
+   * in this observation and in the token's previous one (or the token was already Declining).
+   */
   declineRate: 0.5,
+  /** A Declining token stays Declining while its 6h rate is at most this share of the 24h rate, so a dip near the cutoff does not flicker. */
+  declineHoldRate: 0.75,
   /** The volume-rate Declining rule applies to pools at least this many hours old. */
   declineAgeHours: 12,
   /** Declining when reserve fell by this share between snapshots. */
@@ -35,6 +42,8 @@ export const methodology = {
   revivalAgeHours: 24,
   /** Exit capacity: share of the pool reserve a holder position may take. */
   exit: { high: 0.1, medium: 0.35 },
+  /** Top-holder labels that mark a liquidity account (the pool's own reserve), skipped when picking the largest position. */
+  poolAccountLabel: /\b(lp|pool|liquidity|amm|bonding curve|vault)\b/i,
   /** Repeating trade size: the most common rounded size needs this many trades; trades within this band repeat it. */
   repeatMin: 3,
   repeatBand: 0.05,

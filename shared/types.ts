@@ -4,7 +4,7 @@ export type State = (typeof states)[number];
 export type Source = 'trending' | 'new' | 'launch' | 'cohort';
 /** Lifecycle rule that matched, see docs/METHODOLOGY.md#lifecycle-states. */
 export type StateCode = 'STATE_UNKNOWN_NO_DATA' | 'STATE_DORMANT' | 'STATE_UNKNOWN_FEW_TRADES' | 'STATE_ZOMBIE' | 'STATE_REVIVING'
-  | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_ALIVE';
+  | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_DECLINING_HOLD' | 'STATE_ALIVE';
 export type Sector = 'Meme' | 'AI' | 'DeFi' | 'GameFi' | 'Social' | 'Infra' | 'Unclassified';
 
 export interface Signal {
@@ -181,7 +181,10 @@ export interface EvidenceItem {
 
 export interface Autopsy {
   meta: Meta;
+  /** Token with signals and score recounted on the trade sample. */
   token: TokenRow;
+  /** Score stored at the snapshot, the one that decided the state. */
+  snapshotScore: number;
   info: { description: string | null; holders: number | null; top10Share: number | null; gtScore: number | null; websites: string[] };
   priceChange7d: number | null;
   marketCapChange7d: number | null;

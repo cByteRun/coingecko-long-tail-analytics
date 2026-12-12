@@ -2,7 +2,7 @@ import { desc, eq, sql } from 'drizzle-orm';
 import { methodology } from '../shared/methodology.ts';
 import type { Meta, Metrics, Sector, Signal, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
 import { legacyCode, stateReason, stateShort } from './copy/narratives.ts';
-import { zombieSignals } from './detectors/zombie.ts';
+import { poolAge, zombieSignals } from './detectors/zombie.ts';
 import { sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
 import { snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
@@ -56,7 +56,7 @@ export async function rowsOf(snapshotId: number): Promise<TokenRow[]> {
     };
     row.code = (s.code as StateCode | null) ?? legacyCode(row);
     // Rows stored before codes were persisted get their reason from the templates too.
-    if (!s.code) row.signals = zombieSignals(row.metrics);
+    if (!s.code) row.signals = zombieSignals(row.metrics, undefined, poolAge(row.poolCreatedAt, s.asOf.getTime()));
     if (!s.code) row.why = stateReason({ ...row, previousState: null }, `${row.mint}|${s.asOf.toISOString()}`) || row.why;
     row.reason = stateShort(row);
     return row;

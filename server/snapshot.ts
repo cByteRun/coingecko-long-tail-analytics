@@ -3,6 +3,7 @@ import { cg, solana, sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
 import { snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
 import { classify } from './lifecycle/classify.ts';
+import { trackedMints } from './tracked.ts';
 import { ensureDailyReport } from './media/daily.ts';
 import { launchpadOf, normalizeList, sectorOf, type PoolObservation } from './universe/pools.ts';
 import type { Metrics, Source, State } from '../shared/types.ts';
@@ -98,9 +99,27 @@ async function collect() {
   add(fresh.found, 'new');
   add(launches.found, 'launch');
 
-  // Refresh the rest of the observed cohort with pools/multi, 30 pools per call.
-  const known = await database.select({ mint: tokens.mint, pool: tokens.pool }).from(tokens).orderBy(sql`${tokens.firstSeenAt} desc`);
-  const stale = known.filter((row) => !seen.has(row.mint)).slice(0, pro ? 900 : 120);
+  // Refresh the rest of the observed cohort with pools/multi, 30 pools per call. Tracked validation tokens come first.
+  // Half of the remaining budget keeps young tokens current, the other half revisits the tokens read longest ago,
+  // so every known token is observed again and states can be compared over days.
+  const budget = pro ? 900 : 120;
+  const known = await database.execute<{ mint: string; pool: string; first: string; last: string | null }>(sql`
+    select t.mint, t.pool, t.first_seen_at as first, max(s.as_of) as last
+    from tokens t left join token_states s on s.mint = t.mint group by t.mint, t.pool, t.first_seen_at`);
+  const candidates = known.rows.filter((row) => !seen.has(row.mint));
+  const tracked = trackedMints();
+  const chosen = new Map<string, { mint: string; pool: string }>();
+  const take = (rows: typeof candidates, limit: number) => {
+    for (const row of rows) {
+      if (chosen.size >= limit) break;
+      chosen.set(row.mint, row);
+    }
+  };
+  take(candidates.filter((row) => tracked.has(row.mint)), budget);
+  const time = (value: string | null) => (value ? new Date(value).getTime() : 0);
+  take([...candidates].sort((a, b) => time(b.first) - time(a.first)), chosen.size + Math.ceil((budget - chosen.size) / 2));
+  take([...candidates].sort((a, b) => time(a.last) - time(b.last)), budget);
+  const stale = [...chosen.values()];
   for (let index = 0; index < stale.length; index += 30) {
     const batch = stale.slice(index, index + 30);
     try {
@@ -139,7 +158,7 @@ async function collect() {
       set: { pool: o.pool, dex: o.dex, sources: merged, ...(o.image && !old?.image ? { image: o.image } : {}) },
     });
     const before = previous.get(mint);
-    const result = classify(o.metrics, before ? { state: before.state, reserveUsd: before.metrics.reserveUsd } : null,
+    const result = classify(o.metrics, before ? { state: before.state, reserveUsd: before.metrics.reserveUsd, metrics: before.metrics } : null,
       o.poolCreatedAt, now.getTime(), `${mint}|${now.toISOString()}`);
     stateRows.push({
       snapshotId: snapshot.id, mint, asOf: now, state: result.state, score: result.score, trendingRank: rank,

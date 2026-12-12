@@ -80,4 +80,31 @@ describe('classify', () => {
     expect(result.code).toBe('STATE_UNKNOWN_FEW_TRADES');
     expect(result.why).toMatch(/\b4\b/);
   });
+
+  describe('volume Declining', () => {
+    // Synthetic: 6h rate −60% (h6 4,800 of h24 48,000) on a two-day-old pool; −20% and −40% for the other cases.
+    const old = new Date(Date.now() - 48 * 3600000).toISOString();
+    const slow = metrics({ volume: { m5: 10, h1: 600, h6: 4800, h24: 48000 } });
+    const steady = metrics({ volume: { m5: 100, h1: 1500, h6: 9600, h24: 48000 } });
+    const easing = metrics({ volume: { m5: 50, h1: 1200, h6: 7200, h24: 48000 } });
+
+    it('stays Alive on a single slow reading', () => {
+      const result = classify(slow, { state: 'Alive', reserveUsd: 40000, metrics: steady }, old, Date.now(), 'mint|t');
+      expect(result.code).toBe('STATE_ALIVE');
+    });
+
+    it('declines when the previous reading was slow too, and says so', () => {
+      const result = classify(slow, { state: 'Alive', reserveUsd: 40000, metrics: slow }, old, Date.now(), 'mint|t');
+      expect(result.code).toBe('STATE_DECLINING_VOLUME');
+      expect(result.why).toMatch(/−60%.*previous snapshot/);
+    });
+
+    it('holds Declining while volume stays well below average, and leaves on recovery', () => {
+      const hold = classify(easing, { state: 'Declining', reserveUsd: 40000, metrics: slow }, old, Date.now(), 'mint|t');
+      expect(hold.code).toBe('STATE_DECLINING_HOLD');
+      expect(hold.why).toMatch(/−40%.*25% below/);
+      const recovered = classify(steady, { state: 'Declining', reserveUsd: 40000, metrics: slow }, old, Date.now(), 'mint|t');
+      expect(recovered.code).toBe('STATE_ALIVE');
+    });
+  });
 });

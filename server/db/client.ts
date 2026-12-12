@@ -24,7 +24,8 @@ export function db(): Promise<Db> {
     const { PGlite } = await import('@electric-sql/pglite');
     const { drizzle } = await import('drizzle-orm/pglite');
     const { migrate } = await import('drizzle-orm/pglite/migrator');
-    const directory = fileURLToPath(new URL('../../data/pglite', import.meta.url));
+    // PGLITE_DIR points scripts at a copy of the database, so they never share files with a running server.
+    const directory = process.env.PGLITE_DIR?.trim() || fileURLToPath(new URL('../../data/pglite', import.meta.url));
     mkdirSync(directory, { recursive: true });
     const instance = drizzle(new PGlite(directory), { schema });
     await migrate(instance, { migrationsFolder });

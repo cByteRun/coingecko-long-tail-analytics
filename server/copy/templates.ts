@@ -31,6 +31,7 @@ export const templates: Template[] = [
   t('COV_NEEDS_TRADE_SAMPLE', 'signal', 'Scored on the trade sample in Token Autopsy'),
   t('COV_NO_RESERVE', 'signal', 'No reserve in the snapshot'),
   t('COV_FEW_WALLETS', 'signal', 'Fewer than {{min_wallets}} wallets in 24h to compare'),
+  t('COV_YOUNG_POOL', 'signal', 'Pool is younger than {{expansion_age}} hours, so its 6h and 24h windows overlap'),
 
   // Why a token has its state. Stored with the observation and used as the transition reason.
   t('STATE_UNKNOWN_NO_DATA', 'state_reason',
@@ -51,8 +52,11 @@ export const templates: Template[] = [
     'Reserve fell {{reserve_drop}} since the previous snapshot, to {{reserve_usd}}.',
     'Liquidity dropped {{reserve_drop}} between snapshots. The reserve is now {{reserve_usd}}.'),
   t('STATE_DECLINING_VOLUME', 'state_reason',
+    'Hourly volume of the last 6h is {{rate_change}} against the 24h average, after {{previous_rate_change}} at the previous snapshot.',
     'Hourly volume of the last 6h is {{rate_change}} against the 24h average.',
     'Trading slowed: the 6h hourly volume runs {{rate_change}} against the 24h average.'),
+  t('STATE_DECLINING_HOLD', 'state_reason',
+    'Still slowing after Declining: hourly volume of the last 6h is {{rate_change}} against the 24h average, and the state holds until it is less than {{decline_hold}} below.'),
   t('STATE_ALIVE', 'state_reason',
     '{{trades_24h}} trades from {{wallets_24h}} wallets in 24h, {{score}} of {{signals_total}} Zombie signals.',
     '{{wallets_24h}} wallets made {{trades_24h}} trades in 24h. {{score}} of {{signals_total}} Zombie signals fired.'),
@@ -60,12 +64,13 @@ export const templates: Template[] = [
   // Short reason for the Screener row.
   t('STATE_UNKNOWN_NO_DATA', 'state_short', 'No reserve or trade counts'),
   t('STATE_DORMANT', 'state_short', 'No trades in 24h'),
-  t('STATE_UNKNOWN_FEW_TRADES', 'state_short', '{{trades_24h}} of {{min_trades}} trades needed'),
+  t('STATE_UNKNOWN_FEW_TRADES', 'state_short', '{{trades_24h}} of {{min_trades}} trades needed in 24h'),
   t('STATE_ZOMBIE', 'state_short', '{{evidence}}'),
-  t('STATE_REVIVING', 'state_short', '6h rate {{rate_ratio}} earlier 18h, {{wallets_24h}} wallets'),
+  t('STATE_REVIVING', 'state_short', '6h volume rate {{rate_ratio}} the earlier 18h, {{wallets_24h}} wallets'),
   t('STATE_DECLINING_RESERVE', 'state_short', 'Reserve {{reserve_change}} between snapshots'),
-  t('STATE_DECLINING_VOLUME', 'state_short', 'Volume rate {{rate_change}}, {{wallets_24h}} wallets'),
-  t('STATE_ALIVE', 'state_short', '{{trades_24h}} trades, {{wallets_24h}} wallets'),
+  t('STATE_DECLINING_HOLD', 'state_short', 'Still slowing: 6h volume rate {{rate_change}} vs 24h, {{wallets_24h}} wallets'),
+  t('STATE_DECLINING_VOLUME', 'state_short', '6h volume rate {{rate_change}} vs 24h, {{wallets_24h}} wallets'),
+  t('STATE_ALIVE', 'state_short', '{{trades_24h}} trades from {{wallets_24h}} wallets in 24h'),
 
   // Token Autopsy.
   t('AUTOPSY_STATE', 'autopsy_why', '{{ticker}} is {{state}} at the {{as_of}} snapshot.', '{{ticker}} reads {{state}} in the {{as_of}} snapshot.'),
@@ -187,15 +192,20 @@ export const templates: Template[] = [
 
   // Cards and X drafts.
   t('CARD_TOKEN', 'card_dek', '{{ticker}} (Solana): {{state}}, {{score}} of {{signals_total}} Zombie signals.', '{{ticker}} (Solana): {{state}}.'),
-  t('CARD_EXIT', 'card_dek', 'Exit Capacity {{level}}: the holder position is {{share}} of the reserve.', 'Exit Capacity {{level}}.'),
-  t('CARD_RESERVE', 'card_dek', '{{reserve_usd}} main pool reserve.'),
-  t('CARD_SIGNAL', 'card_dek', 'Strongest signal: {{signal}}.'),
+  // Non-Zombie states: the short rule reason, so the card says why without the dashboard.
+  t('CARD_STATE', 'card_dek', '{{ticker}} (Solana): {{state}}, {{reason}}.', '{{ticker}} (Solana): {{state}}.'),
+  t('CARD_EXIT', 'card_dek',
+    'Exit Capacity {{level}}: top holder {{share}} of {{reserve_usd}} reserve (estimate by reserve).',
+    'Exit Capacity {{level}}: no holder data for the {{reserve_usd}} reserve.',
+    'Exit Capacity {{level}}.'),
+  t('CARD_SIGNAL', 'card_dek', 'Top signal: {{signal}}.'),
   t('CARD_COHORT', 'card_dek', '{{cohort}}: {{launches}} launches, {{alive_share}} alive, {{zombie_share}} zombie, {{dormant_share}} dormant.'),
   t('CARD_FILTERS', 'card_dek', 'Filters: {{filters}}.'),
   t('NOTE_ZOMBIE', 'notice', 'Heuristic · Manipulation not proven'),
-  t('NOTE_EXIT', 'notice', 'Exit Capacity is an estimate by reserve.'),
   t('NOTE_COHORT', 'notice', 'Lifecycle states are heuristic'),
   t('NOTE_ZOMBIE', 'x_post', 'Heuristic, manipulation not proven.'),
   t('NOTE_COHORT', 'x_post', 'Lifecycle states are heuristic.'),
   t('ATTRIBUTION', 'x_post', 'Data: CoinGecko API, snapshot {{as_of}}.'),
+  // The share dialog adds the CoinGecko footer, so card posts carry only the snapshot time.
+  t('SNAPSHOT', 'x_post', 'Snapshot {{as_of}}.'),
 ];

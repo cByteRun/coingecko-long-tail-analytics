@@ -1,0 +1,20 @@
+/** X post budget shared by the server, which assembles the lines, and the share dialog, which adds the footer and page link. */
+export const xLimit = 280;
+export const xFooter = 'Powered by CoinGecko API @coingecko_api\nhttps://www.coingecko.com/en/api';
+/** X counts every URL as 23 characters; allow two per non-ASCII code point in token tickers. */
+export const xLength = (text: string) => text.replace(/https?:\/\/\S+/g, 'x'.repeat(23)).replace(/[^\x00-\x7F]/gu, 'xx').length;
+const linkRoom = 24;
+
+/**
+ * Keep every required line and add optional lines while the post, footer and a page link still fit.
+ * Required lines carry the finding, the mandatory notices and the snapshot time, so the share dialog never drops one.
+ */
+export function fitPost(lines: { text: string | null | undefined; required: boolean }[]): string[] {
+  const kept = lines.filter((line) => line.text && line.required);
+  for (const line of lines) {
+    if (!line.text || line.required) continue;
+    const trial = lines.filter((other) => other.text && (other.required || other === line || kept.includes(other)));
+    if (xLength([...trial.map((other) => other.text), xFooter].join('\n')) + linkRoom <= xLimit) kept.push(line);
+  }
+  return lines.filter((line) => kept.includes(line)).map((line) => line.text!);
+}

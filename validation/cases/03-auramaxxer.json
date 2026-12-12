@@ -1,0 +1,284 @@
+{
+  "id": "03",
+  "group": "transition",
+  "question": "Declining to Reviving on a thin pool: is a revival on this few trades meaningful?",
+  "token": {
+    "mint": "AG7oeYY5G8qqjwdhXp95b9KLe9afJeRXRX3Vxkn5pump",
+    "symbol": "Auramaxxer",
+    "name": "The Auramaxxer",
+    "pool": "AJTJ8Y1D2wLsraLtcA6XnuHrUwwv78SzScLCndWinwrY",
+    "dex": "pump-fun",
+    "launchpad": "Pump.fun",
+    "sector": "Unclassified",
+    "poolCreatedAt": "2026-12-11T18:35:07.000Z"
+  },
+  "snapshot": {
+    "id": 166,
+    "asOf": "2026-12-12T18:53:36.471Z",
+    "source": "pro",
+    "trendingRank": null
+  },
+  "previous": {
+    "asOf": "2026-12-12T18:36:45.014Z",
+    "state": "Declining",
+    "reserveUsd": 1315.9073,
+    "metrics": {
+      "fdvUsd": 1661.5615899983,
+      "trades": {
+        "h1": 3,
+        "h6": 3,
+        "h24": 44
+      },
+      "volume": {
+        "h1": 5.1394366286,
+        "h6": 5.1394366286,
+        "m5": 0,
+        "h24": 1592.5841726805
+      },
+      "buys24h": 23,
+      "wallets": {
+        "h1": 2,
+        "h6": 2,
+        "h24": 22
+      },
+      "priceUsd": 0.00000166156159,
+      "sells24h": 21,
+      "buyers24h": 22,
+      "pricePath": [
+        0.0000020098724930446353,
+        0.0000016569222078181093,
+        0.0000016569222078181093,
+        0.0000016569387309406753,
+        0.0000016569387309406753,
+        0.00000166156159,
+        0.00000166156159
+      ],
+      "reserveUsd": 1315.9073,
+      "sellers24h": 19,
+      "marketCapUsd": null,
+      "priceChange24h": -17.33
+    }
+  },
+  "transition": {
+    "from": "Declining",
+    "to": "Reviving",
+    "reason": "After Declining, the 6h volume rate is 6.3× the earlier 18h and 71% of 24h wallets are recent."
+  },
+  "metrics": {
+    "fdvUsd": 1664.9541159983,
+    "trades": {
+      "h1": 9,
+      "h6": 9,
+      "h24": 13
+    },
+    "volume": {
+      "h1": 66.2193321618,
+      "h6": 66.2193321618,
+      "m5": 52.7330580022,
+      "h24": 97.8168190631
+    },
+    "buys24h": 6,
+    "wallets": {
+      "h1": 5,
+      "h6": 5,
+      "h24": 7
+    },
+    "priceUsd": 0.0000016649541160773652,
+    "sells24h": 7,
+    "buyers24h": 6,
+    "pricePath": [
+      0.0000016385892155983873,
+      0.0000016569345528416119,
+      0.0000016569345528416119,
+      0.0000016569345528416119,
+      0.0000016518385182425195,
+      0.000001640478181607777,
+      0.0000016649541160773652
+    ],
+    "reserveUsd": 1320.0281,
+    "sellers24h": 6,
+    "marketCapUsd": null,
+    "priceChange24h": 1.609
+  },
+  "holders": {
+    "top": [
+      {
+        "value": 1639.57,
+        "percentage": 98.4703,
+        "label": "LP"
+      },
+      {
+        "value": 8.59,
+        "percentage": 0.5157,
+        "label": null
+      },
+      {
+        "value": 8.47,
+        "percentage": 0.5086,
+        "label": null
+      },
+      {
+        "value": 8.41,
+        "percentage": 0.5053,
+        "label": null
+      }
+    ],
+    "top10Percent": 99.9999,
+    "marketCapUsd": null,
+    "fdvUsd": 1664.9541159983
+  },
+  "tradeSample": {
+    "fetchedAt": "2026-12-12T19:10:34.701Z",
+    "minutesAfterSnapshot": 17,
+    "trades": [
+      {
+        "at": "2026-12-12T19:07:21Z",
+        "kind": "sell",
+        "usd": 8.587180235795902,
+        "wallet": "22bupDXWNVZ69mcPX83otyJ7ikhTBE17Tu6FcnwcEMAn",
+        "tx": "46AXy6ZwWw6y43WpYPjkD6oPpkrw6QhGwQEv8y2C6zC9wdAgsxuS3tRdDHHNCMU2XkCWNhJFYFNTGryHQWXGpuc6"
+      },
+      {
+        "at": "2026-12-12T18:49:22Z",
+        "kind": "buy",
+        "usd": 8.529053857064705,
+        "wallet": "4XQykGNvV7cbdnwyGRm57ptZQbsS4nigxRfJGZj6xVYC",
+        "tx": "3Pg2mjeQLH3r9RcARGZGeAo1w8mudS2NKA8X45D6sSex7Qn7GRge3S8AHrJ9oPz1v4sKsVZRtvnjKDRdSUmf3WaH"
+      },
+      {
+        "at": "2026-12-12T18:49:21Z",
+        "kind": "sell",
+        "usd": 10.915866403684742,
+        "wallet": "iiie9K3nzRaKmY4SwYEDuFnxZamM3dUgysTa71HEeAT",
+        "tx": "TPWgGL6J7937La3zCnbvnkP6uhxRsTg6sTrPUUFcv67gZVuZRK77vwScQ2SiX9RAQsXzgYLx5TJ71skP5VvU3D5"
+      },
+      {
+        "at": "2026-12-12T18:47:21Z",
+        "kind": "buy",
+        "usd": 14.214720297163502,
+        "wallet": "B16FRd1YUE6Ktfxej2vxauKVnTpYjGNoSkRfjdMntaap",
+        "tx": "52Yf8Z2r5vwozMenpAkNKYDgwdDaWCApPjahRLAyNVSrnz7XACPhm4m1g68JH2kiiBGnzKjvwk9pwDsNyprVut3h"
+      },
+      {
+        "at": "2026-12-12T18:47:20Z",
+        "kind": "sell",
+        "usd": 8.332344859077995,
+        "wallet": "4XQykGNvV7cbdnwyGRm57ptZQbsS4nigxRfJGZj6xVYC",
+        "tx": "4uMisaU2AeQJoqc1LiRLgYQiFiLJbuk7NaHHJPtHe7Y6BfVmdGj4aBnooEmFzfkYfw4WnCztnnFNZbjdBjnjM1jW"
+      },
+      {
+        "at": "2026-12-12T18:47:20Z",
+        "kind": "buy",
+        "usd": 10.741072585177783,
+        "wallet": "iiie9K3nzRaKmY4SwYEDuFnxZamM3dUgysTa71HEeAT",
+        "tx": "2Wt9yu1U2SmZWbe5UF7TcZKZyayRdgFDtpMJEHNmBSKZgBdg9t1LD6Zn2yGzKBzTxDmpdx1BzLeyT9LTbUTYbqv2"
+      },
+      {
+        "at": "2026-12-12T18:37:18Z",
+        "kind": "sell",
+        "usd": 8.346837531011932,
+        "wallet": "B16FRd1YUE6Ktfxej2vxauKVnTpYjGNoSkRfjdMntaap",
+        "tx": "seGLjhqyryY93gjKQXt1AKLg72aLJqDjhqQoi4LTxS8MgZLXoEroR2HkrvjEsTMrirK4jM1XyQHfm9Hshor3Mr1"
+      },
+      {
+        "at": "2026-12-12T18:27:08Z",
+        "kind": "sell",
+        "usd": 1.1504299418481587,
+        "wallet": "2cVq6fFpkXJDF3kej1Lj2YF3u2MHzuKYLr1Q3hrCzAAF",
+        "tx": "3P5LzfMdnD2A5vusis7Fwk9wB289UbocwYghPvWjorLXWbznZwaxiff6XvWgMd3xS53C1MG2Ninvs2jWrkgp48P5"
+      },
+      {
+        "at": "2026-12-12T18:25:08Z",
+        "kind": "buy",
+        "usd": 1.149893143953347,
+        "wallet": "2cVq6fFpkXJDF3kej1Lj2YF3u2MHzuKYLr1Q3hrCzAAF",
+        "tx": "9p4oiSpJw3gtUo9AaAqpceP4bs37cwhYyJtNzq5wrWfTbz1XZbvRpMapvR4DVNrn8chUCc4SzSi6fVgzudow18f"
+      },
+      {
+        "at": "2026-12-12T18:25:07Z",
+        "kind": "buy",
+        "usd": 2.8391135427990615,
+        "wallet": "6o4Y7JRdBEx4e9mQyhU74mqV9gMKA1oykzyqf8Shsju",
+        "tx": "39tL5vaVZrrKJmzDsJLjQpVzhhY2UNHgfh4NpLdkp4cAgKJTwdA52cKVbCg5BYLY2cepDrCPR9TVbiFTmGp2279D"
+      },
+      {
+        "at": "2026-12-12T01:17:47Z",
+        "kind": "sell",
+        "usd": 1.403257803011822,
+        "wallet": "6o4Y7JRdBEx4e9mQyhU74mqV9gMKA1oykzyqf8Shsju",
+        "tx": "2PnDP4Dxxho337vG9g7KjHw9bB2NMyWjNgjx3kzphbpfmimHvSDo5x9d3SPtKCF3tQXgFNFxJPuAFL8eJ3bNpubR"
+      },
+      {
+        "at": "2026-12-12T01:17:36Z",
+        "kind": "sell",
+        "usd": 1.4062124256315767,
+        "wallet": "6o4Y7JRdBEx4e9mQyhU74mqV9gMKA1oykzyqf8Shsju",
+        "tx": "3ikGHjXr26BnR3CAmYGF951ngmYGsXBuL7ypiAkVrPcZhRA9Cgt7NRWJ9eoEgHzNFn6hzsAYeB4WcoPbuBChejC2"
+      }
+    ]
+  },
+  "evidence": {
+    "pool": "https://www.geckoterminal.com/solana/pools/AJTJ8Y1D2wLsraLtcA6XnuHrUwwv78SzScLCndWinwrY",
+    "token": "https://solscan.io/token/AG7oeYY5G8qqjwdhXp95b9KLe9afJeRXRX3Vxkn5pump",
+    "largestTrades": [
+      {
+        "usd": 14,
+        "kind": "buy",
+        "wallet": "B16FRd1YUE6Ktfxej2vxauKVnTpYjGNoSkRfjdMntaap",
+        "tx": "https://solscan.io/tx/52Yf8Z2r5vwozMenpAkNKYDgwdDaWCApPjahRLAyNVSrnz7XACPhm4m1g68JH2kiiBGnzKjvwk9pwDsNyprVut3h"
+      },
+      {
+        "usd": 11,
+        "kind": "sell",
+        "wallet": "iiie9K3nzRaKmY4SwYEDuFnxZamM3dUgysTa71HEeAT",
+        "tx": "https://solscan.io/tx/TPWgGL6J7937La3zCnbvnkP6uhxRsTg6sTrPUUFcv67gZVuZRK77vwScQ2SiX9RAQsXzgYLx5TJ71skP5VvU3D5"
+      },
+      {
+        "usd": 11,
+        "kind": "buy",
+        "wallet": "iiie9K3nzRaKmY4SwYEDuFnxZamM3dUgysTa71HEeAT",
+        "tx": "https://solscan.io/tx/2Wt9yu1U2SmZWbe5UF7TcZKZyayRdgFDtpMJEHNmBSKZgBdg9t1LD6Zn2yGzKBzTxDmpdx1BzLeyT9LTbUTYbqv2"
+      },
+      {
+        "usd": 9,
+        "kind": "sell",
+        "wallet": "22bupDXWNVZ69mcPX83otyJ7ikhTBE17Tu6FcnwcEMAn",
+        "tx": "https://solscan.io/tx/46AXy6ZwWw6y43WpYPjkD6oPpkrw6QhGwQEv8y2C6zC9wdAgsxuS3tRdDHHNCMU2XkCWNhJFYFNTGryHQWXGpuc6"
+      },
+      {
+        "usd": 9,
+        "kind": "buy",
+        "wallet": "4XQykGNvV7cbdnwyGRm57ptZQbsS4nigxRfJGZj6xVYC",
+        "tx": "https://solscan.io/tx/3Pg2mjeQLH3r9RcARGZGeAo1w8mudS2NKA8X45D6sSex7Qn7GRge3S8AHrJ9oPz1v4sKsVZRtvnjKDRdSUmf3WaH"
+      }
+    ],
+    "top5WalletShare": 0.9703627654000169
+  },
+  "stored": {
+    "methodology": "v0",
+    "state": "Reviving",
+    "code": "STATE_REVIVING",
+    "score": 2,
+    "why": "After Declining, the 6h volume rate is 6.3× the earlier 18h and 71% of 24h wallets are recent."
+  },
+  "expected": {
+    "methodology": "v0.2",
+    "state": "Reviving",
+    "code": "STATE_REVIVING",
+    "score": 2,
+    "why": "After Declining, the 6h volume rate is 6.3× the earlier 18h and 71% of 24h wallets are recent.",
+    "autopsyScore": 3,
+    "autopsySignals": [
+      "cycling",
+      "concentration",
+      "noExpansion"
+    ],
+    "exit": {
+      "level": "High",
+      "holderBasis": "Top holder with 0.5% of supply",
+      "shareOfReserve": 0.006507437228040827,
+      "headline": "Position is 0.7% of the reserve, within the 10% High limit.",
+      "text": "Top holder with 0.5% of supply: about $8.6 against a $1.3K reserve. Estimate by reserve, not an execution simulation."
+    }
+  }
+}

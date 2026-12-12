@@ -1,3 +1,5 @@
+// Relative so scripts/check-formats.ts can run this file under Node without the Vite alias.
+import { xFooter, xLength, xLimit } from '../../../shared/share.ts';
 import type { ResearchReport } from '@shared/types';
 
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
@@ -7,9 +9,8 @@ const cardNumber = new Intl.NumberFormat('en-US', { notation: 'compact', maximum
 export const researchPng = (id: string) => `/api/research/${id}/card.png?v=3`;
 
 export function attributedPost(lines: string[], link: string) {
-  const attribution = 'Powered by CoinGecko API @coingecko_api\nhttps://www.coingecko.com/en/api';
-  // Count URLs as 23 and allow two characters per non-ASCII code point in token tickers.
-  const fits = (text: string) => text.replace(/https?:\/\/\S+/g, 'x'.repeat(23)).replace(/[^\x00-\x7F]/gu, 'xx').length <= 280;
+  const attribution = xFooter;
+  const fits = (text: string) => xLength(text) <= xLimit;
   const included: string[] = [];
   for (const line of lines.filter(Boolean)) {
     if (fits([...included, line, attribution].join('\n'))) included.push(line);

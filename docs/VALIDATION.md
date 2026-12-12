@@ -1,14 +1,16 @@
 # Validation ledger
 
-Token Pulse publishes heuristic findings, so it owes the reader three answers: is the state right, does it last, and does the text say only what the data says. This ledger defines how each answer is measured and records what has been measured so far. The rules being tested are in the [methodology](METHODOLOGY.md).
+Token Pulse publishes heuristic findings, so it owes the reader four answers. Is the state right? Does it last? Does the text say only what the data says? Does one finding read the same on the screen, the card and the post? This ledger defines how each answer is measured and records what has been measured so far. The rules being tested are in the [methodology](METHODOLOGY.md).
 
 ## At a glance
 
 | Question | Method | Source | Measured so far |
 | --- | --- | --- | --- |
-| Is the state right? | Blind hand labels against the model | [`validation/labels.csv`](../validation/labels.csv) | 0 labels |
-| Does the state last? | Re-read each labeled token seven days later | same file, `d7_*` columns | Not started |
+| Is the state right? | Blind hand labels against the model | [`validation/labels.csv`](../validation/labels.csv) | 0 hand labels. 8 frozen cases reviewed by an agent, not counted as labels |
+| Does a finding reproduce? | Real observations frozen with their inputs and replayed | [`validation/cases/`](../validation/cases/), [cases.test.ts](../test/cases.test.ts) | 8 of 8 cases replay in `pnpm test` |
 | Does the text match the data? | Automatic checks on every generated clause | [render.ts](../server/copy/render.ts), [copy.test.ts](../test/copy.test.ts) | Running on every request and in `pnpm test` |
+| Does one finding read the same everywhere? | Screener, Autopsy, Market Pulse, X draft and PNG compared for a token | [check-formats.ts](../scripts/check-formats.ts) | 8 of 8 cases pass 15 of 15 checks, v0.2, snapshot 2026-12-12 19:29 UTC |
+| Does the state last? | Each token's history reclassified under the current version and compared N hours later. Validation tokens are re-read every snapshot | [persistence.ts](../scripts/persistence.ts), `labels.csv` and case `d7` | 2.2h read, v0.2: 474 of 497 unchanged, Declining 21 of 27. Seven-day read: history covers 3.5h so far |
 
 Rates are written as `k of n`, never as a bare percentage, and always with the methodology version they belong to.
 
@@ -32,7 +34,7 @@ Rates are written as `k of n`, never as a bare percentage, and always with the m
 | Reviving | Quiet or fading before, now a clear return of volume from wallets new to the pool |
 | Unknown | The trades do not support a decision |
 
-For Exit, compare the largest holder that is not a pool with the reserve. **Low** if selling it would clearly empty the pool, **High** if the reserve is several times larger, **Medium** in between.
+For Exit, compare the largest holder that is not a liquidity account with the reserve. **Low** if selling it would clearly empty the pool, **High** if the reserve is several times larger, **Medium** in between.
 
 ### labels.csv columns
 
@@ -59,38 +61,183 @@ For Exit, compare the largest holder that is not a pool with the reserve. **Low*
 
 ### Sample plan
 
-The sample grows until each group reaches its target, 30–50 rows in total.
+The sample grows until each group reaches its target, 30–50 rows in total. The frozen cases below seed the groups but do not fill them: they were reviewed by an agent with the model output in view.
 
-| Group | Purpose | Target | Labeled |
-| --- | --- | ---: | ---: |
-| Score ≥ 3 | Precision of Zombie | 10 | 0 |
-| Score = 2 | Tokens decided by the threshold | 5 | 0 |
-| Liquid references | Large reserve and many wallets | 5 | 0 |
-| Pools under 24h old | Launch activity resembles Zombie signals | 5 | 0 |
-| Declining | Reserve and volume-decay rules | 5 | 0 |
-| Reviving | Rarest state | 3 | 0 |
-| Dormant | Sanity check | 3 | 0 |
-| Too few trades | Unknown handling | 2 | 0 |
-| Analyst key | Exit from real top holders | 5 | 0 |
-| Keyless | Exit from the top-10 average | 5 | 0 |
+| Group | Purpose | Target | Labeled | Frozen cases |
+| --- | --- | ---: | ---: | --- |
+| Score ≥ 3 | Precision of Zombie | 10 | 0 | 01, 04 (v0) |
+| Score = 2 | Tokens decided by the threshold | 5 | 0 | 01, 04 (v0.1+), 03 |
+| Liquid references | Large reserve and many wallets | 5 | 0 | 06, 07 |
+| Pools under 24h old | Launch activity resembles Zombie signals | 5 | 0 | 01, 04 |
+| Declining | Reserve and volume-decay rules | 5 | 0 | 02, 08 |
+| Reviving | Rarest state | 3 | 0 | 03 |
+| Dormant | Sanity check | 3 | 0 | — |
+| Too few trades | Unknown handling | 2 | 0 | 05 |
+| Analyst key | Exit from real top holders | 5 | 0 | 01–08 |
+| Keyless | Exit from the top-10 average | 5 | 0 | — |
+
+## Frozen cases
+
+A frozen case is one real observation kept with everything needed to recompute its finding without the network: the snapshot, the previous observation, CoinGecko metrics, a trade sample, holder data and evidence links. It answers the same question for a judge and for a user: which moment, which pool, and why this conclusion.
+
+### What a case holds
+
+| Field | Content |
+| --- | --- |
+| `id`, `group`, `question` | Case number, sample-plan group, the question the case tests |
+| `token` | Mint, symbol, main pool, DEX, launchpad, sector, pool creation time |
+| `snapshot`, `previous`, `transition` | Snapshot id and time, the previous observation's state, reserve and metrics, the stored transition and its reason |
+| `metrics` | The CoinGecko metrics the state was computed from |
+| `holders` | `top_holders` rows (Analyst key) and the top-10 share from token info |
+| `tradeSample` | The pool's latest trades and how many minutes after the snapshot they were read |
+| `evidence` | GeckoTerminal pool, Solscan token, the five largest sampled trades with Solscan links, top-5 wallet share |
+| `stored` | State, rule code, score and reason written to the database at the snapshot, with its methodology version |
+| `expected` | The same fields, the Autopsy score and the Exit estimate under the current methodology |
+
+### Commands
+
+```bash
+PGLITE_DIR=<copy of data/pglite> pnpm validate:freeze 08 <mint> control "<question>" [snapshotId]
+pnpm validate:replay
+pnpm test
+pnpm validate:formats <mint> [apiBase]
+```
+
+`validate:freeze` reads one token from the database and fetches its trades and holders through the shared CoinGecko client. Freeze within the snapshot interval so the trade sample belongs to the same moment. Point `PGLITE_DIR` at a copy of the database while the dev server is running. `pnpm test` fails when a template, parameter or rule changes any case output. After an intended change, `validate:replay --write` accepts the new output, and the diff goes into the [Log](#log). `validate:formats` runs against a running API.
+
+### Cases
+
+Cases 01–07 are from snapshot 2026-12-12 18:53 UTC (id 166), trade samples read 17 minutes later. Case 08 is from 19:29 UTC, sample read 6 minutes later. All use the Analyst key.
+
+| Case | Token | Group | Question | Stored at the snapshot | Current, v0.2 | Exit, v0.2 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [01](../validation/cases/01-crm.json) | CRM | transition, pool 0.8h old | Does the reason name the signals that changed? | Alive → Zombie, 3 of 5 | Alive, 2 of 5 | High, 1.5% |
+| [02](../validation/cases/02-jimothy.json) | Jimothy | transition | Is the slowdown real, and how large is a holder? | Alive → Declining, volume (v0) | Alive: decay not seen in the previous reading | Medium, 18% |
+| [03](../validation/cases/03-auramaxxer.json) | Auramaxxer | transition | Is a revival on this few trades meaningful? | Declining → Reviving | Reviving | High, 0.7% |
+| [04](../validation/cases/04-satinu.json) | SATINU | transition, pool 0.5h old | Does turnover mean anything on a $15 reserve? | Declining → Zombie, 3 of 5 | Alive, 2 of 5 | Low, 104% |
+| [05](../validation/cases/05-amc.json) | AMC | missing data | Does the text say what is missing? | Alive → Unknown, 9 trades | Unknown, 9 trades | High, 0.1% |
+| [06](../validation/cases/06-bome.json) | BOME | liquid control | Bot-like repetition on a $8M reserve: no Zombie? | Alive, 1 of 5 | Alive, 1 of 5 | Low, 101% |
+| [07](../validation/cases/07-zec.json) | ZEC | liquid control | Second control: no false alarm? | Alive, 1 of 5 | Alive, 1 of 5 | Low, 166% |
+| [08](../validation/cases/08-jimothy.json) | Jimothy | transition, confirmed | Is Declining a lasting reading once the decay repeats? | Declining, volume (v0.1) | Declining, volume, −61% after −60% | Medium, 18% |
+
+### Review: state and text separately
+
+Agent review on 2026-12-12. The evidence in each case file was read first, then compared with the API. It is not a blind hand label and does not enter the Scoreboard.
+
+| Case | Evidence first | State verdict | Text verdict |
+| --- | --- | --- | --- |
+| 01 CRM | Pool opened 50 minutes before the snapshot, so 1h, 6h and 24h counts are equal. 14,887 trades from 2,013 wallets, 48.1× turnover. 93% of sampled trades repeat a size near $330 | v0 Zombie not supported: the 6h-in-24h signal is true by construction on this pool. v0.1 Alive with 2 of 5 holds, though the repeated size is a bot pattern left unscored | Reason names the three signals with values and the notice. Autopsy now says why the 24h comparison is empty |
+| 02 Jimothy | Pool from July. 192 trades in 6h against 1,791 in 24h, reserve flat. The 6h rate against 24h moved −53%, −48%, −46% … −46%, −60% over the day's snapshots | v0.1 Declining was a step across the −50% cutoff, as at 15:58 when it flipped back within 20 minutes. v0.2 Alive until the decay repeats is supported | v0.1 text was faithful to the single reading |
+| 08 Jimothy | The next reading, 19:29: −61% after −60% at 18:53, reserve $249.1K. Largest non-pool holder 18% of the reserve | Declining supported: the slowdown held across two readings 36 minutes apart | Reason names both readings with the metric and window. Card and post give the reason, Exit level and snapshot time |
+| 03 Auramaxxer | $1.3K reserve. 13 trades from 7 wallets in 24h, 9 from 5 wallets in 6h. Sampled top-5 wallets carry 97% of volume | Rule applied correctly, evidence thin. A hand labeler would likely say Unknown | Reason names the rate, window and wallet share. It does not say the base is 9 trades |
+| 04 SATINU | Pool opened 33 minutes before the snapshot with a $15 reserve. Top holder labeled "Mayhem Trading Agent" holds 63% | v0 Zombie not supported, same cause as 01. v0.1 Alive is not meaningful either on a $15 reserve | Reason and Exit text are faithful to the numbers |
+| 05 AMC | 9 trades from 7 wallets in 24h, 0 in the last hour | Unknown supported | States the count and the 10-trade minimum, so the reader knows what is missing |
+| 06 BOME | $8.0M reserve, 3,541 trades from 125 wallets (28 per wallet, market-making). Largest non-pool holder "Wallet 3" holds 29% of supply | State: no false alarm. Exit Low is literally true for the main pool but understates a token traded on many pools and exchanges | Text is faithful and says estimate by reserve. It cannot tell an exchange wallet from a holder |
+| 07 ZEC | $3.1M reserve, 8,435 trades from 477 wallets. Largest holder unlabeled, 6.7% of supply, $5.1M | State: no false alarm. Exit Low has the same main-pool blind spot as 06 | As 06 |
+
+Liquid-reference false alarms, v0.1: Zombie 0 of 2, Exit Low 2 of 2 (BOME, ZEC).
+
+### Format check
+
+[check-formats.ts](../scripts/check-formats.ts) reads `/api/tokens`, `/api/tokens/:mint`, `/api/tokens/:mint/share` and `/api/pulse` for one token. It builds the X draft exactly as the share dialog does, with the CoinGecko footer and a page link.
+
+| Check | Passes when |
+| --- | --- |
+| Same snapshot | Screener, Autopsy and Market Pulse report the same `asOf` |
+| Same state | Screener row, Autopsy and post agree |
+| Same reason | The Autopsy explanation contains the Screener's stored reason. A Market Pulse transition carries the same reason |
+| Decision score | The card uses the score stored at the snapshot, not the Autopsy recount |
+| Reason in post | A Zombie post gives its signal count. Any other post gives the rule reason |
+| Same reserve and Exit level | Autopsy and post print the same reserve and level |
+| Required notices | Exit says estimate by reserve. A Zombie says manipulation not proven on screen and in the post |
+| Post intact | The share dialog keeps every server line. The draft carries the CoinGecko footer and the snapshot time and fits 280 characters with the link |
+| Stands alone | The post opens with ticker, network and state. The PNG renders |
+
+Result on 2026-12-12, local API on a copy of the snapshot database: v0.1, all 7 cases pass 15 of 15; v0.2 at snapshot 19:29 UTC, all 8 cases pass 15 of 15. The first run on v0 failed 2 of 7 on length. The share dialog would then have dropped the trailing "manipulation not proven" and attribution lines without warning.
+
+### Discrepancies
+
+| # | Cases | Finding | Effect | Action | Status |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | 01, 02, 03, 05 | Exit took the liquidity account labeled "LP" as the largest holder | The pool was compared with itself. Exit Low on 4 of 7 cases | Skip `poolAccountLabel` labels | Fixed in v0.1 |
+| 2 | 01, 04 | No new participants fired on pools younger than 24h | 120 of 170 Zombies in the snapshot were pools under 6.3h old | `expansionAgeHours` of 24h | Fixed in v0.1 |
+| 3 | 01, 04 | Zombie posts exceeded the X budget, and the share dialog dropped lines from the end | The Zombie notice and attribution could vanish from a post | `fitPost` keeps required lines on the server | Fixed |
+| 4 | 02, 03, 05 | Non-Zombie cards said "0 of 5 Zombie signals" and no reason | The card did not explain itself without the dashboard | `CARD_STATE` with the rule reason and window | Fixed |
+| 5 | 03, 06, 07 | Cards printed the Autopsy recount score | Card and Screener could disagree | Cards use `snapshotScore` | Fixed |
+| 6 | 05 | A share under 0.05% printed as 0.0% | Read as zero | Printed as <0.1% | Fixed |
+| 7 | 06, 07 | Exit counts the main pool reserve only, and unlabeled exchange wallets count as holders | Exit Low on both liquid references | Planned: reserve of the token's top pools, known custody labels | Open |
+| 8 | 03 | Reviving decided on 9 trades from 5 wallets in 6h | A state on very thin evidence | Candidate: minimum 6h trades for Reviving | Open |
+| 9 | 04 | A $15 reserve receives a lifecycle state | Any state is noise at that size | Candidate: minimum reserve for classification | Open |
+| 10 | 06, 07 | The Autopsy recount uses the latest 300 trades, minutes on a liquid pool, so concentration fires | Autopsy shows 2 of 5 where the state used 1 | Autopsy labels the sample. Candidate: a time-based sample | Open |
+| 11 | 02 | Autopsy reads top holders at request time while the reserve is from the snapshot | Share moved from 17.7% to 17.9% between reads | Planned: store holder data with the snapshot | Open |
+| 12 | 01 | One trade size repeated in 93% of the sample is not one of the five signals | A strong pattern appears only in Autopsy text | Candidate signal, needs labels first | Open |
+| 13 | 02 | Card tiles print 17.9% and $245.36K where the text prints 18% and $245.4K | One value, two precisions | Format tiles with the template formatter | Open |
+| 14 | all | The cohort refresh read only the newest tokens | 111 of 1,335 tokens observed again after 1.6h. Seven-day reads would never fill | Tracked validation mints first, then newest and longest-unread tokens | Fixed |
+| 15 | 02, persistence | Declining returned to Alive for 11 of 24 tokens within 2.2h. 7 were still well below average and had stepped across the cutoff | A Declining label flickered with every snapshot | Decay must repeat to enter, recovery within `declineHoldRate` to leave. 21 of 27 unchanged after 2.2h | Fixed in v0.2 |
+| 16 | persistence | Declining by reserve drop holds for one snapshot, then the reserve is compared with the already lower value | The state ends while the liquidity stays withdrawn | Candidate: hold until the reserve recovers | Open |
+
+### Demo case
+
+Case 08, Jimothy, `Ge87EtsjwRQbHaqQmKRno69RFTwh9bfSsm99XNxTpump`, snapshot 2026-12-12 19:29 UTC. It is a real, confirmed decline with a stored reason and an Exit estimate from Analyst holder data:
+
+1. **Market Pulse.** The snapshot's state counts and its latest transitions set the scene.
+2. **Screener** at `/screener?state=Declining`. The Why column reads "6h volume rate −61% vs 24h, 605 wallets".
+3. **Token Autopsy.** The reason reads "Hourly volume of the last 6h is −61% against the 24h average, after −60% at the previous snapshot." Exit Capacity Medium: the largest holder that is not the pool holds 18% of the $249.1K reserve.
+4. **Share.** The PNG and X draft repeat the same state, reason, Exit level, snapshot time and CoinGecko attribution.
+
+Two cases show the validation process itself. Version v0 called a 50-minute-old pool a Zombie (case 01), and v0.1 fixed it. Version v0.1 called Jimothy Declining on one reading that crossed the cutoff (case 02), and v0.2 waits for the decay to repeat (case 08). Whether users want to share a card is a separate question, measured by what they do, not by this ledger.
 
 ## State persistence
 
-Seven days after `as_of`, fill `d7_state` and `d7_as_of`. Persistence is the share of tokens whose state is unchanged, per state. Moves are listed by destination so that, for example, Zombie → Dormant and Zombie → Reviving stay apart.
+A state is useful only if it describes the token for longer than one snapshot. Persistence is the share of tokens whose state is unchanged after a horizon, per state. Moves are listed by destination so that, for example, Zombie → Dormant and Zombie → Reviving stay apart.
+
+### Method
+
+1. `pnpm validate:persistence` reclassifies every token's stored history under the current methodology, in order, so both ends of a pair use the same rules.
+2. The base is the latest snapshot that has a later snapshot at least `--hours` after it (default 168, seven days).
+3. A token missing from the later snapshot left the observed set. It is counted apart and never as a change.
+4. With `--fill`, due rows get `d7_state` and `d7_as_of` in `labels.csv`, and due frozen cases get a `d7` field: the state in the first snapshot at least seven days after `as_of`.
+
+### Re-observation
+
+The snapshot reads trending, new and launch pools, then refreshes known pools with `pools/multi` within a budget of 900 pools (120 keyless). The refresh used to take the newest tokens only, so a token left the observed set within hours. 111 of 1,335 tokens from 17:18 UTC were still observed at 18:53 UTC. The refresh now fills its budget in three tiers:
+
+1. Mints in `validation/cases/` and `labels.csv`, every snapshot ([tracked.ts](../server/tracked.ts)).
+2. Half of the rest: the newest tokens, as before.
+3. The other half: the tokens observed longest ago, so every known token is read again in turn.
+
+After one snapshot with the new refresh, 497 of the 1,335 tokens from 17:18 were observed again, and all 7 frozen cases.
+
+### Results
+
+| Horizon | Base → later | Methodology | Source |
+| --- | --- | --- | --- |
+| 2.2h | 2026-12-12 17:18 → 19:29 UTC | v0.2, reclassified | Copy of the local database plus one Analyst snapshot at 19:29 UTC |
+
+| State at base | Tokens | Unchanged | Moved to | Not observed later |
+| --- | ---: | --- | --- | ---: |
+| Alive | 630 | 220 of 229 | Declining 8, Zombie 1 | 401 |
+| Declining | 78 | 21 of 27 | Alive 5, Unknown 1 | 51 |
+| Zombie | 43 | 19 of 19 | — | 24 |
+| Dormant | 289 | 139 of 140 | Unknown 1 | 149 |
+| Unknown | 295 | 75 of 82 | Dormant 6, Alive 1 | 213 |
+| All | 1,335 | 474 of 497 | | 838 |
+
+Under v0.1 the same pair gave 466 of 497, with Declining 12 of 24: 11 returned to Alive. Of those, 7 were still running 34–50% below their 24h average and had only stepped across the −50% cutoff. v0.2 holds them ([discrepancy 15](#discrepancies)). Of the 5 that still leave Declining, 2 are reserve drops that last one snapshot by construction ([discrepancy 16](#discrepancies)) and 2 are volume recoveries. Reviving had no token at the base. Seven-day reads: 0 of 8 frozen cases and 0 of 0 labels are due, since the history covers 3.5 hours.
 
 ## Text faithfulness
 
-Every generated clause passes `check()` in [render.ts](../server/copy/render.ts) before it reaches the API. A failing clause is dropped and logged. [copy.test.ts](../test/copy.test.ts) applies the same checks to every template variant.
+Every generated clause passes `check()` in [render.ts](../server/copy/render.ts) before it reaches the API. A failing clause is dropped and logged. [copy.test.ts](../test/copy.test.ts) applies the same checks to every template variant. [cases.test.ts](../test/cases.test.ts) applies them to the text of every frozen case.
 
 | Check | Passes when | Runs | Status |
 | --- | --- | --- | --- |
 | Traceable numbers | Every number is a formatted slot value, apart from windows, survival days and top-N groups | Each clause, tests | Active |
 | No empty values | No `undefined`, `NaN`, `null` or `{{` | Each clause, tests | Active |
 | No forbidden wording | No probability, forecast, advice or intent word | Each clause, tests | Active |
-| Required notices | Zombie reasons say "Manipulation not proven", Exit text says "estimate by reserve" | Tests | Active. Post attribution is added in code and not tested |
-| Stable wording | Same code, slots and seed give the same sentence | Tests | Active |
-| Length limit | Text fits its screen element or post | — | Planned |
-| Card and screen agree | A card, its X draft and its screen show the same values | — | Planned. Today they read one snapshot through one formatter |
+| Required notices | Zombie reasons say "Manipulation not proven". Exit text says "estimate by reserve". Posts carry CoinGecko attribution and the snapshot time | Tests, format check | Active |
+| Stable wording | Same code, slots and seed give the same sentence | Tests, frozen cases | Active |
+| Length limit | A post fits 280 characters with the footer and a link, required lines first | `fitPost`, format check | Active for X posts. Screen elements are not measured |
+| Card and screen agree | A card, its X draft and its screens show the same state, reason, values and time | Format check | Active on frozen cases. Not run in CI, it needs a running API |
 
 ## Scoreboard
 
@@ -99,6 +246,8 @@ Filled from `labels.csv`, one row per methodology version. Cells stay `—` unti
 | Version | Rows | Agreement | Zombie precision | Zombie recall | Exit agreement | False alarms | Unchanged after 7 days |
 | --- | ---: | --- | --- | --- | --- | --- | --- |
 | v0 | 0 | — | — | — | — | — | — |
+| v0.1 | 0 | — | — | — | — | — | — |
+| v0.2 | 0 | — | — | — | — | — | — |
 
 Hand label (rows) against model state (columns), for the latest version:
 
@@ -110,9 +259,22 @@ Hand label (rows) against model state (columns), for the latest version:
 | Dormant | — | — | — | — | — | — |
 | Reviving | — | — | — | — | — | — |
 
+Effect of each version on one snapshot, from stored metrics. These are model outputs, not accuracy. The 18:53 rows use the stored previous states; the 19:29 rows reclassify each token's history in order with `validate:persistence`:
+
+| Snapshot | Tokens | Version | Alive | Declining | Zombie | Dormant | Reviving | Unknown |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-12 18:53 UTC | 1,339 | v0 | 462 | 92 | 170 | 310 | 2 | 303 |
+| 2026-12-12 18:53 UTC | 1,339 | v0.1 | 570 | 104 | 50 | 310 | 2 | 303 |
+| 2026-12-12 19:29 UTC | 1,330 | v0.1 | 558 | 87 | 46 | 325 | 4 | 310 |
+| 2026-12-12 19:29 UTC | 1,330 | v0.2 | 575 | 70 | 46 | 325 | 4 | 310 |
+
 ## Log
 
 | Date | Version | Entry | Scoreboard before → after |
 | --- | --- | --- | --- |
 | 2026-12-12 | v0 | Ledger and `labels.csv` created | — |
 | 2026-12-12 | v0 | Text checks active in runtime and tests | — |
+| 2026-12-12 | v0 | 7 real cases frozen from snapshot 166, replayed in `pnpm test` | — |
+| 2026-12-12 | v0.1 | Discrepancies 1–2 fixed in the methodology, 3–6 in cards and posts. Format check 7 of 7 | No labels. Snapshot Zombies 170 of 1,339 → 50 of 1,339 |
+| 2026-12-12 | v0.1 | Persistence measured over 2.2h: 466 of 497 unchanged. Cohort refresh now re-reads validation tokens and the longest-unread tokens | No labels |
+| 2026-12-12 | v0.2 | Declining needs a repeated decay and holds until recovery. Case 08 frozen, cases replayed. Format check 8 of 8 | No labels. Persistence 466 of 497 → 474 of 497, Declining 12 of 24 → 21 of 27 |

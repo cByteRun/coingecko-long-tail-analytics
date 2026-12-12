@@ -6,9 +6,9 @@ How a CoinGecko observation of a Solana pool becomes a lifecycle state, an Exit 
 
 | | |
 | --- | --- |
-| Version | `v0`, set in [shared/methodology.ts](../shared/methodology.ts) |
+| Version | `v0.2`, set in [shared/methodology.ts](../shared/methodology.ts) |
 | Calibration | None. Every parameter is a judgment value |
-| Labels | 0, see [validation ledger](VALIDATION.md#scoreboard) |
+| Labels | 0 hand labels. 8 frozen real cases replay in `pnpm test`, see [validation ledger](VALIDATION.md#frozen-cases) |
 | Text | Generated on the server from [templates](../server/copy/templates.ts). React adds no findings |
 | Claims | Signal counts and observed values. No probabilities, forecasts or statements of intent |
 
@@ -54,7 +54,7 @@ Five signals ask one question: is the activity coming from a broad market or fro
 | Same wallets buy and sell | (buyers + sellers − wallets) ÷ wallets, 24h | ≥ `signals.cycling` | `SIG_CYCLING` | Active scalping on a genuinely popular token |
 | Top-5 wallets dominate volume | top-5 sender USD ÷ sample USD | ≥ `signals.concentration` | `SIG_CONCENTRATION` | Routers and aggregators appear as one sender |
 | Turnover far above liquidity | 24h volume ÷ reserve | ≥ `signals.turnover` | `SIG_TURNOVER` | The first hours of a small but real launch |
-| No new participants | 6h wallets ÷ 24h wallets, when 24h wallets ≥ `expansionWallets` and 6h volume ≥ `expansionVolume` of 24h | ≥ `signals.noExpansion` | `SIG_NO_EXPANSION` | A fresh burst of demand also crowds the recent window |
+| No new participants | 6h wallets ÷ 24h wallets, when the pool is at least `expansionAgeHours` old, 24h wallets ≥ `expansionWallets` and 6h volume ≥ `expansionVolume` of 24h | ≥ `signals.noExpansion` | `SIG_NO_EXPANSION` | A fresh burst of demand also crowds the recent window. On a younger pool every wallet sits inside the last 6h, so the signal stays empty |
 
 Top-5 concentration needs the trade sample, which only Token Autopsy loads. In a snapshot that signal is empty and the score tops out at 4. Autopsy recounts with all five.
 
@@ -81,16 +81,19 @@ flowchart TD
   Q5 -- yes --> R[Reviving · STATE_REVIVING]
   Q5 -- no --> Q6{Reserve fell reserveDrop?}
   Q6 -- yes --> DR[Declining · STATE_DECLINING_RESERVE]
-  Q6 -- no --> Q7{Volume rate decayed?}
+  Q6 -- no --> Q7{Volume rate decayed now and at the previous reading?}
   Q7 -- yes --> DV[Declining · STATE_DECLINING_VOLUME]
-  Q7 -- no --> A[Alive · STATE_ALIVE]
+  Q7 -- no --> Q8{Was Declining and still below declineHoldRate?}
+  Q8 -- yes --> DH[Declining · STATE_DECLINING_HOLD]
+  Q8 -- no --> A[Alive · STATE_ALIVE]
 ```
 
 | State | Exact condition |
 | --- | --- |
 | Reviving | Previous state Dormant or Declining, or, without a previous state, pool age ≥ `revivalAgeHours`. 6h hourly rate ≥ `revivalRate` × earlier-18h rate, 6h wallets ≥ `revivalWallets` of 24h wallets, and age ≥ `revivalAgeHours` |
 | Declining, reserve | Reserve ÷ previous reserve − 1 ≤ −`reserveDrop` |
-| Declining, volume | Age ≥ `declineAgeHours` and 6h hourly rate ≤ `declineRate` × 24h hourly rate |
+| Declining, volume | Age ≥ `declineAgeHours`, 6h hourly rate ≤ `declineRate` × 24h hourly rate, and either the previous state was Declining or the previous observation met the same rate condition |
+| Declining, hold | Previous state Declining, age ≥ `declineAgeHours` and 6h hourly rate ≤ `declineHoldRate` × 24h hourly rate. Entering takes a 50% slowdown seen twice; leaving takes a recovery to within 25% of the average, so a rate near the cutoff does not flip the state each snapshot |
 
 **Active** means Alive, Reviving or Declining. Alive rates and survival curves count active tokens over tokens whose state is not Unknown.
 
@@ -98,11 +101,13 @@ flowchart TD
 
 The question is how large a holder position is next to the main pool reserve.
 
-1. **Position.** With an Analyst key: the largest top holder whose label does not contain "pool", valued in USD or as share of supply × market cap (FDV when market cap is missing). Otherwise: top-10 share × market cap ÷ 10, the average top-10 position.
+1. **Position.** With an Analyst key: the largest top holder whose label does not match `poolAccountLabel` (LP, pool, liquidity, AMM, bonding curve, vault), valued in USD or as share of supply × market cap (FDV when market cap is missing). A liquidity account holds the reserve itself, so it is never the position. Otherwise: top-10 share × market cap ÷ 10, the average top-10 position.
 2. **Ratio.** Position ÷ main pool reserve.
 3. **Level.** High up to `exit.high`, Medium up to `exit.medium`, Low above it, Unknown without a position or reserve.
 
 The level compares sizes. It does not simulate a sale: routing, fees and other pools change a real outcome, and every Exit text says it is an estimate by reserve.
+
+Blind spots. Only the main pool's reserve counts, so a token that trades across many pools and exchanges reads lower than its real depth. An unlabeled exchange or custody wallet counts as a holder. Autopsy reads top holders at request time with a one-hour cache, while the reserve comes from the snapshot. The [validation ledger](VALIDATION.md#discrepancies) lists the cases where this showed.
 
 ## Market and cohort findings
 
@@ -128,8 +133,9 @@ An absent value stays absent: it is not read as zero, a rule that needs it does 
 | No reserve or 24h trade count | Unknown | `STATE_UNKNOWN_NO_DATA` |
 | 1 to `minTrades24h` − 1 trades | Unknown | `STATE_UNKNOWN_FEW_TRADES` |
 | A signal input absent | That signal stays empty | `COV_NO_TRADE_COUNTS`, `COV_NO_BUYERS_SELLERS`, `COV_NO_RESERVE`, `COV_FEW_WALLETS` |
+| Pool younger than `expansionAgeHours` | No new participants stays empty | `COV_YOUNG_POOL` |
 | No trade sample | Concentration empty, score ≤ 4 | `COV_NEEDS_TRADE_SAMPLE`, `COV_NO_TRADE_SAMPLE` |
-| First observation of a token | Reviving relies on age, the reserve rule cannot fire | Reason omits the previous state |
+| First observation of a token | Reviving relies on age. The reserve rule and volume Declining cannot fire: both need a previous reading | Reason omits the previous state |
 | No holder data | Exit Unknown | `EXIT_BASIS_NONE`, `EXIT_UNKNOWN` |
 | Keyless mode | No top holders or liquidity events | `EXIT_BASIS_TOP10`, reserve changes as events |
 | Comparison snapshot too recent | No delta | `COV_FIRST_WEEK`, or the delta clause is left out |
@@ -167,7 +173,7 @@ Observations saved before rule codes existed get a code from `legacyCode()` and 
 | `COH_` | Cohort or segment finding | `COH_SECTOR_LEADS` |
 | `EV_`, `PT_`, `WATCH_` | Report evidence, Pulse points, watchlist rows | `EV_TURNOVER` |
 | `COV_` | Missing data | `COV_FIRST_WEEK` |
-| `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION` | Study limits, required notices, card lines, data credit | `NOTE_ZOMBIE` |
+| `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION`, `SNAPSHOT` | Study limits, required notices, card lines, data credit and snapshot time | `NOTE_ZOMBIE` |
 
 ### Where each text appears
 
@@ -184,13 +190,15 @@ Observations saved before rule codes existed get a code from `legacyCode()` and 
 | `survival_*` | Survival Study insight, takeaways, week, limits | `narrative`, `takeaways`, `week`, `limits` |
 | `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
 
+A token card opens with `CARD_TOKEN` (Zombie: signal count) or `CARD_STATE` (other states: the `state_short` reason with its window), then `CARD_EXIT`, the Zombie notice and `SNAPSHOT`. `fitPost` in [share.ts](../shared/share.ts) keeps these required lines and adds the optional `CARD_SIGNAL` only while the post, the CoinGecko footer and a page link fit one X post. The share dialog adds the footer and never drops a server line.
+
 ### Wording rules
 
 1. **One registry.** Analytical wording lives only in [templates.ts](../server/copy/templates.ts). Each code and context pair appears once, with one or more weighted variants.
 2. **Typed slots.** Values enter text through `slot.usd`, `pct`, `pp`, `points`, `change`, `count`, `x`, `num`, `text`, `ticker` or `time`, and one formatter prints them. Parameters such as `{{zombie_score}}` are slots as well.
 3. **Fullest variant first.** Among variants whose slots are all filled, the one using the most slots wins. A weighted FNV-1a hash of code, context and seed breaks ties. No qualifying variant means no clause.
 4. **Checked before use.** A clause with an empty value, a number that is not a slot value or a forbidden word is dropped and logged. Literal digits are allowed only in windows (`24h`), survival days (`D30`) and top-N groups (`Top-5`).
-5. **Required notices.** Zombie reasons say "Manipulation not proven". Exit text says "estimate by reserve". Cohort text names its classified sample. Posts end with CoinGecko attribution and the snapshot time.
+5. **Required notices.** Zombie reasons say "Manipulation not proven". Exit text says "estimate by reserve". Cohort text names its classified sample. Posts carry the snapshot time and end with the CoinGecko footer.
 6. **Never written.** Probabilities, forecasts, trading advice, and words of intent such as scam, rug, wash trading or manipulated. The pattern is `forbidden` in [render.ts](../server/copy/render.ts).
 7. **No language model.** Plain TypeScript interpolation.
 8. **Interface copy stays in React.** Titles, chart descriptions, metric definitions, empty, loading and error states are not findings.
@@ -217,11 +225,14 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Zombie | `signals.turnover` | 10× | The reserve turns over ten times a day | No |
 | Zombie | `signals.noExpansion` | 70% | The day's wallets are mostly the recent ones | No |
 | Zombie | `expansionWallets`, `expansionVolume` | 5 wallets, 25% | Enough wallets and recent volume to compare windows | No |
+| Zombie | `expansionAgeHours` | 24h | The 6h and 24h windows only differ once the pool has lived a full day | By definition |
 | Reviving | `revivalRate` | 2× | Hourly rate doubles | No |
 | Reviving | `revivalWallets`, `revivalAgeHours` | 40%, 24h | Recent wallets are a real share. A launch day is not a revival | No |
 | Declining | `reserveDrop` | 30% | Liquidity withdrawn between snapshots | No |
-| Declining | `declineRate`, `declineAgeHours` | 0.5×, 12h | Recent rate halves. Young pools fade from their launch peak | No |
+| Declining | `declineRate`, `declineAgeHours` | 0.5×, 12h | Recent rate halves, in two consecutive readings. Young pools fade from their launch peak | No |
+| Declining | `declineHoldRate` | 0.75× | Stay Declining until the 6h rate is back within 25% of the 24h average | Checked on 2.2h persistence |
 | Exit Capacity | `exit.high`, `exit.medium` | 10%, 35% | Share of reserve a position may take | No |
+| Exit Capacity | `poolAccountLabel` | LP, pool, liquidity, AMM, bonding curve, vault | Labels CoinGecko gives accounts that hold a reserve | Checked on 7 cases |
 | Autopsy | `repeatMin`, `repeatBand` | 3 trades, ±5% | Smallest visible pattern | No |
 | Autopsy | `liquidityEvent` | 10% | Smaller reserve moves are price noise | No |
 | Samples | `curveMin`, `d1Min` | 3, 3 tokens | Smallest publishable rate | No |
@@ -236,3 +247,5 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | --- | --- | --- | --- |
 | 2026-12-12 | v0 | First written methodology with judgment values | No labels |
 | 2026-12-12 | v0 | Rule codes, template registry and text checks. Inline cutoffs moved to `shared/methodology.ts` with unchanged values. An absent 6h volume no longer reads as zero in the volume-decay rule. Daily Research sector rates exclude Unknown like the other screens. Deltas require a comparison snapshot of matching age | No labels |
+| 2026-12-12 | v0.1 | Found by [frozen cases](VALIDATION.md#discrepancies). No new participants needs a pool at least `expansionAgeHours` old. Exit skips liquidity accounts (`poolAccountLabel`). Cards name the rule reason and use the snapshot score | Snapshot 2026-12-12 18:53 UTC, 1,339 tokens: Zombie 170 → 50, Alive 462 → 570, Declining 92 → 104. Frozen cases with Exit from an LP account: 4 of 7 → 0 of 7 |
+| 2026-12-12 | v0.2 | Volume Declining needs the decay in the previous reading too, and a Declining token holds while the 6h rate stays at most `declineHoldRate` of the 24h rate (`STATE_DECLINING_HOLD`). The reason names both readings | Snapshot 2026-12-12 19:29 UTC, 1,330 tokens: Declining 87 → 70, Alive 558 → 575. Declining unchanged after 2.2h: 12 of 24 → 21 of 27. Frozen case 02 Declining → Alive (unconfirmed); case 08 Declining |

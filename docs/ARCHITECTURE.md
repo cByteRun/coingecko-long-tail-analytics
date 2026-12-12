@@ -23,7 +23,7 @@ Token Pulse collects Solana pool observations, stores explainable lifecycle stat
 | Lifecycle and detector | Apply explainable rules and record status transitions | Screen tokens with reasons and investigate a change |
 | Autopsy and survival | Calculate wallet concentration, exit estimates, retention and cohort flows | Check individual evidence and compare launch outcomes |
 | Media | Save daily reports and render token, cohort and market cards | Share a finding with supporting numbers and attribution |
-| Validation | Planned manual labels and seven-day forward test | Measure where the rules agree with evidence and whether states persist |
+| Validation | Frozen cases, format check, persistence read from snapshot history, planned manual labels | Measure where the rules agree with evidence and whether states persist |
 
 ## File map
 
@@ -41,15 +41,21 @@ token-pulse/
 ├── package.json                    [implemented]  development and build commands
 ├── tsconfig.json                   [implemented]  strict types and import aliases
 ├── vite.config.ts                  [implemented]  Vite build and API proxy
-├── vercel.json                     [implemented]  build, rewrites and cron
+├── vercel.json                     [implemented]  build, rewrites, cron and validation files for the function
 ├── .env.example                    [implemented]  local and hosted configuration
 ├── api/index.ts                    [implemented]  hosted Hono entry point
 ├── drizzle/                        [implemented]  SQL migrations and metadata
 ├── scripts/
 │   ├── snapshot.ts                 [implemented]  manual snapshot
-│   └── usage.ts                    [implemented]  Analyst quota inspection
+│   ├── usage.ts                    [implemented]  Analyst quota inspection
+│   ├── freeze-case.ts              [implemented]  freezes a real observation as a validation case
+│   ├── cases.ts                    [implemented]  case format and offline replay
+│   ├── replay-cases.ts             [implemented]  replays cases, accepts intended changes with --write
+│   ├── check-formats.ts            [implemented]  compares one token across Screener, Autopsy, Pulse, X draft and PNG
+│   └── persistence.ts              [implemented]  state persistence over a horizon, fills seven-day reads
 ├── shared/
-│   ├── methodology.ts              [implemented]  v0 thresholds, sample floors and state groups
+│   ├── methodology.ts              [implemented]  v0.2 thresholds, sample floors and state groups
+│   ├── share.ts                    [implemented]  X post budget shared by cards and the share dialog
 │   └── types.ts                    [implemented]  data contracts
 ├── server/
 │   ├── index.ts                    [implemented]  local HTTP server and scheduler
@@ -61,6 +67,8 @@ token-pulse/
 │   ├── universe/pools.ts           [implemented]  pool normalization and labels
 │   ├── copy/                       [implemented]  template registry, slot formatter, checks and narratives
 │   ├── detectors/zombie.ts         [implemented]  signal calculations
+│   ├── exit.ts                     [implemented]  Exit Capacity estimate from holder data and reserve
+│   ├── tracked.ts                  [implemented]  validation mints the snapshot re-reads every time
 │   ├── lifecycle/classify.ts       [implemented]  lifecycle state rules
 │   ├── views/                      [implemented]  Pulse, Screener, Autopsy and Survival
 │   └── media/                      [implemented]  report aggregation and PNG rendering
@@ -68,7 +76,9 @@ token-pulse/
 │   ├── public/                     [implemented]  brand asset and bundled fonts
 │   └── src/                        [implemented]  screen routes, UI and API query layer
 ├── test/copy.test.ts               [implemented]  generated-text checks and classifier reasons
-└── validation/labels.csv           [implemented]  hand-label ledger, header only, 0 labels
+├── test/cases.test.ts              [implemented]  replays every frozen case
+├── validation/labels.csv           [implemented]  hand-label ledger, header only, 0 labels
+└── validation/cases/               [implemented]  8 frozen real cases with inputs, evidence links and expected output
 ```
 
 ## Data flow

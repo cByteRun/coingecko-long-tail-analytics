@@ -69,7 +69,10 @@ curl -fsS -X POST http://localhost:5173/api/snapshots/refresh
 | `SNAPSHOT_INTERVAL_MINUTES` | Local snapshot interval. Defaults to 15 minutes |
 | `CRON_SECRET` | Protects the Vercel snapshot cron |
 | `pnpm typecheck` | Checks TypeScript |
-| `pnpm test` | Runs the generated-text checks and classifier tests |
+| `pnpm test` | Runs the generated-text checks, classifier tests and the replay of frozen real cases |
+| `pnpm validate:formats <mint>` | Compares one token across Screener, Autopsy, Market Pulse, X draft and PNG on a running API |
+| `pnpm validate:persistence` | Compares states with the same tokens N hours later (`--hours`, default 168) and fills due seven-day reads with `--fill` |
+| `pnpm validate:freeze`, `pnpm validate:replay` | Freeze a real observation as a validation case, and replay all cases. See the [validation ledger](docs/VALIDATION.md#frozen-cases) |
 | `pnpm build && pnpm start` | Builds and serves the production UI and API locally on port 8787 |
 
 Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`. The deployment builds `web/dist`, routes API requests to Hono and schedules an hourly snapshot. [Vercel configuration](vercel.json)
@@ -86,7 +89,7 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`. The deployment bu
 | Solana integration | Mint-level analysis, DEX pools, trader addresses and transaction signatures | Open a wallet or transaction from the Autopsy evidence panels. [Solana integration](#how-solana-is-used) |
 | Design and demo | The finding comes first, with evidence and export within the same workflow | Run the [three-minute demo](#demo) and view the screenshots |
 | Originality | Lifecycle changes, launchpad survival and wallet-level activity in a single workflow | Compare states in [Market Pulse](http://localhost:5173/pulse) and cohorts in [Launchpad Comparison](http://localhost:5173/survival#launchpads) |
-| Accuracy | Inspectable heuristics, explicit missing data and a documented validation plan | Compare Autopsy evidence with the [detector](server/detectors/zombie.ts) and [thresholds](shared/methodology.ts). Labeling method and status are in the [validation ledger](docs/VALIDATION.md): 0 labels so far |
+| Accuracy | Inspectable heuristics, explicit missing data and a documented validation plan | Compare Autopsy evidence with the [detector](server/detectors/zombie.ts) and [thresholds](shared/methodology.ts). Run `pnpm test` to replay 8 frozen real cases and `pnpm validate:formats <mint>` to compare one finding across every format. The [validation ledger](docs/VALIDATION.md) records 0 hand labels, the agent review of the cases and the discrepancies they exposed, among them a fix that removed 120 of 170 Zombie calls on pools under a day old and a Declining rule that no longer flickers at its cutoff |
 | Shareability | 1200 × 675 PNG and X draft for a token, a filtered cohort or the daily report | Use **Create Token Share Card**, **Share Study** or the Daily Research share controls |
 
 <a id="demo"></a>
@@ -131,7 +134,7 @@ Paths below use `{solana}` for `/onchain/networks/solana`. TTLs are configured i
 | --- | --- | --- | --- |
 | `{solana}/trending_pools`, `{solana}/new_pools` | Trending ranks, new pool creation times, reserves and trading counts · **5 min** | Market Pulse and Screener show which markets are attracting attention and why they were flagged | Daily market insight from live data |
 | `/onchain/pools/megafilter` | Solana pools sampled by age · **5 min**, Analyst | Survival Study seeds older launch cohorts for earlier comparison | Launchpad survival research |
-| `{solana}/pools/multi/{pools}` | Batch reserves, volume and trading activity · **5 min** | Refreshes previously observed pools so users can track state changes beyond the trending list | Repeatable insight across snapshots |
+| `{solana}/pools/multi/{pools}` | Batch reserves, volume and trading activity · **5 min** | Refreshes previously observed pools so users can track state changes beyond the trending list: validation tokens every snapshot, then the newest and the longest-unread pools | Repeatable insight across snapshots |
 | `{solana}/tokens/{mint}/pools` | Token pools and DEX metadata · **10 min** | Gives Autopsy a main pool for a mint outside the latest snapshot | Useful, verifiable Solana coverage |
 | `{solana}/pools/{pool}/trades` | Recent sides, USD values, wallet addresses and transaction hashes · **5 min** | Autopsy shows repeated trades, top-five wallet concentration and transactions the user can inspect | Evidence behind the finding |
 | `{solana}/pools/{pool}/ohlcv/hour` | Hourly pool candles · **10 min** | Screener and Autopsy show recent price and volume context | Readable data storytelling |
@@ -151,7 +154,7 @@ The daily report PNG has a separate, versioned HTTP cache of **one year**. Other
 
 - **Anomaly Score** counts up to five heuristics: trade frequency per wallet, buy/sell overlap, top-five wallet concentration, turnover relative to reserve and lack of participant expansion. Concentration is evaluated in Autopsy when the trade sample is available. Detected signals describe the observed activity. Manipulation is not proven.
 - **Exit Capacity** in Screener estimates a sale size for an approximately 10% price move in a constant-product pool. Autopsy compares a holder position with the main pool reserve and uses **Unknown** when the estimate lacks inputs. Actual execution depends on the route and available liquidity.
-- **Survival Study** measures observed cohorts and requires at least three eligible tokens for a retention point. Missing points remain pending. The labels file exists with 0 labels, and the seven-day persistence check has not started. [Methodology](docs/METHODOLOGY.md) · [Validation ledger](docs/VALIDATION.md)
+- **Survival Study** measures observed cohorts and requires at least three eligible tokens for a retention point. Missing points remain pending. The labels file exists with 0 hand labels. State persistence is measured from snapshot history: over 2.2 hours 474 of 497 states held. Declining held 21 of 27 after v0.2 required a repeated decay, up from 12 of 24. The seven-day read needs seven days of history. Eight frozen real cases replay in the tests, and an agent review of them is in the ledger. Exit Capacity counts only the main pool, so liquid tokens traded across many pools and exchanges read lower than their real depth. [Methodology](docs/METHODOLOGY.md) · [Validation ledger](docs/VALIDATION.md)
 
 <a id="docs"></a>
 
@@ -162,7 +165,7 @@ The daily report PNG has a separate, versioned HTTP cache of **one year**. Other
 - [Track brief](docs/BRIEF.md) · organizer goals, judging criteria and submission requirements
 - [Product concept](docs/CONCEPT.md) · user needs, product scope and research methodology
 - [Methodology](docs/METHODOLOGY.md) · state flow, Zombie Detector, parameters and text generation
-- [Validation ledger](docs/VALIDATION.md) · blind labels, seven-day persistence, text checks and scoreboard
+- [Validation ledger](docs/VALIDATION.md) · frozen real cases, format check, blind labels, seven-day persistence, text checks and scoreboard
 - [Architecture](docs/ARCHITECTURE.md) · runtime, data contracts, storage and cache behavior
 - [Repository instructions](AGENTS.md) · documentation and product rules
 

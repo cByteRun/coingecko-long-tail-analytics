@@ -46,7 +46,7 @@ The demo follows **Market Pulse → Token Screener → Token Autopsy → share c
 
 GeckoTerminal provides current market context, chart indicators and GT Score. Token Pulse adds a time dimension through stored lifecycle states, transitions and observed cohort retention, alongside evidence for its own rules. The MVP covers Solana only. Wallet connection, trading, other chains, standalone narrative rotation, messenger alerts and predictive machine learning are outside scope.
 
-## Lifecycle methodology v0
+## Lifecycle methodology v0.2
 
 This section summarizes the rules. [Methodology](METHODOLOGY.md) is the full definition, with formulas, thresholds, coverage gaps and the way findings become text. Accuracy is tracked in the [validation ledger](VALIDATION.md). The [classifier](../server/lifecycle/classify.ts) applies rules in priority order. The [thresholds](../shared/methodology.ts) define the values used by the implementation.
 
@@ -56,7 +56,7 @@ This section summarizes the rules. [Methodology](METHODOLOGY.md) is the full def
 | Dormant | Zero trades in 24 hours with usable reserve and trade counts |
 | Zombie | At least three of five heuristic signals fire |
 | Reviving | At least 24 hours old, previously Dormant or Declining when known, with a recent 6-hour volume rate at least twice the preceding 18-hour rate and at least 40% of the 24-hour wallet count in the recent window |
-| Declining | Reserve fell at least 30% since the previous snapshot, or a pool at least 12 hours old has a 6-hour hourly volume rate at most half its 24-hour average |
+| Declining | Reserve fell at least 30% since the previous snapshot, or a pool at least 12 hours old has a 6-hour hourly volume rate at most half its 24-hour average in two consecutive readings. A Declining token stays Declining until that rate is back within 25% of the average |
 | Alive | Remaining classified pools |
 
 Survival maps Alive, Reviving and Declining into the active group. Curves require at least three observations old enough for the point. History grows across snapshots. Analyst Megafilter age buckets can seed older cohorts, and narrow source coverage limits the generality of rates.
@@ -67,13 +67,13 @@ Survival maps Alive, Reviving and Declining into the active group. Curves requir
 2. **Buy/sell overlap.** At least half of unique wallets estimated to participate on both sides, based on buyer and seller counts.
 3. **Volume concentration.** At least 70% of sampled volume attributed to the top five wallets. Available from the Autopsy trade sample.
 4. **Turnover relative to reserve.** 24-hour USD volume at least ten times the reserve.
-5. **Lack of participant expansion.** At least 70% of 24-hour wallets also present in the last six hours, with at least five wallets in 24 hours and at least one quarter of 24-hour volume in the last six hours.
+5. **Lack of participant expansion.** At least 70% of 24-hour wallets also present in the last six hours, with at least five wallets in 24 hours and at least one quarter of 24-hour volume in the last six hours. Pools younger than 24 hours are not scored, because their 6-hour and 24-hour windows overlap.
 
 Anomaly Score is a count of triggered signals. Snapshot classification uses aggregate evidence, and Autopsy can add trade-level concentration. Manipulation is not proven. Confidence and prediction claims require calibration.
 
 ### Exit Capacity
 
-Screener estimates a sale size associated with roughly a 10% price move under a constant-product assumption. Autopsy compares the estimated value of a holder position to the main pool reserve. It uses a reported top-holder position when available and can fall back to an estimated average top-ten position from metadata. The ratio yields High at up to 10%, Medium at up to 35%, Low above that and Unknown when inputs are insufficient. Route, fees and actual pool depth affect execution.
+Screener estimates a sale size associated with roughly a 10% price move under a constant-product assumption. Autopsy compares the estimated value of a holder position to the main pool reserve. It uses the largest reported top holder that is not a liquidity account when available and can fall back to an estimated average top-ten position from metadata. The ratio yields High at up to 10%, Medium at up to 35%, Low above that and Unknown when inputs are insufficient. Route, fees and actual pool depth affect execution.
 
 ## Validation plan
 
@@ -81,7 +81,7 @@ Screener estimates a sale size associated with roughly a 10% price move under a 
 | --- | --- |
 | Is triage faster? | Give 3–5 token hunters the same list of new tokens and compare completion time and opened tabs with and without Screener |
 | Are states accurate? | Manually label 30–50 tokens from trades and wallets. Store labels in `validation/labels.csv` and publish agreement by state in the [validation ledger](VALIDATION.md#scoreboard) |
-| Do states hold up over time? | Freeze states at a snapshot and measure persistence or recovery seven days later, including Zombie, Dormant and Reviving |
+| Do states hold up over time? | Reclassify snapshot history and measure persistence or recovery after a horizon, seven days for labels and frozen cases, including Zombie, Dormant and Reviving. Implemented as `pnpm validate:persistence` |
 | Is research shared? | Measure saves, reposts and link clicks on Daily Research posts |
 | Do users return? | Measure repeat visits to Market Pulse and Autopsy on a later snapshot |
 

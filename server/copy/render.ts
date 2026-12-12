@@ -27,6 +27,8 @@ export const slot = {
 const compact = (value: number, digits: number) => new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: digits }).format(value);
 const percent = (value: number) => {
   const scaled = Math.abs(value * 100);
+  // A share that rounds to zero is still above zero: say so instead of printing 0.0%.
+  if (scaled > 0 && scaled < 0.05) return `${value < 0 ? '−' : ''}<0.1%`;
   return `${(value * 100).toFixed(scaled > 0 && scaled < 10 ? 1 : 0)}%`;
 };
 

@@ -14,6 +14,10 @@
     "usage": "node --env-file-if-exists=.env scripts/usage.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --root . test",
+    "validate:freeze": "node --env-file-if-exists=.env scripts/freeze-case.ts",
+    "validate:replay": "node scripts/replay-cases.ts",
+    "validate:formats": "node scripts/check-formats.ts",
+    "validate:persistence": "node scripts/persistence.ts",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {

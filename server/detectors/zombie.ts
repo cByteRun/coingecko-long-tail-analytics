@@ -23,8 +23,17 @@ export function walletConcentration(trades: Trade[]) {
   return { top, top5Volume, top5Share: total > 0 ? top5Volume / total : null };
 }
 
-/** Zombie Detector: five signals of activity that a narrow circle of wallets keeps alive. */
-export function zombieSignals(metrics: Metrics, trades?: Trade[]): Signal[] {
+/** Hours since the pool opened, or null when CoinGecko gives no creation time. */
+export const poolAge = (poolCreatedAt: string | null | undefined, now: number) => {
+  const created = poolCreatedAt ? Date.parse(poolCreatedAt) : NaN;
+  return Number.isFinite(created) ? (now - created) / 3600000 : null;
+};
+
+/**
+ * Zombie Detector: five signals of activity that a narrow circle of wallets keeps alive.
+ * `ageHours` is the pool age at the snapshot; No new participants needs a full 24h window.
+ */
+export function zombieSignals(metrics: Metrics, trades?: Trade[], ageHours?: number | null): Signal[] {
   const { volume, trades: count, wallets, reserveUsd, buyers24h, sellers24h } = metrics;
   const perWallet = ratio(count.h24, wallets.h24);
   const overlap = wallets.h24 && buyers24h != null && sellers24h != null
@@ -32,7 +41,8 @@ export function zombieSignals(metrics: Metrics, trades?: Trade[]): Signal[] {
   const turnover = ratio(volume.h24, reserveUsd);
   const walletShare = ratio(wallets.h6, wallets.h24);
   const volumeShare = ratio(volume.h6, volume.h24);
-  const expansionApplies = walletShare != null && volumeShare != null && (wallets.h24 ?? 0) >= m.expansionWallets;
+  const young = ageHours != null && ageHours < m.expansionAgeHours;
+  const expansionApplies = !young && walletShare != null && volumeShare != null && (wallets.h24 ?? 0) >= m.expansionWallets;
   const concentration = trades?.length ? walletConcentration(trades).top5Share : null;
 
   return [
@@ -59,7 +69,7 @@ export function zombieSignals(metrics: Metrics, trades?: Trade[]): Signal[] {
     {
       key: 'noExpansion', label: 'No new participants', value: expansionApplies ? walletShare : null, threshold: m.signals.noExpansion,
       hit: expansionApplies && walletShare! >= m.signals.noExpansion && volumeShare! >= m.expansionVolume,
-      evidence: expansionApplies ? line('SIG_NO_EXPANSION', { share: slot.pct(walletShare) }) : line('COV_FEW_WALLETS', {}),
+      evidence: expansionApplies ? line('SIG_NO_EXPANSION', { share: slot.pct(walletShare) }) : line(young ? 'COV_YOUNG_POOL' : 'COV_FEW_WALLETS', {}),
     },
   ];
 }

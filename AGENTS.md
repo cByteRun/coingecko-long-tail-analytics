@@ -42,9 +42,13 @@ Judges score the accuracy of the analysis first. Each published sentence must tr
 
 1. Label blind, then append rows to [`validation/labels.csv`](validation/labels.csv). Never edit a hand label once the model columns are filled.
 2. Update the Labeled column of the sample plan, the Scoreboard row and the matrix for the current version. Write rates as `k of n`.
-3. Seven days after a row's `as_of`, fill `d7_state` and the persistence column.
+3. Seven days after a row's `as_of`, run `pnpm validate:persistence --fill` against a copy of the database, then update the persistence column and State persistence results. Report shorter horizons with their length, never as seven days.
 4. A new methodology version gets a new Scoreboard row. Old rows stay.
 5. Update At a glance and Log. Report the real status in the README, zero included.
+6. **Frozen cases.** Freeze real observations with `pnpm validate:freeze` against a copy of the database, within the snapshot interval. Each case needs a question, a sample-plan group and evidence links. Keep synthetic data out of `validation/cases/`.
+7. A change that moves any case output fails `pnpm test`. When the change is intended, run `pnpm validate:replay --write`, then add the before and after to Discrepancies or the Log.
+8. Review state and text separately: read the evidence before the API output, then check that the text names the reason with its metric and window, or says what is missing. Mark an agent review as such. It never fills `labels.csv` or the Scoreboard.
+9. Run `pnpm validate:formats <mint>` on the demo case and on each new case before a release, and record the result in Format check.
 
 ## Writing and maintaining the README
 
