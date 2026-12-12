@@ -132,7 +132,8 @@ Blind spots. The wallet value uses CoinGecko prices, which may lag a fast pool. 
 
 | Finding | Calculation | Published when | Screens |
 | --- | --- | --- | --- |
-| Zombie share | Zombie ÷ trending tokens | Any trending token | Market Pulse, Daily Research |
+| Observed Zombie share | Zombie ÷ all observed mints, including Unknown | Latest snapshot. The comparison uses all observed mints in the earlier snapshot | Market Pulse |
+| Trending Zombie share | Zombie ÷ trending tokens | Snapshot mints ranked by CoinGecko's trending pools | Daily Research |
 | Daily change | today − snapshot nearest to 24h earlier, in pp | That snapshot is ≥ `compareDayHours` old | Market Pulse, Daily Research |
 | Weekly change | today − snapshot nearest to 7 days earlier, in pp | That snapshot is ≥ `compareWeekDays` old | Survival Study |
 | Survival point Dn | active ÷ cohort tokens aged ≥ n days | ≥ `curveMin` tokens | Survival Study |
@@ -196,7 +197,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `SIG_` | Evidence line of a signal | `SIG_TURNOVER` |
 | `EXIT_` | Exit level, holder basis and a wallet position's level | `EXIT_BASIS_TOP10` |
 | `AUTOPSY_` | Clauses from the trade sample | `AUTOPSY_REPEATING` |
-| `MKT_` | Trending-market finding | `MKT_ZOMBIE_SHARE_HIGH` |
+| `MKT_` | Observed-market and trending-subset findings | `MKT_PULSE_HEADLINE` |
 | `COH_` | Cohort or segment finding | `COH_SECTOR_LEADS` |
 | `EV_`, `PT_`, `WATCH_` | Report evidence, Pulse points, watchlist rows | `EV_TURNOVER` |
 | `COV_` | Missing data | `COV_FIRST_WEEK` |
@@ -282,6 +283,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 
 | Date | Version | What changed | Validation |
 | --- | --- | --- | --- |
+| 2026-12-13 | v0.5 | Market Pulse uses all observed mints in each snapshot and displays Unknown alongside the other states. Daily Research retains the trending subset | Classification rules and the eight frozen case states are unchanged |
 | 2026-12-13 | v0.4 | Thin reserves with rolling trades are Unknown. Transition comparisons show the two dated observations. Daily Research describes detector groups and their limits | Frozen SATINU Alive → Unknown. Seven other frozen states unchanged. No blind labels |
 | 2026-12-12 | v0 | First written methodology with judgment values | No labels |
 | 2026-12-12 | v0 | Rule codes, template registry and text checks. Inline cutoffs moved to `shared/methodology.ts` with unchanged values. An absent 6h volume no longer reads as zero in the volume-decay rule. Daily Research sector rates exclude Unknown like the other screens. Deltas require a comparison snapshot of matching age | No labels |

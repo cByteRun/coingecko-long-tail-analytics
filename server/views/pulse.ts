@@ -1,15 +1,11 @@
-import { desc } from 'drizzle-orm';
 import { methodology as m, states as allStates } from '../../shared/methodology.ts';
 import type { Narrative, Pulse, ResearchSummary, State, StateCount, SurvivalBucket, TokenRow } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
-import { db } from '../db/client.ts';
-import { reports } from '../db/schema.ts';
+import { readReport } from '../media/daily.ts';
 import { latestSnapshot, meta, recentTransitions, rowsOf, screenerTransitionCounts, snapshotNear } from '../store.ts';
 import { isBondingCurve } from '../universe/pools.ts';
 import { ageDays, compareLabel, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
-
-const cardStates: State[] = ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving'];
 
 function counts(rows: TokenRow[]) {
   const total = rows.length;
@@ -36,31 +32,31 @@ export function survivalBuckets(rows: TokenRow[], now: number): SurvivalBucket[]
   });
 }
 
-/** Market Pulse text from the trending snapshot, see docs/METHODOLOGY.md#where-each-text-appears. */
-function narrative(trending: TokenRow[], rows: TokenRow[], previousShare: number | null, moves: number, seed: string): Narrative {
-  const zombies = trending.filter((row) => row.state === 'Zombie');
-  const zShare = share(zombies.length, trending.length);
+/** Market Pulse text from all mints observed in the snapshot. */
+function narrative(rows: TokenRow[], previousShare: number | null, moves: number, seed: string): Narrative {
+  const zombies = rows.filter((row) => row.state === 'Zombie');
+  const zShare = share(zombies.length, rows.length);
   const counts = new Map<string, number>();
   for (const row of zombies) for (const signal of row.signals) if (signal.hit) counts.set(signal.label, (counts.get(signal.label) ?? 0) + 1);
   const [topSignal] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? [null];
-  const healthy = trending.filter((row) => (row.state === 'Alive' || row.state === 'Reviving') && row.score <= m.watchScore).length;
+  const healthy = rows.filter((row) => (row.state === 'Alive' || row.state === 'Reviving') && row.score <= m.watchScore).length;
   const leader = segmentRates(rows, (row) => row.sector)
     .filter((row) => row.name !== 'Unclassified' && row.classified >= m.sectorMin.study && row.aliveRate != null).sort((a, b) => b.aliveRate! - a.aliveRate!)[0];
   const frame = (zShare ?? 0) >= m.zombieShareHigh ? 'MKT_ZOMBIE_SHARE_HIGH' : 'MKT_ZOMBIE_SHARE_LOW';
   const slots: Slots = {
     ...constants,
-    zombies: slot.count(zombies.length), total: slot.count(trending.length), share: slot.pct(zShare),
+    zombies: slot.count(zombies.length), total: slot.count(rows.length), share: slot.pct(zShare),
     previous_share: slot.pct(previousShare), top_signal: slot.text(topSignal?.toLowerCase()),
-    alive: slot.count(trending.filter((row) => row.state === 'Alive').length), healthy: slot.count(healthy), moves: slot.count(moves),
+    unknown: slot.count(rows.filter((row) => row.state === 'Unknown').length), healthy: slot.count(healthy), moves: slot.count(moves),
     sector: slot.text(leader?.name), rate: slot.pct(leader?.aliveRate), n: slot.count(leader?.classified), sector_min: slot.count(m.sectorMin.study),
   };
   const highlight = say('MKT_HIGHLIGHT_COUNT', 'report_highlight', slots, seed) ?? '';
   return {
-    headline: say(frame, 'pulse_headline', { ...slots, highlight: slot.text(highlight) }, seed) ?? '',
+    headline: say('MKT_PULSE_HEADLINE', 'pulse_headline', { ...slots, highlight: slot.text(highlight) }, seed) ?? '',
     highlight,
     body: join([
       sentence([say('MKT_ZOMBIE_SHARE', 'pulse_body', slots, seed), say('MKT_TOP_SIGNAL', 'pulse_body', slots, seed), say('MKT_PREVIOUS', 'pulse_body', slots, seed)]),
-      say('MKT_ALIVE_COUNT', 'pulse_body', slots, seed),
+      say('MKT_PULSE_COVERAGE', 'pulse_body', slots, seed),
     ]),
     points: ['PT_ZOMBIES', 'PT_HEALTHY', 'PT_MOVES'].map((code) => say(code, 'pulse_point', slots, seed)).filter((text): text is string => !!text),
     notes: [
@@ -72,10 +68,9 @@ function narrative(trending: TokenRow[], rows: TokenRow[], previousShare: number
 }
 
 export async function latestResearch(): Promise<ResearchSummary | null> {
-  const database = await db();
-  const [row] = await database.select().from(reports).orderBy(desc(reports.asOf)).limit(1);
-  if (!row) return null;
-  const { id, asOf, title, highlight, dek, tags } = row.payload as ResearchSummary;
+  const report = await readReport();
+  if (!report) return null;
+  const { id, asOf, title, highlight, dek, tags } = report;
   return { id, asOf, title, highlight, dek, tags };
 }
 
@@ -86,21 +81,20 @@ export async function pulse(compareDays = 7): Promise<Pulse> {
     return {
       meta: info, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
       insight: { zombies: 0, total: 0, share: null, previousShare: null }, compareLabel: null,
-      states: cardStates.map((state) => ({ state, count: 0, share: 0, deltaPp: null })),
+      states: allStates.map((state) => ({ state, count: 0, share: 0, deltaPp: null })),
       flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], sectors: [], launchpads: [], transitions: [], research: null,
     };
   }
   const now = snapshot.asOf.getTime();
   const rows = await rowsOf(snapshot.id);
-  const trending = rows.filter((row) => row.trendingRank != null);
-  const current = counts(trending);
+  const current = counts(rows);
 
   const weekAgo = await snapshotNear(new Date(now - compareDays * day), snapshot.asOf);
   const dayAgo = await snapshotNear(new Date(now - day), snapshot.asOf, m.compareDayHours * 3600000);
-  const before = weekAgo ? counts((await rowsOf(weekAgo.id)).filter((row) => row.trendingRank != null)) : null;
-  const yesterday = dayAgo ? counts((await rowsOf(dayAgo.id)).filter((row) => row.trendingRank != null)) : null;
+  const before = weekAgo ? counts(await rowsOf(weekAgo.id)) : null;
+  const yesterday = dayAgo ? counts(await rowsOf(dayAgo.id)) : null;
 
-  const states: StateCount[] = cardStates.map((state) => ({
+  const states: StateCount[] = allStates.map((state) => ({
     state, count: current[state].count, share: current[state].share,
     deltaPp: before ? (current[state].share - before[state].share) * 100 : null,
   }));
@@ -113,16 +107,16 @@ export async function pulse(compareDays = 7): Promise<Pulse> {
   const moves = await screenerTransitionCounts(new Date(now - day));
   return {
     meta: info,
-    narrative: narrative(trending, rows, yesterday ? yesterday.Zombie.share : null, moves.total, snapshot.asOf.toISOString()),
+    narrative: narrative(rows, yesterday ? yesterday.Zombie.share : null, moves.total, snapshot.asOf.toISOString()),
     insight: {
-      zombies: current.Zombie.count, total: trending.length, share: share(current.Zombie.count, trending.length),
+      zombies: current.Zombie.count, total: rows.length, share: share(current.Zombie.count, rows.length),
       previousShare: yesterday ? yesterday.Zombie.share : null,
     },
     compareLabel: weekAgo ? compareLabel(weekAgo.asOf, snapshot.asOf) : null,
     states,
     flow: {
       launched: recent.length, dexPools: migrated.length, windowDays: 7,
-      states: cardStates.map((state) => ({ state, count: flowCounts[state].count, share: flowCounts[state].share })),
+      states: allStates.map((state) => ({ state, count: flowCounts[state].count, share: flowCounts[state].share })),
     },
     survival: survivalBuckets(cohort.length >= 20 ? cohort : rows, now),
     sectors: segmentRates(rows, (row) => row.sector).filter((row) => row.name !== 'Unclassified'),

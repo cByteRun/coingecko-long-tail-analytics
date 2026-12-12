@@ -255,6 +255,7 @@ Filled from `labels.csv`, one row per methodology version. Cells stay `—` unti
 | v0.2 | 0 | — | — | — | — | — | — |
 | v0.3 | 0 | — | — | — | — | — | — |
 | v0.4 | 0 | — | — | — | — | — | — |
+| v0.5 | 0 | — | — | — | — | — | — |
 
 Hand label (rows) against model state (columns), for the latest version:
 
@@ -280,6 +281,7 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 
 | Date | Version | Entry | Scoreboard before → after |
 | --- | --- | --- | --- |
+| 2026-12-13 | v0.5 | On the same 21:33 UTC snapshot, Market Pulse coverage changed from 92 trending mints (11 Zombie) to 1,328 observed mints (13 Zombie, 565 Unknown). All six counts matched the Screener API. Frozen case states are unchanged | 0 → 0 blind labels |
 | 2026-12-13 | v0.4 | FAUCAT prompted a minimum main-pool reserve check and dated before/after evidence. Frozen SATINU changes Alive → Unknown with the same score and Exit level. Seven other frozen states are unchanged. Daily Research wording now reports Zombie classification and its limits | 0 → 0 blind labels |
 | 2026-12-12 | v0 | Ledger and `labels.csv` created | — |
 | 2026-12-12 | v0 | Text checks active in runtime and tests | — |

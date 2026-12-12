@@ -74,7 +74,7 @@ function FilterChips({ params, setParams, data, onSave }: { params: URLSearchPar
   const [open, setOpen] = useState(false);
   const chips: [string, string][] = [['chain', 'Chain: Solana']];
   if (params.get('state')) chips.push(['state', `Status: ${params.get('state')!.split(',').join(' + ')}`]);
-  if (params.get('trending')) chips.push(['trending', 'Universe: Trending']);
+  if (params.get('trending')) chips.push(['trending', 'Coverage: CoinGecko trending tokens']);
   if (params.get('maxAge')) chips.push(['maxAge', `Age: ≤ ${Number(params.get('maxAge')) >= 48 ? Number(params.get('maxAge')) / 24 + 'd' : params.get('maxAge') + 'h'}`]);
   if (params.get('minLiq')) chips.push(['minLiq', `Min Liquidity: ≥ ${usd(Number(params.get('minLiq')))}`]);
   if (params.get('sector')) chips.push(['sector', `Sector: ${params.get('sector')}`]);
@@ -111,13 +111,13 @@ function FilterChips({ params, setParams, data, onSave }: { params: URLSearchPar
             ['dex', 'DEX', options((row) => dexLabel(row.dex))],
             ['minLiq', 'Min liquidity', ['1000', '10000', '50000', '100000']],
             ['maxAge', 'Max age (hours)', ['1', '24', '48', '168', '720']],
-            ['trending', 'Universe', ['1']],
+            ['trending', 'Snapshot coverage', ['1']],
           ] as [string, string, string[]][]).map(([key, label, values]) => (
             <Select key={key} value={params.get(key) ?? 'any'} onValueChange={(value) => set(key, value)}>
               <SelectTrigger className="h-9 w-full text-[13px]"><SelectValue placeholder={label} /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="any">{label}: any</SelectItem>
-                {values.map((value) => <SelectItem key={value} value={value}>{key === 'minLiq' ? `≥ ${usd(Number(value))}` : key === 'trending' ? 'Trending only' : value}</SelectItem>)}
+                <SelectItem value="any">{key === 'trending' ? 'All observed tokens' : `${label}: any`}</SelectItem>
+                {values.map((value) => <SelectItem key={value} value={value}>{key === 'minLiq' ? `≥ ${usd(Number(value))}` : key === 'trending' ? 'CoinGecko trending tokens only' : value}</SelectItem>)}
               </SelectContent>
             </Select>
           ))}

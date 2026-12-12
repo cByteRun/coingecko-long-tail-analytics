@@ -16,7 +16,7 @@ import { age, count, date, pct, time, usd } from '@/lib/format';
 import { ShareDialog } from './ShareDialog';
 
 const cardText: Record<string, string> = {
-  Alive: 'Active & healthy', Declining: 'Losing momentum', Zombie: 'Trading but weak', Dormant: 'Mostly inactive', Reviving: 'Renewed activity',
+  Alive: 'Active', Declining: 'Losing momentum', Zombie: 'Detector threshold reached', Dormant: 'No trades in 24h', Reviving: 'Renewed activity', Unknown: 'Insufficient evidence',
 };
 
 export function DateChip({ asOf }: { asOf: string | null }) {
@@ -61,8 +61,8 @@ function Insight({ data, onShare }: { data: Pulse; onShare: () => void }) {
           </ul>
         </div>
         <div className="flex flex-col items-center gap-2.5">
-          <Button asChild size="lg" className="text-[15px]"><Link to="/screener?state=Zombie&trending=1">Inspect {zombies} Tokens <ArrowRight /></Link></Button>
-          <button type="button" onClick={onShare} className="flex items-center gap-1 text-[12.5px] underline underline-offset-2 hover:text-primary cursor-pointer">View full analysis <ExternalLink className="size-3.5" /></button>
+          <Button asChild size="lg" className="text-[15px]"><Link to="/screener?state=Zombie">Inspect {count(zombies)} Tokens <ArrowRight /></Link></Button>
+          {data.research && <button type="button" onClick={onShare} className="flex items-center gap-1 text-[12.5px] underline underline-offset-2 hover:text-primary cursor-pointer">Share the trending brief <ExternalLink className="size-3.5" /></button>}
         </div>
       </div>
     </section>
@@ -71,12 +71,12 @@ function Insight({ data, onShare }: { data: Pulse; onShare: () => void }) {
 
 function StateCards({ data }: { data: Pulse }) {
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
       {data.states.map(({ state, count: value, share, deltaPp }) => {
         const Icon = stateIcon[state];
         const color = stateColor[state];
         return (
-          <Link key={state} to={`/screener?state=${state}&trending=1`} className="panel group flex min-w-0 flex-col px-3 py-3.5 sm:px-4 transition-colors hover:border-primary/40"
+          <Link key={state} to={`/screener?state=${state}`} className="panel group flex min-w-0 flex-col px-3 py-3.5 sm:px-4 transition-colors hover:border-primary/40"
             style={{ borderColor: state === 'Zombie' ? 'color-mix(in srgb, var(--zombie) 35%, transparent)' : undefined }}>
             <div className="flex items-center gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}><Icon className="size-[18px]" /></span>
@@ -93,7 +93,7 @@ function StateCards({ data }: { data: Pulse }) {
   );
 }
 
-const flowColors: Record<string, string> = { Alive: '#27e38a', Declining: '#e9b53c', Zombie: '#f0566b', Dormant: '#9b7bf0', Reviving: '#36d7a0' };
+const flowColors: Record<string, string> = { Alive: '#27e38a', Declining: '#e9b53c', Zombie: '#f0566b', Dormant: '#9b7bf0', Reviving: '#36d7a0', Unknown: 'var(--unknown)' };
 
 function CohortFlow({ data }: { data: Pulse }) {
   const { launched, dexPools, states } = data.flow;
@@ -307,7 +307,7 @@ export function MarketPulse() {
   const { data, error, isLoading } = usePulse(compare);
   return (
     <div className="flex flex-col gap-3.5">
-      <PageHeader title="Market Pulse" description="Today's Solana token market at a glance — lifecycle, flows, survival and what it means.">
+      <PageHeader title="Market Pulse" description="Lifecycle, flows and survival for Solana tokens observed by Token Pulse.">
         <DateChip asOf={data?.meta.asOf ?? null} />
         <ToggleGroup type="single" value={compare} onValueChange={(value) => value && setCompare(value)}>
           {[['1', '1D'], ['7', '7D'], ['30', '30D'], ['90', '90D']].map(([value, label]) => <ToggleGroupItem key={value} value={value}>{label}</ToggleGroupItem>)}
@@ -320,6 +320,13 @@ export function MarketPulse() {
       {data?.meta.asOf && (
         <>
           <Insight data={data} onShare={() => setShare(true)} />
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
+            <div>
+              <h2 className="text-sm font-semibold">All {count(data.insight.total)} observed tokens</h2>
+              <p className="mt-1 text-xs text-muted-foreground">One row per token mint in the latest snapshot. Coverage includes CoinGecko trending and new pools, launch samples when available, and refreshed known pools.</p>
+            </div>
+            <Link to="/screener" className="text-xs font-medium text-primary hover:underline">Open all in Token Screener →</Link>
+          </div>
           <StateCards data={data} />
           <div className="grid gap-3 min-[1024px]:grid-cols-2 min-[1400px]:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)_minmax(0,0.9fr)]">
             <CohortFlow data={data} />

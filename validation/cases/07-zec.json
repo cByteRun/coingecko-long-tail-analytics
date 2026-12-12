@@ -2304,7 +2304,7 @@
     "why": "8,435 trades from 477 wallets in 24h, 1 of 5 Zombie signals."
   },
   "expected": {
-    "methodology": "v0.4",
+    "methodology": "v0.5",
     "state": "Alive",
     "code": "STATE_ALIVE",
     "score": 1,
