@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Copy, Download, ExternalLink } from 'lucide-react';
-import type { ResearchReport } from '@shared/types';
+import type { LiveShareCard, ResearchReport } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { get } from '@/lib/api';
-import { researchPng, researchPost } from '@/lib/format';
+import { attributedPost, researchPng, researchPost } from '@/lib/format';
 
 const timeoutMs = 10_000;
-const requestSignal = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
+const requestSignal = (signal: AbortSignal, timeout = timeoutMs) => AbortSignal.any([signal, AbortSignal.timeout(timeout)]);
 
 class CardRequestError extends Error {
   readonly status: number;
@@ -39,11 +39,24 @@ function ShareStatus({ error, label, retry, wait = '10 seconds' }: { error: Erro
   );
 }
 
-export function ShareDialog({ open, onOpenChange, reportId }: { open: boolean; onOpenChange: (open: boolean) => void; reportId: string }) {
+type LiveCardSource = { api: string; path: string; title: string; filename: string };
+type ShareDialogProps = { open: boolean; onOpenChange: (open: boolean) => void } &
+  ({ reportId: string; live?: never } | { reportId?: never; live: LiveCardSource });
+
+export function TokenShareDialog({ mint, open, onOpenChange }: { mint: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+  return <ShareDialog open={open} onOpenChange={onOpenChange} live={{
+    api: `/api/tokens/${mint}/share`,
+    path: `/autopsy/${mint}`,
+    title: 'Share this token',
+    filename: `token-pulse-${mint}.png`,
+  }} />;
+}
+
+export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogProps) {
   const [copied, setCopied] = useState('');
   const path = `/api/research/${reportId}`;
   const report = useQuery({
-    queryKey: ['report', reportId], enabled: open, staleTime: Infinity, retry: false, networkMode: 'always',
+    queryKey: ['report', reportId], enabled: open && !!reportId, staleTime: Infinity, retry: false, networkMode: 'always',
     queryFn: async ({ signal }) => {
       const data = await get<ResearchReport>(path, requestSignal(signal));
       if (typeof data.post !== 'string' || !data.post.trim()) throw new Error('Post text missing');
@@ -51,11 +64,11 @@ export function ShareDialog({ open, onOpenChange, reportId }: { open: boolean; o
     },
   });
   const card = useQuery({
-    queryKey: ['report-card', reportId], enabled: open, staleTime: Infinity, networkMode: 'always',
+    queryKey: ['report-card', reportId], enabled: open && !!reportId, staleTime: Infinity, networkMode: 'always',
     retry: (count, error) => count < 1 && (!(error instanceof CardRequestError) || error.status >= 500),
     retryDelay: 500,
     queryFn: async ({ signal }) => {
-      const response = await fetch(researchPng(reportId), { signal: requestSignal(signal) });
+      const response = await fetch(researchPng(reportId!), { signal: requestSignal(signal) });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
         throw new CardRequestError(response.status, body?.error ?? `The server returned HTTP ${response.status}.`);
@@ -66,25 +79,32 @@ export function ShareDialog({ open, onOpenChange, reportId }: { open: boolean; o
       return response.blob();
     },
   });
-  const previewUrl = usePreviewUrl(card.data);
-  const link = `${location.origin}/research/${reportId}`;
-  const text = report.data ? researchPost(report.data, link) : '';
-  const filename = `token-pulse-${reportId}.png`;
+  const liveCard = useQuery({
+    queryKey: ['live-share-card', live?.api], enabled: open && !!live, refetchOnWindowFocus: false, retry: false, networkMode: 'always',
+    queryFn: ({ signal }) => get<LiveShareCard>(live!.api, requestSignal(signal, 25_000)),
+  });
+  const reportPreview = usePreviewUrl(card.data);
+  const previewUrl = live ? (liveCard.data ? `data:image/png;base64,${liveCard.data.png}` : undefined) : reportPreview;
+  const link = new URL(live?.path ?? `/research/${reportId}`, location.origin).href;
+  const text = liveCard.data ? attributedPost(liveCard.data.post, link) : report.data ? researchPost(report.data, link) : '';
+  const filename = live?.filename ?? `token-pulse-${reportId}.png`;
   const intent = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
   const copy = async (value: string, what: string) => { await navigator.clipboard.writeText(value); setCopied(what); setTimeout(() => setCopied(''), 1500); };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Share this research</DialogTitle>
-          <DialogDescription>Open a text draft on X or download the PNG card from the same CoinGecko snapshot.</DialogDescription>
+          <DialogTitle>{live?.title ?? 'Share this research'}</DialogTitle>
+          <DialogDescription>Open a text draft on X or download the PNG card based on the same CoinGecko data.</DialogDescription>
         </DialogHeader>
         {previewUrl
           ? <img src={previewUrl} alt="Share card" className="w-full rounded-lg border" />
-          : <ShareStatus error={card.isFetching ? null : card.error} label="PNG preview" wait="21 seconds" retry={() => void card.refetch()} />}
+          : live
+            ? <ShareStatus error={liveCard.isFetching ? null : liveCard.error} label="share card and post text" wait="25 seconds" retry={() => void liveCard.refetch()} />
+            : <ShareStatus error={card.isFetching ? null : card.error} label="PNG preview" wait="21 seconds" retry={() => void card.refetch()} />}
         {text
           ? <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg border bg-background/60 p-3 font-sans text-[13px]">{text}</pre>
-          : <ShareStatus error={report.isFetching ? null : report.error} label="post text" retry={() => void report.refetch()} />}
+          : !live && <ShareStatus error={report.isFetching ? null : report.error} label="post text" retry={() => void report.refetch()} />}
         <div className="flex flex-wrap gap-2">
           {text && <Button asChild><a href={intent} target="_blank" rel="noreferrer"><ExternalLink /> Post on X</a></Button>}
           <Button variant="outline" disabled={!text} onClick={() => copy(text, 'text')}><Copy /> {copied === 'text' ? 'Copied' : 'Copy text'}</Button>

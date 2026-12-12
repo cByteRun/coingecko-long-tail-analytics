@@ -156,6 +156,7 @@ token-pulse/
 | `GET /api/tokens/{mint}` | Token Autopsy | Состояние, признаки по выборке сделок, концентрация кошельков, повторяющиеся сделки, события ликвидности, Exit Capacity, журнал доказательств, вывод |
 | `GET /api/survival?launchpad=&dex=&sector=&days=&age=` | Survival Study | Кривые выживаемости, launchpad, Launchpad × Sector, поток когорты, изменения за неделю |
 | `GET /api/research`, `GET /api/research/{id}`, `GET /api/research/{id}/card.png?v=3` | Daily Research | Последний отчёт и библиотека, отчёт по id, PNG-карточка. Параметр версии отделяет новый макет от ранее закэшированного PNG. Карточка возвращает `404`, если отчёта нет, и `500` при ошибке рендера |
+| `GET /api/tokens/{mint}/share`, `GET /api/survival/share` | Token Autopsy, Token Screener, Survival Study | Один JSON с фрагментами черновика для X (`post: string[]`) и PNG 1200 × 675 в base64 (`png: string`). Текст и изображение используют один расчёт Autopsy или Survival. Survival принимает те же фильтры, что и основной маршрут |
 | `POST /api/research` | Daily Research | Новый отчёт по последнему срезу, проверка `Origin` |
 | `POST /api/snapshots/refresh`, `GET /api/cron/snapshot` | все | Ручной сбор среза и cron Vercel с `CRON_SECRET` |
 

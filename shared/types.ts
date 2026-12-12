@@ -209,6 +209,11 @@ export interface ResearchReport extends ResearchSummary {
   url: string;
 }
 
+export interface LiveShareCard {
+  post: string[];
+  png: string;
+}
+
 export interface SurvivalStudy {
   meta: Meta;
   insight: { aliveShare: number | null; zombieShare: number | null; dormantShare: number | null; launches: number; days: number; bestSector: string | null; bestRatio: number | null };

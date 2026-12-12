@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Activity, CalendarDays, CheckCircle2, Clock, ExternalLink, FileText, Grid2x2, Info, Layers, Rocket, Share2, Sparkles, Target, TrendingUp, Boxes } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { State, SurvivalStudy } from '@shared/types';
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Attribution, Empty, InfoTip, PageHeader, stateColor } from '@/components/common';
-import { useResearch, useSurvival, useTokens } from '@/lib/api';
+import { survivalQuery, useSurvival, useTokens } from '@/lib/api';
 import { count, pct } from '@/lib/format';
 import { ChainSelect, DateChip } from './MarketPulse';
 import { ShareDialog } from './ShareDialog';
@@ -313,11 +313,13 @@ function Methodology({ data }: { data: SurvivalStudy }) {
 }
 
 export function Survival() {
-  const [filters, setFilters] = useState<Record<string, string>>({ days: '90' });
+  const [params, setParams] = useSearchParams();
+  const filters: Record<string, string> = { days: '90', ...Object.fromEntries(params) };
+  const setFilters = (next: Record<string, string>) => setParams(survivalQuery(next));
   const [share, setShare] = useState(false);
   const { data, error, isLoading } = useSurvival(filters);
   const tokens = useTokens();
-  const research = useResearch();
+  const query = survivalQuery(filters);
   const list = tokens.data?.tokens ?? [];
   const options = {
     launchpads: [...new Set(list.map((row) => row.launchpad))].sort(),
@@ -343,7 +345,12 @@ export function Survival() {
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><Flow data={data} /><Breakdown data={data} /></div>
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><Week data={data} /><Methodology data={data} /></div>
           <Attribution asOf={data.meta.asOf} />
-          {research.data?.report && <ShareDialog open={share} onOpenChange={setShare} reportId={research.data.report.id} />}
+          <ShareDialog open={share} onOpenChange={setShare} live={{
+            api: `/api/survival/share?${query}`,
+            path: `/survival?${query}`,
+            title: 'Share this survival study',
+            filename: 'token-pulse-survival.png',
+          }} />
         </>
       )}
     </div>

@@ -17,6 +17,7 @@ import { useTokenChart, useTokens } from '@/lib/api';
 import { age, ago, count, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { ChainSelect } from './MarketPulse';
+import { TokenShareDialog } from './ShareDialog';
 
 const dexLabel = (id: string) => ({ 'pump-fun': 'Pump.fun', pumpswap: 'PumpSwap', raydium: 'Raydium', 'raydium-clmm': 'Raydium', 'raydium-cp': 'Raydium', 'raydium-launchlab': 'LaunchLab', meteora: 'Meteora', 'meteora-damm-v2': 'Meteora', 'meteora-dbc': 'Meteora DBC', orca: 'Orca' } as Record<string, string>)[id] ?? id;
 
@@ -204,6 +205,7 @@ function ExitCell({ reserve }: { reserve: number | null }) {
 }
 
 function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void }) {
+  const [shareMint, setShareMint] = useState<string>();
   const chart = useTokenChart(row.mint, row.pool);
   const m = row.metrics;
   const rate6 = (m.volume.h6 ?? 0) / 6;
@@ -219,7 +221,6 @@ function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClos
     [ArrowLeftRight, 'Buys / sells (24h)', `${count(m.buys24h)} / ${count(m.sells24h)}`, (m.buys24h ?? 0) >= (m.sells24h ?? 0)],
     [Scale, 'Buyer / seller ratio', m.buyers24h && m.sellers24h ? `${(m.buyers24h / m.sellers24h).toFixed(1)}×` : '—', (m.buyers24h ?? 0) >= (m.sellers24h ?? 0)],
   ];
-  const shareText = `$${row.symbol} is ${row.state} on Solana: ${row.why}\n\nData: @coingecko onchain API · Token Pulse`;
   return (
     <aside className="panel flex min-w-0 flex-col gap-3 self-start p-3.5 xl:sticky xl:top-[70px]">
       <div className="flex items-start gap-3">
@@ -269,8 +270,9 @@ function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClos
       </div>
       <div className="flex flex-wrap gap-2 [&>*]:flex-1">
         <Button asChild className="px-2 text-[13px]"><Link to={`/autopsy/${row.mint}`}>Open Autopsy <ArrowRight /></Link></Button>
-        <Button asChild className="px-2 text-[13px]" variant="outline"><a href={`https://x.com/intent/post?text=${encodeURIComponent(`${shareText}\n${location.origin}/autopsy/${row.mint}`)}`} target="_blank" rel="noreferrer"><Share2 /> Share Card</a></Button>
+        <Button className="px-2 text-[13px]" variant="outline" onClick={() => setShareMint(row.mint)}><Share2 /> Share Token Card</Button>
       </div>
+      <TokenShareDialog mint={row.mint} open={shareMint === row.mint} onOpenChange={(open) => setShareMint(open ? row.mint : undefined)} />
     </aside>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { Activity, AlertTriangle, ArrowUpRight, BarChart3, CheckCircle2, Copy, Droplet, FileText, Repeat, Sparkles, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { Autopsy as AutopsyData, Signal, State } from '@shared/types';
@@ -10,7 +10,7 @@ import { Attribution, Empty, InfoTip, PageHeader, TokenAvatar, stateColor, state
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { ShareDialog } from './ShareDialog';
+import { ShareDialog, TokenShareDialog } from './ShareDialog';
 import { useResearch } from '@/lib/api';
 
 const tooltipStyle = { background: '#0a1912', border: '1px solid #173326', borderRadius: 8, fontSize: 12 };
@@ -313,9 +313,9 @@ function Summary({ data }: { data: AutopsyData }) {
 export function Autopsy() {
   const { mint } = useParams();
   const tokens = useTokens();
-  const navigate = useNavigate();
   const research = useResearch();
-  const [share, setShare] = useState(false);
+  const [marketShare, setMarketShare] = useState(false);
+  const [tokenShareMint, setTokenShareMint] = useState<string>();
   const { data, error, isLoading } = useAutopsy(mint);
   useEffect(() => { if (mint) window.scrollTo({ top: 0 }); }, [mint]);
   if (!mint) {
@@ -326,7 +326,10 @@ export function Autopsy() {
   return (
     <div className="flex flex-col gap-3">
       <PageHeader title="Token Autopsy" description="A deep, explainable analysis of a specific Solana token or pool — why it's Zombie, Reviving, or Declining.">
-        <Button onClick={() => (research.data?.report ? setShare(true) : navigate('/research'))}><Sparkles /> Create Share Card</Button>
+        <Button disabled={!data} onClick={() => setTokenShareMint(mint)}><Sparkles /> Create Token Share Card</Button>
+        {research.data?.report
+          ? <Button variant="outline" onClick={() => setMarketShare(true)}>Market Share Card</Button>
+          : <Button variant="outline" asChild><Link to="/research">Market Research</Link></Button>}
         <Button variant="outline" asChild><a href={`https://solscan.io/token/${mint}`} target="_blank" rel="noreferrer">Open on Solscan <ArrowUpRight /></a></Button>
         <Button variant="outline" asChild><a href={`https://www.geckoterminal.com/solana/pools/${data?.token.pool ?? ''}`} target="_blank" rel="noreferrer">Open on GeckoTerminal <ArrowUpRight /></a></Button>
       </PageHeader>
@@ -340,9 +343,10 @@ export function Autopsy() {
           <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.95fr)_minmax(0,0.95fr)_minmax(0,1.06fr)]"><Repeating data={data} /><LiquidityEvents data={data} /><ExitGauge data={data} /></div>
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]"><EvidenceLog data={data} /><Summary data={data} /></div>
           <Attribution asOf={data.meta.asOf} />
-          {research.data?.report && <ShareDialog open={share} onOpenChange={setShare} reportId={research.data.report.id} />}
         </>
       )}
+      <TokenShareDialog mint={mint} open={tokenShareMint === mint} onOpenChange={(open) => setTokenShareMint(open ? mint : undefined)} />
+      {research.data?.report && <ShareDialog open={marketShare} onOpenChange={setMarketShare} reportId={research.data.report.id} />}
     </div>
   );
 }

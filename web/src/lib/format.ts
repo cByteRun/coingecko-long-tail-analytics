@@ -6,6 +6,20 @@ const cardNumber = new Intl.NumberFormat('en-US', { notation: 'compact', maximum
 
 export const researchPng = (id: string) => `/api/research/${id}/card.png?v=3`;
 
+export function attributedPost(lines: string[], link: string) {
+  const attribution = 'Powered by CoinGecko API @coingecko_api\nhttps://www.coingecko.com/en/api';
+  // Count URLs as 23 and allow two characters per non-ASCII code point in token tickers.
+  const fits = (text: string) => text.replace(/https?:\/\/\S+/g, 'x'.repeat(23)).replace(/[^\x00-\x7F]/gu, 'xx').length <= 280;
+  const included: string[] = [];
+  for (const line of lines.filter(Boolean)) {
+    if (fits([...included, line, attribution].join('\n'))) included.push(line);
+  }
+  const text = [...included, attribution].join('\n');
+  const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(link).hostname);
+  const linked = `${text}\n${link}`;
+  return !isLocal && fits(linked) ? linked : text;
+}
+
 export function researchPost(report: ResearchReport, link: string) {
   const finding = report.post.replace(
     /^(\d+ of \d+) trending Solana tokens are trading like zombies today \((\d+%)\)\.[\s\S]*$/,
@@ -19,17 +33,7 @@ export function researchPost(report: ResearchReport, link: string) {
     volume == null ? '' : `$${cardNumber.format(volume)} vol (24h)`,
     wallets == null ? '' : `${cardNumber.format(wallets)} pool wallets (24h)`,
   ].filter(Boolean).join(', ');
-  const lines = [
-    finding,
-    figures && `${figures}.`,
-    'Powered by CoinGecko API @coingecko_api',
-    'https://www.coingecko.com/en/api',
-  ].filter(Boolean);
-  // X counts each URL as 23 characters. Leave room for the source and report URLs.
-  const text = lines.join('\n');
-  const fitsWithLink = text.replace(/https?:\/\/\S+/g, 'x'.repeat(23)).length + 24 <= 280;
-  const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(link).hostname);
-  return !isLocal && fitsWithLink ? `${text}\n${link}` : text;
+  return attributedPost([finding, figures && `${figures}.`], link);
 }
 
 export const usd = (value: number | null | undefined, digits = 1) => {

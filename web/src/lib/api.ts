@@ -22,8 +22,10 @@ export const useTokens = () => useQuery({ queryKey: ['tokens'], queryFn: () => g
 export const useAutopsy = (mint: string | undefined) => useQuery({
   queryKey: ['autopsy', mint], queryFn: () => get<Autopsy>(`/api/tokens/${mint}`), enabled: !!mint, refetchInterval: 120000, retry: 1,
 });
+export const survivalQuery = (params: Record<string, string>) =>
+  new URLSearchParams(Object.entries(params).filter(([, value]) => value && value !== 'all')).toString();
 export const useSurvival = (params: Record<string, string>) => {
-  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value && value !== 'all')).toString();
+  const query = survivalQuery(params);
   return useQuery({ queryKey: ['survival', query], queryFn: () => get<SurvivalStudy>(`/api/survival?${query}`), ...live });
 };
 export const useResearch = (id?: string) => useQuery({
