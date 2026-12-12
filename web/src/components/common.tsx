@@ -1,0 +1,144 @@
+import { ArrowRight, ArrowUp, ArrowDown, Info, Skull, TrendingUp, Moon, Activity, RefreshCw, HelpCircle } from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { State } from '@shared/types';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
+
+export const stateColor: Record<State, string> = {
+  Alive: 'var(--alive)', Declining: 'var(--declining)', Zombie: 'var(--zombie)', Dormant: 'var(--dormant)', Reviving: 'var(--reviving)', Unknown: 'var(--unknown)',
+};
+
+export const stateTone: Record<State, string> = {
+  Alive: 'text-alive bg-alive/12 border-alive/35',
+  Declining: 'text-declining bg-declining/12 border-declining/40',
+  Zombie: 'text-zombie bg-zombie/12 border-zombie/40',
+  Dormant: 'text-dormant bg-dormant/14 border-dormant/40',
+  Reviving: 'text-reviving bg-reviving/12 border-reviving/40',
+  Unknown: 'text-unknown bg-unknown/12 border-unknown/40',
+};
+
+export const stateIcon: Record<State, typeof Activity> = {
+  Alive: Activity, Declining: TrendingUp, Zombie: Skull, Dormant: Moon, Reviving: RefreshCw, Unknown: HelpCircle,
+};
+
+export function StateBadge({ state, icon, className }: { state: State; icon?: boolean; className?: string }) {
+  const Icon = state === 'Reviving' ? ArrowUp : state === 'Zombie' ? Skull : stateIcon[state];
+  return (
+    <span className={cn('inline-flex items-center gap-1 rounded-md border px-2 py-[2px] text-[11.5px] font-medium leading-4 whitespace-nowrap', stateTone[state], className)}>
+      {icon && <Icon className="size-3" />}
+      {state}
+    </span>
+  );
+}
+
+export function Transition({ from, to }: { from: State; to: State }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <StateBadge state={from} />
+      <ArrowRight className="size-3.5 text-muted-foreground" />
+      <StateBadge state={to} />
+    </span>
+  );
+}
+
+const palette = ['#27e38a', '#9b7bf0', '#e8b73a', '#46c6e8', '#f0566b', '#f08a3c'];
+export function TokenAvatar({ image, symbol, size = 28, className }: { image: string | null; symbol: string; size?: number; className?: string }) {
+  const color = palette[[...symbol].reduce((sum, char) => sum + char.charCodeAt(0), 0) % palette.length];
+  return image ? (
+    <img src={image} alt="" width={size} height={size} loading="lazy"
+      className={cn('shrink-0 rounded-full bg-muted object-cover ring-1 ring-white/10', className)} style={{ width: size, height: size }} />
+  ) : (
+    <span className={cn('grid shrink-0 place-items-center rounded-full font-bold ring-1 ring-white/10', className)}
+      style={{ width: size, height: size, fontSize: size * 0.38, background: `${color}22`, color }}>
+      {symbol.slice(0, 2).toUpperCase()}
+    </span>
+  );
+}
+
+export function Delta({ value, suffix, className, invert }: { value: number | null; suffix: (value: number) => string; className?: string; invert?: boolean }) {
+  if (value == null || !Number.isFinite(value)) return <span className={cn('text-muted-foreground', className)}>—</span>;
+  const up = value >= 0;
+  const good = invert ? !up : up;
+  const Icon = up ? ArrowUp : ArrowDown;
+  return (
+    <span className={cn('inline-flex items-center gap-0.5 font-medium num', good ? 'text-alive' : 'text-zombie', className)}>
+      <Icon className="size-3" />{suffix(value)}
+    </span>
+  );
+}
+
+export function DeltaPill({ value, label }: { value: number | null; label?: string }) {
+  if (value == null) return <span className="rounded-md border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">{label ?? 'n/a'}</span>;
+  const up = value >= 0;
+  return (
+    <span className={cn('inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium num',
+      up ? 'bg-alive/12 text-alive' : 'bg-zombie/14 text-zombie')}>
+      {up ? '▲' : '▼'} {up ? '+' : ''}{value.toFixed(0)} pp {label && <span className="text-muted-foreground">({label})</span>}
+    </span>
+  );
+}
+
+export function InfoTip({ children }: { children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" className="text-muted-foreground hover:text-foreground cursor-help" aria-label="About this block">
+          <Info className="size-[15px]" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-sm">{children}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+export function Sparkline({ values, color, width = 64, height = 22, className }: { values: (number | null)[]; color: string; width?: number; height?: number; className?: string }) {
+  const points = values.map((value, index) => [index, value] as const).filter((point): point is readonly [number, number] => point[1] != null);
+  if (points.length < 2) return <span className="text-muted-foreground text-xs">—</span>;
+  const ys = points.map(([, y]) => y);
+  const min = Math.min(...ys);
+  const max = Math.max(...ys);
+  const x = (index: number) => (index / (values.length - 1)) * (width - 2) + 1;
+  const y = (value: number) => (max === min ? height / 2 : height - 2 - ((value - min) / (max - min)) * (height - 4));
+  const d = points.map(([index, value], i) => `${i ? 'L' : 'M'}${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
+  return (
+    <svg width={width} height={height} className={className} viewBox={`0 0 ${width} ${height}`}>
+      <path d={d} fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function Empty({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn('grid place-items-center rounded-lg border border-dashed border-border/80 px-4 py-6 text-center text-[12.5px] text-muted-foreground', className)}>{children}</div>;
+}
+
+export function PageHeader({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight">{title}</h1>
+        <p className="text-[14px] text-foreground/80">{description}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">{children}</div>
+    </div>
+  );
+}
+
+export function SolanaMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 20" className={cn('h-4 w-5', className)} aria-hidden>
+      <defs>
+        <linearGradient id="sol" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#9945ff" /><stop offset="1" stopColor="#14f195" /></linearGradient>
+      </defs>
+      <path d="M4 1h19l-3 4H1zM1 8h19l3 4H4zM4 15h19l-3 4H1z" fill="url(#sol)" />
+    </svg>
+  );
+}
+
+export function Attribution({ asOf, className }: { asOf: string | null; className?: string }) {
+  return (
+    <p className={cn('text-[11.5px] text-muted-foreground', className)}>
+      Data: <a className="underline-offset-2 hover:underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a> onchain · Solana
+      {asOf && <> · snapshot {new Date(asOf).toISOString().slice(0, 16).replace('T', ' ')} UTC</>} · Methodology v0, heuristic: manipulation not proven.
+    </p>
+  );
+}

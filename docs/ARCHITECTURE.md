@@ -15,31 +15,22 @@ Token Pulse собирает когорту новых токенов Solana, с
 
 ## Стек
 
-Стек выбран под три условия сдачи: живое приложение по ссылке, публичный репозиторий и непрерывный сбор срезов для форвард-теста. Решение зафиксировано 12 декабря 2026 года.
+Стек выбран под три условия сдачи: живое приложение по ссылке, публичный репозиторий и непрерывный сбор срезов для форвард-теста. Решение пересмотрено 12 декабря 2026 года вместе с переносом экранов на React.
 
 | Слой | Выбор | Почему |
 | --- | --- | --- |
-| Язык | TypeScript везде, `strict` | Одни типы ответов REST на сервере и в браузере. Ошибка в поле методики видна до запуска |
-| Сервер | Node.js 24, Express 5 | Express уже работает в проекте. Node 24 запускает `.ts` без сборки через удаление типов, поэтому код пишется с `erasableSyntaxOnly` |
-| Данные CoinGecko | Официальный SDK `@coingecko/coingecko-typescript` | Уже используется, покрывает все эндпоинты из таблицы ниже, включая `trades/range` и `liquidity_events` |
-| Solana | `@solana/kit` | Сверка последней подписи пула по RPC |
-| База | Neon Postgres, Drizzle ORM, драйвер `pg` | Форвард-тест требует срезов за 7 дней и больше, которые переживают перезапуск и деплой. SQLite на диске сервера этого не гарантирует. Drizzle даёт типизированную схему и SQL-миграции |
-| Валидация | Zod | Схемы ответов в `shared/` проверяют и сервер, и клиент |
-| Фронтенд | React 19, TypeScript, Vite | Четыре экрана с фильтрами, таблицей и общими компонентами доказательств. Все экраны всё равно переписываются, а компоненты и общие типы окупаются уже на втором экране |
-| Маршруты и данные в браузере | React Router, TanStack Query | Постоянные адреса экранов и отчётов, кэш и повторный запрос без своего кода |
-| Таблица | TanStack Table | Уже используется в Screener: сортировка и фильтры без готового визуального стиля |
-| Графики | Lightweight Charts | Уже используется для свечей и резерва |
-| Стили | Свои CSS-токены, без UI-фреймворка | Дизайн-токены и шрифты терминала уже есть. Собственный вид отличает продукт от шаблонной админки |
-| Share-карточки | Satori и `@resvg/resvg-js` на сервере | PNG и OG-изображение отчёта: ссылка в X разворачивается карточкой с доказательством |
-| Тесты | Vitest | Один раннер для `shared/`, сервера и компонентов, работает с конфигурацией Vite |
-| Деплой | Долгоживущий Node-процесс без засыпания и Neon | Планировщик должен собирать срез каждый час. Serverless-функции и бесплатные тарифы со сном его останавливают |
+| Язык | TypeScript везде, `strict` | Одни типы ответов REST в `shared/types.ts` на сервере и в браузере. Node 24 запускает `.ts` сервера без сборки, поэтому код пишется с `erasableSyntaxOnly` |
+| Сервер | Node.js 24, Hono | Один и тот же `app.fetch` работает в долгоживущем процессе через `@hono/node-server` и в функции Vercel |
+| Данные CoinGecko | Официальный SDK `@coingecko/coingecko-typescript` | С ключом Analyst — SDK и план Pro. Без ключа тот же модуль читает публичный onchain API GeckoTerminal через очередь и кэш, чтобы демо работало сразу |
+| База | Postgres и Drizzle ORM: Neon по `DATABASE_URL`, иначе встроенный PGlite в `data/pglite` | Срезы, состояния и переходы переживают перезапуск. Одна схема и одни SQL-миграции `drizzle/` для обоих вариантов |
+| Фронтенд | React 19, Vite, React Router, TanStack Query | Пять экранов с общими компонентами доказательств, живое обновление раз в минуту без своего кода |
+| UI | Tailwind CSS 4 и компоненты shadcn/ui на Radix | Тёмная тема терминала через CSS-переменные, таблицы, вкладки, селекты, диалоги и подсказки без чужого визуального стиля |
+| Графики | Recharts | Линии, столбцы выживаемости, кольца концентрации кошельков. Cohort Flow — собственный SVG |
+| Share-карточки | Satori и `@resvg/resvg-js` на сервере | PNG 1200×675 для X с атрибуцией CoinGecko |
+| Валидация | Zod | Проверка mint и id в маршрутах |
+| Деплой | Vercel: статика `web/dist` и функция `api/index.ts`, cron раз в час | Фронтенд и API в одном репозитории. Локально срезы собирает планировщик в `server/index.ts` |
 
-**Не используем:**
-
-- **MUI.** Даёт узнаваемый вид Material, тяжёлый бандл и тратит время на перекраску под уже готовые токены терминала. Для четырёх экранов хватает своих компонентов и TanStack Table.
-- **Обычные HTML, CSS и JS.** Подходят для статичной страницы, но у нас общие с сервером типы методики, один и тот же блок доказательств на трёх экранах и состояние фильтров. Без компонентов и типов эта логика дублируется.
-- **Next.js.** Серверный рендеринг не нужен для дашборда за ключом API, а планировщику всё равно нужен отдельный процесс.
-- **ECharts.** Treemap секторов заменяется таблицей, свечи остаются в Lightweight Charts.
+**Не используем:** MUI, Next.js, ECharts, Lightweight Charts и Express прежнего терминала.
 
 ## Модули и бизнес-ценность
 
@@ -59,94 +50,53 @@ Token Pulse собирает когорту новых токенов Solana, с
 
 ```text
 token-pulse/
-├── package.json                 [переделать]                       скрипты dev, build, test, db; имя token-pulse
-├── pnpm-workspace.yaml          [есть]                             настройки pnpm
-├── pnpm-lock.yaml               [есть]                             зафиксированные зависимости
-├── .nvmrc                       [есть]                             Node.js 24
-├── .env.example                 [переделать]                       COINGECKO_API и DATABASE_URL без значений
-├── tsconfig.json                [новый]                            strict, erasableSyntaxOnly для запуска .ts в Node
-├── vite.config.ts               [новый]                            сборка web/, прокси /api на Express
-├── drizzle.config.ts            [новый]                            Drizzle Kit: схема и миграции
-├── drizzle/                     [новый]                            SQL-миграции Postgres
-├── shared/                                                         общий код сервера и браузера
-│   ├── schemas.ts               [новый]                            Zod-схемы ответов REST и выведенные типы
-│   └── methodology.ts           [новый]                            версия методики, пороги состояний и признаков
-├── server/                                                         Node.js и Express на TypeScript
-│   ├── index.ts                 [из server.js]                     точка входа, HTTP и планировщик
-│   ├── app.ts                   [из src/app.js]                    Express, статика web/dist, /research/{id}
-│   ├── routes.ts                [из src/routes.js]                 маршруты четырёх экранов и валидации
-│   ├── coingecko.ts             [из src/coingecko.js]              единственная точка вызова CoinGecko SDK
-│   ├── solana.ts                [из src/solana.js]                 Solana Kit, сверка последней подписи по RPC
-│   ├── cache.ts                 [из src/cache.js]                  LRU и TTL по эндпоинтам
-│   ├── scheduler.ts             [из src/scheduler.js]              сбор среза при старте и раз в час
-│   ├── math.ts                  [из src/intelligence/metrics.js]   суммы и доли с проверкой пропусков
-│   ├── db/
-│   │   ├── schema.ts            [новый]                            Drizzle-схема таблиц
-│   │   └── client.ts            [из src/database.js]               пул pg к Neon и экземпляр Drizzle
-│   ├── universe/                                                   кого наблюдаем
-│   │   ├── launches.ts          [из src/dex/new-pools.js]          когорта: new_pools и Megafilter
-│   │   ├── trending.ts          [из src/dex/trending.js]           trending-пулы дня для проверки жизни
-│   │   ├── pools.ts             [из src/dex/megafilter.js]         резерв, оборот, покупатели, launchpad
-│   │   ├── trades.ts            [из src/intelligence/traders.js]   сделки пула за 48 часов через trades/range
-│   │   ├── liquidity.ts         [новый]                            события add и remove ликвидности пула
-│   │   ├── holders.ts           [из src/intelligence/holders.js]   крупнейшие держатели и их динамика
-│   │   └── sectors.ts           [из src/market/categories.js]      сектор токена по onchain-категориям
-│   ├── detectors/                                                  собственные детекторы рыночных событий
-│   │   ├── vitality.ts          [новый]                            Market Vitality: последняя сделка, окна, кошельки
-│   │   ├── zombie.ts            [новый]                            Organic Demand: пять признаков и Anomaly Score
-│   │   ├── exit.ts              [новый]                            Exit Capacity: позиция держателя против резерва
-│   │   ├── revival.ts           [новый]                            Revival Radar: возврат оборота и новых кошельков
-│   │   └── drain.ts             [новый]                            вывод ликвидности после пополнения
-│   ├── lifecycle/                                                  как развиваются события
-│   │   ├── classify.ts          [новый]                            правила состояний v0
-│   │   ├── transitions.ts       [новый]                            переходы между срезами и путь токена
-│   │   ├── survival.ts          [из src/dex/survival.js]           D0 / D1 / 2–89 / 90+ и D7/D30 по DEX
-│   │   └── sectors.ts           [из src/market/history.js]         состояния и выживаемость по секторам
-│   ├── evidence/                                                   Evidence Engine
-│   │   ├── evidence.ts          [из src/intelligence/*]            доказательства: сделки, кошельки, резерв
-│   │   ├── context.ts           [из src/intelligence/security.js]  GT Score, authorities, is_anomalous
-│   │   └── invariants.ts        [новый]                            бизнес-инварианты перед публикацией
-│   └── media/                                                      Media Studio
-│       ├── daily.ts             [из src/media/recap.js]            отчёт дня и сохранение
-│       └── card.ts              [из src/media/infographic.js]      PNG-карточка и OG-изображение
-├── web/                                                            React и TypeScript, сборка Vite
-│   ├── index.html               [из public/index.html]             оболочка приложения
-│   ├── public/
-│   │   ├── token-pulse.svg      [новый]                            знак и favicon
-│   │   └── fonts/               [из public/fonts/]                 локальные WOFF2 и лицензии
+├── package.json                 [есть]  скрипты dev, build, start, snapshot, typecheck, db:generate
+├── tsconfig.json                [есть]  strict, erasableSyntaxOnly, алиасы @ и @shared
+├── vite.config.ts               [есть]  сборка web/, прокси /api на Hono
+├── drizzle.config.ts            [есть]  Drizzle Kit: схема и миграции
+├── drizzle/                     [есть]  SQL-миграции Postgres
+├── components.json              [есть]  настройки shadcn/ui
+├── vercel.json                  [есть]  сборка, rewrites и cron /api/cron/snapshot
+├── .env.example                 [есть]  COINGECKO_API, DATABASE_URL, интервал срезов, CRON_SECRET
+├── api/index.ts                 [есть]  функция Vercel, передаёт /api в Hono
+├── shared/
+│   ├── types.ts                 [есть]  типы ответов REST
+│   └── methodology.ts           [есть]  версия методики v0, пороги состояний и признаков
+├── server/
+│   ├── index.ts                 [есть]  Node-сервер, статика web/dist, планировщик срезов
+│   ├── app.ts                   [есть]  маршруты Hono и обработка ошибок
+│   ├── coingecko.ts             [есть]  единственная точка вызова CoinGecko, очередь, кэш, режим pro/public
+│   ├── snapshot.ts              [есть]  срез: trending, new_pools, Megafilter, pools/multi, info
+│   ├── store.ts                 [есть]  чтение срезов, состояний и переходов
+│   ├── db/schema.ts, client.ts  [есть]  Drizzle-схема, Neon или PGlite, миграции при старте
+│   ├── universe/pools.ts        [есть]  нормализация пулов, launchpad, DEX, сектор
+│   ├── detectors/zombie.ts      [есть]  Zombie Detector: пять признаков, концентрация кошельков
+│   ├── lifecycle/classify.ts    [есть]  правила состояний v0
+│   ├── views/                   [есть]  ответы экранов: pulse, screener, autopsy, survival, common
+│   └── media/
+│       ├── daily.ts             [есть]  неизменяемый отчёт дня и текст поста
+│       └── card.ts              [есть]  PNG-карточка для X
+├── web/
+│   ├── index.html               [есть]  оболочка приложения
+│   ├── public/                  [есть]  знак token-pulse.svg и локальные шрифты
 │   └── src/
-│       ├── main.tsx             [новый]                            монтирование, QueryClient, Router
-│       ├── App.tsx              [из public/js/app.js]              оболочка, навигация, маршруты
-│       ├── api.ts               [из public/js/api.js]              клиент REST на типах shared/
-│       ├── format.ts            [из public/js/state.js]            форматирование чисел и времени
-│       ├── styles/
-│       │   ├── tokens.css       [из public/css/tokens.css]         палитра, цвета состояний, плотность
-│       │   └── base.css         [из public/css/*]                  шрифты, оболочка, таблицы, карточки
-│       ├── components/
-│       │   ├── StateBadge.tsx   [новый]                            бейдж состояния
-│       │   ├── Evidence.tsx     [новый]                            признак с порогом и ссылкой
-│       │   ├── DataTable.tsx    [новый]                            TanStack Table для Screener
-│       │   └── Chart.tsx        [из public/js/charts.js]           Lightweight Charts
-│       └── screens/
-│           ├── MarketPulse.tsx  [из public/js/overview.js]         состояния, переходы, секторы
-│           ├── Screener.tsx     [из public/js/dex-scanner.js]      фильтры по состоянию и сектору
-│           ├── Autopsy.tsx      [из public/js/holders.js]          признаки, Exit Capacity, ссылки
-│           └── Research.tsx     [из public/js/media.js]            отчёт, карточка и текст для X
-├── validation/
-│   ├── labels.csv               [новый]                            ручная разметка 30–50 токенов
-│   └── forward-test.md          [новый]                            состояния среза и проверка через 7 дней
+│       ├── main.tsx             [есть]  QueryClient, Router, маршруты
+│       ├── styles/globals.css   [есть]  тема Tailwind, цвета состояний
+│       ├── lib/                 [есть]  api.ts, format.ts, utils.ts
+│       ├── components/ui/       [есть]  компоненты shadcn/ui
+│       ├── components/shell.tsx [есть]  верхняя навигация, сайдбар, поиск ⌘K, алерты
+│       ├── components/common.tsx[есть]  StateBadge, TokenAvatar, Sparkline, InfoTip, Attribution
+│       └── screens/             [есть]  MarketPulse, Screener, Autopsy, Survival, Research, ShareDialog
 ├── scripts/
-│   ├── coingecko-mcp.mjs        [есть]                             CoinGecko MCP для разработки
-│   ├── usage.ts                 [из scripts/usage.mjs]             проверка квоты через /key
-│   ├── label.ts                 [из scripts/pilot.mjs]             выгрузка токенов для разметки
-│   └── validate.ts              [новый]                            точность на разметке и итог форвард-теста
-├── test/                        [переделать]                       Vitest: детекторы, инварианты, маршруты
-├── docs/
-│   ├── BRIEF.md                 [есть]                             требования организаторов, без правок
-│   ├── CONCEPT.md               [есть]                             продукт, пользователь, методика
-│   └── ARCHITECTURE.md          [есть]                             этот документ
-├── AGENTS.md                    [есть]                             правила работы с проектом
-└── README.md                    [переделать]                       запуск и где судье проверить каждый критерий
+│   ├── snapshot.ts              [есть]  ручной сбор среза
+│   ├── usage.ts                 [есть]  квота Analyst через /key
+│   └── coingecko-mcp.mjs        [есть]  CoinGecko MCP для разработки
+├── validation/
+│   ├── labels.csv               [новый] ручная разметка 30–50 токенов
+│   └── forward-test.md          [новый] состояния среза и проверка через 7 дней
+├── docs/                        [есть]  BRIEF, CONCEPT, ARCHITECTURE
+├── AGENTS.md                    [есть]  правила работы с проектом
+└── README.md                    [есть]  запуск и где судье проверить каждый критерий
 ```
 
 ## Поток данных
@@ -200,27 +150,26 @@ token-pulse/
 
 | Маршрут | Экран | Ответ |
 | --- | --- | --- |
-| `GET /api/pulse` | Market Pulse | Число токенов в каждом состоянии, переходы за 24 часа, распределение последней сделки, разрез по DEX, launchpad и сектору, проверка trending-пулов, размер когорты, время среза |
-| `GET /api/tokens?state=&sector=&minScore=&minReserve=` | Token Screener | Токены когорты с состоянием, сектором, Anomaly Score, резервом, оборотом и возрастом |
-| `GET /api/tokens/{mint}` | Token Autopsy | Состояние, признаки с доказательствами, Exit Capacity, события ликвидности, история переходов, кошельки, внешний контекст, ссылки |
-| `GET /api/tokens/{mint}/candles?interval=1h` | Token Autopsy | Свечи основного пула |
-| `GET /api/validation` | Daily Research | Точность на размеченном наборе и итог последнего форвард-теста |
-| `POST /api/snapshots/refresh` | все | Ручной сбор среза, проверка `Origin` |
-| `POST /api/research`, `GET /api/research/{id}`, `GET /research/{id}`, `GET /research/{id}.png` | Daily Research | Создать отчёт дня, прочитать JSON, открыть публичную страницу с OG-тегами, получить карточку |
-
-Схемы ответов описаны в `shared/schemas.ts`. Сервер по умолчанию слушает loopback. Для публичного демо доступ к POST-маршрутам определяется отдельно.
+| `GET /api/pulse?compare=1\|7\|30\|90` | Market Pulse | Состояния trending-токенов и изменение долей, вывод дня, поток когорты, выживаемость по возрасту, секторы и launchpad, последние переходы, отчёт дня |
+| `GET /api/tokens` | Token Screener | Все токены последнего среза с состоянием, признаками, метриками и последним переходом, контекст рынка за 48 часов |
+| `GET /api/tokens/{mint}/chart?pool=` | Token Screener | Часовые свечи за 48 часов и резерв по срезам |
+| `GET /api/tokens/{mint}` | Token Autopsy | Состояние, признаки по выборке сделок, концентрация кошельков, повторяющиеся сделки, события ликвидности, Exit Capacity, журнал доказательств, вывод |
+| `GET /api/survival?launchpad=&dex=&sector=&days=&age=` | Survival Study | Кривые выживаемости, launchpad, Launchpad × Sector, поток когорты, изменения за неделю |
+| `GET /api/research`, `GET /api/research/{id}`, `GET /api/research/{id}/card.png` | Daily Research | Последний отчёт и библиотека, отчёт по id, PNG-карточка |
+| `POST /api/research` | Daily Research | Новый отчёт по последнему срезу, проверка `Origin` |
+| `POST /api/snapshots/refresh`, `GET /api/cron/snapshot` | все | Ручной сбор среза и cron Vercel с `CRON_SECRET` |
 
 ## Хранилище
 
-Neon Postgres, схема в `server/db/schema.ts`, миграции в `drizzle/`. Строка подключения — `DATABASE_URL` в `.env`.
+Postgres, схема в `server/db/schema.ts`, миграции в `drizzle/` применяются при старте. Строка подключения Neon — `DATABASE_URL` в `.env`; без неё используется встроенный PGlite в `data/pglite`.
 
 | Таблица | Содержимое |
 | --- | --- |
-| `snapshots(id, as_of, payload jsonb)` | Срез когорты: источник, пулы с резервом, оборотом, счётчиками сделок, DEX, launchpad и сектором, статусы источников |
-| `token_states(mint, as_of, state, score, signals jsonb)` | Состояние токена на срез, Anomaly Score, значения признаков детекторов с порогами методики |
+| `tokens(mint, pool, symbol, launchpad, sector, info jsonb, pool_created_at, first_seen_at, sources)` | Токены под наблюдением, основной пул, launchpad, сектор и данные `/info` |
+| `snapshots(id, as_of, source, payload jsonb)` | Срез: режим источника, список trending, ошибки источников |
+| `token_states(snapshot_id, mint, as_of, state, score, trending_rank, signals jsonb, metrics jsonb, why)` | Состояние токена на срез, Anomaly Score, признаки с порогами, метрики пула и объяснение |
 | `transitions(mint, as_of, from_state, to_state)` | Переходы между состояниями |
-| `liquidity_events(tx_hash, pool, kind, volume_usd, sender, at)` | События ликвидности для доказательств вывода средств |
-| `forecasts(mint, as_of, state, check_at, outcome)` | Состояние как прогноз и фактический исход через 7 дней |
+| `forecasts(mint, as_of, state, check_at, outcome)` | Планируется: состояние как прогноз и фактический исход через 7 дней |
 | `reports(id uuid, as_of, payload jsonb)` | Неизменяемый отчёт дня: агрегаты, топ переходов, входные числа, версия методики |
 
 Пример `token_states.signals`, синтетические данные:
@@ -258,23 +207,14 @@ Neon Postgres, схема в `server/db/schema.ts`, миграции в `drizzle
 
 ## Удаляется вместе со сменой концепции
 
-```text
-src/                           переносится в server/ на TypeScript
-public/                        переносится в web/ на React
-server.js                      заменяется server/index.ts
-src/wallet/                    балансы, сделки и экспозиция кошелька
-src/market/sectors.js          входит в server/universe/sectors.ts
-src/dex/ohlcv.js               входит в server/evidence/evidence.ts
-public/js/narratives.js        Narrative Pulse
-public/js/heatmap.js           ECharts treemap, секторы показываются таблицей
-public/js/wallet.js            Phantom и просмотр адреса
-public/js/navigation.js        входит в web/src/App.tsx
-public/alpha-desk.svg, .png    прежний знак
-public/desk-flow.svg           иллюстрация Overview
-public/illustrations/          фоны пяти модулей Alpha Desk
-public/tokens/                 логотипы крупных активов
-scripts/build.mjs              заменяется Vite
-data/                          SQLite и снимок версии 1, заменяются Neon
-```
+Код прежнего терминала Solana Alpha Desk заменён новыми `server/` и `web/` и удаляется целиком:
 
-Зависимости `echarts`, `esbuild`, `lucide-static` и `@tanstack/table-core` удаляются. Добавляются `react`, `react-dom`, `react-router`, `@tanstack/react-query`, `@tanstack/react-table`, `lucide-react`, `drizzle-orm`, `pg`, `satori`, `@resvg/resvg-js`, а для разработки — `typescript`, `vite`, `@vitejs/plugin-react`, `drizzle-kit`, `vitest`. Остаются `express`, `zod`, `lru-cache`, `lightweight-charts`, `@solana/kit` и `@coingecko/coingecko-typescript`.
+```text
+src/                           Express и модули Alpha Desk, заменены server/
+public/                        HTML, CSS и JS терминала и прототип public/pulse, заменены web/
+server.js                      заменён server/index.ts
+scripts/build.mjs              заменён Vite
+scripts/pilot.mjs, usage.mjs   usage.mjs заменён scripts/usage.ts
+test/terminal.test.mjs         тесты Alpha Desk
+data/                          SQLite версии 1; data/pglite остаётся локальной базой
+```

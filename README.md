@@ -4,31 +4,34 @@
 
 Основа — [исследование CoinGecko](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens): у 68,67% из 18,67 млн токенов Pump.fun последняя сделка приходится на день создания. Token Pulse превращает этот ретроспективный срез в ежедневную аналитику и учитывает торговлю после миграции на DEX.
 
-> **Статус на 12 декабря 2026 года.** Проект переходит с концепции Solana Alpha Desk на Token Pulse. Интерфейс пока показывает модули прежнего терминала. Экраны Token Pulse и их статус описаны в [концепции](docs/CONCEPT.md#четыре-экрана-mvp), план переноса файлов — в [архитектуре](docs/ARCHITECTURE.md#карта-файлов).
+> **Статус на 12 декабря 2026 года.** Пять экранов Token Pulse работают на живых данных CoinGecko: Market Pulse, Token Screener, Token Autopsy, Survival Study и Daily Research. Стек и карта файлов — в [архитектуре](docs/ARCHITECTURE.md#стек).
 
 ## Запуск в Ubuntu
 
-Требуются Node.js 24 и pnpm 11.25.0. При использовании nvm выполните `nvm use`. Скопируйте `.env.example` в `.env` и задайте `COINGECKO_API` для запросов CoinGecko Analyst.
+Требуются Node.js 24 и pnpm 11.25.0. Скопируйте `.env.example` в `.env`. `COINGECKO_API` включает план Analyst; без ключа сервер читает публичный onchain API GeckoTerminal медленнее, с паузами из-за лимита. `DATABASE_URL` подключает Neon; без него данные хранятся во встроенном Postgres (PGlite) в `data/pglite`.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Откройте [локальный сервер](http://127.0.0.1:4173/) и нажмите **Refresh data**. Для другого порта запустите, например, `PORT=4174 pnpm dev`. При `SNAPSHOT_INTERVAL_MINUTES=60` планировщик делает первый сбор при запуске и затем собирает срезы раз в час. `pnpm test` проверяет расчёты и маршруты, `pnpm usage` показывает квоту.
+Откройте [http://localhost:5173](http://localhost:5173). Сервер API слушает `127.0.0.1:8787`, первый срез собирается при запуске и затем каждые `SNAPSHOT_INTERVAL_MINUTES` (по умолчанию 15). Переходы состояний появляются со второго среза. `pnpm snapshot` собирает срез вручную, `pnpm build && pnpm start` запускает собранную версию на порту 8787, `pnpm typecheck` проверяет типы.
+
+**Vercel.** `vercel.json` собирает `web/dist`, отдаёт `/api` функцией `api/index.ts` и раз в час вызывает `/api/cron/snapshot`. Для деплоя нужны `DATABASE_URL` (Neon), `COINGECKO_API` и `CRON_SECRET`.
 
 ## Экраны
 
-| Экран | Что показывает |
-| --- | --- |
-| **Market Pulse** | Сколько новых токенов Solana сейчас в каждом состоянии, переходы за сутки и распределение последней сделки рядом с цифрами CoinGecko |
-| **Token Screener** | Фильтр токенов по состоянию, Anomaly Score, резерву, обороту и возрасту |
-| **Token Autopsy** | Почему токен получил статус: сработавшие признаки, кошельки, сделки, резерв, ссылки на Solscan и GeckoTerminal |
-| **Daily Research** | Отчёт дня и инфографика для X с постоянной ссылкой |
+| Экран | Маршрут | Что показывает |
+| --- | --- | --- |
+| **Market Pulse** | `/pulse` | Вывод дня «N из M трендовых пулов торгуются как зомби», состояния trending-токенов, поток когорты Launchpad → DEX → состояние, выживаемость по возрасту, секторы и launchpad, последние переходы |
+| **Token Screener** | `/screener` | Готовые запросы, фильтры по состоянию, сектору, launchpad, DEX, ликвидности и возрасту, Anomaly Score, Exit Capacity, панель токена с ценой и ликвидностью за 48 часов, экспорт CSV |
+| **Token Autopsy** | `/autopsy/{mint}` | Почему токен в своём состоянии: признаки, концентрация кошельков, повторяющиеся сделки, объём против ликвидности, Exit Capacity, журнал доказательств со ссылками на Solscan |
+| **Survival Study** | `/survival` | Кривые выживаемости когорты запусков, сравнение launchpad, Launchpad × Sector, поток когорты |
+| **Daily Research** | `/research/{id}` | Неизменяемый отчёт дня, PNG-карточка и текст поста для X с атрибуцией CoinGecko |
 
 ## How CoinGecko API is used
 
-Onchain API CoinGecko даёт новые пулы Solana, Megafilter, резервы и оборот, сделки с адресами отправителей, OHLCV и держателей. Сервер сохраняет срезы в SQLite и по ним считает состояния токенов, Anomaly Score и переходы. Цифры исследования CoinGecko о сроке жизни токенов Pump.fun служат точкой сравнения. [Эндпоинты и поток данных](docs/ARCHITECTURE.md#coingecko-api)
+Onchain API CoinGecko даёт новые пулы Solana, Megafilter, резервы и оборот, сделки с адресами отправителей, OHLCV и держателей. Сервер сохраняет срезы в Postgres и по ним считает состояния токенов, Anomaly Score и переходы. Цифры исследования CoinGecko о сроке жизни токенов Pump.fun служат точкой сравнения. [Эндпоинты и поток данных](docs/ARCHITECTURE.md#coingecko-api)
 
 ## How Solana is used
 

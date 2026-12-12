@@ -1,0 +1,159 @@
+import { inArray, sql } from 'drizzle-orm';
+import { cg, solana, sourceMode } from './coingecko.ts';
+import { db } from './db/client.ts';
+import { snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
+import { classify } from './lifecycle/classify.ts';
+import { ensureDailyReport } from './media/daily.ts';
+import { launchpadOf, normalizeList, sectorOf, type PoolObservation } from './universe/pools.ts';
+import type { Metrics, Source, State } from '../shared/types.ts';
+
+const include = 'base_token,dex';
+let running: ReturnType<typeof collect> | null = null;
+
+async function pages(path: string, count: number, query: Record<string, string | number> = {}) {
+  const found: PoolObservation[] = [];
+  const errors: string[] = [];
+  for (let page = 1; page <= count; page++) {
+    try {
+      const list = normalizeList(await cg(path, { include, page, ...query }, 5 * 60000));
+      found.push(...list);
+      if (list.length < 20) break;
+    } catch (error) {
+      errors.push(`${path} p${page}: ${(error as Error).message}`);
+      break;
+    }
+  }
+  return { found, errors };
+}
+
+/** Pro plan: sample launches of known age through Megafilter to seed survival cohorts. */
+async function launchSamples() {
+  if (sourceMode() !== 'pro') return { found: [] as PoolObservation[], errors: [] as string[] };
+  const buckets = [[24, 48], [168, 192], [720, 744], [2160, 2184]];
+  const found: PoolObservation[] = [];
+  const errors: string[] = [];
+  for (const [min, max] of buckets) {
+    const result = await pages('/onchain/pools/megafilter', 2, {
+      networks: 'solana', pool_created_hour_min: min, pool_created_hour_max: max, sort: 'pool_created_at_desc',
+      include: 'base_token,quote_token,dex',
+    });
+    found.push(...result.found);
+    errors.push(...result.errors);
+  }
+  return { found, errors };
+}
+
+async function enrichInfo(limit: number) {
+  const database = await db();
+  const pendingRows = await database.select({ mint: tokens.mint, launchpad: tokens.launchpad }).from(tokens)
+    .where(sql`${tokens.infoAt} is null`).orderBy(sql`${tokens.firstSeenAt} desc`).limit(limit);
+  for (const row of pendingRows) {
+    try {
+      const { data } = await cg(`${solana}/tokens/${row.mint}/info`, {}, 6 * 3600000);
+      const a = data?.attributes ?? {};
+      const categories: string[] = a.categories ?? [];
+      await database.update(tokens).set({
+        sector: sectorOf(categories, row.launchpad),
+        infoAt: new Date(),
+        info: {
+          categories, description: a.description ?? null, holders: a.holders ?? null, gtScore: a.gt_score ?? null,
+          websites: a.websites ?? [], twitter: a.twitter_handle ?? null, launchpadDetails: a.launchpad_details ?? null,
+        },
+        ...(a.image_url && a.image_url !== 'missing.png' ? { image: a.image_url } : {}),
+      }).where(sql`${tokens.mint} = ${row.mint}`);
+    } catch {
+      await database.update(tokens).set({ infoAt: new Date() }).where(sql`${tokens.mint} = ${row.mint}`);
+    }
+  }
+}
+
+export function takeSnapshot() {
+  running ??= collect().finally(() => (running = null));
+  return running;
+}
+
+async function collect() {
+  const database = await db();
+  const pro = sourceMode() === 'pro';
+  const now = new Date();
+  const errors: string[] = [];
+  const seen = new Map<string, { observation: PoolObservation; sources: Set<Source>; rank: number | null }>();
+  const add = (list: PoolObservation[], source: Source, ranked = false) => list.forEach((observation, index) => {
+    const entry = seen.get(observation.mint);
+    if (!entry) {
+      seen.set(observation.mint, { observation, sources: new Set([source]), rank: ranked ? index + 1 : null });
+      return;
+    }
+    entry.sources.add(source);
+    if (ranked && entry.rank == null) entry.rank = index + 1;
+    if ((observation.metrics.reserveUsd ?? 0) > (entry.observation.metrics.reserveUsd ?? 0)) entry.observation = observation;
+  });
+
+  const trending = await pages(`${solana}/trending_pools`, 5, { duration: '24h' });
+  const fresh = await pages(`${solana}/new_pools`, pro ? 10 : 5);
+  const launches = await launchSamples();
+  errors.push(...trending.errors, ...fresh.errors, ...launches.errors);
+  // Trending ranks count unique tokens, so "of 100 trending pools" stays a count of distinct markets.
+  add(trending.found, 'trending', true);
+  add(fresh.found, 'new');
+  add(launches.found, 'launch');
+
+  // Refresh the rest of the observed cohort with pools/multi, 30 pools per call.
+  const known = await database.select({ mint: tokens.mint, pool: tokens.pool }).from(tokens).orderBy(sql`${tokens.firstSeenAt} desc`);
+  const stale = known.filter((row) => !seen.has(row.mint)).slice(0, pro ? 900 : 120);
+  for (let index = 0; index < stale.length; index += 30) {
+    const batch = stale.slice(index, index + 30);
+    try {
+      add(normalizeList(await cg(`${solana}/pools/multi/${batch.map((row) => row.pool).join(',')}`, { include }, 5 * 60000)), 'cohort');
+    } catch (error) {
+      errors.push(`pools/multi: ${(error as Error).message}`);
+    }
+  }
+  if (!seen.size) throw new Error(`Snapshot failed: ${errors.join('; ') || 'no pools returned'}`);
+
+  const [snapshot] = await database.insert(snapshots).values({
+    asOf: now, source: sourceMode(), payload: { trending: trending.found.map((pool) => pool.mint), requests: 0, errors },
+  }).returning({ id: snapshots.id });
+
+  const mints = [...seen.keys()];
+  const existing = new Map((await database.select().from(tokens).where(inArray(tokens.mint, mints))).map((row) => [row.mint, row]));
+  const previous = new Map<string, { state: State; metrics: Metrics }>();
+  for (let index = 0; index < mints.length; index += 500) {
+    const chunk = mints.slice(index, index + 500);
+    const result = await database.execute<{ mint: string; state: State; metrics: Metrics }>(sql`
+      select distinct on (mint) mint, state, metrics from token_states
+      where mint in (${sql.join(chunk.map((mint) => sql`${mint}`), sql`, `)}) order by mint, as_of desc`);
+    for (const row of result.rows) previous.set(row.mint, { state: row.state, metrics: row.metrics });
+  }
+
+  const stateRows: (typeof tokenStates.$inferInsert)[] = [];
+  const transitionRows: (typeof transitions.$inferInsert)[] = [];
+  for (const [mint, { observation: o, sources, rank }] of seen) {
+    const old = existing.get(mint);
+    const merged = [...new Set([...(old?.sources ?? []), ...sources])];
+    await database.insert(tokens).values({
+      mint, pool: o.pool, symbol: o.symbol, name: o.name, image: o.image, dex: o.dex, launchpad: launchpadOf(mint, o.dex),
+      poolCreatedAt: o.poolCreatedAt ? new Date(o.poolCreatedAt) : null, firstSeenAt: now, sources: merged,
+    }).onConflictDoUpdate({
+      target: tokens.mint,
+      set: { pool: o.pool, dex: o.dex, sources: merged, ...(o.image && !old?.image ? { image: o.image } : {}) },
+    });
+    const before = previous.get(mint);
+    const result = classify(o.metrics, before ? { state: before.state, reserveUsd: before.metrics.reserveUsd } : null,
+      o.poolCreatedAt, now.getTime());
+    stateRows.push({
+      snapshotId: snapshot.id, mint, asOf: now, state: result.state, score: result.score, trendingRank: rank,
+      signals: result.signals, metrics: o.metrics, why: result.why,
+    });
+    if (before && before.state !== result.state) {
+      transitionRows.push({ mint, asOf: now, fromState: before.state, toState: result.state, reason: result.why });
+    }
+  }
+  for (let index = 0; index < stateRows.length; index += 200) await database.insert(tokenStates).values(stateRows.slice(index, index + 200));
+  if (transitionRows.length) await database.insert(transitions).values(transitionRows);
+  await database.delete(tokenStates).where(sql`${tokenStates.asOf} < now() - interval '35 days'`);
+
+  await enrichInfo(pro ? 80 : 6);
+  await ensureDailyReport();
+  return { id: snapshot.id, asOf: now.toISOString(), tokens: seen.size, transitions: transitionRows.length, errors };
+}

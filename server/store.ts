@@ -1,0 +1,89 @@
+import { desc, eq, sql } from 'drizzle-orm';
+import { methodology } from '../shared/methodology.ts';
+import type { Meta, Metrics, Sector, Signal, Source, State, TokenRow, Transition } from '../shared/types.ts';
+import { sourceMode } from './coingecko.ts';
+import { db } from './db/client.ts';
+import { snapshots, tokens, tokenStates } from './db/schema.ts';
+
+export interface SnapshotRef { id: number; asOf: Date; source: string }
+
+export async function latestSnapshot(): Promise<SnapshotRef | null> {
+  const database = await db();
+  const [row] = await database.select({ id: snapshots.id, asOf: snapshots.asOf, source: snapshots.source })
+    .from(snapshots).orderBy(desc(snapshots.asOf)).limit(1);
+  return row ?? null;
+}
+
+/** Snapshot closest to the target time among snapshots at least `minAgeMs` older than the reference. */
+export async function snapshotNear(target: Date, reference: Date, minAgeMs = 3600000): Promise<SnapshotRef | null> {
+  const database = await db();
+  const result = await database.execute<{ id: number; as_of: string; source: string }>(sql`
+    select id, as_of, source from snapshots where as_of <= ${new Date(reference.getTime() - minAgeMs)}
+    order by abs(extract(epoch from (as_of - ${target}::timestamptz))) limit 1`);
+  const row = result.rows[0];
+  return row ? { id: row.id, asOf: new Date(row.as_of), source: row.source } : null;
+}
+
+export async function meta(snapshot: SnapshotRef | null): Promise<Meta> {
+  const database = await db();
+  const [{ count }] = await database.select({ count: sql<number>`count(*)::int` }).from(snapshots);
+  return {
+    asOf: snapshot?.asOf.toISOString() ?? null,
+    source: sourceMode(),
+    snapshots: count,
+    collecting: count < 2,
+    methodology: methodology.version,
+  };
+}
+
+export async function rowsOf(snapshotId: number): Promise<TokenRow[]> {
+  const database = await db();
+  const rows = await database.select().from(tokenStates).innerJoin(tokens, eq(tokens.mint, tokenStates.mint))
+    .where(eq(tokenStates.snapshotId, snapshotId));
+  const last = await database.execute<{ mint: string; from_state: State; as_of: string }>(sql`
+    select distinct on (mint) mint, from_state, as_of from transitions order by mint, as_of desc`);
+  const changes = new Map(last.rows.map((row) => [row.mint, row]));
+  return rows.map(({ token_states: s, tokens: t }) => {
+    const change = changes.get(t.mint);
+    return {
+      mint: t.mint, pool: t.pool, symbol: t.symbol, name: t.name, image: t.image, dex: t.dex, launchpad: t.launchpad,
+      sector: t.sector as Sector, poolCreatedAt: t.poolCreatedAt?.toISOString() ?? null, firstSeenAt: t.firstSeenAt.toISOString(),
+      sources: t.sources as Source[], trendingRank: s.trendingRank, metrics: s.metrics as Metrics, state: s.state as State,
+      previousState: change?.from_state ?? null, changedAt: change ? new Date(change.as_of).toISOString() : null,
+      score: s.score, signals: s.signals as Signal[], why: s.why,
+    };
+  });
+}
+
+export async function recentTransitions(limit: number, since?: Date, mint?: string): Promise<Transition[]> {
+  const database = await db();
+  const result = await database.execute<any>(sql`
+    select tr.mint, tr.from_state, tr.to_state, tr.as_of, tr.reason, t.symbol, t.name, t.image, t.pool_created_at,
+      (select metrics from token_states s where s.mint = tr.mint order by s.as_of desc limit 1) as metrics
+    from transitions tr join tokens t on t.mint = tr.mint
+    where ${since ? sql`tr.as_of >= ${since}` : sql`true`} and ${mint ? sql`tr.mint = ${mint}` : sql`true`}
+    order by tr.as_of desc limit ${limit}`);
+  return result.rows.map((row: any) => ({
+    mint: row.mint, symbol: row.symbol, name: row.name, image: row.image, from: row.from_state, to: row.to_state,
+    at: new Date(row.as_of).toISOString(), reason: row.reason,
+    marketCapUsd: row.metrics?.marketCapUsd ?? row.metrics?.fdvUsd ?? null, volume24h: row.metrics?.volume?.h24 ?? null,
+    poolCreatedAt: row.pool_created_at ? new Date(row.pool_created_at).toISOString() : null,
+  }));
+}
+
+export async function tokenHistory(mint: string) {
+  const database = await db();
+  return database.select({ asOf: tokenStates.asOf, state: tokenStates.state, metrics: tokenStates.metrics })
+    .from(tokenStates).where(eq(tokenStates.mint, mint)).orderBy(tokenStates.asOf);
+}
+
+/** Sum of a metric over trending tokens for every snapshot in a window. */
+export async function trendingSeries(since: Date) {
+  const database = await db();
+  const result = await database.execute<{ as_of: string; reserve: number; volume: number }>(sql`
+    select s.as_of, sum(coalesce((s.metrics->>'reserveUsd')::float8, 0)) as reserve,
+      sum(coalesce((s.metrics->'volume'->>'h24')::float8, 0)) as volume
+    from token_states s where s.trending_rank is not null and s.as_of >= ${since}
+    group by s.as_of order by s.as_of`);
+  return result.rows.map((row) => ({ t: new Date(row.as_of).getTime(), reserve: Number(row.reserve), volume: Number(row.volume) }));
+}
