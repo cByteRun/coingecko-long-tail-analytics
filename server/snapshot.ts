@@ -1,3 +1,4 @@
+import { coingeckoImage } from '../shared/icons.ts';
 import { inArray, sql } from 'drizzle-orm';
 import { cg, solana, sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
@@ -5,7 +6,7 @@ import { snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
 import { classify } from './lifecycle/classify.ts';
 import { trackedMints } from './tracked.ts';
 import { ensureDailyReport } from './media/daily.ts';
-import { launchpadOf, normalizeList, sectorOf, type PoolObservation } from './universe/pools.ts';
+import { mainPool, launchpadOf, normalizeList, sectorOf, type PoolObservation } from './universe/pools.ts';
 import type { Metrics, Source, State } from '../shared/types.ts';
 
 const include = 'base_token,dex';
@@ -60,7 +61,7 @@ async function enrichInfo(limit: number) {
           categories, description: a.description ?? null, holders: a.holders ?? null, gtScore: a.gt_score ?? null,
           websites: a.websites ?? [], twitter: a.twitter_handle ?? null, launchpadDetails: a.launchpad_details ?? null,
         },
-        ...(a.image_url && a.image_url !== 'missing.png' ? { image: a.image_url } : {}),
+        ...(a.image_url && a.image_url !== 'missing.png' ? { image: coingeckoImage(a.image_url) } : {}),
       }).where(sql`${tokens.mint} = ${row.mint}`);
     } catch {
       await database.update(tokens).set({ infoAt: new Date() }).where(sql`${tokens.mint} = ${row.mint}`);
@@ -78,16 +79,17 @@ async function collect() {
   const pro = sourceMode() === 'pro';
   const now = new Date();
   const errors: string[] = [];
-  const seen = new Map<string, { observation: PoolObservation; sources: Set<Source>; rank: number | null }>();
+  const seen = new Map<string, { observation: PoolObservation; pools: PoolObservation[]; sources: Set<Source>; rank: number | null }>();
   const add = (list: PoolObservation[], source: Source, ranked = false) => list.forEach((observation, index) => {
     const entry = seen.get(observation.mint);
     if (!entry) {
-      seen.set(observation.mint, { observation, sources: new Set([source]), rank: ranked ? index + 1 : null });
+      seen.set(observation.mint, { observation, pools: [observation], sources: new Set([source]), rank: ranked ? index + 1 : null });
       return;
     }
     entry.sources.add(source);
     if (ranked && entry.rank == null) entry.rank = index + 1;
-    if ((observation.metrics.reserveUsd ?? 0) > (entry.observation.metrics.reserveUsd ?? 0)) entry.observation = observation;
+    entry.pools.push(observation);
+    entry.observation = mainPool(entry.pools) ?? entry.observation;
   });
 
   const trending = await pages(`${solana}/trending_pools`, 5, { duration: '24h' });

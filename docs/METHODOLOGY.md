@@ -6,15 +6,16 @@ How a CoinGecko observation of a Solana pool becomes a lifecycle state, an Exit 
 
 | | |
 | --- | --- |
-| Version | `v0.2`, set in [shared/methodology.ts](../shared/methodology.ts) |
+| Version | `v0.3`, set in [shared/methodology.ts](../shared/methodology.ts) |
 | Calibration | None. Every parameter is a judgment value |
 | Labels | 0 hand labels. 8 frozen real cases replay in `pnpm test`, see [validation ledger](VALIDATION.md#frozen-cases) |
 | Text | Generated on the server from [templates](../server/copy/templates.ts). React adds no findings |
 | Claims | Signal counts and observed values. No probabilities, forecasts or statements of intent |
+| Wallet Check | The same states and Exit Capacity applied to the tokens a wallet holds. Read-only, the address is not stored |
 
 ## Data model
 
-The mint address identifies a token everywhere: rows, links, labels and template seeds. Symbols repeat and are only displayed. The pool with the largest reported reserve is the token's **main pool**. Reserve, trades and wallets are read from it alone, never summed across pools.
+The mint address identifies a token everywhere: rows, links, labels and template seeds. Symbols repeat and are only displayed. The token's **main pool** is the pool with the largest reported reserve among those that traded in the last 24h and hold at least `mainPoolActiveShare` of the token's largest reserve. When no pool qualifies, it is the pool with the largest reserve (`mainPool` in [pools.ts](../server/universe/pools.ts)). An idle pool can hold a large reserve while trading happens elsewhere, and a dust pool with a few trades must not stand for the token. Reserve, trades and wallets are read from the main pool alone, never summed across pools.
 
 | Object | Key | Table | Written by | Holds |
 | --- | --- | --- | --- | --- |
@@ -24,6 +25,7 @@ The mint address identifies a token everywhere: rows, links, labels and template
 | Transition | `mint` + `as_of` | `transitions` | [snapshot.ts](../server/snapshot.ts) | Previous and new state with the reason |
 | Report | `id` | `reports` | [daily.ts](../server/media/daily.ts) | One immutable daily finding with its text |
 | Exit estimate | — | computed on request | [autopsy.ts](../server/views/autopsy.ts) | Holder position against the main pool reserve |
+| Wallet Check | — | computed on request, not stored | [wallet.ts](../server/wallet.ts) | A wallet's holdings, each token's state and each position against its main pool reserve |
 | Cohort, segment | — | derived | [views/common.ts](../server/views/common.ts) | Launch-time tokens, grouped by launchpad, DEX or sector |
 
 Times are measured from the snapshot `as_of`. Ages, deltas and the word "yesterday" refer to it, not to the moment a page is opened.
@@ -109,6 +111,20 @@ The level compares sizes. It does not simulate a sale: routing, fees and other p
 
 Blind spots. Only the main pool's reserve counts, so a token that trades across many pools and exchanges reads lower than its real depth. An unlabeled exchange or custody wallet counts as a holder. Autopsy reads top holders at request time with a one-hour cache, while the reserve comes from the snapshot. The [validation ledger](VALIDATION.md#discrepancies) lists the cases where this showed.
 
+## Wallet Check
+
+The question is the one Autopsy asks of a token, asked of a wallet: which held tokens are still trading, and how large is each position next to its main pool reserve?
+
+1. **Holdings.** CoinGecko `onchain/wallets/{address}/balances` lists up to `wallet.holdingsRead` Solana holdings by USD value. The address arrives in a POST body, is never logged or stored, and the cached response drops it.
+2. **Base assets.** Native SOL and the mints in `walletBase` (wrapped SOL, USDC, USDT) are counted in the wallet value and get no lifecycle state.
+3. **Trusted price.** A holding whose token has less than `wallet.minReserve` in all pools is left out: its USD value rests on a price that a few dollars can set.
+4. **Checked tokens.** The `wallet.tokensMax` largest remaining tokens are checked. Smaller ones are counted as beyond the limit.
+5. **State.** A token in the latest snapshot keeps its stored state, rule code, reason and signal count. Any other token is read live from its main pool and classified with the same rules and no previous observation (see [When data is missing](#when-data-is-missing)). A token without a Solana pool gets no state.
+6. **Position.** Position value ÷ main pool reserve, with the levels of [Exit Capacity](#exit-capacity). Here the position is the wallet's own, not the largest holder's.
+7. **Summary.** Shares are of the checked value. The headline names the larger of two shares: value in Zombie, Declining or Dormant tokens, or value in Low Exit positions. When every checked token is Alive or Reviving with High or Medium Exit, it says so. Otherwise, as when every token is Unknown, there is no headline.
+
+Blind spots. The wallet value uses CoinGecko prices, which may lag a fast pool. Only one pool's reserve counts, so a token listed on several venues reads less liquid than it is. Staked, lent or LP positions held by protocols are not in the wallet's balances. A live read has no history, so Declining by reserve or volume cannot fire for it and the summary says how many tokens were read live.
+
 ## Market and cohort findings
 
 | Finding | Calculation | Published when | Screens |
@@ -135,6 +151,8 @@ An absent value stays absent: it is not read as zero, a rule that needs it does 
 | A signal input absent | That signal stays empty | `COV_NO_TRADE_COUNTS`, `COV_NO_BUYERS_SELLERS`, `COV_NO_RESERVE`, `COV_FEW_WALLETS` |
 | Pool younger than `expansionAgeHours` | No new participants stays empty | `COV_YOUNG_POOL` |
 | No trade sample | Concentration empty, score ≤ 4 | `COV_NEEDS_TRADE_SAMPLE`, `COV_NO_TRADE_SAMPLE` |
+| Wallet holding outside the snapshot | Read live: the first-observation rules apply | `WALLET_LIVE` |
+| Wallet holding with a thin pool or no pool | Left out of the shares, or no state | `WALLET_THIN`, `WALLET_NO_POOL` |
 | First observation of a token | Reviving relies on age. The reserve rule and volume Declining cannot fire: both need a previous reading | Reason omits the previous state |
 | No holder data | Exit Unknown | `EXIT_BASIS_NONE`, `EXIT_UNKNOWN` |
 | Keyless mode | No top holders or liquidity events | `EXIT_BASIS_TOP10`, reserve changes as events |
@@ -167,12 +185,13 @@ Observations saved before rule codes existed get a code from `legacyCode()` and 
 | --- | --- | --- |
 | `STATE_` | Matched rule, or the state an Outlook describes | `STATE_DECLINING_VOLUME` |
 | `SIG_` | Evidence line of a signal | `SIG_TURNOVER` |
-| `EXIT_` | Exit level and holder basis | `EXIT_BASIS_TOP10` |
+| `EXIT_` | Exit level, holder basis and a wallet position's level | `EXIT_BASIS_TOP10` |
 | `AUTOPSY_` | Clauses from the trade sample | `AUTOPSY_REPEATING` |
 | `MKT_` | Trending-market finding | `MKT_ZOMBIE_SHARE_HIGH` |
 | `COH_` | Cohort or segment finding | `COH_SECTOR_LEADS` |
 | `EV_`, `PT_`, `WATCH_` | Report evidence, Pulse points, watchlist rows | `EV_TURNOVER` |
 | `COV_` | Missing data | `COV_FIRST_WEEK` |
+| `WALLET_` | Wallet Check summary, points and notes | `WALLET_HEADLINE_RISK` |
 | `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION`, `SNAPSHOT` | Study limits, required notices, card lines, data credit and snapshot time | `NOTE_ZOMBIE` |
 
 ### Where each text appears
@@ -188,6 +207,8 @@ Observations saved before rule codes existed get a code from `legacyCode()` and 
 | `pulse_headline`, `pulse_body`, `pulse_point`, `pulse_matters` | Market Pulse insight, Why It Matters | `narrative` |
 | `report_*` | Daily Research | report fields |
 | `survival_*` | Survival Study insight, takeaways, week, limits | `narrative`, `takeaways`, `week`, `limits` |
+| `wallet_headline`, `wallet_body`, `wallet_point`, `wallet_note` | Wallet Check summary and How to read this | `narrative` |
+| `wallet_reason`, `wallet_exit` | Wallet Check holdings, Why and Exit Capacity columns | `holdings[].reason`, `holdings[].exitText` |
 | `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
 
 A token card opens with `CARD_TOKEN` (Zombie: signal count) or `CARD_STATE` (other states: the `state_short` reason with its window), then `CARD_EXIT`, the Zombie notice and `SNAPSHOT`. `fitPost` in [share.ts](../shared/share.ts) keeps these required lines and adds the optional `CARD_SIGNAL` only while the post, the CoinGecko footer and a page link fit one X post. The share dialog adds the footer and never drops a server line.
@@ -240,6 +261,11 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Framing | `zombieShareHigh` | 25% | A quarter of the list on a narrow base | No |
 | Comparisons | `compareDayHours`, `compareWeekDays` | 20h, 6 days | A delta must be as old as its label | By definition |
 | Watchlist | `watchScore` | ≤ 1 | Alive with at most one signal | No |
+| Main pool | `mainPoolActiveShare` | 5% of the largest reserve | An active pool smaller than this is dust, not the token's market | Checked on 2 wallets |
+| Wallet Check | `wallet.holdingsRead` | 100 | One CoinGecko page of holdings, largest first | No |
+| Wallet Check | `wallet.tokensMax` | 20 | Live reads stay within one request's time | No |
+| Wallet Check | `wallet.minReserve` | $1,000 total reserve | Below it a price can be set by a few dollars | No |
+| Wallet Check | `walletBase` | Native SOL, wrapped SOL, USDC, USDT | Base and settlement assets have no token lifecycle | By definition |
 
 ## Version history
 
@@ -249,3 +275,4 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | 2026-12-12 | v0 | Rule codes, template registry and text checks. Inline cutoffs moved to `shared/methodology.ts` with unchanged values. An absent 6h volume no longer reads as zero in the volume-decay rule. Daily Research sector rates exclude Unknown like the other screens. Deltas require a comparison snapshot of matching age | No labels |
 | 2026-12-12 | v0.1 | Found by [frozen cases](VALIDATION.md#discrepancies). No new participants needs a pool at least `expansionAgeHours` old. Exit skips liquidity accounts (`poolAccountLabel`). Cards name the rule reason and use the snapshot score | Snapshot 2026-12-12 18:53 UTC, 1,339 tokens: Zombie 170 → 50, Alive 462 → 570, Declining 92 → 104. Frozen cases with Exit from an LP account: 4 of 7 → 0 of 7 |
 | 2026-12-12 | v0.2 | Volume Declining needs the decay in the previous reading too, and a Declining token holds while the 6h rate stays at most `declineHoldRate` of the 24h rate (`STATE_DECLINING_HOLD`). The reason names both readings | Snapshot 2026-12-12 19:29 UTC, 1,330 tokens: Declining 87 → 70, Alive 558 → 575. Declining unchanged after 2.2h: 12 of 24 → 21 of 27. Frozen case 02 Declining → Alive (unconfirmed); case 08 Declining |
+| 2026-12-12 | v0.3 | The main pool is the largest pool that traded in 24h and holds at least `mainPoolActiveShare` of the largest reserve, not the largest reserve overall. Wallet Check added | Discovery lists 2026-12-12: main pool changed for 0 of 287 and 0 of 279 tokens. Frozen cases unchanged. A public exchange wallet: 3 of 20 live-read tokens moved from Dormant (idle pool, 0 trades) to Alive (active pool, 64–157 trades in 24h). The Pump.fun multisig: without the share floor 1 token read a $0.1 dust pool (Exit 227,242%); with it the $3.9K pool (3.2%) |

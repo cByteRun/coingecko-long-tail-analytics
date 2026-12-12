@@ -39,14 +39,15 @@ The secondary user is a **crypto analyst or writer** who needs a timely finding 
 | Market Pulse | Read the finding for trending markets, see state transitions and open the corresponding Screener segment |
 | Token Screener | Filter by lifecycle and additional market attributes. Review reasons, scores, reserves and exit estimates. Select a token or export the filtered CSV |
 | Token Autopsy | Investigate the token’s state using trade and wallet evidence, reserve trend, Exit Capacity and explorer links |
+| Wallet Check | Paste an address or connect a wallet read-only. See each held token's lifecycle state and how large the position is against its main pool reserve, then open its Autopsy |
 | Survival Study | Compare retention and launchpad, DEX and sector outcomes for observed launch cohorts. Export the selected scope |
 | Daily Research | Open an immutable saved report or latest report and prepare its PNG and X draft |
 
-The demo follows **Market Pulse → Token Screener → Token Autopsy → share card**. Adjacent workflows include checking whether a token revived, comparing launchpads and publishing a daily market finding from Daily Research.
+The demo follows **Market Pulse → Token Screener → Token Autopsy → share card**. Wallet Check runs the same analysis from the other end: from what a user holds to the token evidence. Adjacent workflows include checking whether a token revived, comparing launchpads and publishing a daily market finding from Daily Research.
 
-GeckoTerminal provides current market context, chart indicators and GT Score. Token Pulse adds a time dimension through stored lifecycle states, transitions and observed cohort retention, alongside evidence for its own rules. The MVP covers Solana only. Wallet connection, trading, other chains, standalone narrative rotation, messenger alerts and predictive machine learning are outside scope.
+GeckoTerminal provides current market context, chart indicators and GT Score. Token Pulse adds a time dimension through stored lifecycle states, transitions and observed cohort retention, alongside evidence for its own rules. The MVP covers Solana only. Wallet connection is read-only, for Wallet Check. Trading, transaction signing, other chains, standalone narrative rotation, messenger alerts and predictive machine learning are outside scope.
 
-## Lifecycle methodology v0.2
+## Lifecycle methodology v0.3
 
 This section summarizes the rules. [Methodology](METHODOLOGY.md) is the full definition, with formulas, thresholds, coverage gaps and the way findings become text. Accuracy is tracked in the [validation ledger](VALIDATION.md). The [classifier](../server/lifecycle/classify.ts) applies rules in priority order. The [thresholds](../shared/methodology.ts) define the values used by the implementation.
 

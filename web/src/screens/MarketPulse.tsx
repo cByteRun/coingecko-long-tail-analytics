@@ -239,7 +239,7 @@ function Transitions({ data }: { data: Pulse }) {
           <TableBody>
             {data.transitions.map((move) => (
               <TableRow key={move.mint + move.at} className="cursor-pointer">
-                <TableCell className="pl-4"><Link to={`/autopsy/${move.mint}`} className="flex items-center gap-2.5"><TokenAvatar image={move.image} symbol={move.symbol} size={28} />
+                <TableCell className="pl-4"><Link to={`/autopsy/${move.mint}`} className="flex items-center gap-2.5"><TokenAvatar image={move.image} mint={move.mint} symbol={move.symbol} size={28} />
                   <span className="leading-tight"><span className="block font-semibold">{move.symbol.toUpperCase()}</span><span className="block max-w-[90px] truncate text-[11.5px] text-muted-foreground">{move.name}</span></span></Link></TableCell>
                 <TableCell><span className="inline-flex items-center gap-1.5"><StateBadge state={move.from} /><ArrowRight className="size-3.5" /><StateBadge state={move.to} /></span></TableCell>
                 <TableCell className="hidden text-right num 2xl:table-cell">{usd(move.marketCapUsd)}</TableCell>

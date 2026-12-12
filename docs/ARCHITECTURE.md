@@ -22,6 +22,7 @@ Token Pulse collects Solana pool observations, stores explainable lifecycle stat
 | Snapshot and universe | Discover and normalize pools, group by mint, track source, launchpad, sector and DEX | A repeatable set of markets and cohorts to compare |
 | Lifecycle and detector | Apply explainable rules and record status transitions | Screen tokens with reasons and investigate a change |
 | Autopsy and survival | Calculate wallet concentration, exit estimates, retention and cohort flows | Check individual evidence and compare launch outcomes |
+| Wallet Check | Read a wallet's holdings, match each token to the snapshot or a live read, compare each position with its pool | A holder sees which tokens still trade and which positions are larger than their pool |
 | Media | Save daily reports and render token, cohort and market cards | Share a finding with supporting numbers and attribution |
 | Validation | Frozen cases, format check, persistence read from snapshot history, planned manual labels | Measure where the rules agree with evidence and whether states persist |
 
@@ -54,7 +55,8 @@ token-pulse/
 │   ├── check-formats.ts            [implemented]  compares one token across Screener, Autopsy, Pulse, X draft and PNG
 │   └── persistence.ts              [implemented]  state persistence over a horizon, fills seven-day reads
 ├── shared/
-│   ├── methodology.ts              [implemented]  v0.2 thresholds, sample floors and state groups
+│   ├── methodology.ts              [implemented]  v0.3 thresholds, sample floors, Wallet Check limits and state groups
+│   ├── icons.ts                    [implemented]  CoinGecko image host mapping and avatar timeout
 │   ├── share.ts                    [implemented]  X post budget shared by cards and the share dialog
 │   └── types.ts                    [implemented]  data contracts
 ├── server/
@@ -69,14 +71,20 @@ token-pulse/
 │   ├── detectors/zombie.ts         [implemented]  signal calculations
 │   ├── exit.ts                     [implemented]  Exit Capacity estimate from holder data and reserve
 │   ├── tracked.ts                  [implemented]  validation mints the snapshot re-reads every time
+│   ├── wallet.ts                   [implemented]  Wallet Check: holdings, states, position against pool reserve, summary
+│   ├── icons.ts                    [implemented]  token icons from CoinGecko or onchain metadata, host allowlist, monogram
+│   ├── security.ts                 [implemented]  origin check, rate limits, response headers and page CSP
 │   ├── lifecycle/classify.ts       [implemented]  lifecycle state rules
 │   ├── views/                      [implemented]  Pulse, Screener, Autopsy and Survival
 │   └── media/                      [implemented]  report aggregation and PNG rendering
 ├── web/
 │   ├── public/                     [implemented]  brand asset and bundled fonts
-│   └── src/                        [implemented]  screen routes, UI and API query layer
+│   └── src/                        [implemented]  screen routes, UI, API query layer and read-only Wallet Standard connection (lib/wallet.ts)
 ├── test/copy.test.ts               [implemented]  generated-text checks and classifier reasons
 ├── test/cases.test.ts              [implemented]  replays every frozen case
+├── test/wallet.test.ts             [implemented]  Wallet Check selection, Exit levels and text checks on synthetic holdings
+├── test/security.test.ts           [implemented]  key, privacy, origin, rate-limit, header and icon-host invariants
+├── test/pools.test.ts              [implemented]  main pool choice
 ├── validation/labels.csv           [implemented]  hand-label ledger, header only, 0 labels
 └── validation/cases/               [implemented]  8 frozen real cases with inputs, evidence links and expected output
 ```
@@ -84,10 +92,11 @@ token-pulse/
 ## Data flow
 
 1. The collector pages through trending and new Solana pools. Analyst mode seeds age buckets through Megafilter. Batch pool reads refresh previously observed markets.
-2. The collector groups observations by mint, retains source labels and favors the largest reported reserve among overlapping observations. Metadata enrichment supplies sector and holder context.
+2. The collector groups observations by mint, retains source labels and keeps the main pool among overlapping observations: the largest active pool with at least `mainPoolActiveShare` of the largest reserve, else the largest reserve. Metadata enrichment supplies sector and holder context.
 3. The lifecycle rules use pool metrics and previous observations for state, score and explanation. A changed state creates a transition row. The collector prunes token state rows older than 35 days.
 4. Market Pulse, Token Screener and Survival Study aggregate saved data. Autopsy loads recent trades, candles and metadata on demand, with additional holder and liquidity evidence when available.
-5. The first eligible snapshot supports a daily report. A report UUID refers to a stored payload, from which PNG artwork is rendered. Token and cohort cards produce both their text and artwork from the same current analysis.
+5. Wallet Check reads a wallet's balances on request, takes the state of each held token from the latest snapshot or a live read of its pools, and returns the summary without storing the address.
+6. The first eligible snapshot supports a daily report. A report UUID refers to a stored payload, from which PNG artwork is rendered. Token and cohort cards produce both their text and artwork from the same current analysis.
 
 The local scheduler uses a default 15-minute interval. It checks frequently and skips a snapshot if the last one is recent. Vercel triggers `/api/cron/snapshot` hourly. Concurrent collection calls in one process reuse the active snapshot task.
 
@@ -99,7 +108,8 @@ Successful responses are held in a process-local LRU of up to 2,000 entries. The
 | --- | --- | --- |
 | `/onchain/networks/solana/trending_pools`, `new_pools` and `pools/multi/{pools}` | 5 min | Snapshot collector |
 | `/onchain/pools/megafilter` | 5 min | Snapshot collector with Analyst |
-| `tokens/{mint}/pools` | 10 min | Autopsy when resolving an unsnapshotted mint |
+| `tokens/{mint}/pools` | 10 min | Autopsy and Wallet Check when resolving an unsnapshotted mint |
+| `/onchain/wallets/{address}/balances` | 10 min, cached without the address | Wallet Check with Analyst |
 | `pools/{pool}/trades` | 5 min | Autopsy |
 | `pools/{pool}/ohlcv/hour` | 10 min | Autopsy and Screener charts |
 | `pools/{pool}/liquidity_events` | 30 min | Autopsy with Analyst |
@@ -121,10 +131,41 @@ Short paths in the table are relative to `/onchain/networks/solana`. Keyless mod
 | `GET /api/research`, `GET /api/research/{id}` | Latest report and library, or a saved report |
 | `GET /api/research/{id}/card.png?v=3` | Versioned PNG. Missing report returns 404 and render failure returns 500 |
 | `GET /api/tokens/{mint}/share`, `GET /api/survival/share` | JSON with `post: string[]` and base64 `png: string`. Survival uses the same filter parameters as the main view |
+| `POST /api/wallet` | Body `{"address": "…"}`, an address or an explorer link. Holdings with lifecycle state and Exit Capacity, mixes and generated summary. 400 for an invalid address, 404 for no Solana holdings. The address is not logged, stored or returned |
+| `GET /api/tokens/{mint}/icon` | Token icon: a 302 to an allowed image host, or an SVG monogram when the token has no image. See [Token icons](#token-icons) |
 | `POST /api/research` | Create a report from the latest snapshot |
-| `POST /api/snapshots/refresh`, `GET /api/cron/snapshot` | Trigger collection. Hosted cron checks the bearer secret when configured |
+| `POST /api/snapshots/refresh`, `GET /api/cron/snapshot` | Trigger collection. Refresh is local only (403 on a hosted deployment) and limited to 4 an hour. The hosted cron requires `CRON_SECRET` and answers 503 without it |
 
-Application responses default to `Cache-Control: no-store`. The report PNG uses `public, max-age=31536000, immutable`. TanStack Query keeps its own client query state and refetch intervals. [Route implementation](../server/app.ts) · [Client queries](../web/src/lib/api.ts)
+Write routes accept the app's own origin only. Application responses default to `Cache-Control: no-store`. The report PNG uses `public, max-age=31536000, immutable`. TanStack Query keeps its own client query state and refetch intervals. [Route implementation](../server/app.ts) · [Client queries](../web/src/lib/api.ts)
+
+## Token icons
+
+Every avatar tries three sources in order: the `image` stored with the token, `/api/tokens/{mint}/icon`, then a monogram drawn in the browser. A source that fails or does not load within `iconTimeoutMs` (6 s) counts as failed. CoinGecko image URLs are rewritten from `coin-images.coingecko.com` to `assets.coingecko.com`, which serves the same paths. On networks without working IPv6 the first host never answers, and this left avatars empty on Research and Wallet Check.
+
+The icon route tries:
+
+1. The stored CoinGecko image.
+2. CoinGecko's token record (`/onchain/networks/solana/tokens/{mint}`, 24 h).
+3. The token's onchain metadata. This is the Token-2022 metadata extension or the Metaplex metadata account, read with `@solana/kit` from `SOLANA_RPC_URL` (public mainnet RPC by default). The route uses the `image` of that metadata JSON.
+
+Images on CoinGecko, `gmgn.ai` or `pbs.twimg.com` get a redirect. Images on IPFS (through the Pinata and Filebase gateways, since `ipfs.io` no longer serves files), Arweave or Irys are fetched by the server and served from the app's origin. Any other host gets an SVG monogram.
+
+A CoinGecko image found this way is saved to `tokens.image`. Results are cached 6 h in memory, and at most four onchain lookups run at once. In the snapshot of 2026-12-12, 251 of 3,366 tokens had no CoinGecko image. In a sample of 30 of them, 8 pointed to `gmgn.ai`, `pbs.twimg.com` or Irys, 2 to unusable links and 5 to metadata without an image.
+
+## Security and privacy
+
+The [track brief](BRIEF.md#what-to-submit) disqualifies leaked API keys, and its access terms forbid sharing the key or working around rate limits. Wallet Check handles visitors' addresses. Each control below is tested in [security.test.ts](../test/security.test.ts), which runs in `pnpm test`.
+
+| Requirement | Control | Test |
+| --- | --- | --- |
+| Never commit API keys (brief) | `.env` and `/data/` are ignored. `.env.example` keeps `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET` empty. No tracked file holds a `CG-` key or a database URL with a password | `repository hygiene` |
+| The key stays private (access terms) | Only the server reads `COINGECKO_API`. Browser code reads no environment and calls no CoinGecko host. The browser talks to `/api` only (`connect-src 'self'`) | `keeps the key on the server` |
+| No one else spends the key (access terms) | Write routes accept the app's own origin only, matched exactly, so `localhost.example.com` fails. Wallet Check accepts `application/json` only, which other sites cannot send without a CORS preflight that fails. Limits: 6 checks a minute and 60 a day per connection, 2,000 a day overall. Hosted collection runs only on the cron with `CRON_SECRET`. All CoinGecko calls go through one serialized queue | `API key protection` |
+| Wallet addresses stay private | The address travels in a POST body, never a URL. It is not returned, logged or stored in the database. Balances are read past the shared response cache and kept 10 minutes under a SHA-256 of the address, without the address. Upstream errors are reduced to their status. The connection asks only for the public address: no signature, no transaction, nothing in browser storage. Rate limits key on a hash of the IP | `wallet privacy` |
+| No content from token creators runs in the app | The browser loads images only from CoinGecko and two platform CDNs (page CSP). The server reads metadata and images only from IPFS gateways, Arweave and Irys over https, without redirects, within 5 s, up to 64 KB of JSON or 256 KB of image. It serves only PNG, JPEG, WebP, GIF or AVIF, checked by their first bytes, never SVG. Monograms contain only letters and digits | `token icons` |
+| Pages resist injection and framing | Page CSP: scripts, styles, fonts and requests from the app only, images from the icon hosts. API responses: `nosniff`, `no-referrer`, `DENY` framing and `default-src 'none'` | `sends protective headers`, `allows page images from the icon hosts only` |
+
+Not covered: in-memory limits and caches are per process, so several serverless instances each keep their own; a shared store would make them global. Rate-limit keys trust `x-forwarded-for`, which Vercel sets and a direct local client can change.
 
 ## Storage
 

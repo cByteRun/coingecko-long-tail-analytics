@@ -8,6 +8,7 @@ export type Context =
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
+  | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
   | 'card_dek' | 'x_post' | 'notice';
 
 export interface Template {
@@ -189,6 +190,36 @@ export const templates: Template[] = [
     'Active means Alive, Reviving or Declining. Zombie means at least {{zombie_score}} of {{signals_total}} signals. Dormant means no trades in 24h. Methodology {{version}}.'),
   t('LIMIT_COVERAGE', 'survival_limit',
     'The cohort starts when Token Pulse first sees a pool. A point needs {{curve_min}} tokens of that age, so D30 and D90+ fill over time.'),
+
+  // Wallet Check.
+  t('WALLET_HEADLINE_RISK', 'wallet_headline',
+    '{{risk_share}} of the checked value sits in tokens that are Zombie, Declining or Dormant.',
+    '{{risk_share}} of the checked value is in Zombie, Declining or Dormant tokens.'),
+  t('WALLET_HEADLINE_EXIT', 'wallet_headline',
+    '{{low_share}} of the checked value is in positions larger than {{exit_medium}} of their main pool reserve.'),
+  t('WALLET_HEADLINE_CLEAR', 'wallet_headline',
+    'Every checked token is Alive or Reviving, and no position exceeds {{exit_medium}} of its main pool reserve.'),
+  t('WALLET_HEADLINE_EMPTY', 'wallet_headline',
+    'No holding has a token with at least {{wallet_min_reserve}} in pools, so nothing could be checked.'),
+  t('WALLET_BODY', 'wallet_body',
+    'Token Pulse checked the {{checked}} largest tokens, {{checked_usd}} of the {{total_usd}} wallet, against the {{as_of}} snapshot and live pool reads.',
+    'Token Pulse checked the {{checked}} largest tokens, {{checked_usd}} of the wallet value, against live pool reads.'),
+  t('WALLET_STATE', 'wallet_point', '{{state}}: {{count}} of {{checked}} tokens, {{share}} of the checked value.'),
+  t('WALLET_LARGEST', 'wallet_point', 'Largest position: {{ticker}}, {{share}} of the checked value, {{state}}, Exit Capacity {{level}}.'),
+  t('WALLET_LOW_EXIT', 'wallet_point', 'Positions above {{exit_medium}} of their main pool reserve: {{count}} of {{checked}}, {{share}} of the checked value.'),
+  t('WALLET_LIVE', 'wallet_point', 'Read live, outside the latest snapshot: {{count}} of {{checked}} tokens. With no previous observation, Declining by reserve or volume cannot apply to them.'),
+  t('WALLET_THIN', 'wallet_point', 'Holdings with less than {{wallet_min_reserve}} in pools: {{count}}, {{value_usd}} as priced. Their price is not trusted, so they are left out.'),
+  t('WALLET_BEYOND', 'wallet_point', 'Smaller tokens beyond the {{checked}} checked: {{count}}, {{value_usd}}.'),
+  t('WALLET_BASE', 'wallet_point', '{{value_usd}} in SOL, USDC and USDT is counted in the wallet but has no lifecycle state.'),
+  t('WALLET_NO_POOL', 'wallet_reason', 'CoinGecko lists no Solana pool for this token.'),
+  t('EXIT_HIGH', 'wallet_exit', 'Position is {{share}} of the {{reserve_usd}} main pool reserve.'),
+  t('EXIT_MEDIUM', 'wallet_exit', 'Position is {{share}} of the {{reserve_usd}} main pool reserve.'),
+  t('EXIT_LOW', 'wallet_exit', 'Position is {{share}} of the {{reserve_usd}} main pool reserve, more than it can absorb without a large price move.'),
+  t('EXIT_UNKNOWN', 'wallet_exit', 'No main pool reserve to compare with.'),
+  t('WALLET_NOTE_EXIT', 'wallet_note',
+    'Each position is compared with its main pool reserve: High up to {{exit_high}}, Medium up to {{exit_medium}}, Low above. An estimate by reserve, not an execution simulation.'),
+  t('WALLET_NOTE_STATE', 'wallet_note',
+    'States come from the same rules as Token Screener. Values are CoinGecko prices at {{read_at}}. Not trading advice.'),
 
   // Cards and X drafts.
   t('CARD_TOKEN', 'card_dek', '{{ticker}} (Solana): {{state}}, {{score}} of {{signals_total}} Zombie signals.', '{{ticker}} (Solana): {{state}}.'),

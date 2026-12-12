@@ -38,7 +38,7 @@ function TokenStrip({ data }: { data: AutopsyData }) {
   const Icon = stateIcon[token.state];
   return (
     <section className="panel flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 xl:flex-nowrap">
-      <TokenAvatar image={token.image} symbol={token.symbol} size={56} className="rounded-xl" />
+      <TokenAvatar image={token.image} mint={token.mint} symbol={token.symbol} size={56} className="rounded-xl" />
       <div className="min-w-0">
         <p className="flex items-center gap-3"><span className="truncate text-[24px] leading-tight font-bold">{token.name.slice(0, 18)}</span>
           <button type="button" className="flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[14px] font-semibold cursor-pointer" onClick={async () => { await navigator.clipboard.writeText(token.mint); setCopied(true); setTimeout(() => setCopied(false), 1200); }}>

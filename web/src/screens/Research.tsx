@@ -86,7 +86,7 @@ function Article({ report }: { report: ResearchReport }) {
                 <thead><tr className="border-b text-left text-[11.5px] whitespace-nowrap text-muted-foreground"><th className="py-2 font-medium">Token</th><th className="font-medium">Lifecycle</th><th className="font-medium">24h</th><th className="font-medium">Why it's interesting</th></tr></thead>
                 <tbody>{report.watch.map((row) => (
                   <tr key={row.mint} className="border-b border-border/50 last:border-0">
-                    <td className="py-2 pr-2"><Link to={`/autopsy/${row.mint}`} className="flex min-w-0 items-center gap-2 hover:text-primary"><TokenAvatar image={row.image} symbol={row.symbol} size={26} /><span className="min-w-0 leading-tight"><b className="block truncate">{row.symbol.toUpperCase()}</b><span className="block truncate text-[11px] text-muted-foreground">{row.name}</span></span></Link></td>
+                    <td className="py-2 pr-2"><Link to={`/autopsy/${row.mint}`} className="flex min-w-0 items-center gap-2 hover:text-primary"><TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} /><span className="min-w-0 leading-tight"><b className="block truncate">{row.symbol.toUpperCase()}</b><span className="block truncate text-[11px] text-muted-foreground">{row.name}</span></span></Link></td>
                     <td><StateBadge state={row.state} /></td>
                     <td className={cn('font-semibold whitespace-nowrap num', (row.change ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(row.change)}</td>
                     <td className="py-2 text-[11.5px] leading-snug text-foreground/85">{row.why}</td>

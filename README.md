@@ -32,6 +32,7 @@
 - **Faster token triage.** Screen for weak, suspicious or reviving markets before reviewing trades manually. **Token Screener** makes the short list actionable with a reason for each state.
 - **Evidence-led liquidity research.** Open **Token Autopsy** to see which wallets drive volume and how an estimated holder position compares with the pool reserve. This turns raw volume into a question the user can investigate.
 - **Launchpad benchmarking.** Compare observed survival by launchpad, DEX, sector and age in **Survival Study**. Researchers can see where activity persists after launch and which cohorts are still too small or young to assess.
+- **A check of what the user already holds.** **Wallet Check** reads a pasted address or a read-only connected wallet and shows which held tokens are Zombie, Declining or Dormant and which positions exceed what their main pool can absorb. Holders get the lifecycle analysis without searching each token, and each row opens its Autopsy.
 - **A reason to return.** **Market Pulse** tracks lifecycle transitions and **Daily Research** saves a daily finding. Users can revisit the same markets to see which states changed.
 - **Distribution for researchers and writers.** Export a token, filtered cohort or market finding as a PNG and an X draft. Each publication can carry the source, snapshot and supporting metrics, turning CoinGecko data into shareable research.
 
@@ -86,7 +87,7 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`. The deployment bu
 | Usefulness | A reason to investigate or skip a market, plus an estimate of exit capacity | Filter `/screener?state=Zombie&trending=1`, select a token and compare **Why flagged** with **Exit Capacity** in Autopsy |
 | CoinGecko data at work | Pool snapshots, wallet-level evidence and cohort analysis drive the findings | Trace the inputs and outputs in the [API table](#how-coingecko-api-is-used) |
 | Execution | A working path from a live snapshot to an evidence-backed export | Follow the [quickstart](#setup) and download a token PNG |
-| Solana integration | Mint-level analysis, DEX pools, trader addresses and transaction signatures | Open a wallet or transaction from the Autopsy evidence panels. [Solana integration](#how-solana-is-used) |
+| Solana integration | Mint-level analysis, DEX pools, trader addresses, transaction signatures and a read-only wallet connection | Open `/wallet`, click **Try the public Pump.fun multisig** (labeled on the [PUMP buybacks dashboard](https://dune.com/asxn_research/pump-buybacks)) or connect Phantom, then open a holding's Autopsy. [Solana integration](#how-solana-is-used) |
 | Design and demo | The finding comes first, with evidence and export within the same workflow | Run the [three-minute demo](#demo) and view the screenshots |
 | Originality | Lifecycle changes, launchpad survival and wallet-level activity in a single workflow | Compare states in [Market Pulse](http://localhost:5173/pulse) and cohorts in [Launchpad Comparison](http://localhost:5173/survival#launchpads) |
 | Accuracy | Inspectable heuristics, explicit missing data and a documented validation plan | Compare Autopsy evidence with the [detector](server/detectors/zombie.ts) and [thresholds](shared/methodology.ts). Run `pnpm test` to replay 8 frozen real cases and `pnpm validate:formats <mint>` to compare one finding across every format. The [validation ledger](docs/VALIDATION.md) records 0 hand labels, the agent review of the cases and the discrepancies they exposed, among them a fix that removed 120 of 170 Zombie calls on pools under a day old and a Declining rule that no longer flickers at its cutoff |
@@ -121,6 +122,7 @@ Screenshots from locally running Token Pulse with saved CoinGecko snapshots.
 | Market Pulse | `/pulse` | Shows the current market finding and recent state changes |
 | Token Screener | `/screener` | Filters observed tokens and exports the selected universe as CSV |
 | Token Autopsy | `/autopsy/{mint}` | Explains the state using trades, wallet concentration and exit capacity |
+| Wallet Check | `/wallet` | Reads a wallet's Solana holdings, gives each token its lifecycle state and compares each position with its main pool reserve. The address goes in a POST body and never in the page URL |
 | Survival Study | `/survival` | Compares observed cohorts by launchpad, DEX, sector and age |
 | Daily Research | `/research`, `/research/{id}` | Opens the latest or a saved report and its share artwork |
 
@@ -128,7 +130,7 @@ Screenshots from locally running Token Pulse with saved CoinGecko snapshots.
 
 The [server client](server/coingecko.ts) uses the official TypeScript SDK in Analyst mode and public GeckoTerminal HTTP endpoints when the key is absent. The browser calls Hono. Successful upstream responses sit in a **server-side in-memory LRU** keyed by path and query, with a maximum of 2,000 entries. Concurrent identical requests share a promise. Postgres stores observations, transitions and reports separately from this response cache.
 
-Paths below use `{solana}` for `/onchain/networks/solana`. TTLs are configured in [snapshot ingestion](server/snapshot.ts) or [Token Autopsy](server/views/autopsy.ts).
+Paths below use `{solana}` for `/onchain/networks/solana`. TTLs are configured in [snapshot ingestion](server/snapshot.ts), [Token Autopsy](server/views/autopsy.ts) or [Wallet Check](server/wallet.ts).
 
 | CoinGecko endpoint | Data and response TTL | Product result and user value | Organizer goal |
 | --- | --- | --- | --- |
@@ -140,6 +142,7 @@ Paths below use `{solana}` for `/onchain/networks/solana`. TTLs are configured i
 | `{solana}/pools/{pool}/ohlcv/hour` | Hourly pool candles · **10 min** | Screener and Autopsy show recent price and volume context | Readable data storytelling |
 | `{solana}/pools/{pool}/liquidity_events` | Liquidity additions and removals, when available · **30 min**, Analyst | Autopsy connects liquidity changes to an evidence log | Traceable on-chain evidence |
 | `{solana}/tokens/{mint}/info` | Categories, metadata and holder distribution · **6 hours** | Adds sector context to Survival Study and holder evidence to Autopsy | Cohort comparisons and useful context |
+| `/onchain/wallets/{address}/balances` | A wallet's Solana holdings with USD value, 24h price change and total pool reserve per token · **10 min**, Analyst, cached without the address | Wallet Check shows which held tokens are still trading and how large each position is against its pool | Wallet-level insight from CoinGecko onchain data |
 | `{solana}/tokens/{mint}/top_holders` | Up to ten holders with position values or supply shares · **60 min**, Analyst | Autopsy compares a holder position with the main pool reserve | Actionable interpretation of pool data |
 
 The daily report PNG has a separate, versioned HTTP cache of **one year**. Other API responses default to `no-store`. CoinGecko attribution appears in the product and share cards. [HTTP routes and cache rules](docs/ARCHITECTURE.md#application-api)
@@ -148,13 +151,16 @@ The daily report PNG has a separate, versioned HTTP cache of **one year**. Other
 
 - **Network and assets.** All observations come from Solana pools. Token mint addresses identify assets, and pool and DEX identifiers connect them to observed launchpad and trading activity.
 - **Wallets and transactions.** CoinGecko supplies trade sender addresses, transaction signatures and holder information. Autopsy uses those addresses for concentration and exit context, with Solscan links for inspection.
-- **Integration libraries.** The CoinGecko SDK supplies network data, and Zod validates the base58-shaped mint input. The current flow is read-only and requires no wallet connection, transaction signing or direct RPC calls. [API routes](server/app.ts) · [Autopsy analysis](server/views/autopsy.ts)
+- **Wallet connection.** Wallet Check discovers installed Solana wallets (Phantom, Solflare, Backpack) through the Wallet Standard and calls only `standard:connect` to receive the public address. It requests no signature or transaction and saves nothing in the browser. A pasted address or Solscan / Solana Explorer link works the same way. [Wallet connection](web/src/lib/wallet.ts) · [Wallet Check analysis](server/wallet.ts)
+- **Token metadata.** When CoinGecko has no image for a token, `/api/tokens/{mint}/icon` reads the mint's Token-2022 metadata extension or Metaplex metadata account over Solana RPC (`SOLANA_RPC_URL`, public mainnet by default) and uses the image it declares. [Token icons](server/icons.ts)
+- **Integration libraries.** The CoinGecko SDK supplies network data. Zod validates the base58-shaped mint input, and `isAddress` from `@solana/kit` validates wallet addresses. Nothing signs or sends a transaction. [API routes](server/app.ts) · [Autopsy analysis](server/views/autopsy.ts)
+- **Security and privacy.** The CoinGecko key stays on the server and out of Git. Write routes accept the app's own origin only, Wallet Check is rate-limited, and a wallet address is never returned, logged, stored or placed in a URL. `pnpm test` checks each of these. [Security and privacy](docs/ARCHITECTURE.md#security-and-privacy)
 
 ## 🔎 Reading the findings
 
 - **Anomaly Score** counts up to five heuristics: trade frequency per wallet, buy/sell overlap, top-five wallet concentration, turnover relative to reserve and lack of participant expansion. Concentration is evaluated in Autopsy when the trade sample is available. Detected signals describe the observed activity. Manipulation is not proven.
 - **Exit Capacity** in Screener estimates a sale size for an approximately 10% price move in a constant-product pool. Autopsy compares a holder position with the main pool reserve and uses **Unknown** when the estimate lacks inputs. Actual execution depends on the route and available liquidity.
-- **Survival Study** measures observed cohorts and requires at least three eligible tokens for a retention point. Missing points remain pending. The labels file exists with 0 hand labels. State persistence is measured from snapshot history: over 2.2 hours 474 of 497 states held. Declining held 21 of 27 after v0.2 required a repeated decay, up from 12 of 24. The seven-day read needs seven days of history. Eight frozen real cases replay in the tests, and an agent review of them is in the ledger. Exit Capacity counts only the main pool, so liquid tokens traded across many pools and exchanges read lower than their real depth. [Methodology](docs/METHODOLOGY.md) · [Validation ledger](docs/VALIDATION.md)
+- **Survival Study** measures observed cohorts and requires at least three eligible tokens for a retention point. Missing points remain pending. The labels file exists with 0 hand labels. State persistence is measured from snapshot history: over 2.2 hours 474 of 497 states held. Declining held 21 of 27 after v0.2 required a repeated decay, up from 12 of 24. The seven-day read needs seven days of history. Eight frozen real cases replay in the tests, and an agent review of them is in the ledger. Exit Capacity counts only the main pool, so liquid tokens traded across many pools and exchanges read lower than their real depth. **Wallet Check** inherits that limit, checks the 20 largest tokens with at least $1K in pools, and classifies tokens outside the snapshot from a single live read, so Declining by reserve or volume cannot apply to them. [Methodology](docs/METHODOLOGY.md) · [Validation ledger](docs/VALIDATION.md)
 
 <a id="docs"></a>
 

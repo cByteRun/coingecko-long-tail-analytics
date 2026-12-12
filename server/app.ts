@@ -8,12 +8,16 @@ import { autopsy, NotFound, tokenChart } from './views/autopsy.ts';
 import { pulse } from './views/pulse.ts';
 import { screener } from './views/screener.ts';
 import { survival } from './views/survival.ts';
+import { walletAddress, walletCheck, WalletUnavailable } from './wallet.ts';
+import { iconFor, monogram, storedSymbol } from './icons.ts';
+import { clientKey, limiters, limits, sameOrigin, securityHeaders } from './security.ts';
 
 const mint = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
 const uuid = z.string().uuid();
 
 export const app = new Hono();
 
+app.use('/api/*', securityHeaders);
 app.use('/api/*', async (c, next) => {
   await next();
   if (!c.res.headers.has('cache-control')) c.header('cache-control', 'no-store');
@@ -31,6 +35,17 @@ app.get('/api/tokens', async (c) => {
 app.get('/api/tokens/:mint/chart', async (c) => {
   const pool = c.req.query('pool');
   return c.json(await tokenChart(mint.parse(c.req.param('mint')), mint.parse(pool)));
+});
+// Every token gets an icon: a redirect to an allowed image host, or an SVG monogram. See server/icons.ts.
+app.get('/api/tokens/:mint/icon', async (c) => {
+  const id = mint.parse(c.req.param('mint'));
+  if (!limiters.icon.take(clientKey(c))) return c.body(monogram(id, ''), 200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' });
+  const icon = await iconFor(id);
+  if (icon && 'redirect' in icon) return c.redirect(icon.redirect, 302);
+  if (icon) return c.body(new Uint8Array(icon.body), 200, { 'content-type': icon.type, 'cache-control': 'public, max-age=86400' });
+  return c.body(monogram(id, await storedSymbol(id).catch(() => '')), 200, {
+    'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+  });
 });
 app.get('/api/tokens/:mint/share', async (c) => c.json(await tokenShare(await autopsy(mint.parse(c.req.param('mint'))))));
 app.get('/api/tokens/:mint', async (c) => c.json(await autopsy(mint.parse(c.req.param('mint')))));
@@ -64,30 +79,46 @@ app.get('/api/research/:id/card.png', async (c) => {
 
 /** Writes are allowed from the app's own origin only. */
 app.post('/api/research', async (c) => {
-  const origin = c.req.header('origin');
-  if (origin && origin !== new URL(c.req.url).origin && !origin.startsWith('http://localhost') && !origin.startsWith('http://127.0.0.1')) {
-    return c.json({ error: 'Open Token Pulse on its own origin.' }, 403);
-  }
+  if (!sameOrigin(c.req.header('origin'), c.req.url)) return c.json({ error: 'Open Token Pulse on its own origin.' }, 403);
   const report = await createReport();
   return report ? c.json(report, 201) : c.json({ error: 'No snapshot yet.' }, 409);
 });
 app.post('/api/snapshots/refresh', async (c) => {
-  const origin = c.req.header('origin');
-  if (origin && origin !== new URL(c.req.url).origin && !origin.startsWith('http://localhost') && !origin.startsWith('http://127.0.0.1')) {
-    return c.json({ error: 'Open Token Pulse on its own origin.' }, 403);
-  }
+  if (!sameOrigin(c.req.header('origin'), c.req.url)) return c.json({ error: 'Open Token Pulse on its own origin.' }, 403);
+  // A hosted deployment collects on its cron only, so a visitor cannot spend the API key on collection.
+  if (process.env.VERCEL) return c.json({ error: 'Snapshots run on the hourly schedule.' }, 403);
+  if (!limiters.refresh.take('refresh')) return c.json({ error: 'A snapshot ran recently. Try again later.' }, 429);
   return c.json(await takeSnapshot());
 });
 app.get('/api/cron/snapshot', async (c) => {
   const secret = process.env.CRON_SECRET;
+  if (!secret && process.env.VERCEL) return c.json({ error: 'Set CRON_SECRET to enable the hosted schedule.' }, 503);
   if (secret && c.req.header('authorization') !== `Bearer ${secret}`) return c.json({ error: 'Unauthorized.' }, 401);
   return c.json(await takeSnapshot());
+});
+
+// Wallet Check: the address travels in the body, so it stays out of URLs, logs and browser history. Nothing is stored.
+app.post('/api/wallet', async (c) => {
+  // JSON only: a cross-site form or text/plain request cannot reach the route without a CORS preflight, which fails.
+  if (!c.req.header('content-type')?.toLowerCase().startsWith('application/json')) return c.json({ error: 'Send {"address": "…"} as JSON.' }, 415);
+  if (!sameOrigin(c.req.header('origin'), c.req.url)) return c.json({ error: 'Open Token Pulse on its own origin.' }, 403);
+  const client = clientKey(c);
+  if (!limiters.walletMinute.take(client) || !limiters.walletDay.take(client)) return c.json({ error: 'Too many wallet checks from this connection. Try again later.' }, 429);
+  if (!limiters.walletGlobal.take('all')) return c.json({ error: 'Wallet Check reached its daily limit. Try again tomorrow.' }, 429);
+  const text = await c.req.text();
+  if (text.length > limits.body) return c.json({ error: 'Send {"address": "…"} as JSON.' }, 413);
+  let input: unknown;
+  try { input = (JSON.parse(text) as { address?: unknown } | null)?.address; } catch { input = null; }
+  const address = typeof input === 'string' ? walletAddress(input) : null;
+  if (!address) return c.json({ error: 'That is not a Solana wallet address or a link that contains one.' }, 400);
+  return c.json(await walletCheck(address));
 });
 
 app.notFound((c) => c.json({ error: 'Route not found.' }, 404));
 app.onError((error, c) => {
   if (error instanceof z.ZodError) return c.json({ error: 'Invalid Solana address or id.' }, 400);
   if (error instanceof NotFound) return c.json({ error: error.message }, 404);
+  if (error instanceof WalletUnavailable) return c.json({ error: error.message }, error.status as 429 | 502 | 503);
   const status = error instanceof CoinGeckoError ? error.status : (error as { status?: number }).status;
   console.error(error);
   if (status === 429) return c.json({ error: 'CoinGecko rate limit reached. Try again in a minute.' }, 429);

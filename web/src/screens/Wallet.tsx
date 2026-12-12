@@ -1,0 +1,275 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { useMutation } from '@tanstack/react-query';
+import { ArrowUpRight, CheckCircle2, Info, Loader2, Lock, ShieldCheck, Sparkles, Wallet as WalletIcon } from 'lucide-react';
+import type { ExitLevel, WalletCheck } from '@shared/types';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Attribution, Delta, Emphasis, Empty, InfoTip, PageHeader, StateBadge, TokenAvatar, stateColor } from '@/components/common';
+import { checkWallet } from '@/lib/api';
+import { pct, shortAddress, signedPct, usd } from '@/lib/format';
+import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
+import { cn } from '@/lib/utils';
+
+/**
+ * A public organization wallet, so the check can be tried without sharing a personal address: the Pump.fun Squads
+ * multisig as labeled on the PUMP buybacks dashboard (dune.com/asxn_research/pump-buybacks). It holds many launchpad tokens.
+ */
+const sampleWallet = 'G8CcfRffqZWHSAQJXLDfwbAkGE95SddUqVXnTrL4kqjm';
+
+/** The base58 part of a pasted address or explorer link, for the summary label only. */
+const addressLabel = (input: string) => shortAddress(input.split(/[^1-9A-HJ-NP-Za-km-z]+/).find((part) => part.length >= 32 && part.length <= 44) ?? input);
+
+const exitTone: Record<ExitLevel, string> = {
+  High: 'text-alive bg-alive/12 border-alive/35',
+  Medium: 'text-declining bg-declining/12 border-declining/40',
+  Low: 'text-zombie bg-zombie/12 border-zombie/40',
+  Unknown: 'text-unknown bg-unknown/12 border-unknown/40',
+};
+const exitColor: Record<ExitLevel, string> = { High: 'var(--alive)', Medium: 'var(--declining)', Low: 'var(--zombie)', Unknown: 'var(--unknown)' };
+
+function ConnectButtons({ onAddress, disabled }: { onAddress: (address: string) => void; disabled: boolean }) {
+  const wallets = useWallets();
+  const [error, setError] = useState<string | null>(null);
+  const connect = async (wallet: StandardWallet) => {
+    setError(null);
+    try { onAddress(await connectAddress(wallet)); } catch (reason) { setError(reason instanceof Error ? reason.message : 'The wallet did not share an address.'); }
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        {wallets.map((wallet) => (
+          <Button key={wallet.name} variant="outline" disabled={disabled} onClick={() => connect(wallet)}>
+            <img src={wallet.icon} alt="" className="size-4 rounded" /> Connect {wallet.name}
+          </Button>
+        ))}
+        {!wallets.length && (
+          <Button variant="outline" asChild>
+            <a href="https://phantom.com/download" target="_blank" rel="noreferrer"><WalletIcon /> No Solana wallet found in this browser</a>
+          </Button>
+        )}
+      </div>
+      {error && <p className="text-[12px] text-zombie">{error}</p>}
+    </div>
+  );
+}
+
+function AddressForm({ onAddress, pending }: { onAddress: (address: string) => void; pending: boolean }) {
+  const [text, setText] = useState('');
+  const submit = (event: FormEvent) => { event.preventDefault(); if (text.trim()) onAddress(text.trim()); };
+  return (
+    <form onSubmit={submit} className="flex w-full flex-col gap-2 sm:flex-row">
+      <Input value={text} onChange={(event) => setText(event.target.value)} placeholder="Wallet address or explorer link" aria-label="Solana wallet address or explorer link"
+        className="h-10 min-w-0 flex-1 font-mono text-[13px]" autoComplete="off" spellCheck={false} />
+      <Button type="submit" size="lg" disabled={pending || !text.trim()}>{pending ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Check wallet</Button>
+    </form>
+  );
+}
+
+function Start({ onAddress, pending, error }: { onAddress: (address: string) => void; pending: boolean; error: string | null }) {
+  return (
+    <section className="panel-glow grid gap-6 px-4 py-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0">
+        <p className="flex items-center gap-2 text-[14px] font-semibold text-primary"><WalletIcon className="size-4" /> Check a Solana wallet</p>
+        <h2 className="mt-1.5 text-[26px] leading-[1.15] font-bold tracking-tight">Which of your tokens are still trading, and how large is each position against its pool?</h2>
+        <p className="mt-2 max-w-[720px] text-[14px] leading-snug text-foreground/80">
+          Paste an address or connect a wallet. Token Pulse reads the holdings from CoinGecko, gives each token its lifecycle state and compares each position with its main pool reserve.
+        </p>
+        <div className="mt-5 flex flex-col gap-3">
+          <AddressForm onAddress={onAddress} pending={pending} />
+          <ConnectButtons onAddress={onAddress} disabled={pending} />
+          {error && <p className="text-[13px] text-zombie">{error}</p>}
+        </div>
+      </div>
+      <div className="flex flex-col gap-3 border-t pt-4 text-[13px] text-foreground/85 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6">
+        <p className="flex items-center gap-2 font-semibold"><Lock className="size-4" /> Read-only</p>
+        <ul className="space-y-1.5">
+          {['Only the public address is read.', 'No transaction and no signature are requested.', 'The address is not stored, logged or put in the page URL.'].map((text) => (
+            <li key={text} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />{text}</li>
+          ))}
+        </ul>
+        <button type="button" disabled={pending} onClick={() => onAddress(sampleWallet)} className="mt-1 text-left text-[12.5px] underline underline-offset-2 hover:text-primary cursor-pointer">
+          Try the public Pump.fun multisig ({shortAddress(sampleWallet)})
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Summary({ data, address, onReset }: { data: WalletCheck; address: string; onReset: () => void }) {
+  const { headline, highlight, body, points } = data.narrative;
+  return (
+    <section className="panel-glow grid gap-5 px-4 py-5 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,520px)]">
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-primary">
+          <Sparkles className="size-4" /> Wallet {addressLabel(address)}
+          <button type="button" onClick={onReset} className="text-[12px] font-normal text-foreground/70 underline underline-offset-2 hover:text-primary cursor-pointer">Check another</button>
+        </p>
+        {headline && <h2 className="mt-1.5 text-[28px] leading-[1.15] font-bold tracking-tight"><Emphasis text={headline} highlight={highlight} /></h2>}
+        <p className="mt-2 max-w-[760px] text-[14px] leading-snug text-foreground/85">{body}</p>
+      </div>
+      <ul className="space-y-1.5 self-center border-t pt-4 text-[13px] text-foreground/90 2xl:border-t-0 2xl:border-l 2xl:pt-0 2xl:pl-6">
+        {points.map((text) => <li key={text} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />{text}</li>)}
+      </ul>
+    </section>
+  );
+}
+
+function Kpis({ data }: { data: WalletCheck }) {
+  const { totals } = data;
+  const items: [string, string, string][] = [
+    ['Wallet value', usd(totals.valueUsd), `${totals.holdings.toLocaleString('en-US')} holdings on Solana`],
+    ['Checked', usd(totals.checkedUsd), `${totals.checked} largest tokens`],
+    ['SOL and stablecoins', usd(totals.baseUsd), 'Counted, no lifecycle state'],
+    ['Not checked', usd(totals.beyondUsd + totals.thinUsd), `${totals.beyond} beyond the limit · ${totals.thin} with thin pools`],
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {items.map(([label, value, note]) => (
+        <div key={label} className="panel px-4 py-3">
+          <p className="text-[12px] text-foreground/75">{label}</p>
+          <p className="mt-0.5 text-[22px] leading-tight font-bold num">{value}</p>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">{note}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ShareBar({ parts }: { parts: { key: string; share: number; color: string; label: string }[] }) {
+  return (
+    <div>
+      <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+        {parts.map((part) => <div key={part.key} style={{ width: `${part.share * 100}%`, background: part.color }} title={`${part.label}: ${pct(part.share)}`} />)}
+      </div>
+      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px]">
+        {parts.map((part) => (
+          <li key={part.key} className="flex items-center gap-2">
+            <span className="size-2.5 shrink-0 rounded-sm" style={{ background: part.color }} />{part.label}<span className="ml-auto num text-foreground/80">{pct(part.share)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Mixes({ data }: { data: WalletCheck }) {
+  return (
+    <div className="grid gap-3 lg:grid-cols-2">
+      <Card>
+        <CardHeader className="flex-col items-start gap-0">
+          <CardTitle>Lifecycle Mix <InfoTip>Share of the checked value by each token's lifecycle state, from the latest snapshot or a live read of its main pool.</InfoTip></CardTitle>
+          <CardDescription>Share of the checked value</CardDescription>
+        </CardHeader>
+        <CardContent className="mt-3">
+          <ShareBar parts={data.mix.map((entry) => ({ key: entry.state, share: entry.share, color: stateColor[entry.state], label: `${entry.state} · ${entry.count}` }))} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader className="flex-col items-start gap-0">
+          <CardTitle>Exit Capacity <InfoTip>Position value ÷ main pool reserve. An estimate by reserve, not an execution simulation.</InfoTip></CardTitle>
+          <CardDescription>Share of the checked value</CardDescription>
+        </CardHeader>
+        <CardContent className="mt-3">
+          <ShareBar parts={data.exits.map((entry) => ({ key: entry.level, share: entry.share, color: exitColor[entry.level], label: `${entry.level} · ${entry.count}` }))} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function Holdings({ data }: { data: WalletCheck }) {
+  return (
+    <Card className="overflow-hidden p-0">
+      <CardHeader className="flex-col items-start gap-0 px-4 pt-4">
+        <CardTitle>Checked Holdings <InfoTip>Snapshot: state from the latest Token Pulse snapshot. Live: read now from the main pool, without a previous observation.</InfoTip></CardTitle>
+        <CardDescription>Largest first. Open a token for its full Autopsy.</CardDescription>
+      </CardHeader>
+      <div className="mt-3 overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {([['Token', 'pl-4'], ['Value', 'text-right'], ['Share', 'text-right'], ['24h', 'text-right'], ['State'], ['Why'], ['Anomaly\nScore', 'text-right'], ['Exit Capacity'], ['Source', 'pr-4']] as [string, string?][])
+                .map(([label, extra]) => <TableHead key={label} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.holdings.map((holding) => (
+              <TableRow key={holding.mint}>
+                <TableCell className="pl-4">
+                  <Link to={`/autopsy/${holding.mint}`} className="flex items-center gap-2.5 hover:text-primary">
+                    <TokenAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} size={26} />
+                    <span className="min-w-0"><span className="block font-semibold">{holding.symbol}</span><span className="block max-w-[140px] truncate text-[11.5px] text-muted-foreground">{holding.name}</span></span>
+                    <ArrowUpRight className="size-3.5 text-muted-foreground" />
+                  </Link>
+                </TableCell>
+                <TableCell className="text-right num">{usd(holding.valueUsd)}</TableCell>
+                <TableCell className="text-right num">{pct(holding.share)}</TableCell>
+                <TableCell className="text-right"><Delta value={holding.priceChange24h == null ? null : holding.priceChange24h / 100} suffix={(value) => signedPct(value)} /></TableCell>
+                <TableCell>{holding.state ? <StateBadge state={holding.state} icon /> : <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell className="max-w-[260px] whitespace-normal text-[12.5px] leading-snug text-foreground/85">{holding.reason}</TableCell>
+                <TableCell className="text-right num">{holding.score ?? '—'}</TableCell>
+                <TableCell className="min-w-[220px] max-w-[300px] whitespace-normal">
+                  <span className={cn('inline-flex rounded-md border px-2 py-[2px] text-[11.5px] font-medium', exitTone[holding.exit])}>{holding.exit}</span>
+                  <p className="mt-1 text-[12px] leading-snug text-foreground/80">{holding.exitText}</p>
+                </TableCell>
+                <TableCell className="pr-4 text-[12px] text-muted-foreground capitalize">{holding.source === 'none' ? 'No pool' : holding.source}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {!data.holdings.length && <Empty className="m-4">No token in this wallet has a pool deep enough to check.</Empty>}
+      </div>
+    </Card>
+  );
+}
+
+function Notes({ data }: { data: WalletCheck }) {
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-[16px]"><Info className="size-4 text-primary" /> How to read this</CardTitle></CardHeader>
+      <CardContent className="mt-2 grid gap-3 md:grid-cols-3">
+        {data.narrative.notes.map(({ label, text }) => <p key={label} className="text-[13px] leading-snug"><b>{label}</b> {text}</p>)}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function Wallet() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [address, setAddress] = useState<string | null>(null);
+  const check = useMutation({ mutationFn: checkWallet });
+  const run = (input: string) => { setAddress(input); check.mutate(input); };
+
+  // An address handed over by the header's Connect button arrives in router state, never in the URL.
+  const handed = (location.state as { address?: string } | null)?.address;
+  useEffect(() => {
+    if (!handed) return;
+    run(handed);
+    navigate(location.pathname, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handed]);
+
+  const reset = () => { setAddress(null); check.reset(); };
+  const data = check.data;
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader title="Wallet Check" description="Lifecycle states and Exit Capacity for the tokens a Solana wallet holds. Read-only, from CoinGecko onchain data." />
+      {!data && <Start onAddress={run} pending={check.isPending} error={check.error?.message ?? null} />}
+      {check.isPending && <Empty>Reading holdings and pools from CoinGecko. Tokens outside the snapshot are read live, which can take up to a minute.</Empty>}
+      {data && address && (
+        <>
+          <Summary data={data} address={check.variables ?? address} onReset={reset} />
+          <Kpis data={data} />
+          <Mixes data={data} />
+          <Holdings data={data} />
+          <Notes data={data} />
+          <Attribution asOf={data.meta.asOf} />
+        </>
+      )}
+    </div>
+  );
+}

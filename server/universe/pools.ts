@@ -1,3 +1,5 @@
+import { methodology } from '../../shared/methodology.ts';
+import { coingeckoImage } from '../../shared/icons.ts';
 import { mintOf, num } from '../coingecko.ts';
 import type { Metrics, Sector } from '../../shared/types.ts';
 
@@ -72,7 +74,7 @@ export function normalizePool(item: any, included: Map<string, any>): PoolObserv
     mint,
     symbol: token?.symbol ?? pairSymbol ?? mint.slice(0, 4),
     name: token?.name ?? pairSymbol ?? mint.slice(0, 6),
-    image: token?.image_url && token.image_url !== 'missing.png' ? token.image_url : null,
+    image: token?.image_url && token.image_url !== 'missing.png' ? coingeckoImage(token.image_url) : null,
     dex: item?.relationships?.dex?.data?.id ?? 'unknown',
     poolCreatedAt: a.pool_created_at ?? null,
     metrics: {
@@ -99,6 +101,20 @@ function sumOrNull(a: unknown, b: unknown) {
   const x = num(a);
   const y = num(b);
   return x == null && y == null ? null : (x ?? 0) + (y ?? 0);
+}
+
+/**
+ * Main pool: the largest pool that traded in the last 24h, if its reserve is at least `mainPoolActiveShare` of the
+ * largest reserve; otherwise the largest reserve. Idle pools can hold a large reserve while trading happens
+ * elsewhere, and a dust pool with a few trades must not stand for the token. See docs/METHODOLOGY.md#data-model.
+ */
+export function mainPool<T extends PoolObservation>(pools: T[]): T | undefined {
+  const reserve = (pool: PoolObservation) => pool.metrics.reserveUsd ?? 0;
+  const largest = pools.reduce<T | undefined>((best, pool) => (!best || reserve(pool) > reserve(best) ? pool : best), undefined);
+  if (!largest) return undefined;
+  const floor = reserve(largest) * methodology.mainPoolActiveShare;
+  const active = pools.filter((pool) => (pool.metrics.trades.h24 ?? 0) > 0 && reserve(pool) >= floor);
+  return active.reduce<T | undefined>((best, pool) => (!best || reserve(pool) > reserve(best) ? pool : best), undefined) ?? largest;
 }
 
 export function normalizeList(response: any): PoolObservation[] {

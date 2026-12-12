@@ -9,6 +9,7 @@ import { Screener } from '@/screens/Screener';
 import { Autopsy } from '@/screens/Autopsy';
 import { Survival } from '@/screens/Survival';
 import { Research } from '@/screens/Research';
+import { Wallet } from '@/screens/Wallet';
 import './styles/globals.css';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30000, refetchOnWindowFocus: false } } });
@@ -23,6 +24,7 @@ const router = createBrowserRouter([
       { path: 'autopsy/:mint?', element: <Autopsy /> },
       { path: 'survival', element: <Survival /> },
       { path: 'research/:id?', element: <Research /> },
+      { path: 'wallet', element: <Wallet /> },
       { path: '*', element: <Navigate to="/pulse" replace /> },
     ],
   },

@@ -15,7 +15,7 @@
 
 Use Node.js 24 and pnpm 11.25.0 in Ubuntu. Run `pnpm install --frozen-lockfile` and `pnpm dev` from the repository root. Keep credentials in local `.env` or deployment secrets. Exclude local `data/` from Git. Route CoinGecko calls through the shared server client.
 
-Start with the [judging criteria](docs/BRIEF.md#what-judges-look-for). Each feature should turn market data into a finding and show the evidence. Preserve the scope of Market Pulse, Token Screener, Token Autopsy, Survival Study and Daily Research. Other networks, wallet connection, trading, a general-purpose terminal and standalone narrative rotation are outside the MVP. Use sectors to segment lifecycle and survival research.
+Start with the [judging criteria](docs/BRIEF.md#what-judges-look-for). Each feature should turn market data into a finding and show the evidence. Preserve the scope of Market Pulse, Token Screener, Token Autopsy, Wallet Check, Survival Study and Daily Research. Wallet Check connects a wallet read-only: it asks for the public address, never for a signature or transaction, and never logs or stores the address. Other networks, trading, transaction signing, a general-purpose terminal and standalone narrative rotation are outside the MVP. Use sectors to segment lifecycle and survival research.
 
 Use the CoinGecko Pump.fun study as published, with its sample and cutoff. Keep Token Pulse cohort results tied to their own inputs and snapshot. Describe anomaly scores as counts of heuristic signals and state that manipulation is unproven. Reserve probability claims for calibrated models. Use Unknown for insufficient classification inputs. Real CoinGecko snapshots power the interface and exports. Clearly label synthetic examples in documentation.
 

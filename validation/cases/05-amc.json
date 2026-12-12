@@ -241,7 +241,7 @@
     "why": "Trades in 24h: 9, below the 10-trade minimum for a classification."
   },
   "expected": {
-    "methodology": "v0.2",
+    "methodology": "v0.3",
     "state": "Unknown",
     "code": "STATE_UNKNOWN_FEW_TRADES",
     "score": 0,

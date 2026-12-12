@@ -1,7 +1,8 @@
 import { ArrowRight, ArrowUp, ArrowDown, Info, Skull, TrendingUp, Moon, Activity, RefreshCw, HelpCircle } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { methodology } from '@shared/methodology';
 import type { State } from '@shared/types';
+import { coingeckoImage, iconTimeoutMs } from '@shared/icons';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
@@ -43,11 +44,24 @@ export function Transition({ from, to }: { from: State; to: State }) {
 }
 
 const palette = ['#27e38a', '#9b7bf0', '#e8b73a', '#46c6e8', '#f0566b', '#f08a3c'];
-export function TokenAvatar({ image, symbol, size = 28, className }: { image: string | null; symbol: string; size?: number; className?: string }) {
+/** Server icon route: the stored image, onchain metadata, or a monogram. */
+export const tokenIcon = (mint: string) => `/api/tokens/${mint}/icon`;
+
+export function TokenAvatar({ image, symbol, mint, size = 28, className }: { image: string | null; symbol: string; mint?: string; size?: number; className?: string }) {
   const color = palette[[...symbol].reduce((sum, char) => sum + char.charCodeAt(0), 0) % palette.length];
-  const [failedImage, setFailedImage] = useState<string | null>(null);
-  return image && image !== failedImage ? (
-    <img src={image} alt="" width={size} height={size} loading="lazy" onError={() => setFailedImage(image)}
+  // The stored image first, then the server icon route (onchain metadata or a monogram), then a local monogram.
+  const sources = [coingeckoImage(image), mint ? tokenIcon(mint) : null].filter((value): value is string => !!value);
+  const [failed, setFailed] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const source = sources.find((value) => !failed.includes(value));
+  // A host that never answers fires no error event, so a source that has not loaded in time counts as failed.
+  useEffect(() => {
+    if (!source || loaded === source) return;
+    const timer = setTimeout(() => setFailed((list) => (list.includes(source) ? list : [...list, source])), iconTimeoutMs);
+    return () => clearTimeout(timer);
+  }, [source, loaded]);
+  return source ? (
+    <img src={source} alt="" width={size} height={size} referrerPolicy="no-referrer" onLoad={() => setLoaded(source)} onError={() => setFailed((list) => [...list, source])}
       className={cn('shrink-0 rounded-full bg-muted object-cover ring-1 ring-white/10', className)} style={{ width: size, height: size }} />
   ) : (
     <span className={cn('grid shrink-0 place-items-center rounded-full font-bold ring-1 ring-white/10', className)}

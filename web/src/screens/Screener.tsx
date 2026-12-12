@@ -211,7 +211,7 @@ function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClos
   return (
     <aside className="panel flex min-w-0 flex-col gap-3 self-start p-3.5 xl:sticky xl:top-[70px]">
       <div className="flex items-start gap-3">
-        <TokenAvatar image={row.image} symbol={row.symbol} size={40} />
+        <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={40} />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="max-w-full truncate text-[17px] leading-tight font-bold" title={row.name}>{row.name}</span><span className="max-w-full truncate text-[12px] text-muted-foreground" title={row.symbol}>${row.symbol}</span></p>
           <p className="mt-1 flex items-center gap-2 text-[12.5px]"><StateBadge state={row.state} icon /> <SolanaMark className="h-3 w-4" /> Solana</p>
@@ -394,7 +394,7 @@ export function Screener() {
                       <TableRow key={row.mint} onClick={() => setSelected(row.mint)} data-state={active?.mint === row.mint ? 'selected' : undefined}
                         className={cn('cursor-pointer', active?.mint === row.mint && 'outline outline-1 -outline-offset-1 outline-primary/70')}>
                         <TableCell className="pl-4 num">{(current - 1) * perPage + index + 1}</TableCell>
-                        <TableCell><span className="flex items-center gap-2"><TokenAvatar image={row.image} symbol={row.symbol} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[80px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[80px] truncate text-[11px] text-muted-foreground">{row.name}</span></span></span></TableCell>
+                        <TableCell><span className="flex items-center gap-2"><TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[80px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[80px] truncate text-[11px] text-muted-foreground">{row.name}</span></span></span></TableCell>
                         <TableCell><StateBadge state={row.state} icon /></TableCell>
                         <TableCell className="max-w-[118px] truncate text-[11px] text-foreground/85" title={row.why}>{row.reason}</TableCell>
                         <TableCell><ScoreCell score={row.score} /></TableCell>

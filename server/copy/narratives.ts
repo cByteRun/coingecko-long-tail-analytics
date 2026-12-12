@@ -11,6 +11,7 @@ export const constants: Slots = {
   expansion_age: slot.count(m.expansionAgeHours),
   revival_rate: slot.x(m.revivalRate),
   decline_hold: slot.pct(1 - m.declineHoldRate),
+  wallet_min_reserve: slot.usd(m.wallet.minReserve),
   exit_high: slot.pct(m.exit.high),
   exit_medium: slot.pct(m.exit.medium),
   zombie_share_high: slot.pct(m.zombieShareHigh),

@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { app } from './app.ts';
+import { iconHosts } from './icons.ts';
+import { pageCsp } from './security.ts';
 import { latestSnapshot } from './store.ts';
 import { takeSnapshot } from './snapshot.ts';
 
@@ -11,6 +13,11 @@ const interval = Number(process.env.SNAPSHOT_INTERVAL_MINUTES ?? 15) * 60000;
 const dist = fileURLToPath(new URL('../web/dist', import.meta.url));
 
 // Production build: static files and the SPA fallback. In development Vite serves the browser code.
+const pageHeaders = { 'content-security-policy': pageCsp(iconHosts), 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' };
+app.use('/*', async (c, next) => {
+  await next();
+  if (!c.req.path.startsWith('/api/')) for (const [name, value] of Object.entries(pageHeaders)) c.header(name, value);
+});
 app.use('/*', serveStatic({ root: dist }));
 app.get('*', async (c) => {
   try {

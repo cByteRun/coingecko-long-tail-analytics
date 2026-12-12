@@ -1384,7 +1384,7 @@
     "why": "24h volume is 17.4× the pool reserve; 100% of 24h wallets also traded in the last 6h; 54% of wallets both bought and sold in 24h. That is 3 of 5 Zombie signals. Manipulation not proven."
   },
   "expected": {
-    "methodology": "v0.2",
+    "methodology": "v0.3",
     "state": "Alive",
     "code": "STATE_ALIVE",
     "score": 2,

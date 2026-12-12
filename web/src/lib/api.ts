@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { Autopsy, Candle, Pulse, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy } from '@shared/types';
+import type { Autopsy, Candle, Pulse, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck } from '@shared/types';
 
 export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, { headers: { accept: 'application/json' }, signal });
@@ -15,6 +15,14 @@ export async function post<T>(path: string): Promise<T> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error ?? `Request failed (${response.status})`);
   return body as T;
+}
+
+/** Wallet Check: the address goes in the request body, never in the URL. */
+export async function checkWallet(address: string): Promise<WalletCheck> {
+  const response = await fetch('/api/wallet', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address }) });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error ?? `Request failed (${response.status})`);
+  return body as WalletCheck;
 }
 
 const live = { refetchInterval: 60000, placeholderData: keepPreviousData };

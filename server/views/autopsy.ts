@@ -10,18 +10,17 @@ import { join, say, slot, type Slots } from '../copy/render.ts';
 import { exitEstimate, type HolderInput } from '../exit.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { latestSnapshot, meta, recentTransitions, rowsOf, tokenHistory } from '../store.ts';
-import { launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
+import { mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
 const usd = (value: number) => '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 
 export class NotFound extends Error {}
 
 /** A token outside the cohort is read live and classified without history. */
-async function liveRow(mint: string): Promise<TokenRow> {
+export async function liveRow(mint: string): Promise<TokenRow> {
   const list = normalizeList(await cg(`${solana}/tokens/${mint}/pools`, { include: 'base_token,dex', page: 1 }, 10 * 60000))
-    .filter((pool) => pool.mint === mint)
-    .sort((a, b) => (b.metrics.reserveUsd ?? 0) - (a.metrics.reserveUsd ?? 0));
-  const main = list[0];
+    .filter((pool) => pool.mint === mint);
+  const main = mainPool(list);
   if (!main) throw new NotFound('No Solana pools for this mint.');
   const now = new Date();
   const result = classify(main.metrics, null, main.poolCreatedAt, now.getTime(), `${mint}|${now.toISOString().slice(0, 13)}`);

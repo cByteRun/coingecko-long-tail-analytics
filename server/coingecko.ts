@@ -59,6 +59,15 @@ async function request(path: string, query: Query): Promise<unknown> {
   }
 }
 
+/**
+ * GET through the shared queue without the response cache, for requests whose path carries personal data
+ * (a wallet address). The caller decides what, if anything, to keep.
+ */
+export function cgUncached<T = any>(path: string, query: Query = {}): Promise<T> {
+  const task = (chain = chain.catch(() => undefined).then(() => request(path, query)));
+  return task as Promise<T>;
+}
+
 /** Cached GET through the shared queue. */
 export function cg<T = any>(path: string, query: Query = {}, ttlMs = 10 * 60000): Promise<T> {
   const id = path + '?' + new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)])).toString();

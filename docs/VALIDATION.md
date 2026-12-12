@@ -9,7 +9,7 @@ Token Pulse publishes heuristic findings, so it owes the reader four answers. Is
 | Is the state right? | Blind hand labels against the model | [`validation/labels.csv`](../validation/labels.csv) | 0 hand labels. 8 frozen cases reviewed by an agent, not counted as labels |
 | Does a finding reproduce? | Real observations frozen with their inputs and replayed | [`validation/cases/`](../validation/cases/), [cases.test.ts](../test/cases.test.ts) | 8 of 8 cases replay in `pnpm test` |
 | Does the text match the data? | Automatic checks on every generated clause | [render.ts](../server/copy/render.ts), [copy.test.ts](../test/copy.test.ts) | Running on every request and in `pnpm test` |
-| Does one finding read the same everywhere? | Screener, Autopsy, Market Pulse, X draft and PNG compared for a token | [check-formats.ts](../scripts/check-formats.ts) | 8 of 8 cases pass 15 of 15 checks, v0.2, snapshot 2026-12-12 19:29 UTC |
+| Does one finding read the same everywhere? | Screener, Autopsy, Market Pulse, X draft and PNG compared for a token | [check-formats.ts](../scripts/check-formats.ts) | 8 of 8 cases pass 15 of 15 checks, v0.3, snapshot 2026-12-12 19:29 UTC |
 | Does the state last? | Each token's history reclassified under the current version and compared N hours later. Validation tokens are re-read every snapshot | [persistence.ts](../scripts/persistence.ts), `labels.csv` and case `d7` | 2.2h read, v0.2: 474 of 497 unchanged, Declining 21 of 27. Seven-day read: history covers 3.5h so far |
 
 Rates are written as `k of n`, never as a bare percentage, and always with the methodology version they belong to.
@@ -109,7 +109,7 @@ pnpm validate:formats <mint> [apiBase]
 
 Cases 01–07 are from snapshot 2026-12-12 18:53 UTC (id 166), trade samples read 17 minutes later. Case 08 is from 19:29 UTC, sample read 6 minutes later. All use the Analyst key.
 
-| Case | Token | Group | Question | Stored at the snapshot | Current, v0.2 | Exit, v0.2 |
+| Case | Token | Group | Question | Stored at the snapshot | Current, v0.3 | Exit, v0.3 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [01](../validation/cases/01-crm.json) | CRM | transition, pool 0.8h old | Does the reason name the signals that changed? | Alive → Zombie, 3 of 5 | Alive, 2 of 5 | High, 1.5% |
 | [02](../validation/cases/02-jimothy.json) | Jimothy | transition | Is the slowdown real, and how large is a holder? | Alive → Declining, volume (v0) | Alive: decay not seen in the previous reading | Medium, 18% |
@@ -153,7 +153,7 @@ Liquid-reference false alarms, v0.1: Zombie 0 of 2, Exit Low 2 of 2 (BOME, ZEC).
 | Post intact | The share dialog keeps every server line. The draft carries the CoinGecko footer and the snapshot time and fits 280 characters with the link |
 | Stands alone | The post opens with ticker, network and state. The PNG renders |
 
-Result on 2026-12-12, local API on a copy of the snapshot database: v0.1, all 7 cases pass 15 of 15; v0.2 at snapshot 19:29 UTC, all 8 cases pass 15 of 15. The first run on v0 failed 2 of 7 on length. The share dialog would then have dropped the trailing "manipulation not proven" and attribution lines without warning.
+Result on 2026-12-12, local API on a copy of the snapshot database: v0.1, all 7 cases pass 15 of 15; v0.2 and v0.3 at snapshot 19:29 UTC, all 8 cases pass 15 of 15. The first run on v0 failed 2 of 7 on length. The share dialog would then have dropped the trailing "manipulation not proven" and attribution lines without warning.
 
 ### Discrepancies
 
@@ -175,6 +175,9 @@ Result on 2026-12-12, local API on a copy of the snapshot database: v0.1, all 7 
 | 14 | all | The cohort refresh read only the newest tokens | 111 of 1,335 tokens observed again after 1.6h. Seven-day reads would never fill | Tracked validation mints first, then newest and longest-unread tokens | Fixed |
 | 15 | 02, persistence | Declining returned to Alive for 11 of 24 tokens within 2.2h. 7 were still well below average and had stepped across the cutoff | A Declining label flickered with every snapshot | Decay must repeat to enter, recovery within `declineHoldRate` to leave. 21 of 27 unchanged after 2.2h | Fixed in v0.2 |
 | 16 | persistence | Declining by reserve drop holds for one snapshot, then the reserve is compared with the already lower value | The state ends while the liquidity stays withdrawn | Candidate: hold until the reserve recovers | Open |
+| 17 | Wallet Check, public exchange wallet | The largest-reserve pool of 3 held tokens had 0 trades in 24h while smaller pools traded 64–157 times | Live reads called active tokens Dormant | The main pool is the largest pool that traded in 24h. 0 of 287 discovery-list tokens change | Fixed in v0.3 |
+| 18 | Wallet Check | A wallet's position is compared with one pool, and the active pool can be the smaller one | 1 position read as 1,146% of a $9.5K pool while idle pools held $98.6K | Same as 7: reserve of the token's top pools | Open |
+| 19 | Wallet Check, Pump.fun multisig | Preferring any active pool chose a $0.1 pool with a few trades over a $3.9K idle pool | Exit read 227,242% of the reserve | An active pool must hold at least `mainPoolActiveShare` of the largest reserve | Fixed in v0.3 |
 
 ### Demo case
 
@@ -248,6 +251,7 @@ Filled from `labels.csv`, one row per methodology version. Cells stay `—` unti
 | v0 | 0 | — | — | — | — | — | — |
 | v0.1 | 0 | — | — | — | — | — | — |
 | v0.2 | 0 | — | — | — | — | — | — |
+| v0.3 | 0 | — | — | — | — | — | — |
 
 Hand label (rows) against model state (columns), for the latest version:
 
@@ -267,6 +271,7 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 | 2026-12-12 18:53 UTC | 1,339 | v0.1 | 570 | 104 | 50 | 310 | 2 | 303 |
 | 2026-12-12 19:29 UTC | 1,330 | v0.1 | 558 | 87 | 46 | 325 | 4 | 310 |
 | 2026-12-12 19:29 UTC | 1,330 | v0.2 | 575 | 70 | 46 | 325 | 4 | 310 |
+| 2026-12-12 19:29 UTC | 1,330 | v0.3 | 575 | 70 | 46 | 325 | 4 | 310 |
 
 ## Log
 
@@ -278,3 +283,4 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 | 2026-12-12 | v0.1 | Discrepancies 1–2 fixed in the methodology, 3–6 in cards and posts. Format check 7 of 7 | No labels. Snapshot Zombies 170 of 1,339 → 50 of 1,339 |
 | 2026-12-12 | v0.1 | Persistence measured over 2.2h: 466 of 497 unchanged. Cohort refresh now re-reads validation tokens and the longest-unread tokens | No labels |
 | 2026-12-12 | v0.2 | Declining needs a repeated decay and holds until recovery. Case 08 frozen, cases replayed. Format check 8 of 8 | No labels. Persistence 466 of 497 → 474 of 497, Declining 12 of 24 → 21 of 27 |
+| 2026-12-12 | v0.3 | Main pool prefers a pool that traded in 24h with at least `mainPoolActiveShare` of the largest reserve ([discrepancies 17 and 19](#discrepancies)). Token icons resolved for every token, security invariants tested in [security.test.ts](../test/security.test.ts). Wallet Check added, its text under the same checks in [wallet.test.ts](../test/wallet.test.ts). Cases replayed, format check 8 of 8 | No labels. Stored metrics give the same states as v0.2. Discovery lists: main pool changed for 0 of 287 tokens |

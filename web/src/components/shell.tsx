@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import {
-  BarChart3, Bell, BookOpen, ChevronDown, ChevronUp, Compass, FileText, Layers, LineChart, Rocket, Search, Star, User, Wrench, Boxes,
+  BarChart3, Bell, BookOpen, ChevronDown, ChevronUp, Compass, FileText, Layers, LineChart, Rocket, Search, Star, Wallet, Wrench, Boxes,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { usePulse, useTokens } from '@/lib/api';
 import { ago } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
 import { StateBadge, TokenAvatar, Transition } from './common';
 
 export function PulseLogo({ className }: { className?: string }) {
@@ -24,6 +25,33 @@ function current(pathname: string) {
   if (pathname.startsWith('/screener')) return { label: 'Token Screener', icon: BarChart3, to: '/screener' };
   if (pathname.startsWith('/research')) return { label: 'Daily Research', icon: BarChart3, to: '/research' };
   return null;
+}
+
+/** Header button: asks an installed Solana wallet for its public address and opens Wallet Check. Read-only. */
+function ConnectWallet() {
+  const wallets = useWallets();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const open = async (wallet?: StandardWallet) => {
+    if (!wallet) { navigate('/wallet'); return; }
+    setBusy(true);
+    try { navigate('/wallet', { state: { address: await connectAddress(wallet) } }); } catch { navigate('/wallet'); } finally { setBusy(false); }
+  };
+  if (wallets.length > 1) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm" disabled={busy}><Wallet /> Connect wallet</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {wallets.map((wallet) => (
+            <DropdownMenuItem key={wallet.name} onSelect={() => open(wallet)}><img src={wallet.icon} alt="" className="size-4 rounded" /> {wallet.name}</DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+  return <Button variant="outline" size="sm" disabled={busy} onClick={() => open(wallets[0])}><Wallet /> {wallets[0] ? `Connect ${wallets[0].name}` : 'Check a wallet'}</Button>;
 }
 
 const topNav = [
@@ -73,7 +101,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
           {moves.map((move) => (
             <DropdownMenuItem key={move.mint + move.at} asChild>
               <Link to={`/autopsy/${move.mint}`} className="flex items-center gap-2">
-                <TokenAvatar image={move.image} symbol={move.symbol} size={22} />
+                <TokenAvatar image={move.image} mint={move.mint} symbol={move.symbol} size={22} />
                 <span className="w-16 truncate font-medium">{move.symbol}</span>
                 <Transition from={move.from} to={move.to} />
                 <span className="ml-auto text-[11px] text-muted-foreground">{ago(move.at)}</span>
@@ -82,7 +110,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <span className="grid size-9 place-items-center rounded-full border bg-card"><User className="size-5" /></span>
+      <ConnectWallet />
     </header>
   );
 }
@@ -133,6 +161,7 @@ function Sidebar() {
       <nav className="flex flex-col gap-0.5">
         <SideLink to="/pulse" icon={BarChart3}>Market Pulse</SideLink>
         <SideLink to={explorer.to} icon={explorer.icon}>{explorer.label}</SideLink>
+        <SideLink to="/wallet" icon={Wallet}>Wallet Check</SideLink>
         <Group icon={Layers} label="Lifecycle Analytics">
           <SubLink to="/screener?view=states">Lifecycle States</SubLink>
           <SubLink to="/survival">Cohort &amp; Survival</SubLink>
@@ -209,7 +238,7 @@ function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
           )}
           {results.map((row) => (
             <button key={row.mint} type="button" onClick={() => go(row.mint)} className="flex items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-accent cursor-pointer">
-              <TokenAvatar image={row.image} symbol={row.symbol} size={26} />
+              <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} />
               <span className="min-w-0 flex-1"><span className="block font-medium">{row.symbol}</span><span className="block truncate text-xs text-muted-foreground">{row.name} · {row.launchpad}</span></span>
               <StateBadge state={row.state} />
             </button>

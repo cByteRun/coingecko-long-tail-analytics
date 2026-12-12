@@ -111,6 +111,46 @@ export interface SurvivalBucket {
 }
 
 /** Generated text block: a headline with the part to emphasize, a body, short points and labeled notes. */
+export type ExitLevel = 'High' | 'Medium' | 'Low' | 'Unknown';
+
+/** One holding in a Wallet Check, largest first. */
+export interface WalletHolding {
+  mint: string;
+  symbol: string;
+  name: string;
+  image: string | null;
+  valueUsd: number;
+  /** Share of the checked value. */
+  share: number;
+  priceChange24h: number | null;
+  /** snapshot: the latest Token Pulse snapshot; live: classified now from the main pool, without history; none: no pool. */
+  source: 'snapshot' | 'live' | 'none';
+  state: State | null;
+  code: StateCode | null;
+  score: number | null;
+  reason: string;
+  reserveUsd: number | null;
+  /** Position value ÷ main pool reserve. */
+  positionShare: number | null;
+  exit: ExitLevel;
+  exitText: string;
+}
+
+/** POST /api/wallet. The address is not returned or stored. */
+export interface WalletCheck {
+  meta: Meta;
+  readAt: string;
+  totals: {
+    valueUsd: number | null; holdings: number; read: number;
+    checked: number; checkedUsd: number; baseUsd: number;
+    thin: number; thinUsd: number; beyond: number; beyondUsd: number; live: number;
+  };
+  mix: { state: State; count: number; valueUsd: number; share: number }[];
+  exits: { level: ExitLevel; count: number; share: number }[];
+  narrative: Narrative;
+  holdings: WalletHolding[];
+}
+
 export interface Narrative {
   headline: string;
   highlight: string;

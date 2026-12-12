@@ -1,6 +1,6 @@
 /** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/METHODOLOGY.md#parameters. */
 export const methodology = {
-  version: 'v0.2',
+  version: 'v0.3',
   /** Fewer trades than this in 24h and the pool is Unknown, not classified. */
   minTrades24h: 10,
   /** Zombie when at least this many of five signals fire. */
@@ -60,6 +60,18 @@ export const methodology = {
   compareWeekDays: 6,
   /** Watchlist: Alive tokens with at most this many signals. */
   watchScore: 1,
+  /** An active pool stands for the token only with at least this share of the token's largest pool reserve. */
+  mainPoolActiveShare: 0.05,
+  /**
+   * Wallet Check: holdings read from CoinGecko, largest tokens given a lifecycle state, and the total pool reserve
+   * below which a holding's price is not trusted, so its value is left out of the shares.
+   */
+  wallet: { holdingsRead: 100, tokensMax: 20, minReserve: 1000 },
+  /** Base assets a Wallet Check counts but gives no lifecycle state: native SOL, wrapped SOL, USDC, USDT. */
+  walletBase: [
+    '11111111111111111111111111111111', 'So11111111111111111111111111111111111111112',
+    'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',
+  ],
 } as const;
 
 export const states = ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown'] as const;
