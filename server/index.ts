@@ -1,0 +1,40 @@
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { serve } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { app } from './app.ts';
+import { latestSnapshot } from './store.ts';
+import { takeSnapshot } from './snapshot.ts';
+
+const port = Number(process.env.PORT ?? process.env.API_PORT ?? 8787);
+const interval = Number(process.env.SNAPSHOT_INTERVAL_MINUTES ?? 15) * 60000;
+const dist = fileURLToPath(new URL('../web/dist', import.meta.url));
+
+// Production build: static files and the SPA fallback. In development Vite serves the browser code.
+app.use('/*', serveStatic({ root: dist }));
+app.get('*', async (c) => {
+  try {
+    return c.html(await readFile(`${dist}/index.html`, 'utf8'));
+  } catch {
+    return c.text('Run `pnpm build` or open the Vite dev server.', 404);
+  }
+});
+
+serve({ fetch: app.fetch, port, hostname: process.env.HOST ?? '127.0.0.1' }, ({ port: bound }) => {
+  console.log(`Token Pulse API on http://127.0.0.1:${bound}`);
+});
+
+async function tick() {
+  try {
+    const last = await latestSnapshot();
+    if (last && Date.now() - last.asOf.getTime() < interval * 0.9) return;
+    const result = await takeSnapshot();
+    console.log(`Snapshot ${result.asOf}: ${result.tokens} tokens, ${result.transitions} transitions${result.errors.length ? `, ${result.errors.length} source errors` : ''}`);
+  } catch (error) {
+    console.error('Snapshot failed:', (error as Error).message);
+  }
+}
+if (interval > 0) {
+  void tick();
+  setInterval(tick, Math.min(interval, 5 * 60000)).unref();
+}

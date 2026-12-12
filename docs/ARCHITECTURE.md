@@ -1,151 +1,220 @@
-# Solana Alpha Desk — архитектура
+# Token Pulse — архитектура
 
-Solana Alpha Desk объединяет главный экран и пять аналитических модулей. Express раздаёт HTML, CSS и собранные браузерные ES-модули. Браузер обращается к REST API на том же адресе. Node.js запрашивает CoinGecko, сохраняет рыночные наблюдения в SQLite и выдаёт готовые данные для графиков и воспроизводимых выпусков. [Продуктовая концепция](CONCEPT.md)
+Token Pulse собирает когорту новых токенов Solana, сохраняет срезы пулов, сделок и событий ликвидности в Postgres, прогоняет их через собственные детекторы рыночных событий и отдаёт четыре экрана из одного Node-сервера. Каждый вывод сопровождается доказательствами из данных CoinGecko. Ключ CoinGecko остаётся на сервере. [Продуктовая концепция](CONCEPT.md)
+
+Документ описывает целевую структуру после смены позиционирования 12 декабря 2026 года. Метки в карте файлов показывают, что уже есть в коде и что предстоит сделать:
+
+- `[есть]` — файл работает и остаётся без смысловых изменений;
+- `[переделать]` — файл остаётся, содержимое меняется под Token Pulse;
+- `[из …]` — новый файл собирается из существующего кода, исходный файл удаляется;
+- `[новый]` — файла ещё нет.
+
+Код прежнего терминала Solana Alpha Desk, который не попал в карту, удаляется — список в конце документа.
+
+**MVP Scope.** Lifecycle Screener, Token Autopsy, Zombie Detector, Exit Capacity, Survival Analytics и Daily Research — бизнес-ценность каждого компонента описана в [концепции](CONCEPT.md#mvp-scope). Покрытие всех DEX — целевой scope. Для MVP необходимо честно обозначить фактическое покрытие API и доступную историю данных. Позиционирование: GeckoTerminal tracks prices. Token Pulse tracks the life of markets.
+
+## Стек
+
+Стек выбран под три условия сдачи: живое приложение по ссылке, публичный репозиторий и непрерывный сбор срезов для форвард-теста. Решение пересмотрено 12 декабря 2026 года вместе с переносом экранов на React.
+
+| Слой | Выбор | Почему |
+| --- | --- | --- |
+| Язык | TypeScript везде, `strict` | Одни типы ответов REST в `shared/types.ts` на сервере и в браузере. Node 24 запускает `.ts` сервера без сборки, поэтому код пишется с `erasableSyntaxOnly` |
+| Сервер | Node.js 24, Hono | Один и тот же `app.fetch` работает в долгоживущем процессе через `@hono/node-server` и в функции Vercel |
+| Данные CoinGecko | Официальный SDK `@coingecko/coingecko-typescript` | С ключом Analyst — SDK и план Pro. Без ключа тот же модуль читает публичный onchain API GeckoTerminal через очередь и кэш, чтобы демо работало сразу |
+| База | Postgres и Drizzle ORM: Neon по `DATABASE_URL`, иначе встроенный PGlite в `data/pglite` | Срезы, состояния и переходы переживают перезапуск. Одна схема и одни SQL-миграции `drizzle/` для обоих вариантов |
+| Фронтенд | React 19, Vite, React Router, TanStack Query | Пять экранов с общими компонентами доказательств, живое обновление раз в минуту без своего кода |
+| UI | Tailwind CSS 4 и компоненты shadcn/ui на Radix | Тёмная тема терминала через CSS-переменные, таблицы, вкладки, селекты, диалоги и подсказки без чужого визуального стиля |
+| Графики | Recharts | Линии, столбцы выживаемости, кольца концентрации кошельков. Cohort Flow — собственный SVG |
+| Share-карточки | Satori и `@resvg/resvg-js` на сервере | PNG 1200×675 для X с атрибуцией CoinGecko |
+| Валидация | Zod | Проверка mint и id в маршрутах |
+| Деплой | Vercel: статика `web/dist` и функция `api/index.ts`, cron раз в час | Фронтенд и API в одном репозитории. Локально срезы собирает планировщик в `server/index.ts` |
+
+**Не используем:** MUI, Next.js, ECharts, Lightweight Charts и Express прежнего терминала.
+
+## Модули и бизнес-ценность
+
+Каждый каталог кода отвечает за одну ценность продукта и один критерий организаторов. Модуль, который не даёт вывода сверх цифр со страницы CoinGecko или DexScreener, в продукт не входит.
+
+| Модуль | Каталог | Бизнес-ценность | Что хочет CoinGecko |
+| --- | --- | --- | --- |
+| **Universe** | `server/universe/` | Каждый новый токен Solana под наблюдением с первого часа, с разрезом по DEX, launchpad и сектору | Раскрытие CoinGecko API |
+| **Detectors** | `server/detectors/` | Собственные детекторы рыночных событий: Market Vitality, Organic Demand (Zombie Detector), Exit Capacity, Revival Radar, вывод ликвидности | Оригинальная аналитика |
+| **Lifecycle** | `server/lifecycle/` | Состояние токена, переходы между срезами, выживаемость по DEX, launchpad и сектору | Возвращаемость пользователя |
+| **Evidence Engine** | `server/evidence/` | Доказательства каждого вывода и бизнес-инварианты, без которых вывод не публикуется | Достоверность |
+| **Media Studio** | `server/media/` | Отчёт дня и share-карточки для X с атрибуцией CoinGecko | Распространение контента |
+| **Validation** | `validation/` | Размеченный набор и форвард-тест: доказанная точность состояний | Достоверность |
+| **Terminal** | `web/` | Профессиональный аналитический терминал из четырёх экранов | Качественный дизайн |
 
 ## Карта файлов
 
 ```text
-solana-alpha-desk/
-├── server.js                    точка входа Node.js, HTTP и запуск планировщика
-├── package.json                 команды проекта и зависимости
-├── pnpm-workspace.yaml          настройки pnpm и сборки esbuild
-├── pnpm-lock.yaml               зафиксированные зависимости
-├── .nvmrc                       версия Node.js 24
-├── .env.example                 шаблон серверных переменных
-├── .env                         локальные ключ и настройки, вне Git
-├── src/
-│   ├── app.js                   Express, REST и раздача браузерных файлов
-│   ├── routes.js                маршруты, ответы и ошибки
-│   ├── coingecko.js             CoinGecko SDK, серверная авторизация
-│   ├── solana.js                Solana Kit, чтение нативного SOL по RPC
-│   ├── cache.js                 ограниченный LRU и TTL для общих данных
-│   ├── database.js              SQLite, наблюдения и сохранённые выпуски
-│   ├── scheduler.js             координация обновлений и сбор по интервалу
-│   ├── validators.js            схемы Zod и проверка адресов Solana
-│   ├── market/
-│   │   ├── categories.js        категории CoinGecko и сопоставление по mint
-│   │   ├── sectors.js           основной сектор каждого базового токена
-│   │   └── history.js           доли и вклад пулов между срезами
-│   ├── dex/
-│   │   ├── megafilter.js        выборка, детали и наблюдение списков пулов
-│   │   ├── trending.js          трендовые пулы
-│   │   ├── new-pools.js         новые пулы
-│   │   ├── ohlcv.js             цена и объём по интервалам
-│   │   └── survival.js          наблюдения на 7-й и 30-й день
-│   ├── intelligence/
-│   │   ├── holders.js           состав держателей и история количества
-│   │   ├── traders.js           последние сделки и крупнейшие трейдеры
-│   │   ├── security.js          поля риска и сравнение цен по mint
-│   │   └── metrics.js           суммы, доли и отклонения
-│   ├── wallet/
-│   │   ├── balances.js          позиции и USD-оценка от CoinGecko Wallet API
-│   │   ├── activity.js          индексированные сделки и PnL
-│   │   └── exposure.js          доля оценённых позиций по секторам
+token-pulse/
+├── package.json                 [есть]  скрипты dev, build, start, snapshot, typecheck, db:generate
+├── tsconfig.json                [есть]  strict, erasableSyntaxOnly, алиасы @ и @shared
+├── vite.config.ts               [есть]  сборка web/, прокси /api на Hono
+├── drizzle.config.ts            [есть]  Drizzle Kit: схема и миграции
+├── drizzle/                     [есть]  SQL-миграции Postgres
+├── components.json              [есть]  настройки shadcn/ui
+├── vercel.json                  [есть]  сборка, rewrites и cron /api/cron/snapshot
+├── .env.example                 [есть]  COINGECKO_API, DATABASE_URL, интервал срезов, CRON_SECRET
+├── api/index.ts                 [есть]  функция Vercel, передаёт /api в Hono
+├── shared/
+│   ├── types.ts                 [есть]  типы ответов REST
+│   └── methodology.ts           [есть]  версия методики v0, пороги состояний и признаков
+├── server/
+│   ├── index.ts                 [есть]  Node-сервер, статика web/dist, планировщик срезов
+│   ├── app.ts                   [есть]  маршруты Hono и обработка ошибок
+│   ├── coingecko.ts             [есть]  единственная точка вызова CoinGecko, очередь, кэш, режим pro/public
+│   ├── snapshot.ts              [есть]  срез: trending, new_pools, Megafilter, pools/multi, info
+│   ├── store.ts                 [есть]  чтение срезов, состояний и переходов
+│   ├── db/schema.ts, client.ts  [есть]  Drizzle-схема, Neon или PGlite, миграции при старте
+│   ├── universe/pools.ts        [есть]  нормализация пулов, launchpad, DEX, сектор
+│   ├── detectors/zombie.ts      [есть]  Zombie Detector: пять признаков, концентрация кошельков
+│   ├── lifecycle/classify.ts    [есть]  правила состояний v0
+│   ├── views/                   [есть]  ответы экранов: pulse, screener, autopsy, survival, common
 │   └── media/
-│       ├── recap.js             сохранение выпуска
-│       └── infographic.js       выбор показателей и пулов для карточки
-├── public/
-│   ├── index.html               оболочка терминала
-│   ├── alpha-desk.svg           фирменный знак и favicon
-│   ├── alpha-desk.png           растровый знак 512 × 512 для экспорта и iOS
-│   ├── desk-flow.svg            анимированная иллюстрация для Overview
-│   ├── fonts/                   локальные WOFF2 и лицензии шрифтов
-│   ├── illustrations/           фоны заголовков аналитических модулей и выпусков
-│   ├── tokens/                  изображения активов и лицензия каталога
-│   ├── css/
-│   │   ├── fonts.css            регистрация локальных шрифтов
-│   │   ├── tokens.css           примитивы, семантические роли, плотность и базовые утилиты
-│   │   ├── layout.css           адаптивная оболочка и навигация
-│   │   ├── components.css       кнопки, поля, таблицы и карточки
-│   │   ├── overview.css         секторный сигнал, свечи и скринер
-│   │   └── analytics.css        сетки и блоки метрик модулей
-│   ├── js/
-│   │   ├── app.js               маршрутизация экранов и обновление среза
-│   │   ├── api.js               клиент REST API
-│   │   ├── overview.js          вывод по срезу и детализация выбранного пула
-│   │   ├── narratives.js        сравнение секторов и вклад пулов
-│   │   ├── navigation.js        адреса экранов и меню
-│   │   ├── state.js             состояние и отображение показателей
-│   │   ├── charts.js            Lightweight Charts и жизненный цикл графиков
-│   │   ├── heatmap.js           Apache ECharts
-│   │   ├── dex-scanner.js       фильтры, TanStack Table и карточка пула
-│   │   ├── holders.js           индикаторы и распределение держателей
-│   │   ├── wallet.js            Phantom и просмотр публичного адреса
-│   │   └── media.js             карточка, PNG и текст публикации
-│   └── build/                   сгенерированный браузерный JS, вне Git
+│       ├── daily.ts             [есть]  неизменяемый отчёт дня и текст поста
+│       └── card.ts              [есть]  PNG-карточка для X
+├── web/
+│   ├── index.html               [есть]  оболочка приложения
+│   ├── public/                  [есть]  знак token-pulse.svg и локальные шрифты
+│   └── src/
+│       ├── main.tsx             [есть]  QueryClient, Router, маршруты
+│       ├── styles/globals.css   [есть]  тема Tailwind, цвета состояний
+│       ├── lib/                 [есть]  api.ts, format.ts, utils.ts
+│       ├── components/ui/       [есть]  компоненты shadcn/ui
+│       ├── components/shell.tsx [есть]  верхняя навигация, сайдбар, поиск ⌘K, алерты
+│       ├── components/common.tsx[есть]  StateBadge, TokenAvatar, Sparkline, InfoTip, Attribution
+│       └── screens/             [есть]  MarketPulse, Screener, Autopsy, Survival, Research, ShareDialog
 ├── scripts/
-│   ├── build.mjs                сборка браузерных модулей esbuild
-│   ├── coingecko-mcp.mjs         CoinGecko MCP для разработки
-│   ├── pilot.mjs                проверка покрытия OHLCV
-│   └── usage.mjs                проверка квоты CoinGecko
-├── test/                        проверки расчёта, HTTP и выпусков
-├── data/
-│   ├── alpha-desk.sqlite        локальные наблюдения и выпуски, вне Git
-│   └── solana-pools.json        сохранённый снимок версии 1, вне Git
-├── docs/                        концепция, исследование, архитектура и план
-├── AGENTS.md                    правила работы с проектом
-└── README.md                    запуск и проверка терминала
+│   ├── snapshot.ts              [есть]  ручной сбор среза
+│   ├── usage.ts                 [есть]  квота Analyst через /key
+│   └── coingecko-mcp.mjs        [есть]  CoinGecko MCP для разработки
+├── validation/
+│   ├── labels.csv               [новый] ручная разметка 30–50 токенов
+│   └── forward-test.md          [новый] состояния среза и проверка через 7 дней
+├── docs/                        [есть]  BRIEF, CONCEPT, ARCHITECTURE
+├── AGENTS.md                    [есть]  правила работы с проектом
+└── README.md                    [есть]  запуск и где судье проверить каждый критерий
 ```
 
-## Основа терминала
+## Поток данных
 
-| Библиотека | Где работает |
+1. **Когорта.** Планировщик раз в час читает `new_pools` и Megafilter с сортировкой по времени создания пула. Каждый новый mint попадает в когорту с датой первого наблюдения, DEX, launchpad и сектором. Для пулов bonding curve сохраняются `launchpad_details`: процент до миграции и адрес пула назначения после неё.
+2. **Срез пулов.** Для пулов когорты одним вызовом `pools/multi` сохраняются резерв, оборот `h1/h6/h24`, число покупок, продаж, покупателей и продавцов, цена и DEX.
+3. **Trending-проверка.** Пулы `trending_pools` дня проходят те же детекторы. Daily Research показывает, сколько трендовых токенов на самом деле живы, а сколько показывают признаки Zombie.
+4. **Сделки и ликвидность.** Для токенов со сделками за последние 24 часа запрашиваются сделки пула за точное окно 48 часов через `trades/range` с `include_anomalous=true`, флаг `is_anomalous` сохраняется отдельно. События `liquidity_events` дают добавление и вывод ликвидности с адресом отправителя.
+5. **Детекторы.** `vitality.ts`, `zombie.ts`, `exit.ts`, `revival.ts` и `drain.ts` считают признаки с порогами из `shared/methodology.ts` и доказательствами.
+6. **Состояние и события.** `classify.ts` присваивает состояние по приоритету из [концепции](CONCEPT.md#состояния-токена), `transitions.ts` записывает переходы, `survival.ts` и `lifecycle/sectors.ts` агрегируют выживаемость по DEX, launchpad и сектору.
+7. **Инварианты.** `invariants.ts` проверяет каждый вывод перед показом и публикацией. Вывод, не прошедший проверку, получает Unknown.
+8. **Отчёт дня.** `media/daily.ts` фиксирует агрегаты среза и топ переходов в неизменяемый отчёт с UUID, `card.ts` рендерит PNG-карточку и OG-изображение.
+9. **Форвард-тест.** Состояния среза записываются как прогноз, через 7 дней `scripts/validate.ts` сверяет их с фактической активностью.
+
+Бюджет запросов ограничен квотой Analyst: 500 тыс. вызовов и 500 RPM до 31 декабря 2026 года. Детальные эндпоинты (`trades/range`, `liquidity_events`, `top_holders`) вызываются только для токенов, у которых изменился оборот или последняя сделка, и для открытого Autopsy.
+
+## CoinGecko API
+
+Все вызовы CoinGecko идут через один серверный модуль `server/coingecko.ts` на официальном TypeScript SDK и плане Analyst. Браузер не обращается к CoinGecko, ключ не покидает сервер. Пути сверены с SDK `@coingecko/coingecko-typescript` 9.1.0. `{solana}` означает `/onchain/networks/solana`.
+
+| Эндпоинт | Что берём | Какой вывод даёт | Модуль | Кэш |
+| --- | --- | --- | --- | --- |
+| `{solana}/new_pools` | Новые пулы | Когорта: токен под наблюдением с первого часа | `universe/launches.ts` | 10 мин |
+| `/onchain/pools/megafilter` | Пулы Solana по DEX, сортировка по `pool_created_at` | Полная когорта, выживаемость по DEX и launchpad | `universe/launches.ts` | 10 мин |
+| `{solana}/trending_pools` | Трендовые пулы дня | Жив ли тренд на самом деле: проверка детекторами для Daily Research | `universe/trending.ts` | 60 мин |
+| `{solana}/pools/multi/{pools}` | Резерв, оборот, покупки и продажи, покупатели и продавцы по окнам | Market Vitality и Declining по всей когорте одним вызовом | `universe/pools.ts` | 10 мин |
+| `{solana}/pools/{pool}?include_volume_breakdown=true&include_composition=true` | Разбивка объёма, состав пула, `locked_liquidity_percentage`, `launchpad_details` | Доля заблокированной ликвидности для Exit Capacity, стадия bonding curve и миграция | `universe/pools.ts` | 10 мин |
+| `{solana}/tokens/{mint}/pools` | Все пулы токена | Основной пул и суммарная глубина для Exit Capacity, пул после миграции | `universe/pools.ts` | 30 мин |
+| `{solana}/pools/{pool}/trades/range` | Сделки за точное окно с `tx_from_address`, `kind`, `volume_in_usd`, `is_anomalous`, до 300 на страницу | Zombie Detector и Revival Radar на воспроизводимом окне 48 часов | `universe/trades.ts` | 10 мин |
+| `{solana}/pools/{pool}/liquidity_events` | События `add` и `remove` с адресом и суммой в USD | Вывод ликвидности после пополнения, падение резерва с доказательством транзакцией | `universe/liquidity.ts` | 30 мин |
+| `{solana}/pools/{pool}/ohlcv/{timeframe}` | Свечи пула | Путь токена во времени в Autopsy | `evidence/evidence.ts` | 10 мин |
+| `{solana}/tokens/{mint}/top_holders?include_pnl_details=true` (Beta) | 40 крупнейших держателей, средняя цена покупки, PnL | Exit Capacity: позиция против резерва и держатели в прибыли, готовые продать | `universe/holders.ts` | 60 мин |
+| `{solana}/tokens/{mint}/top_traders` (Beta) | Трейдеры за жизнь токена | Концентрация оборота в Autopsy, только по запросу | `evidence/evidence.ts` | 60 мин |
+| `{solana}/tokens/{mint}/holders_chart?days=7` | Число держателей во времени | Revival Radar: приток новых участников, только как контекст | `universe/holders.ts` | 6 ч |
+| `{solana}/tokens/{mint}/info` | Имя, символ, authorities, `launchpad_details`, `categories`, `gt_score`, `is_honeypot` | Внешний контекст рядом с нашим выводом, сектор токена, отличие от GeckoTerminal | `evidence/context.ts`, `universe/sectors.ts` | 6 ч |
+| `/onchain/categories`, `/onchain/categories/{id}/pools` | Категории GeckoTerminal и их пулы | Сектор для всей когорты без вызова `/info` на каждый токен | `universe/sectors.ts` | 6 ч |
+| `/key` | Расход месячной квоты | Контроль бюджета запросов | `scripts/usage.ts` | 60 мин |
+
+**Не используем:**
+
+- `/onchain/wallets/{address}/balances` и `{solana}/wallets/{address}/trades` — проверка кошелька вне рамок продукта. Сделки кошелька по всем токенам могли бы доказать бот-ферму в Zombie Detector, но это отдельная методика после MVP.
+- `/coins/categories/list`, `/coins/markets`, `/coins/list` — категории листинговых монет почти не покрывают новые токены. Сектор длинного хвоста дают onchain-категории и `/info`.
+- `/simple/token_price` — отклонение цены не даёт вывода о жизни рынка.
+- `{solana}/pools/{pool}/trades` с `trading_period` — заменён `trades/range`, чтобы окно было точным и воспроизводимым.
+
+Доступность onchain-категорий и Beta-эндпоинтов на хакатонном ключе проверяется до реализации модулей, которые от них зависят. [Pool trades](https://docs.coingecko.com/reference/pool-trades-contract-address) · [Megafilter](https://docs.coingecko.com/reference/pools-megafilter) · [OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address)
+
+**Solana.** Вселенная ограничена mint и пулами сети Solana. `solana.ts` через Solana Kit сверяет время последней подписи по адресу пула с последней сделкой CoinGecko для Autopsy. Ссылки ведут на Solscan для mint, кошельков и транзакций и на GeckoTerminal для пула.
+
+## REST приложения
+
+| Маршрут | Экран | Ответ |
+| --- | --- | --- |
+| `GET /api/pulse?compare=1\|7\|30\|90` | Market Pulse | Состояния trending-токенов и изменение долей, вывод дня, поток когорты, выживаемость по возрасту, секторы и launchpad, последние переходы, отчёт дня |
+| `GET /api/tokens` | Token Screener | Все токены последнего среза с состоянием, признаками, метриками и последним переходом, контекст рынка за 48 часов |
+| `GET /api/tokens/{mint}/chart?pool=` | Token Screener | Часовые свечи за 48 часов и резерв по срезам |
+| `GET /api/tokens/{mint}` | Token Autopsy | Состояние, признаки по выборке сделок, концентрация кошельков, повторяющиеся сделки, события ликвидности, Exit Capacity, журнал доказательств, вывод |
+| `GET /api/survival?launchpad=&dex=&sector=&days=&age=` | Survival Study | Кривые выживаемости, launchpad, Launchpad × Sector, поток когорты, изменения за неделю |
+| `GET /api/research`, `GET /api/research/{id}`, `GET /api/research/{id}/card.png` | Daily Research | Последний отчёт и библиотека, отчёт по id, PNG-карточка |
+| `POST /api/research` | Daily Research | Новый отчёт по последнему срезу, проверка `Origin` |
+| `POST /api/snapshots/refresh`, `GET /api/cron/snapshot` | все | Ручной сбор среза и cron Vercel с `CRON_SECRET` |
+
+## Хранилище
+
+Postgres, схема в `server/db/schema.ts`, миграции в `drizzle/` применяются при старте. Строка подключения Neon — `DATABASE_URL` в `.env`; без неё используется встроенный PGlite в `data/pglite`.
+
+| Таблица | Содержимое |
 | --- | --- |
-| TradingView Lightweight Charts (`lightweight-charts`) | Свечи OHLCV и столбцы объёма, crosshair, переключение 15m / 1h / 4h / 1d, масштабирование и панорамирование. |
-| Apache ECharts (`echarts`) | Treemap секторов, столбцы ротации, распределение портфеля и предложения по адресам, линия количества держателей. |
-| TanStack Table Core (`@tanstack/table-core`) | Сортировка, поиск, фильтры, колонки, постраничный просмотр и выбор пула. Разметка таблицы остаётся HTML. |
-| Express, Zod, LRU Cache, `node:sqlite` | Маршруты, валидация, кэш до 256 записей и хранение наблюдений с выпусками. |
-| CoinGecko SDK и Solana Kit | HTTPS к CoinGecko Pro и чтение нативного SOL через RPC, если Wallet API не вернул позицию SOL. |
-| ES-модули, esbuild и Canvas 2D | Браузерный интерфейс, локальная сборка и PNG без серверного рендера. |
+| `tokens(mint, pool, symbol, launchpad, sector, info jsonb, pool_created_at, first_seen_at, sources)` | Токены под наблюдением, основной пул, launchpad, сектор и данные `/info` |
+| `snapshots(id, as_of, source, payload jsonb)` | Срез: режим источника, список trending, ошибки источников |
+| `token_states(snapshot_id, mint, as_of, state, score, trending_rank, signals jsonb, metrics jsonb, why)` | Состояние токена на срез, Anomaly Score, признаки с порогами, метрики пула и объяснение |
+| `transitions(mint, as_of, from_state, to_state)` | Переходы между состояниями |
+| `forecasts(mint, as_of, state, check_at, outcome)` | Планируется: состояние как прогноз и фактический исход через 7 дней |
+| `reports(id uuid, as_of, payload jsonb)` | Неизменяемый отчёт дня: агрегаты, топ переходов, входные числа, версия методики |
 
-В [tokens.css](../public/css/tokens.css) примитивы задают палитру, шаг отступов 4 px и типографику. Стили оболочки и компонентов читают семантические роли. Мятный `--accent-primary` выделяет главное действие, фиолетовый `--accent-secondary` отмечает выбор, а `--data-positive`, `--data-negative` и `--data-pending` обозначают направление движения или статус данных. Свечи, карты и PNG получают цвета из тех же ролей. Табличные цифры наследуются от `body`, а `.num` и `time` используют моноширинный шрифт.
+Пример `token_states.signals`, синтетические данные:
 
-Переключатель плотности в `public/js/app.js` устанавливает `data-density` на `<html>` и сохраняет значение в `localStorage`. Компактный режим уменьшает высоту верхней панели и контролов, поля карточек, зазоры и кегль. Overview выводит четыре KPI и закрепляет свечи рядом с секторами и выживаемостью на широком экране. На узком экране аналитика складывается в одну колонку. Иллюстрация Overview и раскрытие полосы сделок учитывают `prefers-reduced-motion`.
-
-Space Grotesk используется в фирменной надписи и заголовках, Inter в интерфейсе и подписях графиков, IBM Plex Mono в котировках, адресах и времени среза. Браузер загружает шрифты из `public/fonts/` с системными запасными шрифтами. Canvas-экспорт выпуска использует те же семейства и локальный PNG-знак. [Solana Brand Guidelines](https://solana.com/branding) · [CoinGecko Typography](https://brand.coingecko.com/visual-identity/typography/primary-typeface)
-
-У каждого модуля фоновая иллюстрация в заголовке. Narrative Pulse показывает разветвление оборота, DEX Radar — обнаружение пула, Risk & Holders — слои проверки, Wallet Alignment — пересечение секторов и позиций, Media Studio — сборку карточки выпуска. Публичный выпуск использует иллюстрацию Media Studio. Общий компонент заголовка загружает локальный WebP, приглушает его на узких экранах и учитывает `prefers-reduced-motion`. [Иллюстрации shadcnstudio](https://shadcnstudio.com/illustrations)
+```json
+{
+  "methodology": "v0",
+  "window": "48h",
+  "trades": 412,
+  "uniqueWallets": 9,
+  "lastTradeAt": "2026-12-12T09:41:00Z",
+  "signals": {
+    "repetition":    { "value": 0.62, "threshold": 0.4,  "hit": true },
+    "cycling":       { "value": 0.55, "threshold": 0.5,  "hit": true },
+    "concentration": { "value": 0.91, "threshold": 0.7,  "hit": true },
+    "turnover":      { "value": 75,   "threshold": 10,   "hit": false },
+    "noExpansion":   { "value": 0,    "threshold": 0,    "hit": false }
+  },
+  "exit": { "topHolderUsd": 7800, "reserveUsd": 3200, "ratio": 2.44, "lockedLiquidityPct": 0 },
+  "drain": { "addedUsd": 5000, "removedUsd": 4800, "sameSender": true, "minutesBetween": 12 },
+  "anomalousShare": 0.18
+}
+```
 
 ## Строгие требования
 
-1. **Разделять рыночные данные и историю блокчейна.** Цена, ликвидность и OHLCV описывают данные индексируемого рынка. Сделки, держатели и Wallet API показывают доступные индексированные записи с указанием источника и покрытия. У пула и токена разные адреса.
-2. **Показывать время наблюдения.** REST-срезы содержат дату UTC. Частота данных зависит от метода и тарифа. Планировщик опрашивает REST, а поддержка real-time требует отдельного WebSocket-источника и измерения задержки.
-3. **Считать историческую выживаемость по сохранённым наблюдениям.** За запуск принимаем пул, замеченный в первые 24 часа. На D7 и D30 считаем долю пулов с резервом от $10 000 среди тех, у которых есть замер в пределах ±1 часа. Число созревших и измеренных пулов показываем отдельно.
-4. **Отображать признаки риска с контекстом.** Концентрация относится к доле предложения у адресов. Признаки полномочий, возраст и сделки показываются отдельно. Пустое поле означает отсутствие данных. Индикаторы не гарантируют безопасность.
-5. **Хранить ключ CoinGecko на сервере.** `COINGECKO_API` передаётся SDK только при обращении к CoinGecko Pro. Браузер получает нормализованные ответы с того же адреса. Адреса Phantom используются для запросов чтения, а публичный выпуск содержит рыночные данные.
-6. **Ограничивать все ончейн-запросы сетью Solana.** Глобальный USD-ориентир цены и категории используются для токена с подтверждённым Solana mint. Расхождение цены свыше 2% подсвечивается как отклонение и не оценивает проскальзывание.
+1. **Состояние — эвристика, а не вердикт.** Интерфейс показывает число сработавших признаков и фразу «манипуляция не доказана». Проценты вероятности запрещены до калибровки.
+2. **Вывод, а не сырая цифра.** Каждая цифра на экране объясняет состояние рынка. Цифра, которую можно увидеть на странице CoinGecko или DexScreener без интерпретации, не выводится отдельно.
+3. **Бизнес-инварианты Evidence Engine.** У вывода есть время среза, размер когорты, знаменатель, версия методики и хотя бы одно доказательство со ссылкой. Отчёт хранит входные числа. Вывод без доказательства не публикуется.
+4. **Пропуск — это Unknown.** Отсутствие сделок или резерва в ответе источника не превращается в Dormant.
+5. **Exit Capacity — оценка по резерву.** Показывается отношение позиции крупного держателя к резерву пула и доля заблокированной ликвидности, а не гарантия или симуляция исполнения.
+6. **Цифры исследования CoinGecko не смешиваются с нашими.** Market Pulse показывает их рядом, с подписью о разнице методик: bonding curve против всех пулов после миграции.
+7. **Атрибуция CoinGecko** на каждом экране, в PNG и OG-изображении отчёта.
+8. **Один вход в CoinGecko и ключ только на сервере.** Все вызовы идут через `server/coingecko.ts`, `COINGECKO_API` читается из `.env`, браузер получает нормализованные ответы.
 
-## CoinGecko API и маршруты
+## Удаляется вместе со сменой концепции
 
-В таблице `{solana}` означает `/onchain/networks/solana`. Обновление читает первую страницу Megafilter с минимальным резервом $10 000 и сортировкой по обороту за 24 часа. При недоступности источника предыдущий срез остаётся доступен.
+Код прежнего терминала Solana Alpha Desk заменён новыми `server/` и `web/` и удаляется целиком:
 
-| REST приложения | CoinGecko API и результат |
-| --- | --- |
-| `GET /api/market`, `GET /api/pools` | Чтение SQLite или совместимого JSON версии 1. Первый маршрут возвращает агрегаты по секторам и данные сравнения, второй — снимок. При пустом хранилище ответ `null`. |
-| `POST /api/pools/refresh` | `/onchain/pools/megafilter`, `{solana}/pools/multi/{addresses}`, `{solana}/new_pools`, `/coins/categories/list`, `/coins/list` и `/coins/markets`. |
-| `GET /api/scan/{mode}` | `scanner` читает срез. `trending` использует `{solana}/trending_pools`, `new` — `{solana}/new_pools`. |
-| `GET /api/survival` | D7/D30 по сохранённым данным новых пулов и наблюдениям резервов. Ответ включает число отслеживаемых запусков, зрелых пулов и замеров, порог резерва и ближайшую будущую целевую дату `nextTargetAt`. |
-| `GET /api/pool/{address}` | `{solana}/pools/{address}` и `/simple/token_price/solana` для отклонения. Опорная цена с пропущенной датой или старше 15 минут исключается из сравнения. |
-| `GET /api/pool/{address}/candles?interval=1h` | `{solana}/pools/{address}/ohlcv/{timeframe}`. Ответ содержит время наблюдения, шаг в секундах и свечи в USD. |
-| `GET /api/token/{mint}` | `{solana}/tokens/{mint}`, `/info`, `/top_holders`, `/holders_chart`, `/trades`, `/top_traders` по тому же mint. Модуль показывает доступные части ответа. |
-| `GET /api/wallet/{address}` | `/onchain/wallets/{address}/balances?networks=solana`. Резервный запрос нативного баланса — Solana RPC. |
-| `GET /api/wallet/{address}/activity` | `/onchain/wallets/{address}/pnl?networks=solana` и `{solana}/wallets/{address}/trades`. |
-| `POST /api/reports`, `GET /api/reports/{id}`, `GET /report/{id}` | Зафиксировать выпуск для `sector` и `asOf`, прочитать JSON по UUID или открыть страницу. Если срез или сектор отсутствует, возвращается `409`. |
-
-Навигация использует фрагменты URL. Приложение проверяет адреса, UUID и интервалы. POST проверяет браузерный `Origin`. Локальный сервер по умолчанию слушает loopback. Для публичного запуска требуется отдельно определить доступ к обновлению и созданию выпусков. [CoinGecko API](https://docs.coingecko.com/reference/endpoint-overview) · [Megafilter](https://docs.coingecko.com/reference/pools-megafilter) · [Phantom](https://docs.phantom.com/solana/establishing-a-connection)
-
-## Хранилище и расчёты
-
-Сервер читает `.env` рядом с `server.js` при запуске, в том числе через `node server.js`. Ошибки отсутствующего ключа, отказа авторизации, квоты и недоступности CoinGecko имеют разные сообщения.
-
-Overview читает пуловый срез из `GET /api/market`. Секторная доля использует весь наблюдаемый пуловый оборот, концентрация — долю трёх крупнейших пулов в том же обороте. Показатель `Vol / reserve` делит 24-часовой объём пула на его текущий резерв при положительном знаменателе. Свечи выбранной пары и D7/D30 загружаются через существующие маршруты OHLCV и `/api/survival`. Старые срезы с дополнительным полем `tokenMarkets` читаются через те же данные пулов. Новые срезы это поле не собирают.
-
-| Запись | Содержимое |
-| --- | --- |
-| `snapshots(time, payload)` | Снимок v2 с `asOf`, `source`, `selection`, `pools`, наблюдениями `cohort`, `launches`, `launchChecks`, статусами источников, `sectorIndex` и опциональным `sectorContext`. Новые записи содержат поле `trigger` со значением `scheduled` или `manual`. Пул содержит адрес, mint, DEX, дату создания, цену, резерв, поля капитализации и FDV, окна объёма и динамики `h1/h6/h24`, покупки и продажи. |
-| `reports(id, payload)` | UUID, заголовок, агрегаты, лидеры, отобранный сектор и копия рыночного среза с входными числами сравнения. Ссылка сохраняет цифры при последующих обновлениях. |
-| `data/solana-pools.json` | Старый снимок v1 читается при пустой базе. Его поля используются в таблице и экспорте. Для ротации нужны снимки v2. |
-
-Для Narrative Pulse каждый пул учитывается один раз по сектору базового mint. Из первой страницы до 250 монет на категорию берём активы с адресом Solana, по одному основному сектору на mint. Для них отдельно показываем покрытие капитализации по всем рынкам актива и число токенов с ростом и падением цены за 24 часа. Неклассифицированный оборот входит в знаменатель объёмов. Изменение в п.п. считается по адресам с валидным 24-часовым объёмом в обоих наблюдениях с шагом 24 часа и допуском ±30 минут. JSON выпуска содержит оба набора значений и знаменатели. В портфеле доля сектора считается среди позиций с доступной USD-оценкой.
-
-Планировщик включается через `SNAPSHOT_INTERVAL_MINUTES` и делает первый сбор при старте сервера. Затем запускается через заданный интервал. Ручной и периодический запросы делят одно выполняющееся обновление. Общие данные детализации кэшируются на 2–5 минут, список категорий и mint — на 12 часов, рыночный контекст — на 15 минут. Балансы кошелька не сохраняются в SQLite. [Запуск и проверка](../README.md) · [План до подачи](ROADMAP.md)
+```text
+src/                           Express и модули Alpha Desk, заменены server/
+public/                        HTML, CSS и JS терминала и прототип public/pulse, заменены web/
+server.js                      заменён server/index.ts
+scripts/build.mjs              заменён Vite
+scripts/pilot.mjs, usage.mjs   usage.mjs заменён scripts/usage.ts
+test/terminal.test.mjs         тесты Alpha Desk
+data/                          SQLite версии 1; data/pglite остаётся локальной базой
+```

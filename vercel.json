@@ -1,0 +1,9 @@
+{
+  "buildCommand": "pnpm build",
+  "outputDirectory": "web/dist",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/((?!api/|assets/|fonts/).*)", "destination": "/index.html" }
+  ],
+  "crons": [{ "path": "/api/cron/snapshot", "schedule": "0 * * * *" }]
+}

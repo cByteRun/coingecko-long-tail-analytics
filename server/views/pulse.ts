@@ -1,0 +1,95 @@
+import { desc } from 'drizzle-orm';
+import { states as allStates } from '../../shared/methodology.ts';
+import type { Pulse, ResearchSummary, State, StateCount, SurvivalBucket, TokenRow } from '../../shared/types.ts';
+import { db } from '../db/client.ts';
+import { reports } from '../db/schema.ts';
+import { latestSnapshot, meta, recentTransitions, rowsOf, snapshotNear } from '../store.ts';
+import { isBondingCurve } from '../universe/pools.ts';
+import { ageDays, compareLabel, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
+
+const cardStates: State[] = ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving'];
+
+function counts(rows: TokenRow[]) {
+  const total = rows.length;
+  return Object.fromEntries(allStates.map((state) => {
+    const count = rows.filter((row) => row.state === state).length;
+    return [state, { count, share: share(count, total) ?? 0 }];
+  })) as Record<State, { count: number; share: number }>;
+}
+
+export function survivalBuckets(rows: TokenRow[], now: number): SurvivalBucket[] {
+  const buckets = [
+    { key: 'd0', label: 'D0', hint: '(Launch)', min: 0, max: 1 },
+    { key: 'd1', label: 'D1', hint: '(+1 day)', min: 1, max: 2 },
+    { key: 'd2', label: 'D2–89', hint: '(+2 to +89 days)', min: 2, max: 90 },
+    { key: 'd90', label: 'D90+', hint: '(+90 days)', min: 90, max: Infinity },
+  ];
+  return buckets.map(({ key, label, hint, min, max }) => {
+    const list = rows.filter((row) => {
+      const age = ageDays(row, now);
+      return age != null && age >= min && age < max && row.state !== 'Unknown';
+    });
+    const trading = list.filter((row) => row.state !== 'Dormant').length;
+    return { key, label, hint, tokens: list.length, trading, share: share(trading, list.length) };
+  });
+}
+
+export async function latestResearch(): Promise<ResearchSummary | null> {
+  const database = await db();
+  const [row] = await database.select().from(reports).orderBy(desc(reports.asOf)).limit(1);
+  if (!row) return null;
+  const { id, asOf, title, highlight, dek, tags } = row.payload as ResearchSummary;
+  return { id, asOf, title, highlight, dek, tags };
+}
+
+export async function pulse(compareDays = 7): Promise<Pulse> {
+  const snapshot = await latestSnapshot();
+  const info = await meta(snapshot);
+  if (!snapshot) {
+    return {
+      meta: info, insight: { zombies: 0, total: 0, share: null, previousShare: null }, compareLabel: null,
+      states: cardStates.map((state) => ({ state, count: 0, share: 0, deltaPp: null })),
+      flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], sectors: [], launchpads: [], transitions: [], research: null,
+    };
+  }
+  const now = snapshot.asOf.getTime();
+  const rows = await rowsOf(snapshot.id);
+  const trending = rows.filter((row) => row.trendingRank != null);
+  const current = counts(trending);
+
+  const weekAgo = await snapshotNear(new Date(now - compareDays * day), snapshot.asOf);
+  const dayAgo = await snapshotNear(new Date(now - day), snapshot.asOf);
+  const before = weekAgo ? counts((await rowsOf(weekAgo.id)).filter((row) => row.trendingRank != null)) : null;
+  const yesterday = dayAgo ? counts((await rowsOf(dayAgo.id)).filter((row) => row.trendingRank != null)) : null;
+
+  const states: StateCount[] = cardStates.map((state) => ({
+    state, count: current[state].count, share: current[state].share,
+    deltaPp: before ? (current[state].share - before[state].share) * 100 : null,
+  }));
+
+  const cohort = launchCohort(rows);
+  const recent = cohort.filter((row) => row.launchpad !== 'Direct DEX' && (ageDays(row, now) ?? Infinity) <= 7);
+  const migrated = recent.filter((row) => !isBondingCurve(row.dex));
+  const flowCounts = counts(migrated);
+
+  return {
+    meta: info,
+    insight: {
+      zombies: current.Zombie.count, total: trending.length, share: share(current.Zombie.count, trending.length),
+      previousShare: yesterday ? yesterday.Zombie.share : null,
+    },
+    compareLabel: weekAgo ? compareLabel(weekAgo.asOf, snapshot.asOf) : null,
+    states,
+    flow: {
+      launched: recent.length, dexPools: migrated.length, windowDays: 7,
+      states: cardStates.map((state) => ({ state, count: flowCounts[state].count, share: flowCounts[state].share })),
+    },
+    survival: survivalBuckets(cohort.length >= 20 ? cohort : rows, now),
+    sectors: segmentRates(rows, (row) => row.sector).filter((row) => row.name !== 'Unclassified'),
+    launchpads: segmentRates(rows, (row) => row.launchpad),
+    transitions: await recentTransitions(5),
+    research: await latestResearch(),
+  };
+}
+
+export const aliveShareOf = (rows: TokenRow[]) => share(rows.filter((row) => isAlive(row.state)).length, rows.length);
