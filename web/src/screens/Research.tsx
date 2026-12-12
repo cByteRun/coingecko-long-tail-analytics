@@ -121,7 +121,7 @@ function CardPreview({ report }: { report: ResearchReport }) {
 function ShareExport({ report, onRegenerate, regenerating }: { report: ResearchReport; onRegenerate: () => void; regenerating: boolean }) {
   const [copied, setCopied] = useState('');
   const link = `${location.origin}/research/${report.id}`;
-  const text = researchPost(report.post, link);
+  const text = researchPost(report, link);
   const png = researchPng(report.id);
   const copy = async (content: string, what: string) => { await navigator.clipboard.writeText(content); setCopied(what); setTimeout(() => setCopied(''), 1400); };
   const embed = `<iframe src="${link}" width="600" height="400" title="${report.title}"></iframe>`;
@@ -147,10 +147,6 @@ function ShareExport({ report, onRegenerate, regenerating }: { report: ResearchR
           <div className="min-w-0 text-[13px]">
             <p><b>Token Pulse</b> <BadgeCheck className="inline size-3.5 text-primary" /> <span className="text-foreground/70">@TokenPulse</span></p>
             <p className="mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere] leading-snug">{text}</p>
-            <a href={link} className="mt-2 flex overflow-hidden rounded-lg border">
-              <img src={png} alt="" className="h-[74px] w-[130px] shrink-0 object-contain" />
-              <span className="min-w-0 p-2 text-[11.5px] leading-tight"><b className="block truncate">{report.title}</b><span className="line-clamp-2 text-foreground/75">{report.dek}</span><span className="block truncate text-primary">{link.replace(/^https?:\/\//, '')}</span></span>
-            </a>
           </div>
         </div>
       </div>
