@@ -132,7 +132,7 @@ Blind spots. The wallet value uses CoinGecko prices, which may lag a fast pool. 
 
 | Finding | Calculation | Published when | Screens |
 | --- | --- | --- | --- |
-| Observed Zombie share | Zombie ÷ all observed mints, including Unknown | Latest snapshot. The comparison uses all observed mints in the earlier snapshot | Market Pulse |
+| Market Pulse Zombie share | Zombie ÷ mints in the selected scope, including Unknown | Latest snapshot. Each comparison uses the same scope in the earlier snapshot. CoinGecko Trending is the default and All Observed uses every mint in the snapshot | Market Pulse |
 | Trending Zombie share | Zombie ÷ trending tokens | Snapshot mints ranked by CoinGecko's trending pools | Daily Research |
 | Daily change | today − snapshot nearest to 24h earlier, in pp | That snapshot is ≥ `compareDayHours` old | Market Pulse, Daily Research |
 | Weekly change | today − snapshot nearest to 7 days earlier, in pp | That snapshot is ≥ `compareWeekDays` old | Survival Study |
@@ -283,6 +283,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 
 | Date | Version | What changed | Validation |
 | --- | --- | --- | --- |
+| 2026-12-13 | v0.6 | Market Pulse adds CoinGecko Trending as the default scope and retains All Observed as an option. The finding, state distribution, comparisons and segment rates use the selected scope | Classification rules and frozen case states are unchanged |
 | 2026-12-13 | v0.5 | Market Pulse uses all observed mints in each snapshot and displays Unknown alongside the other states. Daily Research retains the trending subset | Classification rules and the eight frozen case states are unchanged |
 | 2026-12-13 | v0.4 | Thin reserves with rolling trades are Unknown. Transition comparisons show the two dated observations. Daily Research describes detector groups and their limits | Frozen SATINU Alive → Unknown. Seven other frozen states unchanged. No blind labels |
 | 2026-12-12 | v0 | First written methodology with judgment values | No labels |

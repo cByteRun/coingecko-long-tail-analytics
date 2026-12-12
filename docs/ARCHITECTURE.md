@@ -123,7 +123,7 @@ Short paths in the table are relative to `/onchain/networks/solana`. Keyless mod
 
 | Endpoint | Behavior |
 | --- | --- |
-| `GET /api/pulse?compare=7` | Latest observed snapshot finding and six-state distribution, survival, cohort flow, segments and recent transitions |
+| `GET /api/pulse?compare=7&scope=trending` | Snapshot finding, six-state distribution and segments for CoinGecko trending mints by default. `scope=all` selects all observed mints. Survival, cohort flow and recent transitions use full snapshot coverage |
 | `GET /api/tokens` | Latest saved token list and market context. Returns an empty list with a null timestamp before the first snapshot, or 503 if storage cannot be read. The client caps a request at 15 seconds and provides retry |
 | `GET /api/tokens/{mint}/chart?pool={pool}` | Hourly candles and saved reserves for Screener |
 | `GET /api/tokens/{mint}` | Main-pool state, wallet concentration, trade patterns, reserve changes, Exit Capacity and evidence links |

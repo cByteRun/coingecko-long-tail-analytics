@@ -160,7 +160,10 @@ export interface Narrative {
   notes: { label: string; text: string }[];
 }
 
+export type PulseScope = 'trending' | 'all';
+
 export interface Pulse {
+  scope: PulseScope;
   meta: Meta;
   narrative: Narrative;
   insight: { zombies: number; total: number; share: number | null; previousShare: number | null };

@@ -1,9 +1,9 @@
 import { LoadingPanel } from '@/components/loading';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, ChevronDown, Download, ExternalLink, FileText, Info, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, XAxis, YAxis } from 'recharts';
-import type { Pulse, SegmentRate } from '@shared/types';
+import type { Pulse, PulseScope, SegmentRate, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -61,12 +61,19 @@ function Insight({ data, onShare }: { data: Pulse; onShare: () => void }) {
           </ul>
         </div>
         <div className="flex flex-col items-center gap-2.5">
-          <Button asChild size="lg" className="text-[15px]"><Link to="/screener?state=Zombie">Inspect {count(zombies)} Tokens <ArrowRight /></Link></Button>
+          <Button asChild size="lg" className="text-[15px]"><Link to={screenerPath(data.scope, 'Zombie')}>Inspect {count(zombies)} Tokens <ArrowRight /></Link></Button>
           {data.research && <button type="button" onClick={onShare} className="flex items-center gap-1 text-[12.5px] underline underline-offset-2 hover:text-primary cursor-pointer">Share the trending brief <ExternalLink className="size-3.5" /></button>}
         </div>
       </div>
     </section>
   );
+}
+
+function screenerPath(scope: PulseScope, state?: State) {
+  const params = new URLSearchParams();
+  if (state) params.set('state', state);
+  if (scope === 'trending') params.set('trending', '1');
+  return params.size ? `/screener?${params}` : '/screener';
 }
 
 function StateCards({ data }: { data: Pulse }) {
@@ -76,7 +83,7 @@ function StateCards({ data }: { data: Pulse }) {
         const Icon = stateIcon[state];
         const color = stateColor[state];
         return (
-          <Link key={state} to={`/screener?state=${state}`} className="panel group flex min-w-0 flex-col px-3 py-3.5 sm:px-4 transition-colors hover:border-primary/40"
+          <Link key={state} to={screenerPath(data.scope, state)} className="panel group flex min-w-0 flex-col px-3 py-3.5 sm:px-4 transition-colors hover:border-primary/40"
             style={{ borderColor: state === 'Zombie' ? 'color-mix(in srgb, var(--zombie) 35%, transparent)' : undefined }}>
             <div className="flex items-center gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}><Icon className="size-[18px]" /></span>
@@ -302,9 +309,18 @@ function WhyItMatters({ data }: { data: Pulse }) {
 }
 
 export function MarketPulse() {
+  const [params, setParams] = useSearchParams();
   const [compare, setCompare] = useState('7');
   const [share, setShare] = useState(false);
-  const { data, error, isLoading } = usePulse(compare);
+  const scope: PulseScope = params.get('scope') === 'all' ? 'all' : 'trending';
+  const { data, error, isLoading } = usePulse(compare, scope);
+  const changeScope = (value: string) => {
+    if (!value || value === scope) return;
+    const next = new URLSearchParams(params);
+    if (value === 'all') next.set('scope', 'all');
+    else next.delete('scope');
+    setParams(next);
+  };
   return (
     <div className="flex flex-col gap-3.5">
       <PageHeader title="Market Pulse" description="Lifecycle, flows and survival for Solana tokens observed by Token Pulse.">
@@ -314,18 +330,27 @@ export function MarketPulse() {
         </ToggleGroup>
         <ChainSelect />
       </PageHeader>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ToggleGroup type="single" value={scope} onValueChange={changeScope} aria-label="Snapshot coverage">
+          <ToggleGroupItem value="trending">CoinGecko Trending</ToggleGroupItem>
+          <ToggleGroupItem value="all">All Observed</ToggleGroupItem>
+        </ToggleGroup>
+        <p className="text-xs text-muted-foreground">Launch cohorts and recent transitions use full snapshot coverage.</p>
+      </div>
       {error && <Empty>{(error as Error).message}</Empty>}
       {isLoading && <LoadingPanel title="Loading Market Pulse…" detail="Reading the latest CoinGecko snapshot and recorded lifecycle transitions." />}
       {data && !data.meta.asOf && <Empty className="h-[300px]">The first snapshot is being collected from CoinGecko. This takes about a minute on the public API.</Empty>}
       {data?.meta.asOf && (
         <>
-          <Insight data={data} onShare={() => setShare(true)} />
+          {data.insight.total > 0 && <Insight data={data} onShare={() => setShare(true)} />}
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
             <div>
-              <h2 className="text-sm font-semibold">All {count(data.insight.total)} observed tokens</h2>
-              <p className="mt-1 text-xs text-muted-foreground">One row per token mint in the latest snapshot. Coverage includes CoinGecko trending and new pools, launch samples when available, and refreshed known pools.</p>
+              <h2 className="text-sm font-semibold">{data.scope === 'trending' ? `${count(data.insight.total)} CoinGecko trending tokens` : `All ${count(data.insight.total)} observed tokens`}</h2>
+              <p className="mt-1 text-xs text-muted-foreground">{data.scope === 'trending'
+                ? 'Unique Solana tokens from CoinGecko’s 24h trending pools in the latest snapshot.'
+                : 'Unique Solana tokens from trending and new pools, available launch samples, and refreshed known pools in the latest snapshot.'}</p>
             </div>
-            <Link to="/screener" className="text-xs font-medium text-primary hover:underline">Open all in Token Screener →</Link>
+            <Link to={screenerPath(data.scope)} className="text-xs font-medium text-primary hover:underline">Open in Token Screener →</Link>
           </div>
           <StateCards data={data} />
           <div className="grid gap-3 min-[1024px]:grid-cols-2 min-[1400px]:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)_minmax(0,0.9fr)]">

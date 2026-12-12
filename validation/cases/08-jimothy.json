@@ -2304,7 +2304,7 @@
     "why": "Hourly volume of the last 6h is −61% against the 24h average."
   },
   "expected": {
-    "methodology": "v0.5",
+    "methodology": "v0.6",
     "state": "Declining",
     "code": "STATE_DECLINING_VOLUME",
     "score": 0,

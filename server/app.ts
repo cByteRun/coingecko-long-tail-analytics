@@ -23,7 +23,10 @@ app.use('/api/*', async (c, next) => {
   if (!c.res.headers.has('cache-control')) c.header('cache-control', 'no-store');
 });
 
-app.get('/api/pulse', async (c) => c.json(await pulse(Math.min(90, Math.max(1, Number(c.req.query('compare') ?? 7) || 7)))));
+app.get('/api/pulse', async (c) => {
+  const compareDays = Math.min(90, Math.max(1, Number(c.req.query('compare') ?? 7) || 7));
+  return c.json(await pulse(compareDays, c.req.query('scope') === 'all' ? 'all' : 'trending'));
+});
 app.get('/api/tokens', async (c) => {
   try {
     return c.json(await screener());

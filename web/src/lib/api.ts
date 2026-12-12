@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { Autopsy, Candle, Pulse, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck } from '@shared/types';
+import type { Autopsy, Candle, Pulse, PulseScope, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck } from '@shared/types';
 
 export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, { headers: { accept: 'application/json' }, signal });
@@ -27,7 +27,12 @@ export async function checkWallet(address: string): Promise<WalletCheck> {
 
 const live = { refetchInterval: 60000, placeholderData: keepPreviousData };
 
-export const usePulse = (compare: string) => useQuery({ queryKey: ['pulse', compare], queryFn: () => get<Pulse>(`/api/pulse?compare=${compare}`), ...live });
+export const usePulse = (compare: string, scope: PulseScope = 'trending') => useQuery({
+  ...live,
+  queryKey: ['pulse', compare, scope],
+  queryFn: ({ signal }) => get<Pulse>(`/api/pulse?compare=${compare}&scope=${scope}`, signal),
+  placeholderData: (previous) => previous?.scope === scope ? previous : undefined,
+});
 export const tokenLoadTimeoutSeconds = 15;
 
 export const useTokens = () => useQuery({

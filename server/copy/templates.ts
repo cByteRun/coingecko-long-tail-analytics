@@ -163,14 +163,15 @@ export const templates: Template[] = [
 
   // Market Pulse.
   t('MKT_PULSE_HEADLINE', 'pulse_headline', '{{highlight}} observed Solana tokens are classified Zombie.'),
+  t('MKT_PULSE_TRENDING_HEADLINE', 'pulse_headline', '{{highlight}} CoinGecko trending Solana tokens are classified Zombie.'),
   t('MKT_HIGHLIGHT_COUNT', 'report_highlight', '{{zombies}} of {{total}}'),
-  t('MKT_ZOMBIE_SHARE', 'pulse_body', '{{share}} of the observed snapshot were classified Zombie with at least {{zombie_score}} of {{signals_total}} signals'),
+  t('MKT_ZOMBIE_SHARE', 'pulse_body', '{{share}} of tokens in this view were classified Zombie with at least {{zombie_score}} of {{signals_total}} signals'),
   t('MKT_TOP_SIGNAL', 'pulse_body', 'Most often “{{top_signal}}”'),
   t('MKT_PREVIOUS', 'pulse_body', 'Against {{previous_share}} yesterday'),
-  t('MKT_PULSE_COVERAGE', 'pulse_body', 'The snapshot includes {{unknown}} tokens classified as Unknown. Heuristic, manipulation not proven.'),
+  t('MKT_PULSE_COVERAGE', 'pulse_body', 'This view includes {{unknown}} tokens classified as Unknown. Heuristic, manipulation not proven.'),
   t('PT_ZOMBIES', 'pulse_point', '{{zombies}} observed tokens classified Zombie'),
   t('PT_HEALTHY', 'pulse_point', '{{healthy}} Alive or Reviving with at most {{watch_score}} signal'),
-  t('PT_MOVES', 'pulse_point', '{{moves}} state changes in the last 24h'),
+  t('PT_MOVES', 'pulse_point', '{{moves}} state changes across the full snapshot coverage in the last 24h'),
   t('MKT_ZOMBIE_SHARE_HIGH', 'pulse_matters',
     '{{share}} of observed tokens were classified Zombie, at or above the {{zombie_share_high}} mark for Zombie Attention.'),
   t('MKT_ZOMBIE_SHARE_LOW', 'pulse_matters',

@@ -1,5 +1,5 @@
 import { methodology as m, states as allStates } from '../../shared/methodology.ts';
-import type { Narrative, Pulse, ResearchSummary, State, StateCount, SurvivalBucket, TokenRow } from '../../shared/types.ts';
+import type { Narrative, Pulse, PulseScope, ResearchSummary, State, StateCount, SurvivalBucket, TokenRow } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { readReport } from '../media/daily.ts';
@@ -32,8 +32,8 @@ export function survivalBuckets(rows: TokenRow[], now: number): SurvivalBucket[]
   });
 }
 
-/** Market Pulse text from all mints observed in the snapshot. */
-function narrative(rows: TokenRow[], previousShare: number | null, moves: number, seed: string): Narrative {
+/** Market Pulse text from the selected snapshot coverage. */
+function narrative(rows: TokenRow[], scope: PulseScope, previousShare: number | null, moves: number, seed: string): Narrative {
   const zombies = rows.filter((row) => row.state === 'Zombie');
   const zShare = share(zombies.length, rows.length);
   const counts = new Map<string, number>();
@@ -52,7 +52,8 @@ function narrative(rows: TokenRow[], previousShare: number | null, moves: number
   };
   const highlight = say('MKT_HIGHLIGHT_COUNT', 'report_highlight', slots, seed) ?? '';
   return {
-    headline: say('MKT_PULSE_HEADLINE', 'pulse_headline', { ...slots, highlight: slot.text(highlight) }, seed) ?? '',
+    headline: say(scope === 'trending' ? 'MKT_PULSE_TRENDING_HEADLINE' : 'MKT_PULSE_HEADLINE', 'pulse_headline',
+      { ...slots, highlight: slot.text(highlight) }, seed) ?? '',
     highlight,
     body: join([
       sentence([say('MKT_ZOMBIE_SHARE', 'pulse_body', slots, seed), say('MKT_TOP_SIGNAL', 'pulse_body', slots, seed), say('MKT_PREVIOUS', 'pulse_body', slots, seed)]),
@@ -74,12 +75,12 @@ export async function latestResearch(): Promise<ResearchSummary | null> {
   return { id, asOf, title, highlight, dek, tags };
 }
 
-export async function pulse(compareDays = 7): Promise<Pulse> {
+export async function pulse(compareDays = 7, scope: PulseScope = 'trending'): Promise<Pulse> {
   const snapshot = await latestSnapshot();
   const info = await meta(snapshot);
   if (!snapshot) {
     return {
-      meta: info, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
+      scope, meta: info, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
       insight: { zombies: 0, total: 0, share: null, previousShare: null }, compareLabel: null,
       states: allStates.map((state) => ({ state, count: 0, share: 0, deltaPp: null })),
       flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], sectors: [], launchpads: [], transitions: [], research: null,
@@ -87,12 +88,16 @@ export async function pulse(compareDays = 7): Promise<Pulse> {
   }
   const now = snapshot.asOf.getTime();
   const rows = await rowsOf(snapshot.id);
-  const current = counts(rows);
+  const selectScope = (tokens: TokenRow[]) => scope === 'all' ? tokens : tokens.filter((row) => row.trendingRank != null);
+  const selected = selectScope(rows);
+  const current = counts(selected);
 
   const weekAgo = await snapshotNear(new Date(now - compareDays * day), snapshot.asOf);
   const dayAgo = await snapshotNear(new Date(now - day), snapshot.asOf, m.compareDayHours * 3600000);
-  const before = weekAgo ? counts(await rowsOf(weekAgo.id)) : null;
-  const yesterday = dayAgo ? counts(await rowsOf(dayAgo.id)) : null;
+  const earlier = weekAgo ? selectScope(await rowsOf(weekAgo.id)) : [];
+  const priorDay = dayAgo ? selectScope(weekAgo?.id === dayAgo.id ? earlier : await rowsOf(dayAgo.id)) : [];
+  const before = earlier.length ? counts(earlier) : null;
+  const yesterday = priorDay.length ? counts(priorDay) : null;
 
   const states: StateCount[] = allStates.map((state) => ({
     state, count: current[state].count, share: current[state].share,
@@ -106,21 +111,22 @@ export async function pulse(compareDays = 7): Promise<Pulse> {
 
   const moves = await screenerTransitionCounts(new Date(now - day));
   return {
-    meta: info,
-    narrative: narrative(rows, yesterday ? yesterday.Zombie.share : null, moves.total, snapshot.asOf.toISOString()),
+    scope, meta: info,
+    narrative: selected.length ? narrative(selected, scope, yesterday ? yesterday.Zombie.share : null, moves.total, snapshot.asOf.toISOString())
+      : { headline: '', highlight: '', body: '', points: [], notes: [] },
     insight: {
-      zombies: current.Zombie.count, total: rows.length, share: share(current.Zombie.count, rows.length),
+      zombies: current.Zombie.count, total: selected.length, share: share(current.Zombie.count, selected.length),
       previousShare: yesterday ? yesterday.Zombie.share : null,
     },
-    compareLabel: weekAgo ? compareLabel(weekAgo.asOf, snapshot.asOf) : null,
+    compareLabel: before && weekAgo ? compareLabel(weekAgo.asOf, snapshot.asOf) : null,
     states,
     flow: {
       launched: recent.length, dexPools: migrated.length, windowDays: 7,
       states: allStates.map((state) => ({ state, count: flowCounts[state].count, share: flowCounts[state].share })),
     },
     survival: survivalBuckets(cohort.length >= 20 ? cohort : rows, now),
-    sectors: segmentRates(rows, (row) => row.sector).filter((row) => row.name !== 'Unclassified'),
-    launchpads: segmentRates(rows, (row) => row.launchpad),
+    sectors: segmentRates(selected, (row) => row.sector).filter((row) => row.name !== 'Unclassified'),
+    launchpads: segmentRates(selected, (row) => row.launchpad),
     transitions: await recentTransitions(5),
     research: await latestResearch(),
   };
