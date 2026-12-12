@@ -340,7 +340,7 @@ export function MarketPulse() {
   };
   return (
     <div className="flex flex-col gap-3.5">
-      <PageHeader title="Market Pulse" description="Lifecycle, flows and survival for Solana tokens observed by Token Pulse.">
+      <PageHeader title="Market Pulse" description="See what changed across the Solana tokens in your selected snapshot." jump={data?.meta.asOf ? { to: '#transitions', label: 'See recent state changes' } : undefined}>
         <SnapshotPicker asOf={data?.meta.asOf ?? null} snapshots={data?.snapshots ?? []} snapshot={snapshot} onSelect={(value) => setOption('snapshot', value, 'latest')} />
         <ToggleGroup aria-label="Compare snapshot history" type="single" value={compare} onValueChange={(value) => value && setOption('compare', value, '7')}>
           {[['1', '1D'], ['7', '7D'], ['30', '30D'], ['90', '90D']].map(([value, label]) => <ToggleGroupItem key={value} value={value}>{label}</ToggleGroupItem>)}

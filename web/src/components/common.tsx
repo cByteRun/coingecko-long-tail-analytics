@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUp, ArrowDown, Info, Skull, TrendingUp, Moon, Activity, RefreshCw, HelpCircle } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
 import { methodology } from '@shared/methodology';
 import type { State } from '@shared/types';
 import { coingeckoImage, iconTimeoutMs } from '@shared/icons';
@@ -127,15 +128,20 @@ export function Empty({ children, className }: { children: ReactNode; className?
   return <div className={cn('grid place-items-center rounded-lg border border-dashed border-border/80 px-4 py-6 text-center text-[12.5px] text-muted-foreground', className)}>{children}</div>;
 }
 
-export function PageHeader({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
+export function PageHeader({ title, description, children, jump }: {
+  title: string; description: string; children?: ReactNode; jump?: { to: string; label: string };
+}) {
+  const { search } = useLocation();
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 xl:flex-nowrap">
-      <div className="min-w-0 xl:flex-1">
-        <h1 className="text-[28px] leading-[1.15] font-bold tracking-tight">{title}</h1>
-        <p className="mt-0.5 max-w-[640px] text-[13.5px] leading-snug text-foreground/75">{description}</p>
+    <header className="screen-header flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div className="screen-header-art" aria-hidden="true"><i /><i /><i /></div>
+      <div className="relative min-w-0 flex-1 basis-[285px]">
+        <h1 className="screen-title">{title}</h1>
+        <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-muted-foreground">{description}</p>
+        {jump && <Link to={jump.to.startsWith('#') ? { search, hash: jump.to } : jump.to} className="screen-jump mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary">{jump.label}<ArrowRight aria-hidden="true" className="size-4" /></Link>}
       </div>
-      {children && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">{children}</div>}
-    </div>
+      {children && <div className="relative flex min-w-0 max-w-full flex-wrap items-center gap-2">{children}</div>}
+    </header>
   );
 }
 

@@ -78,7 +78,7 @@ function WhyPanel({ data }: { data: AutopsyData }) {
   const hits = token.signals.filter((signal) => signal.hit);
   const evidence = (hits.length ? hits : token.signals.filter((signal) => signal.value != null)).slice(0, 4);
   return (
-    <section className="panel-glow grid gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+    <section id="token-evidence" className="panel-glow grid scroll-mt-16 gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="min-w-0">
         <h2 className="flex items-center gap-3 text-[25px] leading-tight font-bold"><Sparkles className="size-7 shrink-0 text-primary" /><span>Why is ${token.symbol.toUpperCase()}{token.state === 'Alive' || token.state === 'Unknown' ? ' ' : ' a '}<span style={{ color: stateColor[token.state] }}>{token.state}</span>?</span></h2>
         <p className="mt-2.5 text-[14.5px] leading-relaxed text-foreground/85">{data.narrative.why}</p>
@@ -327,7 +327,8 @@ export function Autopsy() {
   }
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader title="Token Autopsy" description="A deep, explainable analysis of a specific Solana token or pool — why it's Zombie, Reviving, or Declining.">
+      <PageHeader title="Token Autopsy" description="Trace a token’s lifecycle state to the trading signals and reserve of its main pool."
+        jump={data ? { to: '#token-evidence', label: 'See the evidence' } : undefined}>
         <Button variant="outline" disabled={!data && !watching} aria-pressed={watching} onClick={() => setWatchError(!toggleWatch(mint))}><Star /> {watching ? 'Remove from Watchlist' : 'Add to Watchlist'}</Button>
         <Button disabled={!data} onClick={() => setTokenShareMint(mint)}><Sparkles /> Create Token Share Card</Button>
         {research.data?.report

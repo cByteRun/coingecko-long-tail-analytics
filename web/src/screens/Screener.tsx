@@ -85,7 +85,7 @@ function FilterChips({ params, setParams, data, onSave }: { params: URLSearchPar
   const set = (key: string, value: string) => { const next = new URLSearchParams(params); if (value === 'any') next.delete(key); else next.set(key, value); setParams(next); };
   const options = (pick: (row: TokenRow) => string) => [...new Set(data.tokens.map(pick))].sort();
   return (
-    <Card className="px-4 py-3">
+    <Card id="token-filters" className="scroll-mt-16 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="flex shrink-0 items-center gap-2 text-[15px] font-semibold"><SlidersHorizontal className="size-4 text-primary" /> Active Filters <span className="font-normal text-muted-foreground num">({chips.length})</span></span>
         <div className="flex min-w-0 flex-1 basis-[150px] flex-wrap gap-2">
@@ -357,7 +357,8 @@ export function Screener() {
 
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader title={watching ? 'Watchlist' : 'Token Screener'} description={watching ? 'Revisit tokens saved in this browser.' : 'Filter and triage Solana tokens by lifecycle state, on-chain signals, and market activity.'}>
+      <PageHeader title={watching ? 'Watchlist' : 'Token Screener'} description={watching ? 'Revisit tokens saved in this browser.' : 'Find tokens by lifecycle state, then see which signals explain why they were flagged.'}
+        jump={data?.meta.asOf && !watching ? { to: '#token-filters', label: 'Jump to filters' } : undefined}>
         {snapshot && <Button variant="outline" asChild><Link to={`/screener?${new URLSearchParams([...params].filter(([key]) => key !== 'snapshot'))}`}>Return to live snapshot</Link></Button>}
         <Button variant="outline" asChild><Link to={watching ? '/screener' : '/screener?watch=1'}><Star />{watching ? 'Browse tokens' : 'Watchlist'}</Link></Button>
         <DropdownMenu>

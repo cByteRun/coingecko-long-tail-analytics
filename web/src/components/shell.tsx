@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import {
-  BarChart3, Bell, Bookmark, Boxes, Compass, FileText, Menu, Rocket, Search, Star, Wallet,
+  BarChart3, Bell, Bookmark, Boxes, Compass, FileText, Menu, Pause, Play, Rocket, Search, Star, Wallet,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -58,7 +58,7 @@ const topNav = [
   { label: 'Saved drafts', to: '/saved', icon: Bookmark },
 ];
 
-function TopBar({ onSearch }: { onSearch: () => void }) {
+function TopBar({ onSearch, motion, toggleMotion }: { onSearch: () => void; motion: boolean; toggleMotion: () => void }) {
   const pulse = usePulse('7');
   const moves = pulse.data?.transitions ?? [];
   return (
@@ -112,6 +112,10 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+      <Button variant="ghost" size="icon" className="size-8 shrink-0 motion-reduce:hidden" onClick={toggleMotion}
+        aria-label={motion ? 'Pause ambient motion' : 'Resume ambient motion'} title={motion ? 'Pause ambient motion' : 'Resume ambient motion'}>
+        {motion ? <Pause /> : <Play />}
+      </Button>
       <ConnectWallet />
     </header>
   );
@@ -147,7 +151,7 @@ function SideLink({ to, icon: Icon, children }: { to: string; icon: typeof BarCh
 
 function Sidebar() {
   return (
-    <aside className="sticky top-[54px] hidden h-[calc(100vh-54px)] w-[205px] shrink-0 overflow-y-auto border-r bg-[#050f0a]/80 px-2.5 py-4 lg:block">
+    <aside className="sticky top-[54px] hidden h-[calc(100vh-54px)] w-[205px] shrink-0 overflow-y-auto border-r bg-background/90 px-2.5 py-4 lg:block">
       <nav aria-label="Workspace navigation" className="flex flex-col gap-0.5">
         <p className="px-3 pb-1.5 text-xs text-muted-foreground">Explore</p>
         <SideLink to="/pulse" icon={BarChart3}>Market Pulse</SideLink>
@@ -207,6 +211,13 @@ function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
 
 export function Shell() {
   const [search, setSearch] = useState(false);
+  const [motion, setMotion] = useState(() => {
+    try { return localStorage.getItem('token-pulse-motion') !== 'paused'; } catch { return true; }
+  });
+  const toggleMotion = () => {
+    try { localStorage.setItem('token-pulse-motion', motion ? 'paused' : 'playing'); } catch { /* in-memory preference still applies */ }
+    setMotion(!motion);
+  };
   const { hash, pathname, search: routeSearch } = useLocation();
   const watchlist = pathname === '/screener' && new URLSearchParams(routeSearch).has('watch');
   useEffect(() => {
@@ -235,11 +246,12 @@ export function Shell() {
     return () => observer.disconnect();
   }, [hash, pathname, watchlist]);
   return (
-    <div className="min-h-screen">
-      <TopBar onSearch={() => setSearch(true)} />
+    <div className="workspace-shell min-h-screen" data-motion={motion ? 'playing' : 'paused'}>
+      <div aria-hidden="true" className="workspace-ambient" />
+      <TopBar onSearch={() => setSearch(true)} motion={motion} toggleMotion={toggleMotion} />
       <div className="flex">
         <Sidebar />
-        <main className="min-w-0 flex-1 px-3 pt-4 pb-8 sm:px-5"><Outlet /></main>
+        <main data-screen={pathname.split('/')[1]} className="relative min-w-0 flex-1 px-3 pt-4 pb-8 sm:px-5"><Outlet /></main>
       </div>
       <SearchDialog open={search} onOpenChange={setSearch} />
     </div>

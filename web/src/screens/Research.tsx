@@ -124,7 +124,8 @@ export function Research() {
   const { data, error, isLoading } = useResearch(id);
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader title="Daily Research" description="Explainable, shareable insights from on-chain data, market flows, and token lifecycle analytics.">
+      <PageHeader title="Daily Research" description="Read a finding from a dated Solana snapshot and share its evidence."
+        jump={data?.report ? { to: '#library', label: 'Browse past briefs' } : undefined}>
         <Button variant="outline" asChild><Link to="/saved"><Bookmark /> Saved drafts</Link></Button>
         <Button disabled={!data?.report} onClick={() => setShareOpen(true)}><Share2 /> Share brief</Button>
       </PageHeader>

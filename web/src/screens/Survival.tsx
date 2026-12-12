@@ -323,7 +323,8 @@ export function Survival() {
   };
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader title="Survival Study" description="Launchpad-to-DEX survival across Solana — cohort analysis, retention, and what drives long-term token viability.">
+      <PageHeader title="Survival Study" description="See how observed launch cohorts are trading at different ages."
+        jump={data?.meta.asOf ? { to: '#launchpads', label: 'Compare launchpads' } : undefined}>
         <DateChip asOf={data?.meta.asOf ?? null} />
         <ToggleGroup type="single" value={filters.days} onValueChange={(value) => value && setFilters({ ...filters, days: value })}>
           {[['1', '1D'], ['7', '7D'], ['30', '30D'], ['90', '90D']].map(([value, label]) => <ToggleGroupItem key={value} value={value}>{label}</ToggleGroupItem>)}

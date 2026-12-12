@@ -128,6 +128,8 @@ Screenshots from locally running Token Pulse with saved CoinGecko snapshots.
 | Watchlist | `/screener?watch=1` | Add or remove tokens from Screener and Autopsy. Revisit saved mints, including ones outside the latest snapshot |
 | Saved drafts | `/saved` | Choose a saved card, copy the post, download its PNG, or open the X composer. Saves are local to the browser |
 
+Use the pause button in the header to stop the ambient background motion. The dashboard also respects the system reduced-motion setting.
+
 ## How CoinGecko API is used
 
 The [server client](server/coingecko.ts) uses the official TypeScript SDK in Analyst mode and public GeckoTerminal HTTP endpoints when the key is absent. The browser calls Hono. Successful upstream responses sit in a **server-side in-memory LRU** keyed by path and query, with a maximum of 2,000 entries. Concurrent identical requests share a promise. Postgres stores observations, transitions and reports separately from this response cache.
