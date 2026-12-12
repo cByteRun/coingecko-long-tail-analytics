@@ -19,6 +19,33 @@ Start with the [judging criteria](docs/BRIEF.md#what-judges-look-for). Each feat
 
 Use the CoinGecko Pump.fun study as published, with its sample and cutoff. Keep Token Pulse cohort results tied to their own inputs and snapshot. Describe anomaly scores as counts of heuristic signals and state that manipulation is unproven. Reserve probability claims for calibrated models. Use Unknown for insufficient classification inputs. Real CoinGecko snapshots power the interface and exports. Clearly label synthetic examples in documentation.
 
+## Analytics and generated text
+
+Judges score the accuracy of the analysis first. Each published sentence must trace to a rule in [Methodology](docs/METHODOLOGY.md), and the [validation ledger](docs/VALIDATION.md) must show how well it holds.
+
+- **No static analytical copy.** Verdicts, reasons, outlooks, risk text, report titles, takeaways, card text and X drafts are assembled on the server from rule codes and snapshot values. React renders strings from the API and draws no conclusion of its own. Titles, metric definitions, empty, loading and error states remain interface copy.
+- **Pipeline.** Collect → Classify (signals, state, rule code) → Phrase (templates and checks) → Keep and serve. Text tied to an observation, transition or report is stored with it. Other text is rendered on request from the stored snapshot with a seed of subject and snapshot time, so a screen, its PNG card and its X draft read the same values.
+- **Templates.** Add wording only to [server/copy/templates.ts](server/copy/templates.ts), following the [wording rules](docs/METHODOLOGY.md#wording-rules). A clause with an empty slot is skipped. Use no external language model.
+- **Wording.** Count signals, never state intent, give no probability or forecast and give no trading advice. Keep the required notices: "Manipulation not proven" for Zombie, "estimate by reserve" for Exit Capacity, the classified sample for cohorts, and CoinGecko attribution with the snapshot time in posts.
+- **Parameters live in [shared/methodology.ts](shared/methodology.ts).** Do not write a numeric cutoff anywhere else, including React.
+
+### Keeping Methodology current
+
+1. **Signal.** Add it to the Zombie Detector table with value, firing parameter, evidence code and blind spot. Add new fields to Metrics from CoinGecko fields.
+2. **State rule.** Update the flow diagram and, when the condition does not fit a box, the exact-condition table. Add its effect to When data is missing if it introduces a gap.
+3. **Parameter.** Add the key, value, reason and calibration status to Parameters, grouped by component.
+4. **Text.** Add the template, its family to Code families if new, and its context with the API field to Where each text appears. Run `pnpm test`.
+5. **Any change that moves results.** Raise the version in `shared/methodology.ts`, add a Version history line, and record Scoreboard figures before and after.
+6. Mark synthetic examples as illustrative. Keep the At a glance table true.
+
+### Keeping the validation ledger
+
+1. Label blind, then append rows to [`validation/labels.csv`](validation/labels.csv). Never edit a hand label once the model columns are filled.
+2. Update the Labeled column of the sample plan, the Scoreboard row and the matrix for the current version. Write rates as `k of n`.
+3. Seven days after a row's `as_of`, fill `d7_state` and the persistence column.
+4. A new methodology version gets a new Scoreboard row. Old rows stay.
+5. Update At a glance and Log. Report the real status in the README, zero included.
+
 ## Writing and maintaining the README
 
 Write repository documentation in English. Use the product’s UI names and preserve API paths, source labels and command names as written in code.
@@ -33,7 +60,9 @@ Write repository documentation in English. Use the product’s UI names and pres
 | Document | Owns | Update when |
 | --- | --- | --- |
 | [README.md](README.md) | Product case, opportunities, quickstart, judging map, demo and integrations | User-visible features, setup, endpoints, TTLs or submission links change |
-| [Product concept](docs/CONCEPT.md) | Organizer goals, audience, hypotheses, scope, methodology and validation plan | The audience, criteria, rules, thresholds or MVP scope changes |
+| [Product concept](docs/CONCEPT.md) | Organizer goals, audience, hypotheses, scope, a methodology summary and the product validation plan | The audience, criteria or MVP scope changes, or the summary no longer matches Methodology |
+| [Methodology](docs/METHODOLOGY.md) | Data model, metrics, Zombie Detector, state flow, Exit Capacity, findings, missing data, text generation and parameters | A metric, rule, parameter, template or screen text changes |
+| [Validation ledger](docs/VALIDATION.md) | Blind labeling, labels.csv columns, metrics, sample plan, persistence, text checks and scoreboard | Labels are added, a seven-day read is done, a check changes or the methodology version changes |
 | [Architecture](docs/ARCHITECTURE.md) | Runtime, file map, data flow, integrations, storage and HTTP behavior | Significant files move or integration, deployment, cache, contracts or storage changes |
 | [Track brief](docs/BRIEF.md) | Organizer’s published requirements | The organizer changes the track requirements |
 

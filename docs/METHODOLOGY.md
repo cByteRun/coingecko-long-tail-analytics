@@ -1,0 +1,238 @@
+# Token Pulse methodology
+
+How a CoinGecko observation of a Solana pool becomes a lifecycle state, an Exit Capacity level, a market finding and, finally, a sentence. If a number or claim appears on a screen, a PNG card or an X draft, its origin is on this page. How well it holds up is tracked in the [validation ledger](VALIDATION.md).
+
+## At a glance
+
+| | |
+| --- | --- |
+| Version | `v0`, set in [shared/methodology.ts](../shared/methodology.ts) |
+| Calibration | None. Every parameter is a judgment value |
+| Labels | 0, see [validation ledger](VALIDATION.md#scoreboard) |
+| Text | Generated on the server from [templates](../server/copy/templates.ts). React adds no findings |
+| Claims | Signal counts and observed values. No probabilities, forecasts or statements of intent |
+
+## Data model
+
+The mint address identifies a token everywhere: rows, links, labels and template seeds. Symbols repeat and are only displayed. The pool with the largest reported reserve is the token's **main pool**. Reserve, trades and wallets are read from it alone, never summed across pools.
+
+| Object | Key | Table | Written by | Holds |
+| --- | --- | --- | --- | --- |
+| Token | `mint` | `tokens` | [snapshot.ts](../server/snapshot.ts) | Main pool, DEX, launchpad, sector, first-seen time |
+| Snapshot | `id`, `as_of` | `snapshots` | [snapshot.ts](../server/snapshot.ts) | One pass over trending, new and known pools |
+| Observation | `snapshot_id` + `mint` | `token_states` | [classify.ts](../server/lifecycle/classify.ts) | Metrics, signals, score, state, rule code and reason |
+| Transition | `mint` + `as_of` | `transitions` | [snapshot.ts](../server/snapshot.ts) | Previous and new state with the reason |
+| Report | `id` | `reports` | [daily.ts](../server/media/daily.ts) | One immutable daily finding with its text |
+| Exit estimate | — | computed on request | [autopsy.ts](../server/views/autopsy.ts) | Holder position against the main pool reserve |
+| Cohort, segment | — | derived | [views/common.ts](../server/views/common.ts) | Launch-time tokens, grouped by launchpad, DEX or sector |
+
+Times are measured from the snapshot `as_of`. Ages, deltas and the word "yesterday" refer to it, not to the moment a page is opened.
+
+## Metrics from CoinGecko fields
+
+Endpoint paths, TTLs and caching are described in [Architecture](ARCHITECTURE.md#coingecko-api-and-caching).
+
+| Metric | Built from | Endpoint |
+| --- | --- | --- |
+| Reserve | `reserve_in_usd` of the main pool | `trending_pools`, `new_pools`, `pools/multi` |
+| Volume, trades, wallets for 5m, 1h, 6h, 24h | `volume_usd`, `transactions` (buys, sells, buyers, sellers) | same |
+| Hourly rate | window volume ÷ window hours. "Earlier 18h" = (24h − 6h) ÷ 18 | derived |
+| Pool age | snapshot time − `pool_created_at` | same |
+| Wallet concentration, repeating sizes, large trades | `tx_from_address`, `volume_in_usd`, `kind`, `tx_hash` of the last 300 trades | `pools/{pool}/trades` |
+| Price and volume change | candle open, close, volume | `pools/{pool}/ohlcv/hour` |
+| Sector, holder spread | `categories`, `holders.distribution_percentage.top_10` | `tokens/{mint}/info` |
+| Largest holder (Analyst key) | `value`, `percentage`, `label` | `tokens/{mint}/top_holders` |
+| Liquidity events (Analyst key) | amounts, prices, `kind`, `tx_hash` | `pools/{pool}/liquidity_events` |
+
+## Zombie Detector
+
+Five signals ask one question: is the activity coming from a broad market or from a small circle of wallets? A signal fires when its value reaches its parameter. **Anomaly Score** is the number of signals that fired.
+
+| Signal | Value | Fires at | Evidence line | Blind spot |
+| --- | --- | --- | --- | --- |
+| Repeating trades | 24h trades ÷ 24h wallets | ≥ `signals.repetition` | `SIG_REPETITION` | Market-making and DCA bots on healthy pools |
+| Same wallets buy and sell | (buyers + sellers − wallets) ÷ wallets, 24h | ≥ `signals.cycling` | `SIG_CYCLING` | Active scalping on a genuinely popular token |
+| Top-5 wallets dominate volume | top-5 sender USD ÷ sample USD | ≥ `signals.concentration` | `SIG_CONCENTRATION` | Routers and aggregators appear as one sender |
+| Turnover far above liquidity | 24h volume ÷ reserve | ≥ `signals.turnover` | `SIG_TURNOVER` | The first hours of a small but real launch |
+| No new participants | 6h wallets ÷ 24h wallets, when 24h wallets ≥ `expansionWallets` and 6h volume ≥ `expansionVolume` of 24h | ≥ `signals.noExpansion` | `SIG_NO_EXPANSION` | A fresh burst of demand also crowds the recent window |
+
+Top-5 concentration needs the trade sample, which only Token Autopsy loads. In a snapshot that signal is empty and the score tops out at 4. Autopsy recounts with all five.
+
+Two further observations support the reading in Autopsy without changing the score:
+
+- **Repeating size.** Trade USD values are rounded to two significant digits. The most common size counts once it occurs `repeatMin` times. Trades within `repeatBand` of it are highlighted.
+- **Largest trades.** The four largest trades in the sample, each linked to Solscan.
+
+## Lifecycle states
+
+The [classifier](../server/lifecycle/classify.ts) walks this path and stops at the first state that matches. The rule that matched is stored as a code.
+
+```mermaid
+flowchart TD
+  O[Observation] --> Q1{Reserve and 24h trades reported?}
+  Q1 -- no --> U1[Unknown · STATE_UNKNOWN_NO_DATA]
+  Q1 -- yes --> Q2{Any trade in 24h?}
+  Q2 -- no --> D[Dormant · STATE_DORMANT]
+  Q2 -- yes --> Q3{At least minTrades24h?}
+  Q3 -- no --> U2[Unknown · STATE_UNKNOWN_FEW_TRADES]
+  Q3 -- yes --> Q4{Score at least zombieScore?}
+  Q4 -- yes --> Z[Zombie · STATE_ZOMBIE]
+  Q4 -- no --> Q5{Revival conditions?}
+  Q5 -- yes --> R[Reviving · STATE_REVIVING]
+  Q5 -- no --> Q6{Reserve fell reserveDrop?}
+  Q6 -- yes --> DR[Declining · STATE_DECLINING_RESERVE]
+  Q6 -- no --> Q7{Volume rate decayed?}
+  Q7 -- yes --> DV[Declining · STATE_DECLINING_VOLUME]
+  Q7 -- no --> A[Alive · STATE_ALIVE]
+```
+
+| State | Exact condition |
+| --- | --- |
+| Reviving | Previous state Dormant or Declining, or, without a previous state, pool age ≥ `revivalAgeHours`. 6h hourly rate ≥ `revivalRate` × earlier-18h rate, 6h wallets ≥ `revivalWallets` of 24h wallets, and age ≥ `revivalAgeHours` |
+| Declining, reserve | Reserve ÷ previous reserve − 1 ≤ −`reserveDrop` |
+| Declining, volume | Age ≥ `declineAgeHours` and 6h hourly rate ≤ `declineRate` × 24h hourly rate |
+
+**Active** means Alive, Reviving or Declining. Alive rates and survival curves count active tokens over tokens whose state is not Unknown.
+
+## Exit Capacity
+
+The question is how large a holder position is next to the main pool reserve.
+
+1. **Position.** With an Analyst key: the largest top holder whose label does not contain "pool", valued in USD or as share of supply × market cap (FDV when market cap is missing). Otherwise: top-10 share × market cap ÷ 10, the average top-10 position.
+2. **Ratio.** Position ÷ main pool reserve.
+3. **Level.** High up to `exit.high`, Medium up to `exit.medium`, Low above it, Unknown without a position or reserve.
+
+The level compares sizes. It does not simulate a sale: routing, fees and other pools change a real outcome, and every Exit text says it is an estimate by reserve.
+
+## Market and cohort findings
+
+| Finding | Calculation | Published when | Screens |
+| --- | --- | --- | --- |
+| Zombie share | Zombie ÷ trending tokens | Any trending token | Market Pulse, Daily Research |
+| Daily change | today − snapshot nearest to 24h earlier, in pp | That snapshot is ≥ `compareDayHours` old | Market Pulse, Daily Research |
+| Weekly change | today − snapshot nearest to 7 days earlier, in pp | That snapshot is ≥ `compareWeekDays` old | Survival Study |
+| Survival point Dn | active ÷ cohort tokens aged ≥ n days | ≥ `curveMin` tokens | Survival Study |
+| D1 survival | not Dormant ÷ classified cohort tokens aged 1–2 days | ≥ `d1Min` tokens | Daily Research |
+| Sector alive rate | active ÷ classified tokens of a sector, Unclassified excluded. The text names the classified count | ≥ `sectorMin.report` in reports, ≥ `sectorMin.study` elsewhere | All research screens |
+| Trending turnover | Σ 24h volume ÷ Σ reserve | Any trending token | Daily Research |
+| Watchlist | Reviving, or Alive with score ≤ `watchScore`, by 24h price change | Top 4 | Daily Research |
+
+Report framing switches at `zombieShareHigh`. Cohort figures belong to Token Pulse's own sample and snapshot. They sit next to the [CoinGecko Pump.fun study](CONCEPT.md#research-baseline), never inside it.
+
+## When data is missing
+
+An absent value stays absent: it is not read as zero, a rule that needs it does not fire, and a sentence that needs it is not written.
+
+| Situation | Result | Text code |
+| --- | --- | --- |
+| No reserve or 24h trade count | Unknown | `STATE_UNKNOWN_NO_DATA` |
+| 1 to `minTrades24h` − 1 trades | Unknown | `STATE_UNKNOWN_FEW_TRADES` |
+| A signal input absent | That signal stays empty | `COV_NO_TRADE_COUNTS`, `COV_NO_BUYERS_SELLERS`, `COV_NO_RESERVE`, `COV_FEW_WALLETS` |
+| No trade sample | Concentration empty, score ≤ 4 | `COV_NEEDS_TRADE_SAMPLE`, `COV_NO_TRADE_SAMPLE` |
+| First observation of a token | Reviving relies on age, the reserve rule cannot fire | Reason omits the previous state |
+| No holder data | Exit Unknown | `EXIT_BASIS_NONE`, `EXIT_UNKNOWN` |
+| Keyless mode | No top holders or liquidity events | `EXIT_BASIS_TOP10`, reserve changes as events |
+| Comparison snapshot too recent | No delta | `COV_FIRST_WEEK`, or the delta clause is left out |
+| Sample under its floor | No rate | `COV_FEW_SECTORS`, `COV_ONLY_MEME`, `COV_MEME_SMALL`, `COV_D1_PENDING` |
+
+## Text generation
+
+### Pipeline
+
+| Step | Work | Code |
+| --- | --- | --- |
+| Collect | Save pool metrics per mint on every snapshot: 15 minutes locally (`SNAPSHOT_INTERVAL_MINUTES`), hourly on Vercel | [snapshot.ts](../server/snapshot.ts) |
+| Classify | Compute signals, walk the state path, keep the rule code | [zombie.ts](../server/detectors/zombie.ts), [classify.ts](../server/lifecycle/classify.ts) |
+| Phrase | Choose a template by code and context, fill typed slots, skip clauses with an empty slot, check the result | [render.ts](../server/copy/render.ts), [templates.ts](../server/copy/templates.ts), [narratives.ts](../server/copy/narratives.ts) |
+| Keep and serve | Store text next to its subject, return it in the API | see below |
+
+| Text | Kept in | Written |
+| --- | --- | --- |
+| Signal evidence, state reason, rule code | `token_states` | At the snapshot |
+| Transition reason | `transitions` | At the snapshot |
+| Daily Research with post and card text | `reports.payload` | Once, immutable |
+| Screener reason, Market Pulse, Survival Study, Autopsy, token and cohort cards | Not kept | On request from the stored snapshot. Autopsy adds the live trade sample. The seed is subject + snapshot time, so a repeat request reads the same |
+
+Observations saved before rule codes existed get a code from `legacyCode()` and a fresh reason when read. Their reserve-drop reason keeps the stored wording, because the previous reserve is not available.
+
+### Code families
+
+| Family | Stands for | Example |
+| --- | --- | --- |
+| `STATE_` | Matched rule, or the state an Outlook describes | `STATE_DECLINING_VOLUME` |
+| `SIG_` | Evidence line of a signal | `SIG_TURNOVER` |
+| `EXIT_` | Exit level and holder basis | `EXIT_BASIS_TOP10` |
+| `AUTOPSY_` | Clauses from the trade sample | `AUTOPSY_REPEATING` |
+| `MKT_` | Trending-market finding | `MKT_ZOMBIE_SHARE_HIGH` |
+| `COH_` | Cohort or segment finding | `COH_SECTOR_LEADS` |
+| `EV_`, `PT_`, `WATCH_` | Report evidence, Pulse points, watchlist rows | `EV_TURNOVER` |
+| `COV_` | Missing data | `COV_FIRST_WEEK` |
+| `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION` | Study limits, required notices, card lines, data credit | `NOTE_ZOMBIE` |
+
+### Where each text appears
+
+| Context | Screen element | API field |
+| --- | --- | --- |
+| `signal` | Autopsy Key Evidence | `signals[].evidence` |
+| `state_reason` | Autopsy, transitions, Screener tooltip | `why`, transition `reason` |
+| `state_short` | Screener "Why" column | `reason` |
+| `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
+| `exit_basis`, `exit_headline`, `autopsy_exit` | Exit Capacity card, Risk line | `exit.holderBasis`, `exit.headline`, `exit.text` |
+| `autopsy_watch` | Outlook | `summary[2].text` |
+| `pulse_headline`, `pulse_body`, `pulse_point`, `pulse_matters` | Market Pulse insight, Why It Matters | `narrative` |
+| `report_*` | Daily Research | report fields |
+| `survival_*` | Survival Study insight, takeaways, week, limits | `narrative`, `takeaways`, `week`, `limits` |
+| `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
+
+### Wording rules
+
+1. **One registry.** Analytical wording lives only in [templates.ts](../server/copy/templates.ts). Each code and context pair appears once, with one or more weighted variants.
+2. **Typed slots.** Values enter text through `slot.usd`, `pct`, `pp`, `points`, `change`, `count`, `x`, `num`, `text`, `ticker` or `time`, and one formatter prints them. Parameters such as `{{zombie_score}}` are slots as well.
+3. **Fullest variant first.** Among variants whose slots are all filled, the one using the most slots wins. A weighted FNV-1a hash of code, context and seed breaks ties. No qualifying variant means no clause.
+4. **Checked before use.** A clause with an empty value, a number that is not a slot value or a forbidden word is dropped and logged. Literal digits are allowed only in windows (`24h`), survival days (`D30`) and top-N groups (`Top-5`).
+5. **Required notices.** Zombie reasons say "Manipulation not proven". Exit text says "estimate by reserve". Cohort text names its classified sample. Posts end with CoinGecko attribution and the snapshot time.
+6. **Never written.** Probabilities, forecasts, trading advice, and words of intent such as scam, rug, wash trading or manipulated. The pattern is `forbidden` in [render.ts](../server/copy/render.ts).
+7. **No language model.** Plain TypeScript interpolation.
+8. **Interface copy stays in React.** Titles, chart descriptions, metric definitions, empty, loading and error states are not findings.
+
+Illustrative output, synthetic values:
+
+```text
+STATE_ZOMBIE, score 3
+→ 3 of 5 signals fired: 24h volume is 14.2× the pool reserve; 63% of wallets both bought
+  and sold in 24h; …. Manipulation not proven.
+```
+
+## Parameters
+
+Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Changing one changes results: record validation figures before and after, raise the version and add a line to [Version history](#version-history).
+
+| Component | Key | Value | Reason | Calibrated |
+| --- | --- | --- | --- | --- |
+| Classification floor | `minTrades24h` | 10 | Ratios on fewer trades swing too much | No |
+| Zombie | `zombieScore` of `signalCount` | 3 of 5 | A single noisy signal cannot flag a pool | No |
+| Zombie | `signals.repetition` | 6 trades per wallet | Several round trips per wallet a day exceed retail behavior | No |
+| Zombie | `signals.cycling` | 50% | Half the wallets on both sides | No |
+| Zombie | `signals.concentration` | 70% | Five wallets carry most of the sample | No |
+| Zombie | `signals.turnover` | 10× | The reserve turns over ten times a day | No |
+| Zombie | `signals.noExpansion` | 70% | The day's wallets are mostly the recent ones | No |
+| Zombie | `expansionWallets`, `expansionVolume` | 5 wallets, 25% | Enough wallets and recent volume to compare windows | No |
+| Reviving | `revivalRate` | 2× | Hourly rate doubles | No |
+| Reviving | `revivalWallets`, `revivalAgeHours` | 40%, 24h | Recent wallets are a real share. A launch day is not a revival | No |
+| Declining | `reserveDrop` | 30% | Liquidity withdrawn between snapshots | No |
+| Declining | `declineRate`, `declineAgeHours` | 0.5×, 12h | Recent rate halves. Young pools fade from their launch peak | No |
+| Exit Capacity | `exit.high`, `exit.medium` | 10%, 35% | Share of reserve a position may take | No |
+| Autopsy | `repeatMin`, `repeatBand` | 3 trades, ±5% | Smallest visible pattern | No |
+| Autopsy | `liquidityEvent` | 10% | Smaller reserve moves are price noise | No |
+| Samples | `curveMin`, `d1Min` | 3, 3 tokens | Smallest publishable rate | No |
+| Samples | `sectorMin.report`, `sectorMin.study` | 5, 3 classified tokens | Smallest sector worth naming. To be unified | No |
+| Framing | `zombieShareHigh` | 25% | A quarter of the list on a narrow base | No |
+| Comparisons | `compareDayHours`, `compareWeekDays` | 20h, 6 days | A delta must be as old as its label | By definition |
+| Watchlist | `watchScore` | ≤ 1 | Alive with at most one signal | No |
+
+## Version history
+
+| Date | Version | What changed | Validation |
+| --- | --- | --- | --- |
+| 2026-12-12 | v0 | First written methodology with judgment values | No labels |
+| 2026-12-12 | v0 | Rule codes, template registry and text checks. Inline cutoffs moved to `shared/methodology.ts` with unchanged values. An absent 6h volume no longer reads as zero in the volume-decay rule. Daily Research sector rates exclude Unknown like the other screens. Deltas require a comparison snapshot of matching age | No labels |

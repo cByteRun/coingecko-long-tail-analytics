@@ -33,7 +33,9 @@ token-pulse/
 ├── AGENTS.md                       [implemented]  project and documentation rules
 ├── docs/
 │   ├── BRIEF.md                     [implemented]  organizer requirements
-│   ├── CONCEPT.md                   [implemented]  product scope and methodology
+│   ├── CONCEPT.md                   [implemented]  product scope and methodology summary
+│   ├── METHODOLOGY.md               [implemented]  states, signals, parameters and text generation
+│   ├── VALIDATION.md                [implemented]  validation ledger: labels, persistence, text checks
 │   ├── ARCHITECTURE.md              [implemented]  runtime and data contracts
 │   └── screenshots/                [implemented]  live product captures for README
 ├── package.json                    [implemented]  development and build commands
@@ -42,12 +44,12 @@ token-pulse/
 ├── vercel.json                     [implemented]  build, rewrites and cron
 ├── .env.example                    [implemented]  local and hosted configuration
 ├── api/index.ts                    [implemented]  hosted Hono entry point
-├── drizzle/                        [implemented]  SQL migration and metadata
+├── drizzle/                        [implemented]  SQL migrations and metadata
 ├── scripts/
 │   ├── snapshot.ts                 [implemented]  manual snapshot
 │   └── usage.ts                    [implemented]  Analyst quota inspection
 ├── shared/
-│   ├── methodology.ts              [implemented]  v0 thresholds and state groups
+│   ├── methodology.ts              [implemented]  v0 thresholds, sample floors and state groups
 │   └── types.ts                    [implemented]  data contracts
 ├── server/
 │   ├── index.ts                    [implemented]  local HTTP server and scheduler
@@ -57,6 +59,7 @@ token-pulse/
 │   ├── store.ts                    [implemented]  database queries
 │   ├── db/                         [implemented]  database clients and schema
 │   ├── universe/pools.ts           [implemented]  pool normalization and labels
+│   ├── copy/                       [implemented]  template registry, slot formatter, checks and narratives
 │   ├── detectors/zombie.ts         [implemented]  signal calculations
 │   ├── lifecycle/classify.ts       [implemented]  lifecycle state rules
 │   ├── views/                      [implemented]  Pulse, Screener, Autopsy and Survival
@@ -64,7 +67,8 @@ token-pulse/
 ├── web/
 │   ├── public/                     [implemented]  brand asset and bundled fonts
 │   └── src/                        [implemented]  screen routes, UI and API query layer
-└── validation/labels.csv           [planned]      hand-labeled evaluation sample
+├── test/copy.test.ts               [implemented]  generated-text checks and classifier reasons
+└── validation/labels.csv           [implemented]  hand-label ledger, header only, 0 labels
 ```
 
 ## Data flow
@@ -118,8 +122,10 @@ Application responses default to `Cache-Control: no-store`. The report PNG uses 
 | --- | --- |
 | `tokens` | Mint, main pool, name, symbol, launchpad, DEX, sector, timestamps, sources and optional metadata |
 | `snapshots` | Timestamp, access mode, trending mints and upstream errors |
-| `token_states` | Snapshot ID, mint, state, score, trending rank, signal evidence, metric windows and explanation |
+| `token_states` | Snapshot ID, mint, state, rule code, score, trending rank, signal evidence, metric windows and generated reason |
 | `transitions` | Mint, timestamp, previous state, next state and reason |
 | `reports` | UUID, timestamp and saved research payload including findings, source numbers, series and post text |
 
-Drizzle runs migrations against either `DATABASE_URL` or the local PGlite directory. The validation sample and forecast outcomes are planned. [Schema](../server/db/schema.ts) · [v0 methodology](CONCEPT.md#lifecycle-methodology-v0)
+Generated text is stored where its subject is stored: the state reason and signal evidence in `token_states`, transition reasons in `transitions` and the whole report in `reports`. Screens, cards and X drafts render the rest on request from the same snapshot with a fixed variant seed. [Text generation](METHODOLOGY.md#text-generation)
+
+Drizzle runs migrations against either `DATABASE_URL` or the local PGlite directory. The validation sample and forecast outcomes are planned. [Schema](../server/db/schema.ts) · [v0 methodology](METHODOLOGY.md) · [Validation](VALIDATION.md)

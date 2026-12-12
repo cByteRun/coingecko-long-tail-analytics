@@ -48,7 +48,7 @@ GeckoTerminal provides current market context, chart indicators and GT Score. To
 
 ## Lifecycle methodology v0
 
-The [classifier](../server/lifecycle/classify.ts) applies rules in priority order. The [thresholds](../shared/methodology.ts) define the values used by the implementation.
+This section summarizes the rules. [Methodology](METHODOLOGY.md) is the full definition, with formulas, thresholds, coverage gaps and the way findings become text. Accuracy is tracked in the [validation ledger](VALIDATION.md). The [classifier](../server/lifecycle/classify.ts) applies rules in priority order. The [thresholds](../shared/methodology.ts) define the values used by the implementation.
 
 | State | Rule |
 | --- | --- |
@@ -80,7 +80,7 @@ Screener estimates a sale size associated with roughly a 10% price move under a 
 | Question | Planned check |
 | --- | --- |
 | Is triage faster? | Give 3–5 token hunters the same list of new tokens and compare completion time and opened tabs with and without Screener |
-| Are states accurate? | Manually label 30–50 tokens from trades and wallets. Store labels in `validation/labels.csv` and publish agreement by state |
+| Are states accurate? | Manually label 30–50 tokens from trades and wallets. Store labels in `validation/labels.csv` and publish agreement by state in the [validation ledger](VALIDATION.md#scoreboard) |
 | Do states hold up over time? | Freeze states at a snapshot and measure persistence or recovery seven days later, including Zombie, Dormant and Reviving |
 | Is research shared? | Measure saves, reposts and link clicks on Daily Research posts |
 | Do users return? | Measure repeat visits to Market Pulse and Autopsy on a later snapshot |

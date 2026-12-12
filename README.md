@@ -19,6 +19,12 @@
 
 **Product.** Token Pulse classifies observed tokens as **Alive, Declining, Zombie, Dormant, Reviving,** or **Unknown** and gives the reason. Zombie Detector shows the signals behind the state. Exit Capacity puts the main pool’s reserve in context. Snapshots track changes over time, and share cards carry the findings and attribution into a draft for X.
 
+| What Token Pulse shows | Where to look and why it matters |
+| --- | --- |
+| **How a token’s state changed** | **Market Pulse → Latest State Transitions** surfaces recent changes. **Token Autopsy → Status Timeline** shows one token’s history across CoinGecko snapshots of Solana markets, so users can see when its state changed. |
+| **Why the state changed** | **Token Autopsy → Evidence Log** shows the transition time and the reason the server recorded for the new state. Users can see which rule fired. Zombie reasons describe observed heuristic signals. Manipulation remains unproven. |
+| **How large a holder position is** | **Token Autopsy → Exit Capacity** compares an estimated holder position with the main pool’s reserve. This estimate by reserve puts the position size in context. When the inputs are insufficient, the result is **Unknown**. |
+
 **Research baseline.** CoinGecko studied **18.67 million** Pump.fun tokens and found that **68.67%** last traded on the bonding curve on their creation day. Token Pulse tracks its own observed cohorts and includes activity after DEX migration where the API provides coverage. [CoinGecko Research](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens)
 
 ## 💼 Business opportunities
@@ -63,6 +69,7 @@ curl -fsS -X POST http://localhost:5173/api/snapshots/refresh
 | `SNAPSHOT_INTERVAL_MINUTES` | Local snapshot interval. Defaults to 15 minutes |
 | `CRON_SECRET` | Protects the Vercel snapshot cron |
 | `pnpm typecheck` | Checks TypeScript |
+| `pnpm test` | Runs the generated-text checks and classifier tests |
 | `pnpm build && pnpm start` | Builds and serves the production UI and API locally on port 8787 |
 
 Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`. The deployment builds `web/dist`, routes API requests to Hono and schedules an hourly snapshot. [Vercel configuration](vercel.json)
@@ -79,7 +86,7 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`. The deployment bu
 | Solana integration | Mint-level analysis, DEX pools, trader addresses and transaction signatures | Open a wallet or transaction from the Autopsy evidence panels. [Solana integration](#how-solana-is-used) |
 | Design and demo | The finding comes first, with evidence and export within the same workflow | Run the [three-minute demo](#demo) and view the screenshots |
 | Originality | Lifecycle changes, launchpad survival and wallet-level activity in a single workflow | Compare states in [Market Pulse](http://localhost:5173/pulse) and cohorts in [Launchpad Comparison](http://localhost:5173/survival#launchpads) |
-| Accuracy | Inspectable heuristics, explicit missing data and a documented validation plan | Compare Autopsy evidence with the [detector](server/detectors/zombie.ts) and [thresholds](shared/methodology.ts). Manual labeling and the seven-day forward test are planned |
+| Accuracy | Inspectable heuristics, explicit missing data and a documented validation plan | Compare Autopsy evidence with the [detector](server/detectors/zombie.ts) and [thresholds](shared/methodology.ts). Labeling method and status are in the [validation ledger](docs/VALIDATION.md): 0 labels so far |
 | Shareability | 1200 × 675 PNG and X draft for a token, a filtered cohort or the daily report | Use **Create Token Share Card**, **Share Study** or the Daily Research share controls |
 
 <a id="demo"></a>
@@ -144,7 +151,7 @@ The daily report PNG has a separate, versioned HTTP cache of **one year**. Other
 
 - **Anomaly Score** counts up to five heuristics: trade frequency per wallet, buy/sell overlap, top-five wallet concentration, turnover relative to reserve and lack of participant expansion. Concentration is evaluated in Autopsy when the trade sample is available. Detected signals describe the observed activity. Manipulation is not proven.
 - **Exit Capacity** in Screener estimates a sale size for an approximately 10% price move in a constant-product pool. Autopsy compares a holder position with the main pool reserve and uses **Unknown** when the estimate lacks inputs. Actual execution depends on the route and available liquidity.
-- **Survival Study** measures observed cohorts and requires at least three eligible tokens for a retention point. Missing points remain pending. Manual labels and the seven-day forward test are planned. [Validation plan](docs/CONCEPT.md#validation-plan)
+- **Survival Study** measures observed cohorts and requires at least three eligible tokens for a retention point. Missing points remain pending. The labels file exists with 0 labels, and the seven-day persistence check has not started. [Methodology](docs/METHODOLOGY.md) · [Validation ledger](docs/VALIDATION.md)
 
 <a id="docs"></a>
 
@@ -154,6 +161,8 @@ The daily report PNG has a separate, versioned HTTP cache of **one year**. Other
 
 - [Track brief](docs/BRIEF.md) · organizer goals, judging criteria and submission requirements
 - [Product concept](docs/CONCEPT.md) · user needs, product scope and research methodology
+- [Methodology](docs/METHODOLOGY.md) · state flow, Zombie Detector, parameters and text generation
+- [Validation ledger](docs/VALIDATION.md) · blind labels, seven-day persistence, text checks and scoreboard
 - [Architecture](docs/ARCHITECTURE.md) · runtime, data contracts, storage and cache behavior
 - [Repository instructions](AGENTS.md) · documentation and product rules
 
