@@ -146,11 +146,11 @@ export async function ensureDailyReport() {
   return existing ? null : createReport();
 }
 
-export async function readReport(id?: string): Promise<ResearchReport | null> {
+export async function readReport(id?: string, until?: Date): Promise<ResearchReport | null> {
   const database = await db();
   const [row] = id
     ? await database.select().from(reports).where(eq(reports.id, id))
-    : await database.select().from(reports).orderBy(desc(reports.asOf)).limit(1);
+    : await database.select().from(reports).where(until ? sql`${reports.asOf} <= ${until}` : undefined).orderBy(desc(reports.asOf)).limit(1);
   return row ? correctArchivedCopy(row.payload as ResearchReport) : null;
 }
 

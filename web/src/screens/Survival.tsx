@@ -115,7 +115,7 @@ function Curve({ data }: { data: SurvivalStudy }) {
 
 function LaunchpadComparison({ data }: { data: SurvivalStudy }) {
   return (
-    <Card id="launchpads" className="h-full scroll-mt-2">
+    <Card id="launchpads" className="h-full scroll-mt-16">
       <CardHeader className="flex-col items-start gap-0"><CardTitle><Layers className="size-5 text-primary" /> Launchpad Comparison <InfoTip>Launchpad from the mint suffix (pump, bonk, BAGS…) or the bonding-curve DEX.</InfoTip></CardTitle><CardDescription>Token outcomes by launchpad (launch cohort).</CardDescription></CardHeader>
       <CardContent className="mt-2">
         {data.launchpads.length === 0 ? <Empty className="h-[170px]">No launch cohort yet.</Empty> : (

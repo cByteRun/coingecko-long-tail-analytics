@@ -14,6 +14,7 @@ import { clientKey, limiters, limits, sameOrigin, securityHeaders } from './secu
 
 const mint = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
 const uuid = z.string().uuid();
+const snapshotId = z.coerce.number().int().positive().max(2147483647).optional();
 
 export const app = new Hono();
 
@@ -25,11 +26,17 @@ app.use('/api/*', async (c, next) => {
 
 app.get('/api/pulse', async (c) => {
   const compareDays = Math.min(90, Math.max(1, Number(c.req.query('compare') ?? 7) || 7));
-  return c.json(await pulse(compareDays, c.req.query('scope') === 'all' ? 'all' : 'trending'));
+  const selected = snapshotId.safeParse(c.req.query('snapshot'));
+  if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
+  return c.json(await pulse(compareDays, c.req.query('scope') === 'all' ? 'all' : 'trending', selected.data));
 });
 app.get('/api/tokens', async (c) => {
   try {
-    return c.json(await screener());
+    const selected = snapshotId.safeParse(c.req.query('snapshot'));
+    if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
+    const data = await screener(selected.data);
+    if (selected.data !== undefined && !data.meta.asOf) return c.json({ error: 'That snapshot is no longer available.' }, 404);
+    return c.json(data);
   } catch (error) {
     console.error('Token snapshot read failed:', error);
     return c.json({ error: 'The server could not read the saved token snapshot.' }, 503);

@@ -164,6 +164,7 @@ export type PulseScope = 'trending' | 'all';
 
 export interface Pulse {
   scope: PulseScope;
+  snapshots: { id: number; asOf: string }[];
   meta: Meta;
   narrative: Narrative;
   insight: { zombies: number; total: number; share: number | null; previousShare: number | null };

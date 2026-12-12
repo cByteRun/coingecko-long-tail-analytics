@@ -2308,7 +2308,7 @@
     "why": "3 of 5 signals fired: 24h volume is 48.1× the pool reserve; 100% of 24h wallets also traded in the last 6h; 7.4 trades per wallet in 24h. Manipulation not proven."
   },
   "expected": {
-    "methodology": "v0.6",
+    "methodology": "v0.7",
     "state": "Alive",
     "code": "STATE_ALIVE",
     "score": 2,

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { LoadingPanel } from '@/components/loading';
+import { toggleWatch as updateWatch, useWatchlist } from '@/lib/saved';
 import { Link, useSearchParams } from 'react-router';
 import {
   AlertTriangle, ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Droplet, Grid2x2, Info, List,
@@ -27,8 +28,6 @@ export const exitCapacity = (reserve: number | null) => (reserve == null ? null 
 const exitBars = (value: number | null) => (value == null ? 0 : Math.max(1, Math.min(5, Math.round(Math.log10(Math.max(value, 10)) - 1))));
 
 const initial = (state: State) => state[0];
-const watchKey = 'token-pulse-watchlist';
-const readWatch = () => new Set<string>(JSON.parse(localStorage.getItem(watchKey) ?? '[]'));
 
 const smart: { key: string; label: string; icon: typeof Skull; tone: string; apply: Record<string, string> }[] = [
   { key: 'zombie', label: 'Zombie candidates', icon: Skull, tone: 'border-zombie/50 bg-zombie/10', apply: { state: 'Zombie' } },
@@ -71,7 +70,7 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
 }
 
 function FilterChips({ params, setParams, data, onSave }: { params: URLSearchParams; setParams: (next: URLSearchParams) => void; data: ScreenerResponse; onSave: () => void }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const chips: [string, string][] = [['chain', 'Chain: Solana']];
   if (params.get('state')) chips.push(['state', `Status: ${params.get('state')!.split(',').join(' + ')}`]);
   if (params.get('trending')) chips.push(['trending', 'Coverage: CoinGecko trending tokens']);
@@ -97,7 +96,7 @@ function FilterChips({ params, setParams, data, onSave }: { params: URLSearchPar
           ))}
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <button type="button" onClick={() => setParams(new URLSearchParams())} className="text-[12.5px] text-foreground/80 underline underline-offset-2 hover:text-primary cursor-pointer">Clear All</button>
+          <button type="button" onClick={() => setParams(new URLSearchParams(params.has('watch') ? { watch: '1' } : {}))} className="text-[12.5px] text-foreground/80 underline underline-offset-2 hover:text-primary cursor-pointer">Clear All</button>
           <Button variant="outline" size="sm" onClick={onSave}><Bookmark /> Save Query</Button>
           <Button variant="outline" size="icon" className="size-8" onClick={() => setOpen(!open)} aria-label="Edit filters" aria-expanded={open}><ChevronDown className={cn('transition-transform', open && 'rotate-180')} /></Button>
         </div>
@@ -192,9 +191,9 @@ function ExitCell({ reserve }: { reserve: number | null }) {
   );
 }
 
-function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void }) {
+function SidePanel({ row, onClose, watch, toggleWatch, historical }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; historical: boolean }) {
   const [shareMint, setShareMint] = useState<string>();
-  const chart = useTokenChart(row.mint, row.pool);
+  const chart = useTokenChart(historical ? undefined : row.mint, row.pool);
   const m = row.metrics;
   const rate6 = (m.volume.h6 ?? 0) / 6;
   const rate24 = (m.volume.h24 ?? 0) / 24;
@@ -217,7 +216,7 @@ function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClos
           <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="max-w-full truncate text-[17px] leading-tight font-bold" title={row.name}>{row.name}</span><span className="max-w-full truncate text-[12px] text-muted-foreground" title={row.symbol}>${row.symbol}</span></p>
           <p className="mt-1 flex items-center gap-2 text-[12.5px]"><StateBadge state={row.state} icon /> <SolanaMark className="h-3 w-4" /> Solana</p>
         </div>
-        <button type="button" onClick={() => toggleWatch(row.mint)} aria-label="Watch" className="shrink-0 cursor-pointer"><Star className={cn('size-5', watch.has(row.mint) && 'fill-primary text-primary')} /></button>
+        <button type="button" onClick={() => toggleWatch(row.mint)} aria-pressed={watch.has(row.mint)} aria-label={watch.has(row.mint) ? 'Remove from Watchlist' : 'Add to Watchlist'} className="shrink-0 cursor-pointer rounded hover:text-primary"><Star className={cn('size-5', watch.has(row.mint) && 'fill-primary text-primary')} /></button>
         <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>
       </div>
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="text-[22px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
@@ -230,7 +229,7 @@ function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClos
           <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-start gap-2 py-1 text-[12px]"><span className="flex items-center gap-2"><Icon className="size-4 shrink-0 text-foreground/70" />{label}</span><span className={cn('text-right font-semibold [overflow-wrap:anywhere] num', good ? 'text-alive' : 'text-zombie')}>{value}</span></div>
         ))}
       </div>
-      <div className="rounded-lg border p-3">
+      {!historical && <div className="rounded-lg border p-3">
         <p className="flex items-center gap-2 text-[15px] font-semibold"><Activity className="size-4 text-primary" /> Price &amp; Liquidity (48h)</p>
         <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px]"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Price</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Liquidity (snapshots)</span></p>
         {series.length < 2 ? (chart.isLoading
@@ -248,7 +247,7 @@ function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClos
             </AreaChart>
           </ResponsiveContainer>
         )}
-      </div>
+      </div>}
       <div className="grid grid-cols-2 gap-2">
         {[['Liquidity', usd(m.reserveUsd), ''], ['Exit Capacity', usd(exitCapacity(m.reserveUsd)), 'bars'], ['Volume 24h', usd(m.volume.h24), ''], ['Unique Wallets', count(m.wallets.h24), '']].map(([label, value, kind]) => (
           <div key={label} className="min-w-0 rounded-lg border p-2.5"><p className="text-[12px] text-foreground/80">{label}</p>
@@ -259,40 +258,93 @@ function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClos
         ))}
       </div>
       <div className="flex flex-wrap gap-2 [&>*]:flex-1">
-        <Button asChild className="px-2 text-[13px]"><Link to={`/autopsy/${row.mint}`}>Open Autopsy <ArrowRight /></Link></Button>
-        <Button className="px-2 text-[13px]" variant="outline" onClick={() => setShareMint(row.mint)}><Share2 /> Share Token Card</Button>
+        <Button asChild className="px-2 text-[13px]"><Link to={`/autopsy/${row.mint}`}>{historical ? 'Open live Autopsy' : 'Open Autopsy'} <ArrowRight /></Link></Button>
+        {!historical && <Button className="px-2 text-[13px]" variant="outline" onClick={() => setShareMint(row.mint)}><Share2 /> Share Token Card</Button>}
       </div>
-      <TokenShareDialog mint={row.mint} open={shareMint === row.mint} onOpenChange={(open) => setShareMint(open ? row.mint : undefined)} />
+      {!historical && <TokenShareDialog mint={row.mint} symbol={row.symbol} open={shareMint === row.mint} onOpenChange={(open) => setShareMint(open ? row.mint : undefined)} />}
     </aside>
   );
 }
 
+function TokenGrid({ rows, selected, onSelect, watch, onWatch }: {
+  rows: TokenRow[]; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void;
+}) {
+  return <div className="grid gap-3 p-4 md:grid-cols-2 min-[1750px]:grid-cols-3">
+    {rows.map((row) => {
+      const { metrics } = row;
+      const watching = watch.has(row.mint);
+      const symbol = row.symbol.toUpperCase();
+      return <article key={row.mint} className={cn('flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3.5', selected === row.mint && 'border-primary/60')}>
+        <div className="flex items-center gap-2.5">
+          <TokenAvatar image={row.image} mint={row.mint} symbol={symbol} size={32} />
+          <div className="min-w-0 flex-1"><h3 className="truncate font-semibold">{symbol}</h3><p className="truncate text-xs text-muted-foreground">{row.name}</p></div>
+          <Button variant="ghost" size="icon" aria-pressed={watching} aria-label={`${watching ? 'Remove' : 'Watch'} ${symbol}`} onClick={() => onWatch(row.mint)}><Star className={cn(watching && 'fill-primary text-primary')} /></Button>
+        </div>
+        <div className="flex-1 rounded-lg border bg-primary/5 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><StateBadge state={row.state} icon /><ScoreCell score={row.score} /></div>
+          <p className="mt-2 text-sm leading-relaxed">{row.why || row.reason}</p>
+        </div>
+        <dl className="grid grid-cols-3 gap-2 text-xs">
+          {[["Pool reserve", usd(metrics.reserveUsd)], ["24h volume", usd(metrics.volume.h24)], ["24h wallets", count(metrics.wallets.h24)]].map(([label, value]) => (
+            <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold num">{value}</dd></div>
+          ))}
+        </dl>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+          <span className="text-xs text-muted-foreground">{row.launchpad} · {dexLabel(row.dex)}</span>
+          <div className="flex gap-1.5">
+            <Button variant="ghost" size="sm" asChild><Link to={`/autopsy/${row.mint}`} aria-label={`Open Autopsy for ${symbol}`}>Autopsy</Link></Button>
+            <Button variant="outline" size="sm" className="hidden xl:inline-flex" onClick={() => onSelect(row.mint)} aria-label={`Inspect ${symbol}`}>Inspect <ArrowRight /></Button>
+          </div>
+        </div>
+      </article>;
+    })}
+  </div>;
+}
+
 export function Screener() {
   const [params, setParams] = useSearchParams();
-  const { data, isFetching, error, refetch } = useTokens();
-  const [watch, setWatch] = useState(readWatch);
+  const snapshot = params.get('snapshot') || undefined;
+  const { data, isFetching, error, refetch } = useTokens(snapshot);
+  const watchedMints = useWatchlist();
+  const watch = useMemo(() => new Set(watchedMints), [watchedMints]);
+  const [watchError, setWatchError] = useState(false);
+  const watching = params.has('watch');
+  const absent = watching && data?.meta.asOf ? [...watch].filter((mint) => !data.tokens.some((row) => row.mint === mint)) : [];
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string[]>(() => JSON.parse(localStorage.getItem('token-pulse-views') ?? '[]'));
+  const [selected, setSelected] = useState<string | null | false>(null);
+  const [saved, setSaved] = useState<string[]>(() => {
+    try {
+      const items: unknown = JSON.parse(localStorage.getItem('token-pulse-views') ?? '[]');
+      return Array.isArray(items) ? items.filter((item): item is string => typeof item === 'string') : [];
+    } catch { return []; }
+  });
+  const [queryNotice, setQueryNotice] = useState('');
+  const grid = params.get('layout') === 'grid';
   const rows = useFiltered(data, params, watch);
   const perPage = 10;
   const pages = Math.max(1, Math.ceil(rows.length / perPage));
   const current = Math.min(page, pages);
   const visible = rows.slice((current - 1) * perPage, current * perPage);
-  const active = rows.find((row) => row.mint === selected) ?? visible[0];
+  const active = selected === false ? undefined : rows.find((row) => row.mint === selected) ?? visible[0];
   const now = data?.meta.asOf ? Date.parse(data.meta.asOf) : Date.now();
-  const update = (next: URLSearchParams) => { setParams(next); setPage(1); };
-  const applySmart = (apply: Record<string, string>) => update(new URLSearchParams(apply));
-  const toggleWatch = (mint: string) => {
-    const next = new Set(watch);
-    if (next.has(mint)) next.delete(mint); else next.add(mint);
-    localStorage.setItem(watchKey, JSON.stringify([...next]));
-    setWatch(next);
+  const update = (next: URLSearchParams) => {
+    if (snapshot) next.set('snapshot', snapshot);
+    if (grid) next.set('layout', 'grid');
+    setParams(next); setPage(1); setQueryNotice('');
   };
+  const applySmart = (apply: Record<string, string>) => update(new URLSearchParams({ ...apply, ...(watching ? { watch: '1' } : {}) }));
+  const toggleWatch = (mint: string) => setWatchError(!updateWatch(mint));
   const saveQuery = () => {
-    const next = [...new Set([...saved, params.toString()])].filter(Boolean).slice(-8);
-    localStorage.setItem('token-pulse-views', JSON.stringify(next));
-    setSaved(next);
+    const query = new URLSearchParams(params);
+    query.delete('layout');
+    query.delete('snapshot');
+    query.sort();
+    const key = query.toString();
+    const next = [key, ...saved.filter((item) => item !== key)].slice(0, 8);
+    try {
+      localStorage.setItem('token-pulse-views', JSON.stringify(next));
+      setSaved(next); setQueryNotice('Query saved to Saved Views in this browser.');
+    } catch { setQueryNotice('Could not save this query in this browser.'); }
   };
   const exportCsv = () => {
     const header = ['mint', 'symbol', 'state', 'score', 'reserve_usd', 'volume_24h', 'wallets_24h', 'pool_created_at', 'launchpad', 'dex', 'why'];
@@ -305,13 +357,15 @@ export function Screener() {
 
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader title="Token Screener" description="Filter and triage Solana tokens by lifecycle state, on-chain signals, and market activity.">
+      <PageHeader title={watching ? 'Watchlist' : 'Token Screener'} description={watching ? 'Revisit tokens saved in this browser.' : 'Filter and triage Solana tokens by lifecycle state, on-chain signals, and market activity.'}>
+        {snapshot && <Button variant="outline" asChild><Link to={`/screener?${new URLSearchParams([...params].filter(([key]) => key !== 'snapshot'))}`}>Return to live snapshot</Link></Button>}
+        <Button variant="outline" asChild><Link to={watching ? '/screener' : '/screener?watch=1'}><Star />{watching ? 'Browse tokens' : 'Watchlist'}</Link></Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="outline" className="h-10"><Bookmark /> Saved Views <ChevronDown /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Saved queries</DropdownMenuLabel><DropdownMenuSeparator />
             {saved.length === 0 && <DropdownMenuItem disabled>Use “Save Query” to keep a view</DropdownMenuItem>}
-            {saved.map((query) => <DropdownMenuItem key={query} onSelect={() => update(new URLSearchParams(query))}>{query.replaceAll('&', ' · ').replaceAll('=', ': ')}</DropdownMenuItem>)}
+            {saved.map((query) => <DropdownMenuItem key={query} onSelect={() => update(new URLSearchParams(query))}>{Array.from(new URLSearchParams(query), ([key, value]) => `${key}: ${value}`).join(' · ') || 'All observed tokens'}</DropdownMenuItem>)}
           </DropdownMenuContent>
         </DropdownMenu>
         <ToggleGroup type="single" value={range} onValueChange={(value) => { const next = new URLSearchParams(params); if (value === 'live' || !value) next.delete('maxAge'); else next.set('maxAge', value === '24h' ? '24' : '168'); update(next); }}>
@@ -319,6 +373,14 @@ export function Screener() {
         </ToggleGroup>
         <ChainSelect />
       </PageHeader>
+      {watchError && <p role="status" className="text-sm text-muted-foreground">Could not update the Watchlist in this browser.</p>}
+      {watching && watch.size === 0 && <Empty>Use the star in Token Screener or Token Autopsy to add a token.</Empty>}
+      {absent.length > 0 && <Card className="p-4"><p className="text-sm font-medium">Saved tokens outside the latest snapshot</p>
+        {absent.map((mint) => <div key={mint} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <Link className="break-all text-primary hover:underline" to={`/autopsy/${mint}`}>{mint}</Link>
+          <Button variant="outline" size="sm" onClick={() => toggleWatch(mint)}>Remove</Button>
+        </div>)}
+      </Card>}
       {!data && isFetching && <LoadingPanel title="Loading tokens from the latest saved snapshot…" detail="Preparing lifecycle states, pool metrics and filters." wait={`Up to ${tokenLoadTimeoutSeconds}s`} />}
       {error && (!isFetching || data) && (
         <div className="panel flex flex-wrap items-center gap-3 p-4">
@@ -334,7 +396,7 @@ export function Screener() {
           </div>
         </Empty>
       )}
-      {data?.meta.asOf && (
+      {data?.meta.asOf && (!watching || watch.size > 0) && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-3">
             <section className="panel-glow relative flex items-center gap-4 overflow-hidden px-5 py-4">
@@ -356,6 +418,7 @@ export function Screener() {
               ))}
             </div>
             <FilterChips params={params} setParams={update} data={data} onSave={saveQuery} />
+            {queryNotice && <p role="status" className="px-1 text-xs text-muted-foreground">{queryNotice}</p>}
             <div className="grid gap-3 lg:grid-cols-2"><Distribution rows={rows} /><MarketContext data={data} rows={rows} /></div>
             <Card className="min-w-0">
               <CardHeader className="pb-2">
@@ -365,11 +428,21 @@ export function Screener() {
                     <SelectTrigger className="h-8 text-[12.5px]"><span className="text-muted-foreground">Sort by:</span> <SelectValue /></SelectTrigger>
                     <SelectContent>{[['score', 'Anomaly Score'], ['changed', 'Last Transition'], ['volume', 'Volume 24h'], ['liquidity', 'Liquidity'], ['wallets', 'Unique Wallets'], ['newest', 'Newest']].map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
                   </Select>
-                  <span className="flex rounded-md border"><span className="grid size-8 place-items-center rounded-l-md bg-primary/20 text-primary"><List className="size-4" /></span><span className="grid size-8 place-items-center text-muted-foreground"><Grid2x2 className="size-4" /></span></span>
+                  <ToggleGroup type="single" value={grid ? 'grid' : 'table'} aria-label="Token layout" onValueChange={(value) => {
+                    if (!value) return;
+                    const next = new URLSearchParams(params);
+                    if (value === 'grid') next.set('layout', 'grid'); else next.delete('layout');
+                    setParams(next);
+                  }}>
+                    <ToggleGroupItem value="table" aria-label="Table view"><List /></ToggleGroupItem>
+                    <ToggleGroupItem value="grid" aria-label="Grid view"><Grid2x2 /></ToggleGroupItem>
+                  </ToggleGroup>
                   <Button variant="outline" size="sm" onClick={exportCsv}><Download /> Export CSV</Button>
                 </div>
               </CardHeader>
-              {rows.length === 0 ? <CardContent><Empty className="h-[200px]">No tokens match these filters in the current snapshot.</Empty></CardContent> : (
+              {rows.length === 0 ? <CardContent><Empty className="h-[200px]">No tokens match these filters in the current snapshot.</Empty></CardContent> : grid ? (
+                <TokenGrid rows={visible} selected={active?.mint} onSelect={setSelected} watch={watch} onWatch={toggleWatch} />
+              ) : (
                 <Table className="text-[11.5px]">
                   <TableHeader><TableRow>
                     {([['#', 'pl-4'], ['Token'], ['Status'], ['Why flagged'], ['Anomaly\nScore'], ['Exit\nCapacity'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX'], ['Last\nTransition', 'hidden 2xl:table-cell pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
@@ -412,7 +485,7 @@ export function Screener() {
             </Card>
             <Attribution asOf={data.meta.asOf} />
           </div>
-          {active && <SidePanel row={active} onClose={() => setSelected(null)} watch={watch} toggleWatch={toggleWatch} />}
+          {active && <SidePanel row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} historical={!!snapshot} />}
         </div>
       )}
     </div>

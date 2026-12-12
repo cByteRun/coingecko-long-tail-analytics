@@ -1,7 +1,7 @@
 import { LoadingPanel } from '@/components/loading';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, ChevronDown, Download, ExternalLink, FileText, Info, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket } from 'lucide-react';
+import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, ExternalLink, FileText, Info, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import type { Pulse, PulseScope, SegmentRate, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Attribution, DeltaPill, Emphasis, Empty, InfoTip, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon } from '@/components/common';
 import { usePulse } from '@/lib/api';
-import { age, count, date, pct, time, usd } from '@/lib/format';
+import { age, count, date, dateTime, pct, time, usd } from '@/lib/format';
 import { ShareDialog } from './ShareDialog';
 
 const cardText: Record<string, string> = {
@@ -20,12 +20,21 @@ const cardText: Record<string, string> = {
 };
 
 export function DateChip({ asOf }: { asOf: string | null }) {
+  return <span className="flex h-10 items-center gap-2 rounded-lg border bg-card/70 px-3 text-[13px]"><CalendarDays className="size-4" />
+    {asOf ? `${date(asOf)} · ${time(asOf)} UTC` : 'Collecting first snapshot'}</span>;
+}
+
+function SnapshotPicker({ asOf, snapshots, snapshot, onSelect }: { asOf: string | null; snapshots: Pulse['snapshots']; snapshot?: string; onSelect: (value: string) => void }) {
   return (
-    <span className="flex h-10 items-center gap-2 rounded-lg border bg-card/70 px-3 text-[13px] whitespace-nowrap" title="Latest CoinGecko snapshot">
-      <CalendarDays className="size-4 text-foreground/80" />
-      {asOf ? <><span>{date(asOf)}</span><span className="text-muted-foreground num">{time(asOf)} UTC</span></> : 'Collecting first snapshot'}
-      <ChevronDown className="size-4 opacity-60" />
-    </span>
+    <Select value={snapshot ?? 'latest'} onValueChange={onSelect} disabled={!snapshots.length}>
+      <SelectTrigger aria-label="Snapshot date" className="h-10 min-w-[190px] bg-card/70"><CalendarDays className="size-4" />
+        <span>{asOf ? `${date(asOf)} · ${time(asOf)} UTC` : 'Choose snapshot'}</span>
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="latest">Latest snapshot</SelectItem>
+        {snapshots.map((item) => <SelectItem key={item.id} value={String(item.id)}>{dateTime(item.asOf)} UTC</SelectItem>)}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -41,7 +50,7 @@ export function ChainSelect() {
   );
 }
 
-function Insight({ data, onShare }: { data: Pulse; onShare: () => void }) {
+function Insight({ data, onShare, snapshot }: { data: Pulse; onShare: () => void; snapshot?: string }) {
   const { zombies } = data.insight;
   const { headline, highlight, body, points } = data.narrative;
   return (
@@ -61,7 +70,7 @@ function Insight({ data, onShare }: { data: Pulse; onShare: () => void }) {
           </ul>
         </div>
         <div className="flex flex-col items-center gap-2.5">
-          <Button asChild size="lg" className="text-[15px]"><Link to={screenerPath(data.scope, 'Zombie')}>Inspect {count(zombies)} Tokens <ArrowRight /></Link></Button>
+          <Button asChild size="lg" className="text-[15px]"><Link to={screenerPath(data.scope, 'Zombie', snapshot)}>Inspect {count(zombies)} Tokens <ArrowRight /></Link></Button>
           {data.research && <button type="button" onClick={onShare} className="flex items-center gap-1 text-[12.5px] underline underline-offset-2 hover:text-primary cursor-pointer">Share the trending brief <ExternalLink className="size-3.5" /></button>}
         </div>
       </div>
@@ -69,21 +78,22 @@ function Insight({ data, onShare }: { data: Pulse; onShare: () => void }) {
   );
 }
 
-function screenerPath(scope: PulseScope, state?: State) {
+function screenerPath(scope: PulseScope, state?: State, snapshot?: string) {
   const params = new URLSearchParams();
   if (state) params.set('state', state);
   if (scope === 'trending') params.set('trending', '1');
+  if (snapshot) params.set('snapshot', snapshot);
   return params.size ? `/screener?${params}` : '/screener';
 }
 
-function StateCards({ data }: { data: Pulse }) {
+function StateCards({ data, snapshot }: { data: Pulse; snapshot?: string }) {
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
       {data.states.map(({ state, count: value, share, deltaPp }) => {
         const Icon = stateIcon[state];
         const color = stateColor[state];
         return (
-          <Link key={state} to={screenerPath(data.scope, state)} className="panel group flex min-w-0 flex-col px-3 py-3.5 sm:px-4 transition-colors hover:border-primary/40"
+          <Link key={state} to={screenerPath(data.scope, state, snapshot)} className="panel group flex min-w-0 flex-col px-3 py-3.5 sm:px-4 transition-colors hover:border-primary/40"
             style={{ borderColor: state === 'Zombie' ? 'color-mix(in srgb, var(--zombie) 35%, transparent)' : undefined }}>
             <div className="flex items-center gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}><Icon className="size-[18px]" /></span>
@@ -91,7 +101,7 @@ function StateCards({ data }: { data: Pulse }) {
             </div>
             <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3">
               <span className="text-[30px] leading-none font-bold num">{value}</span>
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]"><span className="text-foreground/85 num">{pct(share, 0)}</span><DeltaPill value={deltaPp} label={deltaPp == null ? 'baseline' : data.compareLabel ?? undefined} /></span>
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]"><span className="text-foreground/85 num">{pct(share, 0)}</span>{deltaPp != null && <DeltaPill value={deltaPp} label={data.compareLabel ?? undefined} />}</span>
             </div>
           </Link>
         );
@@ -232,15 +242,15 @@ function Comparison({ data }: { data: Pulse }) {
   );
 }
 
-function Transitions({ data }: { data: Pulse }) {
+function Transitions({ data, snapshot }: { data: Pulse; snapshot?: string }) {
   return (
-    <Card id="transitions" className="h-full">
+    <Card id="transitions" className="h-full scroll-mt-16">
       <CardHeader className="pb-2">
         <CardTitle>Latest State Transitions <InfoTip>Every change of state between two snapshots is stored in Postgres. The path of a token, e.g. Alive → Declining → Zombie, is its lifecycle.</InfoTip></CardTitle>
-        <Link to="/screener?sort=changed" className="text-[12.5px] font-medium text-primary hover:underline">View all →</Link>
+        <Link to={`/screener?sort=changed${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}`} className="text-[12.5px] font-medium text-primary hover:underline">View all →</Link>
       </CardHeader>
       {data.transitions.length === 0 ? (
-        <CardContent><Empty className="h-[210px]">Transitions appear from the second snapshot on ({data.meta.snapshots} collected so far). The scheduler takes one every 15 minutes.</Empty></CardContent>
+        <CardContent><Empty className="h-[210px]">No transitions were recorded in the 24 hours leading up to this snapshot.</Empty></CardContent>
       ) : (
         <Table>
           <TableHeader><TableRow className="bg-white/[0.02]"><TableHead className="pl-4">Token</TableHead><TableHead>Transition (24h)</TableHead><TableHead className="hidden text-right 2xl:table-cell">Mcap</TableHead><TableHead className="text-right">Vol (24h)</TableHead><TableHead className="pr-4 text-right">Age</TableHead></TableRow></TableHeader>
@@ -310,10 +320,17 @@ function WhyItMatters({ data }: { data: Pulse }) {
 
 export function MarketPulse() {
   const [params, setParams] = useSearchParams();
-  const [compare, setCompare] = useState('7');
+  const requestedCompare = params.get('compare') ?? '7';
+  const compare = ['1', '7', '30', '90'].includes(requestedCompare) ? requestedCompare : '7';
+  const snapshot = params.get('snapshot') || undefined;
   const [share, setShare] = useState(false);
   const scope: PulseScope = params.get('scope') === 'all' ? 'all' : 'trending';
-  const { data, error, isLoading } = usePulse(compare, scope);
+  const { data, error, isLoading } = usePulse(compare, scope, snapshot);
+  const setOption = (key: string, value: string, fallback: string) => {
+    const next = new URLSearchParams(params);
+    if (value === fallback) next.delete(key); else next.set(key, value);
+    setParams(next);
+  };
   const changeScope = (value: string) => {
     if (!value || value === scope) return;
     const next = new URLSearchParams(params);
@@ -324,8 +341,8 @@ export function MarketPulse() {
   return (
     <div className="flex flex-col gap-3.5">
       <PageHeader title="Market Pulse" description="Lifecycle, flows and survival for Solana tokens observed by Token Pulse.">
-        <DateChip asOf={data?.meta.asOf ?? null} />
-        <ToggleGroup type="single" value={compare} onValueChange={(value) => value && setCompare(value)}>
+        <SnapshotPicker asOf={data?.meta.asOf ?? null} snapshots={data?.snapshots ?? []} snapshot={snapshot} onSelect={(value) => setOption('snapshot', value, 'latest')} />
+        <ToggleGroup aria-label="Compare snapshot history" type="single" value={compare} onValueChange={(value) => value && setOption('compare', value, '7')}>
           {[['1', '1D'], ['7', '7D'], ['30', '30D'], ['90', '90D']].map(([value, label]) => <ToggleGroupItem key={value} value={value}>{label}</ToggleGroupItem>)}
         </ToggleGroup>
         <ChainSelect />
@@ -339,10 +356,10 @@ export function MarketPulse() {
       </div>
       {error && <Empty>{(error as Error).message}</Empty>}
       {isLoading && <LoadingPanel title="Loading Market Pulse…" detail="Reading the latest CoinGecko snapshot and recorded lifecycle transitions." />}
-      {data && !data.meta.asOf && <Empty className="h-[300px]">The first snapshot is being collected from CoinGecko. This takes about a minute on the public API.</Empty>}
+      {data && !data.meta.asOf && <Empty className="h-[300px]">{snapshot ? 'This snapshot is unavailable. Choose another date or Latest snapshot.' : 'The first snapshot is being collected from CoinGecko.'}</Empty>}
       {data?.meta.asOf && (
         <>
-          {data.insight.total > 0 && <Insight data={data} onShare={() => setShare(true)} />}
+          {data.insight.total > 0 && <Insight data={data} onShare={() => setShare(true)} snapshot={snapshot} />}
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
             <div>
               <h2 className="text-sm font-semibold">{data.scope === 'trending' ? `${count(data.insight.total)} CoinGecko trending tokens` : `All ${count(data.insight.total)} observed tokens`}</h2>
@@ -350,16 +367,17 @@ export function MarketPulse() {
                 ? 'Unique Solana tokens from CoinGecko’s 24h trending pools in the latest snapshot.'
                 : 'Unique Solana tokens from trending and new pools, available launch samples, and refreshed known pools in the latest snapshot.'}</p>
             </div>
-            <Link to={screenerPath(data.scope)} className="text-xs font-medium text-primary hover:underline">Open in Token Screener →</Link>
+            <Link to={screenerPath(data.scope, undefined, snapshot)} className="text-xs font-medium text-primary hover:underline">Open in Token Screener →</Link>
           </div>
-          <StateCards data={data} />
+          <p role="status" className="px-1 text-xs text-muted-foreground">{data.compareLabel ? `Lifecycle comparison ${data.compareLabel}` : `No retained comparison snapshot at least ${compare} days earlier for this selection.`}</p>
+          <StateCards data={data} snapshot={snapshot} />
           <div className="grid gap-3 min-[1024px]:grid-cols-2 min-[1400px]:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)_minmax(0,0.9fr)]">
             <CohortFlow data={data} />
             <SurvivalDistribution data={data} />
             <div className="min-[1024px]:col-span-2 min-[1400px]:col-span-1"><Comparison data={data} /></div>
           </div>
           <div className="grid gap-3 min-[1024px]:grid-cols-2 min-[1400px]:grid-cols-[minmax(0,1.05fr)_minmax(0,1.05fr)_minmax(0,0.8fr)]">
-            <Transitions data={data} />
+            <Transitions data={data} snapshot={snapshot} />
             <ResearchCard data={data} onShare={() => setShare(true)} />
             <div className="min-[1024px]:col-span-2 min-[1400px]:col-span-1"><WhyItMatters data={data} /></div>
           </div>

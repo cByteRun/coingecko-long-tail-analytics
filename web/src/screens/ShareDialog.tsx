@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Copy, Download, ExternalLink } from 'lucide-react';
+import { Bookmark, Copy, Download, ExternalLink } from 'lucide-react';
+import { saveDraft, useSavedDrafts } from '@/lib/saved';
 import type { LiveShareCard, ResearchReport } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { LoadingPanel } from '@/components/loading';
@@ -45,17 +46,19 @@ type LiveCardSource = { api: string; path: string; title: string; filename: stri
 type ShareDialogProps = { open: boolean; onOpenChange: (open: boolean) => void } &
   ({ reportId: string; live?: never } | { reportId?: never; live: LiveCardSource });
 
-export function TokenShareDialog({ mint, open, onOpenChange }: { mint: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function TokenShareDialog({ mint, symbol, open, onOpenChange }: { mint: string; symbol?: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   return <ShareDialog open={open} onOpenChange={onOpenChange} live={{
     api: `/api/tokens/${mint}/share`,
     path: `/autopsy/${mint}`,
-    title: 'Share this token',
+    title: symbol ? `Share ${symbol.toUpperCase()}` : 'Share this token',
     filename: `token-pulse-${mint}.png`,
   }} />;
 }
 
 export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogProps) {
   const [copied, setCopied] = useState('');
+  const [saveError, setSaveError] = useState(false);
+  const drafts = useSavedDrafts();
   const path = `/api/research/${reportId}`;
   const report = useQuery({
     queryKey: ['report', reportId], enabled: open && !!reportId, staleTime: Infinity, retry: false, networkMode: 'always',
@@ -90,6 +93,10 @@ export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogP
   const link = new URL(live?.path ?? `/research/${reportId}`, location.origin).href;
   const text = liveCard.data ? attributedPost(liveCard.data.post, link) : report.data ? researchPost(report.data, link) : '';
   const filename = live?.filename ?? `token-pulse-${reportId}.png`;
+  const pathToSource = live?.path ?? `/research/${reportId}`;
+  const draftId = `${pathToSource}|${text}`;
+  const saved = drafts.some((draft) => draft.id === draftId);
+  const draftPng = live ? previewUrl : reportId && researchPng(reportId);
   const intent = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
   const copy = async (value: string, what: string) => { await navigator.clipboard.writeText(value); setCopied(what); setTimeout(() => setCopied(''), 1500); };
   return (
@@ -108,11 +115,16 @@ export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogP
           ? <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg border bg-background/60 p-3 font-sans text-[13px]">{text}</pre>
           : !live && <ShareStatus error={report.isFetching ? null : report.error} label="post text" retry={() => void report.refetch()} />}
         <div className="flex flex-wrap gap-2">
-          {text && <Button asChild><a href={intent} target="_blank" rel="noreferrer"><ExternalLink /> Post on X</a></Button>}
+          {text && <Button asChild><a href={intent} target="_blank" rel="noreferrer"><ExternalLink /> Open X draft</a></Button>}
+          <Button variant="outline" disabled={!text || !previewUrl || saved} onClick={() => {
+            if (draftPng) setSaveError(!saveDraft({ id: draftId, path: pathToSource, title: report.data?.title ?? live?.title ?? 'Share card',
+              text, png: draftPng, filename, savedAt: new Date().toISOString() }));
+          }}><Bookmark /> {saved ? 'Draft saved' : 'Save draft'}</Button>
           <Button variant="outline" disabled={!text} onClick={() => copy(text, 'text')}><Copy /> {copied === 'text' ? 'Copied' : 'Copy text'}</Button>
           <Button variant="outline" onClick={() => copy(link, 'link')}><Copy /> {copied === 'link' ? 'Copied' : 'Copy link'}</Button>
           {previewUrl && <Button variant="outline" asChild><a href={previewUrl} download={filename}><Download /> Export PNG</a></Button>}
         </div>
+        {saveError && <p role="status">Could not save this draft. Browser storage may be unavailable or full.</p>}
       </DialogContent>
     </Dialog>
   );

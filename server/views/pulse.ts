@@ -3,7 +3,7 @@ import type { Narrative, Pulse, PulseScope, ResearchSummary, State, StateCount, 
 import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { readReport } from '../media/daily.ts';
-import { latestSnapshot, meta, recentTransitions, rowsOf, screenerTransitionCounts, snapshotNear } from '../store.ts';
+import { meta, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
 import { isBondingCurve } from '../universe/pools.ts';
 import { ageDays, compareLabel, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
 
@@ -68,31 +68,34 @@ function narrative(rows: TokenRow[], scope: PulseScope, previousShare: number | 
   };
 }
 
-export async function latestResearch(): Promise<ResearchSummary | null> {
-  const report = await readReport();
+export async function latestResearch(until?: Date): Promise<ResearchSummary | null> {
+  const report = await readReport(undefined, until);
   if (!report) return null;
   const { id, asOf, title, highlight, dek, tags } = report;
   return { id, asOf, title, highlight, dek, tags };
 }
 
-export async function pulse(compareDays = 7, scope: PulseScope = 'trending'): Promise<Pulse> {
-  const snapshot = await latestSnapshot();
-  const info = await meta(snapshot);
+export async function pulse(compareDays = 7, scope: PulseScope = 'trending', snapshotId?: number): Promise<Pulse> {
+  const history = await snapshotHistory();
+  const snapshot = snapshotId === undefined ? history[0] : history.find((item) => item.id === snapshotId) ?? (await snapshotHistory(snapshotId))[0];
+  const snapshots = ([...history, ...(snapshot && !history.includes(snapshot) ? [snapshot] : [])])
+    .map((item) => ({ id: item.id, asOf: item.asOf.toISOString() }));
+  const info = await meta(snapshot ?? null);
   if (!snapshot) {
     return {
-      scope, meta: info, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
+      scope, snapshots, meta: info, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
       insight: { zombies: 0, total: 0, share: null, previousShare: null }, compareLabel: null,
       states: allStates.map((state) => ({ state, count: 0, share: 0, deltaPp: null })),
       flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], sectors: [], launchpads: [], transitions: [], research: null,
     };
   }
   const now = snapshot.asOf.getTime();
-  const rows = await rowsOf(snapshot.id);
+  const rows = await rowsOf(snapshot.id, snapshot.asOf);
   const selectScope = (tokens: TokenRow[]) => scope === 'all' ? tokens : tokens.filter((row) => row.trendingRank != null);
   const selected = selectScope(rows);
   const current = counts(selected);
 
-  const weekAgo = await snapshotNear(new Date(now - compareDays * day), snapshot.asOf);
+  const weekAgo = await snapshotNear(new Date(now - compareDays * day), snapshot.asOf, compareDays * day);
   const dayAgo = await snapshotNear(new Date(now - day), snapshot.asOf, m.compareDayHours * 3600000);
   const earlier = weekAgo ? selectScope(await rowsOf(weekAgo.id)) : [];
   const priorDay = dayAgo ? selectScope(weekAgo?.id === dayAgo.id ? earlier : await rowsOf(dayAgo.id)) : [];
@@ -109,9 +112,9 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending'): Pr
   const migrated = recent.filter((row) => !isBondingCurve(row.dex));
   const flowCounts = counts(migrated);
 
-  const moves = await screenerTransitionCounts(new Date(now - day));
+  const moves = await screenerTransitionCounts(new Date(now - day), snapshot.asOf);
   return {
-    scope, meta: info,
+    scope, snapshots, meta: info,
     narrative: selected.length ? narrative(selected, scope, yesterday ? yesterday.Zombie.share : null, moves.total, snapshot.asOf.toISOString())
       : { headline: '', highlight: '', body: '', points: [], notes: [] },
     insight: {
@@ -127,8 +130,8 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending'): Pr
     survival: survivalBuckets(cohort.length >= 20 ? cohort : rows, now),
     sectors: segmentRates(selected, (row) => row.sector).filter((row) => row.name !== 'Unclassified'),
     launchpads: segmentRates(selected, (row) => row.launchpad),
-    transitions: await recentTransitions(5),
-    research: await latestResearch(),
+    transitions: await recentTransitions(5, new Date(now - day), undefined, snapshot.asOf),
+    research: await latestResearch(snapshot.asOf),
   };
 }
 

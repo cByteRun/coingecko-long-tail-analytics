@@ -119,12 +119,14 @@ Screenshots from locally running Token Pulse with saved CoinGecko snapshots.
 
 | Screen | Route | What it does |
 | --- | --- | --- |
-| Market Pulse | `/pulse` | Shows the current market finding and recent state changes |
+| Market Pulse | `/pulse` | Opens the latest snapshot by default. Choose a retained date and a comparison horizon to review historical states |
 | Token Screener | `/screener` | Filters observed tokens and exports the selected universe as CSV |
 | Token Autopsy | `/autopsy/{mint}` | Explains the state using trades, wallet concentration and exit capacity |
 | Wallet Check | `/wallet` | Reads a wallet's Solana holdings, gives each token its lifecycle state and compares each position with its main pool reserve. The address goes in a POST body and never in the page URL |
 | Survival Study | `/survival` | Compares observed cohorts by launchpad, DEX, sector and age |
-| Daily Research | `/research`, `/research/{id}` | Opens the latest or a saved report and its share artwork |
+| Daily Research | `/research`, `/research/{id}` | Opens the latest or a historical report and its share artwork |
+| Watchlist | `/screener?watch=1` | Add or remove tokens from Screener and Autopsy. Revisit saved mints, including ones outside the latest snapshot |
+| Saved drafts | `/saved` | Choose a saved card, copy the post, download its PNG, or open the X composer. Saves are local to the browser |
 
 ## How CoinGecko API is used
 

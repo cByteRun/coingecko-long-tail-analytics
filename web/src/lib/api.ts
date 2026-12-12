@@ -27,20 +27,20 @@ export async function checkWallet(address: string): Promise<WalletCheck> {
 
 const live = { refetchInterval: 60000, placeholderData: keepPreviousData };
 
-export const usePulse = (compare: string, scope: PulseScope = 'trending') => useQuery({
+export const usePulse = (compare: string, scope: PulseScope = 'trending', snapshot?: string) => useQuery({
   ...live,
-  queryKey: ['pulse', compare, scope],
-  queryFn: ({ signal }) => get<Pulse>(`/api/pulse?compare=${compare}&scope=${scope}`, signal),
-  placeholderData: (previous) => previous?.scope === scope ? previous : undefined,
+  queryKey: ['pulse', compare, scope, snapshot],
+  queryFn: ({ signal }) => get<Pulse>(`/api/pulse?compare=${compare}&scope=${scope}${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}`, signal),
+  placeholderData: (previous, query) => previous?.scope === scope && query?.queryKey[3] === snapshot ? previous : undefined,
 });
 export const tokenLoadTimeoutSeconds = 15;
 
-export const useTokens = () => useQuery({
-  queryKey: ['tokens'], ...live, retry: false, networkMode: 'always',
+export const useTokens = (snapshot?: string) => useQuery({
+  queryKey: ['tokens', snapshot], ...live, placeholderData: undefined, retry: false, networkMode: 'always',
   queryFn: async ({ signal }) => {
     const timeout = AbortSignal.timeout(tokenLoadTimeoutSeconds * 1000);
     try {
-      const data = await get<ScreenerResponse>('/api/tokens', AbortSignal.any([signal, timeout]));
+      const data = await get<ScreenerResponse>(snapshot ? `/api/tokens?snapshot=${encodeURIComponent(snapshot)}` : '/api/tokens', AbortSignal.any([signal, timeout]));
       if (!Array.isArray(data?.tokens) || !data.meta || !data.context) {
         throw new Error('The server returned an invalid token snapshot.');
       }

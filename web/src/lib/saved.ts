@@ -1,0 +1,53 @@
+import { useMemo, useSyncExternalStore } from 'react';
+
+const changed = 'token-pulse-storage';
+
+function subscribe(update: () => void) {
+  window.addEventListener(changed, update);
+  window.addEventListener('storage', update);
+  return () => {
+    window.removeEventListener(changed, update);
+    window.removeEventListener('storage', update);
+  };
+}
+
+function read(key: string) {
+  try { return localStorage.getItem(key) ?? '[]'; } catch { return '[]'; }
+}
+
+function parse<T>(raw: string): T[] {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
+}
+
+function useList<T>(key: string) {
+  const raw = useSyncExternalStore(subscribe, () => read(key), () => '[]');
+  return useMemo(() => parse<T>(raw), [raw]);
+}
+
+function write<T>(key: string, update: (items: T[]) => T[]) {
+  try { localStorage.setItem(key, JSON.stringify(update(parse<T>(read(key))))); } catch { return false; }
+  window.dispatchEvent(new Event(changed));
+  return true;
+}
+
+const watchKey = 'token-pulse-watchlist';
+export const useWatchlist = () => useList<string>(watchKey);
+export const toggleWatch = (mint: string) => write<string>(watchKey, (items) => items.includes(mint) ? items.filter((item) => item !== mint) : [...items, mint]);
+
+export interface SavedDraft {
+  id: string;
+  title: string;
+  text: string;
+  png: string;
+  filename: string;
+  path: string;
+  savedAt: string;
+}
+
+const draftsKey = 'token-pulse-saved-drafts';
+export const useSavedDrafts = () => useList<SavedDraft>(draftsKey);
+export const saveDraft = (draft: SavedDraft) => write<SavedDraft>(draftsKey, (items) => [draft, ...items.filter((item) => item.id !== draft.id)]);
+export const removeDraft = (id: string) => write<SavedDraft>(draftsKey, (items) => items.filter((item) => item.id !== id));

@@ -16,11 +16,19 @@ export async function latestSnapshot(): Promise<SnapshotRef | null> {
   return row ?? null;
 }
 
+export async function snapshotHistory(id?: number): Promise<SnapshotRef[]> {
+  const database = await db();
+  return database.select({ id: snapshots.id, asOf: snapshots.asOf, source: snapshots.source }).from(snapshots)
+    .where(sql`exists (select 1 from token_states s where s.snapshot_id = ${snapshots.id}) ${id === undefined ? sql`` : sql`and ${snapshots.id} = ${id}`}`)
+    .orderBy(desc(snapshots.asOf)).limit(id === undefined ? 96 : 1);
+}
+
 /** Snapshot closest to the target time among snapshots at least `minAgeMs` older than the reference. */
 export async function snapshotNear(target: Date, reference: Date, minAgeMs = 3600000): Promise<SnapshotRef | null> {
   const database = await db();
   const result = await database.execute<{ id: number; as_of: string; source: string }>(sql`
     select id, as_of, source from snapshots where as_of <= ${new Date(reference.getTime() - minAgeMs)}
+      and exists (select 1 from token_states s where s.snapshot_id = snapshots.id)
     order by abs(extract(epoch from (as_of - ${target}::timestamptz))) limit 1`);
   const row = result.rows[0];
   return row ? { id: row.id, asOf: new Date(row.as_of), source: row.source } : null;
@@ -38,12 +46,13 @@ export async function meta(snapshot: SnapshotRef | null): Promise<Meta> {
   };
 }
 
-export async function rowsOf(snapshotId: number): Promise<TokenRow[]> {
+export async function rowsOf(snapshotId: number, until?: Date): Promise<TokenRow[]> {
   const database = await db();
   const rows = await database.select().from(tokenStates).innerJoin(tokens, eq(tokens.mint, tokenStates.mint))
     .where(eq(tokenStates.snapshotId, snapshotId));
   const last = await database.execute<{ mint: string; from_state: State; as_of: string }>(sql`
-    select distinct on (mint) mint, from_state, as_of from transitions order by mint, as_of desc`);
+    select distinct on (mint) mint, from_state, as_of from transitions
+    where ${until ? sql`as_of <= ${until}` : sql`true`} order by mint, as_of desc`);
   const changes = new Map(last.rows.map((row) => [row.mint, row]));
   return rows.map(({ token_states: s, tokens: t }) => {
     const change = changes.get(t.mint);
@@ -63,7 +72,7 @@ export async function rowsOf(snapshotId: number): Promise<TokenRow[]> {
   });
 }
 
-export async function recentTransitions(limit: number, since?: Date, mint?: string): Promise<Transition[]> {
+export async function recentTransitions(limit: number, since?: Date, mint?: string, until?: Date): Promise<Transition[]> {
   const database = await db();
   const result = await database.execute<{
     mint: string; from_state: State; to_state: State; as_of: string; reason: string;
@@ -81,6 +90,7 @@ export async function recentTransitions(limit: number, since?: Date, mint?: stri
       select as_of, metrics, score from token_states s where s.mint = tr.mint and s.as_of < tr.as_of order by s.as_of desc limit 1
     ) previous on true
     where ${since ? sql`tr.as_of >= ${since}` : sql`true`} and ${mint ? sql`tr.mint = ${mint}` : sql`true`}
+      and ${until ? sql`tr.as_of <= ${until}` : sql`true`}
     order by tr.as_of desc limit ${limit}`);
   return result.rows.map((row) => ({
     mint: row.mint, symbol: row.symbol, name: row.name, image: row.image, from: row.from_state, to: row.to_state,
@@ -94,12 +104,13 @@ export async function recentTransitions(limit: number, since?: Date, mint?: stri
   }));
 }
 
-export async function screenerTransitionCounts(since: Date) {
+export async function screenerTransitionCounts(since: Date, until?: Date) {
   const database = await db();
   const recent = database.select({
     fromState: transitions.fromState,
     toState: transitions.toState,
-  }).from(transitions).where(sql`${transitions.asOf} >= ${since}`).orderBy(desc(transitions.asOf)).limit(5000).as('recent');
+  }).from(transitions).where(sql`${transitions.asOf} >= ${since} and ${until ? sql`${transitions.asOf} <= ${until}` : sql`true`}`)
+    .orderBy(desc(transitions.asOf)).limit(5000).as('recent');
   const [counts] = await database.select({
     total: sql<number>`count(*)::int`,
     reviving: sql<number>`(count(*) filter (where ${recent.fromState} = 'Zombie' and ${recent.toState} = 'Reviving'))::int`,

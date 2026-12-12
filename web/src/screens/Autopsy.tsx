@@ -1,7 +1,8 @@
 import { LoadingPanel } from '@/components/loading';
+import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
-import { Activity, AlertTriangle, ArrowUpRight, BarChart3, CheckCircle2, Copy, Droplet, FileText, Repeat, Sparkles, Users } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowUpRight, BarChart3, CheckCircle2, Copy, Droplet, FileText, Repeat, Sparkles, Star, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { Autopsy as AutopsyData, Signal, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
@@ -309,6 +310,8 @@ function Summary({ data }: { data: AutopsyData }) {
 
 export function Autopsy() {
   const { mint } = useParams();
+  const watching = useWatchlist().includes(mint ?? '');
+  const [watchError, setWatchError] = useState(false);
   const tokens = useTokens();
   const research = useResearch();
   const [marketShare, setMarketShare] = useState(false);
@@ -325,6 +328,7 @@ export function Autopsy() {
   return (
     <div className="flex flex-col gap-3">
       <PageHeader title="Token Autopsy" description="A deep, explainable analysis of a specific Solana token or pool — why it's Zombie, Reviving, or Declining.">
+        <Button variant="outline" disabled={!data && !watching} aria-pressed={watching} onClick={() => setWatchError(!toggleWatch(mint))}><Star /> {watching ? 'Remove from Watchlist' : 'Add to Watchlist'}</Button>
         <Button disabled={!data} onClick={() => setTokenShareMint(mint)}><Sparkles /> Create Token Share Card</Button>
         {research.data?.report
           ? <Button variant="outline" onClick={() => setMarketShare(true)}>Market Share Card</Button>
@@ -334,6 +338,7 @@ export function Autopsy() {
           ? <Button variant="outline" asChild><a href={`https://www.geckoterminal.com/solana/pools/${data.token.pool}`} target="_blank" rel="noreferrer">Open on GeckoTerminal <ArrowUpRight /></a></Button>
           : <Button variant="outline" disabled>Open on GeckoTerminal <ArrowUpRight /></Button>}
       </PageHeader>
+      {watchError && <p role="status">Could not update the Watchlist in this browser.</p>}
       {error && !isFetching && <Empty className="h-[200px]"><div className="space-y-3"><p>{error.message}</p><Button variant="outline" onClick={() => void refetch()}>Retry Token Autopsy</Button></div></Empty>}
       {isLoading && <LoadingPanel key={mint} className="min-h-[400px]" title="Loading Token Autopsy…" detail="Reading pool trades, candles and holder data for the evidence and Exit Capacity." />}
       {data && (
@@ -346,7 +351,7 @@ export function Autopsy() {
           <Attribution asOf={data.meta.asOf} />
         </>
       )}
-      <TokenShareDialog mint={mint} open={tokenShareMint === mint} onOpenChange={(open) => setTokenShareMint(open ? mint : undefined)} />
+      <TokenShareDialog mint={mint} symbol={data?.token.symbol} open={tokenShareMint === mint} onOpenChange={(open) => setTokenShareMint(open ? mint : undefined)} />
       {research.data?.report && <ShareDialog open={marketShare} onOpenChange={setMarketShare} reportId={research.data.report.id} />}
     </div>
   );
