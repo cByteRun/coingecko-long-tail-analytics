@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { LoadingPanel } from '@/components/loading';
 import { Link, useSearchParams } from 'react-router';
 import {
   AlertTriangle, ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Droplet, Grid2x2, Info, List,
@@ -232,7 +233,9 @@ function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClos
       <div className="rounded-lg border p-3">
         <p className="flex items-center gap-2 text-[15px] font-semibold"><Activity className="size-4 text-primary" /> Price &amp; Liquidity (48h)</p>
         <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px]"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Price</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Liquidity (snapshots)</span></p>
-        {series.length < 2 ? <Empty className="mt-2 h-[140px]">{chart.isLoading ? 'Loading candles from CoinGecko…' : 'No candles for this pool yet.'}</Empty> : (
+        {series.length < 2 ? (chart.isLoading
+          ? <LoadingPanel compact className="mt-2 min-h-[140px]" title="Loading pool candles…" detail="Reading price and reserve history." />
+          : <Empty className="mt-2 h-[140px]">No candles for this pool yet.</Empty>) : (
           <ResponsiveContainer width="100%" height={150}>
             <AreaChart data={series} margin={{ top: 8, left: 0, right: 0, bottom: 0 }}>
               <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#27e38a" stopOpacity={0.45} /><stop offset="1" stopColor="#27e38a" stopOpacity={0} /></linearGradient></defs>
@@ -261,24 +264,6 @@ function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClos
       </div>
       <TokenShareDialog mint={row.mint} open={shareMint === row.mint} onOpenChange={(open) => setShareMint(open ? row.mint : undefined)} />
     </aside>
-  );
-}
-
-function LoadingTokens() {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    const since = Date.now();
-    const timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - since) / 1000)), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return (
-    <Empty className="h-[240px]">
-      <div className="flex flex-col items-center gap-2">
-        <RefreshCw aria-hidden="true" className="size-5 text-primary motion-safe:animate-spin" />
-        <p role="status">Loading tokens from the latest saved snapshot…</p>
-        <p className="text-xs text-muted-foreground">{seconds}s elapsed · Up to {tokenLoadTimeoutSeconds}s</p>
-      </div>
-    </Empty>
   );
 }
 
@@ -334,7 +319,7 @@ export function Screener() {
         </ToggleGroup>
         <ChainSelect />
       </PageHeader>
-      {!data && isFetching && <LoadingTokens />}
+      {!data && isFetching && <LoadingPanel title="Loading tokens from the latest saved snapshot…" detail="Preparing lifecycle states, pool metrics and filters." wait={`Up to ${tokenLoadTimeoutSeconds}s`} />}
       {error && (!isFetching || data) && (
         <div className="panel flex flex-wrap items-center gap-3 p-4">
           <p role="status" className="flex-1 text-sm">{data ? 'Showing the last loaded snapshot. Refresh failed.' : 'Could not load tokens.'} {error.message}</p>

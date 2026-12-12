@@ -1384,11 +1384,11 @@
     "why": "24h volume is 17.4× the pool reserve; 100% of 24h wallets also traded in the last 6h; 54% of wallets both bought and sold in 24h. That is 3 of 5 Zombie signals. Manipulation not proven."
   },
   "expected": {
-    "methodology": "v0.3",
-    "state": "Alive",
-    "code": "STATE_ALIVE",
+    "methodology": "v0.4",
+    "state": "Unknown",
+    "code": "STATE_UNKNOWN_THIN_RESERVE",
     "score": 2,
-    "why": "168 trades from 48 wallets in 24h, 2 of 5 Zombie signals.",
+    "why": "Unknown: the reported pool reserve is $14.5, below the $1K minimum. The 168 trades in the rolling 24h window can include activity from before the reserve fell.",
     "autopsyScore": 3,
     "autopsySignals": [
       "cycling",

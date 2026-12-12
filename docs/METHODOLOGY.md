@@ -75,7 +75,9 @@ flowchart TD
   Q1 -- no --> U1[Unknown · STATE_UNKNOWN_NO_DATA]
   Q1 -- yes --> Q2{Any trade in 24h?}
   Q2 -- no --> D[Dormant · STATE_DORMANT]
-  Q2 -- yes --> Q3{At least minTrades24h?}
+  Q2 -- yes --> QR{Reserve at least minLifecycleReserve?}
+  QR -- no --> UR[Unknown · STATE_UNKNOWN_THIN_RESERVE]
+  QR -- yes --> Q3{At least minTrades24h?}
   Q3 -- no --> U2[Unknown · STATE_UNKNOWN_FEW_TRADES]
   Q3 -- yes --> Q4{Score at least zombieScore?}
   Q4 -- yes --> Z[Zombie · STATE_ZOMBIE]
@@ -92,6 +94,7 @@ flowchart TD
 
 | State | Exact condition |
 | --- | --- |
+| Unknown, thin reserve | At least one trade in the rolling 24h window and current main-pool reserve below `minLifecycleReserve`. Trade counts can include activity from before the pool emptied |
 | Reviving | Previous state Dormant or Declining, or, without a previous state, pool age ≥ `revivalAgeHours`. 6h hourly rate ≥ `revivalRate` × earlier-18h rate, 6h wallets ≥ `revivalWallets` of 24h wallets, and age ≥ `revivalAgeHours` |
 | Declining, reserve | Reserve ÷ previous reserve − 1 ≤ −`reserveDrop` |
 | Declining, volume | Age ≥ `declineAgeHours`, 6h hourly rate ≤ `declineRate` × 24h hourly rate, and either the previous state was Declining or the previous observation met the same rate condition |
@@ -147,6 +150,7 @@ An absent value stays absent: it is not read as zero, a rule that needs it does 
 | Situation | Result | Text code |
 | --- | --- | --- |
 | No reserve or 24h trade count | Unknown | `STATE_UNKNOWN_NO_DATA` |
+| Reserve below `minLifecycleReserve` with trades in 24h | Unknown | `STATE_UNKNOWN_THIN_RESERVE` |
 | 1 to `minTrades24h` − 1 trades | Unknown | `STATE_UNKNOWN_FEW_TRADES` |
 | A signal input absent | That signal stays empty | `COV_NO_TRADE_COUNTS`, `COV_NO_BUYERS_SELLERS`, `COV_NO_RESERVE`, `COV_FEW_WALLETS` |
 | Pool younger than `expansionAgeHours` | No new participants stays empty | `COV_YOUNG_POOL` |
@@ -179,11 +183,16 @@ An absent value stays absent: it is not read as zero, a rule that needs it does 
 
 Observations saved before rule codes existed get a code from `legacyCode()` and a fresh reason when read. Their reserve-drop reason keeps the stored wording, because the previous reserve is not available.
 
+Transition details use the stored reason and the metrics at the transition and the token's previous observation. Each side reflects the main pool observed at that time. Historical states remain as recorded. The comparison omits unavailable metric pairs and identifies unavailable observations.
+
+Daily Research counts the Zombie classification within the observed trending sample and names Unknown separately. Detector results establish neither organic trading nor manipulation. Archived reports retain their original snapshot, link and counts with corrected display wording.
+
 ### Code families
 
 | Family | Stands for | Example |
 | --- | --- | --- |
 | `STATE_` | Matched rule, or the state an Outlook describes | `STATE_DECLINING_VOLUME` |
+| `TRANS_` | Transition evidence from the observations immediately before and at the change | `TRANS_RESERVE` |
 | `SIG_` | Evidence line of a signal | `SIG_TURNOVER` |
 | `EXIT_` | Exit level, holder basis and a wallet position's level | `EXIT_BASIS_TOP10` |
 | `AUTOPSY_` | Clauses from the trade sample | `AUTOPSY_REPEATING` |
@@ -200,6 +209,7 @@ Observations saved before rule codes existed get a code from `legacyCode()` and 
 | --- | --- | --- |
 | `signal` | Autopsy Key Evidence | `signals[].evidence` |
 | `state_reason` | Autopsy, transitions, Screener tooltip | `why`, transition `reason` |
+| `transition` | Market Pulse transition details and Autopsy Evidence Log | `transitions[].detail`, `evidence[].detail` |
 | `state_short` | Screener "Why" column | `reason` |
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
 | `exit_basis`, `exit_headline`, `autopsy_exit` | Exit Capacity card, Risk line | `exit.holderBasis`, `exit.headline`, `exit.text` |
@@ -239,6 +249,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Component | Key | Value | Reason | Calibrated |
 | --- | --- | --- | --- | --- |
 | Classification floor | `minTrades24h` | 10 | Ratios on fewer trades swing too much | No |
+| Classification floor | `minLifecycleReserve` | $1,000 | An almost empty main pool can retain trades from before the reserve fell in its rolling window | No |
 | Zombie | `zombieScore` of `signalCount` | 3 of 5 | A single noisy signal cannot flag a pool | No |
 | Zombie | `signals.repetition` | 6 trades per wallet | Several round trips per wallet a day exceed retail behavior | No |
 | Zombie | `signals.cycling` | 50% | Half the wallets on both sides | No |
@@ -271,6 +282,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 
 | Date | Version | What changed | Validation |
 | --- | --- | --- | --- |
+| 2026-12-13 | v0.4 | Thin reserves with rolling trades are Unknown. Transition comparisons show the two dated observations. Daily Research describes detector groups and their limits | Frozen SATINU Alive → Unknown. Seven other frozen states unchanged. No blind labels |
 | 2026-12-12 | v0 | First written methodology with judgment values | No labels |
 | 2026-12-12 | v0 | Rule codes, template registry and text checks. Inline cutoffs moved to `shared/methodology.ts` with unchanged values. An absent 6h volume no longer reads as zero in the volume-decay rule. Daily Research sector rates exclude Unknown like the other screens. Deltas require a comparison snapshot of matching age | No labels |
 | 2026-12-12 | v0.1 | Found by [frozen cases](VALIDATION.md#discrepancies). No new participants needs a pool at least `expansionAgeHours` old. Exit skips liquidity accounts (`poolAccountLabel`). Cards name the rule reason and use the snapshot score | Snapshot 2026-12-12 18:53 UTC, 1,339 tokens: Zombie 170 → 50, Alive 462 → 570, Declining 92 → 104. Frozen cases with Exit from an LP account: 4 of 7 → 0 of 7 |

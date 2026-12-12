@@ -3,7 +3,7 @@
  * Every `{{slot}}` must be present for a variant to qualify. Numbers in text come only from slots.
  */
 export type Context =
-  | 'signal' | 'state_reason' | 'state_short'
+  | 'signal' | 'state_reason' | 'state_short' | 'transition'
   | 'autopsy_why' | 'autopsy_exit' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters'
@@ -39,6 +39,19 @@ export const templates: Template[] = [
     'CoinGecko returned no reserve or trade counts for the pool.',
     'The pool has no reserve or trade counts in this snapshot.'),
   t('STATE_DORMANT', 'state_reason', 'No trades in the last 24h.', 'The pool recorded zero trades in 24h.'),
+  t('STATE_UNKNOWN_THIN_RESERVE', 'state_reason',
+    'Unknown: the reported pool reserve is {{reserve_usd}}, below the {{min_lifecycle_reserve}} minimum. The {{trades_24h}} trades in the rolling 24h window can include activity from before the reserve fell.'),
+  t('STATE_UNKNOWN_THIN_RESERVE', 'state_short', 'Reserve {{reserve_usd}}, below {{min_lifecycle_reserve}}'),
+  t('TRANS_STATE', 'transition', '{{from}} → {{to}} at {{as_of}}.'),
+  t('TRANS_WINDOW', 'transition', 'Previous observation: {{before_at}}.'),
+  t('TRANS_RESERVE', 'transition', 'Reported reserve: {{before}} → {{after}}.'),
+  t('TRANS_TRADES', 'transition', '24h trades: {{before}} → {{after}}.'),
+  t('TRANS_WALLETS', 'transition', '24h wallets: {{before}} → {{after}}.'),
+  t('TRANS_SCORE', 'transition', 'Zombie signals: {{before}} → {{after}} of {{signals_total}}.'),
+  t('TRANS_RATE', 'transition', '6h hourly volume vs. 24h average: {{before}} → {{after}}.'),
+  t('TRANS_PRIOR_THIN_ALIVE', 'transition',
+    'The earlier Alive rule had no minimum reserve. A reserve drop was measured relative to the prior observation, so a reserve that stayed near zero could pass that check. Under {{version}}, a reserve below {{min_lifecycle_reserve}} with trades in 24h is Unknown.'),
+  t('TRANS_MISSING', 'transition', 'Stored observations are unavailable for this comparison.'),
   t('STATE_UNKNOWN_FEW_TRADES', 'state_reason',
     'Trades in 24h: {{trades_24h}}, below the {{min_trades}}-trade minimum for a classification.',
     'Too few trades to classify: {{trades_24h}} in 24h against a minimum of {{min_trades}}.'),
@@ -111,27 +124,30 @@ export const templates: Template[] = [
   t('STATE_UNKNOWN', 'autopsy_watch',
     'Classified once the pool reports reserve and {{min_trades}} trades in 24h. It has {{trades_24h}}.',
     'Classified once the pool reports reserve and {{min_trades}} trades in 24h.'),
+  t('STATE_UNKNOWN_THIN_RESERVE', 'autopsy_watch',
+    'With trades in the 24h window, classification requires at least {{min_lifecycle_reserve}} in reported reserve and {{min_trades}} trades.'),
 
   // Daily Research.
   t('MKT_HIGHLIGHT', 'report_highlight', '{{share}} of Trending Pools'),
   t('MKT_ZOMBIE_SHARE_HIGH', 'report_title',
-    'Zombie Attention: {{highlight}} Trade on a Narrow Base of Wallets',
-    'Narrow Markets: {{highlight}} Show Zombie Signals'),
+    'Zombie Attention: {{highlight}} Reach the Zombie Threshold'),
   t('MKT_ZOMBIE_SHARE_LOW', 'report_title',
-    'Solana Trends Hold Up: Only {{highlight}} Trade Like Zombies',
-    'Broad Trading Holds: {{highlight}} Show Zombie Signals'),
-  t('MKT_ZOMBIE_COUNT', 'report_dek', '{{zombies}} of {{trending}} trending Solana tokens show at least {{zombie_score}} of {{signals_total}} Zombie signals'),
+    'Solana Trends: {{highlight}} Reach the Zombie Threshold'),
+  t('MKT_ZOMBIE_COUNT', 'report_dek', '{{zombies}} of {{trending}} trending Solana tokens were classified Zombie with at least {{zombie_score}} of {{signals_total}} signals'),
   t('MKT_ZOMBIE_SHARE_UP', 'report_dek', 'Up {{delta_pp}} from yesterday'),
   t('MKT_ZOMBIE_SHARE_DOWN', 'report_dek', 'Down {{delta_pp}} from yesterday'),
-  t('MKT_ALIVE', 'report_dek', '{{alive_share}} still trade organically across {{reserve_usd}} of pool liquidity.'),
+  t('MKT_BELOW_THRESHOLD', 'report_dek',
+    '{{below}} were outside the Zombie group, including {{unknown}} classified as Unknown.',
+    '{{below}} were outside the Zombie group.'),
+  t('MKT_SCOPE', 'report_dek', 'These signals measure trading patterns. They cannot establish whether trading is organic or prove manipulation.'),
   t('MKT_WHAT', 'report_body',
-    'CoinGecko lists {{trending}} trending Solana tokens in the {{as_of}} snapshot. Token Pulse ran each through the Zombie Detector: {{zombies}} ({{share}}) show at least {{zombie_score}} of {{signals_total}} signals'),
+    'CoinGecko lists {{trending}} trending Solana tokens in the {{as_of}} snapshot. Token Pulse classified {{zombies}} ({{share}}) as Zombie with at least {{zombie_score}} of {{signals_total}} signals'),
   t('MKT_TOP_SIGNAL', 'report_body', 'Most often “{{top_signal}}” ({{top_signal_count}} tokens)'),
   t('MKT_LIQUIDITY', 'report_body', 'Trending pools hold {{reserve_usd}} of liquidity against {{volume_usd}} of 24h volume.'),
   t('MKT_ZOMBIE_SHARE_HIGH', 'report_why',
-    'Trending lists measure attention, not demand. With {{share}} of the list trading on a narrow base of wallets, the reserve behind a trending token is the first thing to check.'),
+    '{{share}} of the trending list reached the Zombie threshold. Token Autopsy shows the fired signals and the reserve behind each token.'),
   t('MKT_ZOMBIE_SHARE_LOW', 'report_why',
-    'Trending lists measure attention, not demand. Today {{share}} of the list shows Zombie signals, so most trending markets trade on a broad base of wallets.'),
+    '{{share}} of the trending list reached the Zombie threshold. Token Autopsy shows the fired signals and the reserve behind each token.'),
   t('COH_SECTOR_LEADS', 'report_why', '{{sector}} tokens keep the highest alive rate today: {{rate}} of {{n}} classified tokens.'),
   t('EV_ZOMBIE_SHARE', 'report_evidence', '{{zombies}} of {{trending}} trending tokens ({{share}})'),
   t('EV_LIQUIDITY', 'report_evidence', '{{reserve_usd}} across trending pools'),
@@ -140,9 +156,9 @@ export const templates: Template[] = [
   t('EV_D1', 'report_evidence', '{{d1}} of {{n}} day-old launches still trade.'),
   t('COV_D1_PENDING', 'report_evidence', 'D1 survival appears once {{d1_min}} launch-cohort tokens are a day old.'),
   t('MKT_ZOMBIE_SHARE_HIGH', 'report_bottom_line',
-    'Check wallets and reserve before following the trending list: {{zombies}} of {{trending}} names trade on a narrow base.'),
+    'The Zombie threshold was reached by {{zombies}} of {{trending}} trending tokens.'),
   t('MKT_ZOMBIE_SHARE_LOW', 'report_bottom_line',
-    '{{alive_share}} of trending markets trade on a broad base of wallets today, against {{share}} with Zombie signals.'),
+    'The Zombie threshold was reached by {{zombies}} of {{trending}} trending tokens.'),
   t('WATCH_ROW', 'report_watch', '{{wallets_24h}} wallets, {{score}} of {{signals_total}} Zombie signals'),
 
   // Market Pulse.

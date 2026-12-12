@@ -139,6 +139,8 @@ Liquid-reference false alarms, v0.1: Zombie 0 of 2, Exit Low 2 of 2 (BOME, ZEC).
 
 ### Format check
 
+On v0.4, BEAT passed 15 of 15 checks on the 2026-12-12 21:33 UTC snapshot. FAUCAT's live Autopsy returned `STATE_UNKNOWN_THIN_RESERVE` and its historical Declining → Alive comparison showed $0.0058 on both sides. The full FAUCAT format check requires a Screener row and could not run when FAUCAT was outside the latest snapshot. The archived Daily Research summary at 18:36 UTC now shows 11 of 92 with Zombie signals and 81 outside the Zombie group.
+
 [check-formats.ts](../scripts/check-formats.ts) reads `/api/tokens`, `/api/tokens/:mint`, `/api/tokens/:mint/share` and `/api/pulse` for one token. It builds the X draft exactly as the share dialog does, with the CoinGecko footer and a page link.
 
 | Check | Passes when |
@@ -252,6 +254,7 @@ Filled from `labels.csv`, one row per methodology version. Cells stay `—` unti
 | v0.1 | 0 | — | — | — | — | — | — |
 | v0.2 | 0 | — | — | — | — | — | — |
 | v0.3 | 0 | — | — | — | — | — | — |
+| v0.4 | 0 | — | — | — | — | — | — |
 
 Hand label (rows) against model state (columns), for the latest version:
 
@@ -277,6 +280,7 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 
 | Date | Version | Entry | Scoreboard before → after |
 | --- | --- | --- | --- |
+| 2026-12-13 | v0.4 | FAUCAT prompted a minimum main-pool reserve check and dated before/after evidence. Frozen SATINU changes Alive → Unknown with the same score and Exit level. Seven other frozen states are unchanged. Daily Research wording now reports Zombie classification and its limits | 0 → 0 blind labels |
 | 2026-12-12 | v0 | Ledger and `labels.csv` created | — |
 | 2026-12-12 | v0 | Text checks active in runtime and tests | — |
 | 2026-12-12 | v0 | 7 real cases frozen from snapshot 166, replayed in `pnpm test` | — |

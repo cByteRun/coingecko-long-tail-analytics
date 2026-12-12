@@ -87,7 +87,7 @@ function repeating(trades: Trade[]) {
 }
 
 /** Outlook: which threshold moves the state next, with the current value. */
-function watch(state: State, metrics: Metrics, signals: Autopsy['token']['signals'], seed: string) {
+function watch({ state, metrics, code: rule }: TokenRow, signals: Autopsy['token']['signals'], seed: string) {
   const close = nearest(signals);
   const slots: Slots = {
     ...constants,
@@ -96,7 +96,8 @@ function watch(state: State, metrics: Metrics, signals: Autopsy['token']['signal
     rate_ratio: slot.x(rates(metrics).rateRatio),
     trades_24h: slot.count(metrics.trades.h24),
   };
-  const code = state === 'Alive' && !close ? 'STATE_ALIVE_CLEAR' : `STATE_${state.toUpperCase()}`;
+  const code = rule === 'STATE_UNKNOWN_THIN_RESERVE' ? rule
+    : state === 'Alive' && !close ? 'STATE_ALIVE_CLEAR' : `STATE_${state.toUpperCase()}`;
   return say(code, 'autopsy_watch', slots, seed) ?? '';
 }
 
@@ -149,8 +150,10 @@ export async function autopsy(mint: string): Promise<Autopsy> {
   if (!firstState) timeline.push({ state: token.state, at: info.asOf ?? new Date().toISOString() });
 
   const liquidity = await liquidityEvents(token.pool, history.map((row) => ({ asOf: row.asOf, metrics: row.metrics as Metrics })));
-  const evidence: EvidenceItem[] = [
-    ...moves.map((move): EvidenceItem => ({ at: move.at, kind: 'State Transition', detail: `Moved ${move.from} → ${move.to}: ${move.reason}`, source: 'Token Pulse', url: null })),
+  const transitionEvidence = moves.slice(0, 2).map((move): EvidenceItem => ({
+    at: move.at, kind: 'State Transition', detail: move.detail, source: 'Token Pulse', url: null,
+  }));
+  const otherEvidence: EvidenceItem[] = [
     ...liquidity.map((event): EvidenceItem => ({
       at: event.at, kind: event.kind === 'add' ? 'Liquidity Add' : 'Liquidity Remove',
       detail: `${event.usd >= 0 ? '+' : '−'}${usd(Math.abs(event.usd))} ${event.kind === 'add' ? 'added to' : 'removed from'} pool${event.source === 'snapshots' ? ' (reserve change between snapshots)' : ''}`,
@@ -161,7 +164,8 @@ export async function autopsy(mint: string): Promise<Autopsy> {
       detail: `${usd(trade.usd)} ${trade.kind} by ${trade.wallet.slice(0, 4)}…${trade.wallet.slice(-4)}`,
       source: 'Solscan', url: `https://solscan.io/tx/${trade.tx}`,
     })),
-  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 8);
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 6 - transitionEvidence.length);
+  const evidence = [...transitionEvidence, ...otherEvidence].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
   const first = candles[0];
   const last = candles.at(-1);
@@ -209,7 +213,7 @@ export async function autopsy(mint: string): Promise<Autopsy> {
       { title: `Why it's ${token.state}:`, text: join([token.why, hits.length && score !== token.score
         ? say('AUTOPSY_SAMPLE', 'autopsy_why', { ...constants, sample_n: slot.count(trades.length), score: slot.count(score) }, `${seed}|summary`) : null]) },
       { title: `Risk: ${{ Unknown: 'Unknown', Low: 'High', Medium: 'Medium', High: 'Low' }[level]}.`, text: join([exit.headline, exit.text]) },
-      { title: 'Outlook:', text: watch(token.state, token.metrics, signals, seed) },
+      { title: 'Outlook:', text: watch(token, signals, seed) },
     ],
   };
 }

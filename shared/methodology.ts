@@ -1,6 +1,8 @@
 /** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/METHODOLOGY.md#parameters. */
 export const methodology = {
-  version: 'v0.3',
+  version: 'v0.4',
+  /** Below this reserve, rolling trades cannot establish the current state of an active pool. */
+  minLifecycleReserve: 1000,
   /** Fewer trades than this in 24h and the pool is Unknown, not classified. */
   minTrades24h: 10,
   /** Zombie when at least this many of five signals fire. */
@@ -76,7 +78,7 @@ export const methodology = {
 
 export const states = ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown'] as const;
 
-/** Alive rate counts tokens still trading organically. */
+/** Alive rate counts these three observed lifecycle states. */
 export const aliveStates = new Set(['Alive', 'Reviving', 'Declining']);
 
 export const researchReference = {

@@ -49,7 +49,7 @@ export const useTokens = () => useQuery({
   },
 });
 export const useAutopsy = (mint: string | undefined) => useQuery({
-  queryKey: ['autopsy', mint], queryFn: () => get<Autopsy>(`/api/tokens/${mint}`), enabled: !!mint, refetchInterval: 120000, retry: 1,
+  queryKey: ['autopsy', mint], queryFn: ({ signal }) => get<Autopsy>(`/api/tokens/${mint}`, signal), enabled: !!mint, refetchInterval: 120000, retry: 1,
 });
 export const survivalQuery = (params: Record<string, string>) =>
   new URLSearchParams(Object.entries(params).filter(([, value]) => value && value !== 'all')).toString();

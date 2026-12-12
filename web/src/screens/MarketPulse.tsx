@@ -1,3 +1,4 @@
+import { LoadingPanel } from '@/components/loading';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, ChevronDown, Download, ExternalLink, FileText, Info, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket } from 'lucide-react';
@@ -241,7 +242,7 @@ function Transitions({ data }: { data: Pulse }) {
               <TableRow key={move.mint + move.at} className="cursor-pointer">
                 <TableCell className="pl-4"><Link to={`/autopsy/${move.mint}`} className="flex items-center gap-2.5"><TokenAvatar image={move.image} mint={move.mint} symbol={move.symbol} size={28} />
                   <span className="leading-tight"><span className="block font-semibold">{move.symbol.toUpperCase()}</span><span className="block max-w-[90px] truncate text-[11.5px] text-muted-foreground">{move.name}</span></span></Link></TableCell>
-                <TableCell><span className="inline-flex items-center gap-1.5"><StateBadge state={move.from} /><ArrowRight className="size-3.5" /><StateBadge state={move.to} /></span></TableCell>
+                <TableCell><span className="inline-flex items-center gap-1.5"><StateBadge state={move.from} /><ArrowRight className="size-3.5" /><StateBadge state={move.to} /></span><InfoTip>{move.detail}</InfoTip></TableCell>
                 <TableCell className="hidden text-right num 2xl:table-cell">{usd(move.marketCapUsd)}</TableCell>
                 <TableCell className="text-right num">{usd(move.volume24h)}</TableCell>
                 <TableCell className="pr-4 text-right num">{age(move.poolCreatedAt).split(' ')[0]}</TableCell>
@@ -314,7 +315,7 @@ export function MarketPulse() {
         <ChainSelect />
       </PageHeader>
       {error && <Empty>{(error as Error).message}</Empty>}
-      {isLoading && <Empty className="h-[300px]">Loading the latest CoinGecko snapshot…</Empty>}
+      {isLoading && <LoadingPanel title="Loading Market Pulse…" detail="Reading the latest CoinGecko snapshot and recorded lifecycle transitions." />}
       {data && !data.meta.asOf && <Empty className="h-[300px]">The first snapshot is being collected from CoinGecko. This takes about a minute on the public API.</Empty>}
       {data?.meta.asOf && (
         <>

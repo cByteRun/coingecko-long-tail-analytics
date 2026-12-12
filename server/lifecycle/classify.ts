@@ -32,6 +32,7 @@ export function classify(metrics: Metrics, previous: { state: State; reserveUsd:
 
   if (reserveUsd == null || trades.h24 == null) return result('Unknown', 'STATE_UNKNOWN_NO_DATA');
   if (trades.h24 === 0) return result('Dormant', 'STATE_DORMANT');
+  if (reserveUsd < m.minLifecycleReserve) return result('Unknown', 'STATE_UNKNOWN_THIN_RESERVE');
   if (trades.h24 < m.minTrades24h) return result('Unknown', 'STATE_UNKNOWN_FEW_TRADES');
   if (score >= m.zombieScore) return result('Zombie', 'STATE_ZOMBIE');
 

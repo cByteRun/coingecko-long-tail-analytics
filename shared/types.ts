@@ -4,7 +4,7 @@ export type State = (typeof states)[number];
 export type Source = 'trending' | 'new' | 'launch' | 'cohort';
 /** Lifecycle rule that matched, see docs/METHODOLOGY.md#lifecycle-states. */
 export type StateCode = 'STATE_UNKNOWN_NO_DATA' | 'STATE_DORMANT' | 'STATE_UNKNOWN_FEW_TRADES' | 'STATE_ZOMBIE' | 'STATE_REVIVING'
-  | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_DECLINING_HOLD' | 'STATE_ALIVE';
+  | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_DECLINING_HOLD' | 'STATE_ALIVE' | 'STATE_UNKNOWN_THIN_RESERVE';
 export type Sector = 'Meme' | 'AI' | 'DeFi' | 'GameFi' | 'Social' | 'Infra' | 'Unclassified';
 
 export interface Signal {
@@ -70,6 +70,7 @@ export interface Transition {
   to: State;
   at: string;
   reason: string;
+  detail: string;
   marketCapUsd: number | null;
   volume24h: number | null;
   poolCreatedAt: string | null;

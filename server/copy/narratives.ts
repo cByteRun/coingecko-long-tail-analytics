@@ -1,12 +1,13 @@
 import { methodology as m } from '../../shared/methodology.ts';
 import type { Metrics, Signal, State, StateCode, TokenRow } from '../../shared/types.ts';
-import { say, slot, type Slots } from './render.ts';
+import { join, say, slot, type Slot, type Slots } from './render.ts';
 
 /** Methodology constants every template may cite. */
 export const constants: Slots = {
   signals_total: slot.count(m.signalCount),
   zombie_score: slot.count(m.zombieScore),
   min_trades: slot.count(m.minTrades24h),
+  min_lifecycle_reserve: slot.usd(m.minLifecycleReserve),
   min_wallets: slot.count(m.expansionWallets),
   expansion_age: slot.count(m.expansionAgeHours),
   revival_rate: slot.x(m.revivalRate),
@@ -69,7 +70,7 @@ function stateSlots({ metrics, score, signals, previousState, reserveChange, pre
     score: slot.count(score),
     trades_24h: slot.count(metrics.trades.h24),
     wallets_24h: slot.count(metrics.wallets.h24),
-    reserve_usd: slot.usd(metrics.reserveUsd),
+    reserve_usd: observedReserve(metrics.reserveUsd),
     evidence: slot.text(evidence.join(short ? ', ' : '; ')),
     rate_ratio: slot.x(r.rateRatio),
     rate_change: slot.change(r.rateChange),
@@ -97,3 +98,25 @@ export function legacyCode(row: Pick<TokenRow, 'state' | 'metrics' | 'poolCreate
 
 /** Short reason for a Screener row. Falls back to the stored reason when an input is missing. */
 export const stateShort = (row: TokenRow) => say(row.code, 'state_short', stateSlots({ ...row, code: row.code }, true), `${row.mint}|short`) ?? row.why;
+
+const observedReserve = (reserve: number | null | undefined) => reserve != null && reserve > 0 && reserve < 0.01
+  ? slot.text(`$${reserve.toLocaleString('en-US', { maximumSignificantDigits: 3 })}`)
+  : slot.usd(reserve);
+
+export function transitionDetail(from: State, to: State, at: string, reason: string,
+  before: { at: string; metrics: Metrics; score: number } | null, after: { metrics: Metrics; score: number } | null) {
+  const line = (code: string, slots: Slots = {}) => say(code, 'transition', { ...constants, ...slots }, at);
+  const compare = (code: string, before: Slot | null, after: Slot | null) => line(code, { before, after });
+  const reserve = after?.metrics.reserveUsd;
+  return join([
+    line('TRANS_STATE', { from: slot.text(from), to: slot.text(to), as_of: slot.time(at) }),
+    reason,
+    before && after ? line('TRANS_WINDOW', { before_at: slot.time(before.at) }) : line('TRANS_MISSING'),
+    before && after && compare('TRANS_RESERVE', observedReserve(before.metrics.reserveUsd), observedReserve(reserve)),
+    before && after && compare('TRANS_TRADES', slot.count(before.metrics.trades.h24), slot.count(after.metrics.trades.h24)),
+    before && after && compare('TRANS_WALLETS', slot.count(before.metrics.wallets.h24), slot.count(after.metrics.wallets.h24)),
+    before && after && compare('TRANS_SCORE', slot.count(before.score), slot.count(after.score)),
+    before && after && compare('TRANS_RATE', slot.change(rates(before.metrics).rateChange), slot.change(rates(after.metrics).rateChange)),
+    to === 'Alive' && reserve != null && reserve < m.minLifecycleReserve && line('TRANS_PRIOR_THIN_ALIVE'),
+  ].filter((clause): clause is string => typeof clause === 'string' && clause.length > 0));
+}

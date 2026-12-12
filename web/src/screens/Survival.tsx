@@ -1,3 +1,4 @@
+import { LoadingPanel } from '@/components/loading';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Activity, CalendarDays, CheckCircle2, Clock, ExternalLink, FileText, Grid2x2, Info, Layers, Rocket, Share2, Sparkles, Target, TrendingUp, Boxes } from 'lucide-react';
@@ -330,7 +331,7 @@ export function Survival() {
         <ChainSelect />
       </PageHeader>
       {error && <Empty>{(error as Error).message}</Empty>}
-      {isLoading && <Empty className="h-[300px]">Loading the launch cohort…</Empty>}
+      {isLoading && <LoadingPanel title="Loading Survival Study…" detail="Reading launch observations by age, launchpad and sector." />}
       {data && (
         <>
           <Insight data={data} onShare={() => setShare(true)} />

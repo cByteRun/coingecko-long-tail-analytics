@@ -1,3 +1,4 @@
+import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
@@ -63,7 +64,7 @@ function AddressForm({ onAddress, pending }: { onAddress: (address: string) => v
     <form onSubmit={submit} className="flex w-full flex-col gap-2 sm:flex-row">
       <Input value={text} onChange={(event) => setText(event.target.value)} placeholder="Wallet address or explorer link" aria-label="Solana wallet address or explorer link"
         className="h-10 min-w-0 flex-1 font-mono text-[13px]" autoComplete="off" spellCheck={false} />
-      <Button type="submit" size="lg" disabled={pending || !text.trim()}>{pending ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Check wallet</Button>
+      <Button type="submit" size="lg" disabled={pending || !text.trim()}>{pending ? <Loader2 className="motion-safe:animate-spin" /> : <ShieldCheck />} {pending ? 'Checking wallet…' : 'Check wallet'}</Button>
     </form>
   );
 }
@@ -259,7 +260,7 @@ export function Wallet() {
     <div className="flex flex-col gap-4">
       <PageHeader title="Wallet Check" description="Lifecycle states and Exit Capacity for the tokens a Solana wallet holds. Read-only, from CoinGecko onchain data." />
       {!data && <Start onAddress={run} pending={check.isPending} error={check.error?.message ?? null} />}
-      {check.isPending && <Empty>Reading holdings and pools from CoinGecko. Tokens outside the snapshot are read live, which can take up to a minute.</Empty>}
+      {check.isPending && <LoadingPanel title="Checking wallet holdings…" detail="Reading holdings and pool reserves from CoinGecko. Tokens outside the snapshot are checked live." />}
       {data && address && (
         <>
           <Summary data={data} address={check.variables ?? address} onReset={reset} />

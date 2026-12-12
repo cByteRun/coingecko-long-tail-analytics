@@ -1,3 +1,4 @@
+import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { Activity, AlertTriangle, ArrowUpRight, BarChart3, CheckCircle2, Copy, Droplet, FileText, Repeat, Sparkles, Users } from 'lucide-react';
@@ -278,11 +279,11 @@ function EvidenceLog({ data }: { data: AutopsyData }) {
         <Table>
           <TableHeader><TableRow><TableHead>Time (UTC)</TableHead><TableHead>Event</TableHead><TableHead>Details</TableHead><TableHead>Source</TableHead></TableRow></TableHeader>
           <TableBody>
-            {data.evidence.slice(0, 6).map((item, index) => (
+            {data.evidence.map((item, index) => (
               <TableRow key={index}>
                 <TableCell>{dateTime(item.at)}</TableCell>
                 <TableCell><span className={cn('rounded px-2 py-0.5 text-[11.5px] font-medium', tone[item.kind])}>{item.kind}</span></TableCell>
-                <TableCell className="max-w-[300px] truncate" title={item.detail}>{item.detail}</TableCell>
+                <TableCell className={item.kind === 'State Transition' ? 'min-w-[220px] whitespace-normal leading-relaxed' : 'max-w-[300px] truncate'} title={item.detail}>{item.detail}</TableCell>
                 <TableCell>{item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-primary">{item.source} <ArrowUpRight className="size-3.5" /></a> : <span className="inline-flex items-center gap-1"><Activity className="size-3.5 text-primary" />{item.source}</span>}</TableCell>
               </TableRow>
             ))}
@@ -312,12 +313,14 @@ export function Autopsy() {
   const research = useResearch();
   const [marketShare, setMarketShare] = useState(false);
   const [tokenShareMint, setTokenShareMint] = useState<string>();
-  const { data, error, isLoading } = useAutopsy(mint);
+  const { data, error, isLoading, isFetching, refetch } = useAutopsy(mint);
   useEffect(() => { if (mint) window.scrollTo({ top: 0 }); }, [mint]);
   if (!mint) {
     const pick = [...(tokens.data?.tokens ?? [])].filter((row) => row.trendingRank != null).sort((a, b) => b.score - a.score || (b.metrics.volume.h24 ?? 0) - (a.metrics.volume.h24 ?? 0))[0];
     if (pick) return <Navigate to={`/autopsy/${pick.mint}`} replace />;
-    return <Empty className="mt-10 h-[300px]">{tokens.isLoading ? 'Picking the token with the most zombie signals…' : 'No tokens in the snapshot yet.'}</Empty>;
+    if (tokens.isFetching) return <LoadingPanel className="mt-10" title="Finding a token to inspect…" detail="Checking the latest snapshot for trending tokens with Zombie signals." />;
+    if (tokens.error) return <Empty className="mt-10 h-[300px]"><div className="space-y-3"><p>{tokens.error.message}</p><Button variant="outline" onClick={() => void tokens.refetch()}>Retry loading tokens</Button></div></Empty>;
+    return <Empty className="mt-10 h-[300px]">No trending tokens in the snapshot yet.</Empty>;
   }
   return (
     <div className="flex flex-col gap-3">
@@ -327,10 +330,12 @@ export function Autopsy() {
           ? <Button variant="outline" onClick={() => setMarketShare(true)}>Market Share Card</Button>
           : <Button variant="outline" asChild><Link to="/research">Market Research</Link></Button>}
         <Button variant="outline" asChild><a href={`https://solscan.io/token/${mint}`} target="_blank" rel="noreferrer">Open on Solscan <ArrowUpRight /></a></Button>
-        <Button variant="outline" asChild><a href={`https://www.geckoterminal.com/solana/pools/${data?.token.pool ?? ''}`} target="_blank" rel="noreferrer">Open on GeckoTerminal <ArrowUpRight /></a></Button>
+        {data?.token.pool
+          ? <Button variant="outline" asChild><a href={`https://www.geckoterminal.com/solana/pools/${data.token.pool}`} target="_blank" rel="noreferrer">Open on GeckoTerminal <ArrowUpRight /></a></Button>
+          : <Button variant="outline" disabled>Open on GeckoTerminal <ArrowUpRight /></Button>}
       </PageHeader>
-      {error && <Empty className="h-[200px]">{(error as Error).message}</Empty>}
-      {isLoading && <Empty className="h-[400px]">Reading pool trades, candles and token info from CoinGecko…</Empty>}
+      {error && !isFetching && <Empty className="h-[200px]"><div className="space-y-3"><p>{error.message}</p><Button variant="outline" onClick={() => void refetch()}>Retry Token Autopsy</Button></div></Empty>}
+      {isLoading && <LoadingPanel key={mint} className="min-h-[400px]" title="Loading Token Autopsy…" detail="Reading pool trades, candles and holder data for the evidence and Exit Capacity." />}
       {data && (
         <>
           <TokenStrip data={data} />

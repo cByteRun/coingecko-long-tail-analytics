@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Copy, Download, ExternalLink } from 'lucide-react';
 import type { LiveShareCard, ResearchReport } from '@shared/types';
 import { Button } from '@/components/ui/button';
+import { LoadingPanel } from '@/components/loading';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { get } from '@/lib/api';
 import { attributedPost, researchPng, researchPost } from '@/lib/format';
@@ -31,10 +32,11 @@ function usePreviewUrl(blob: Blob | undefined) {
 }
 
 function ShareStatus({ error, label, retry, wait = '10 seconds' }: { error: Error | null; label: string; retry: () => void; wait?: string }) {
+  if (!error) return <LoadingPanel compact title={`Loading ${label}…`} wait={`Up to ${wait}`} />;
   return (
     <div className="rounded-lg border p-3 text-sm">
-      <p role="status">{error ? `Could not load ${label}. ${error.message}` : `Loading ${label}… Allow up to ${wait}.`}</p>
-      {error && <Button className="mt-2" size="sm" variant="outline" onClick={retry}>Retry {label}</Button>}
+      <p role="status">Could not load {label}. {error.message}</p>
+      <Button className="mt-2" size="sm" variant="outline" onClick={retry}>Retry {label}</Button>
     </div>
   );
 }

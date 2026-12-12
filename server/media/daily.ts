@@ -7,7 +7,7 @@ import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { db } from '../db/client.ts';
 import { reports } from '../db/schema.ts';
 import { latestSnapshot, rowsOf, snapshotNear, trendingSeries } from '../store.ts';
-import { ageDays, day, isAlive, launchCohort, segmentRates, share } from '../views/common.ts';
+import { ageDays, day, launchCohort, segmentRates, share } from '../views/common.ts';
 
 const sum = (rows: TokenRow[], pick: (row: TokenRow) => number | null) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
 
@@ -26,7 +26,7 @@ function aggregates(rows: TokenRow[], now: number) {
     wallets: sum(trending, (row) => row.metrics.wallets.h24),
     newTokens: cohort.filter((row) => (ageDays(row, now) ?? Infinity) <= 1).length,
     d1Survival: d1.length >= m.d1Min ? share(d1.filter((row) => row.state !== 'Dormant').length, d1.length) : null,
-    alive: share(trending.filter((row) => isAlive(row.state)).length, trending.length),
+    unknown: trending.filter((row) => row.state === 'Unknown').length,
     d1Count: d1.length,
   };
 }
@@ -60,7 +60,8 @@ export async function buildReport(): Promise<ResearchReport | null> {
   const slots: Slots = {
     ...constants,
     zombies: slot.count(today.zombies), trending: slot.count(today.trending.length), share: slot.pct(zShare),
-    alive_share: slot.pct(today.alive), reserve_usd: slot.usd(today.reserve), volume_usd: slot.usd(today.volume),
+    below: slot.count(today.trending.length - today.zombies), unknown: slot.count(today.unknown),
+    reserve_usd: slot.usd(today.reserve), volume_usd: slot.usd(today.volume),
     delta_pp: slot.points(zDelta), as_of: slot.time(snapshot.asOf),
     top_signal: slot.text(topSignal?.toLowerCase()), top_signal_count: slot.count(topSignalCount || null),
     turnover: slot.x(today.reserve > 0 ? today.volume / today.reserve : null),
@@ -71,7 +72,8 @@ export async function buildReport(): Promise<ResearchReport | null> {
   const deltaCode = zDelta == null ? null : zDelta >= 0 ? 'MKT_ZOMBIE_SHARE_UP' : 'MKT_ZOMBIE_SHARE_DOWN';
   const dek = join([
     sentence([say('MKT_ZOMBIE_COUNT', 'report_dek', slots, seed), deltaCode && say(deltaCode, 'report_dek', slots, seed)]),
-    say('MKT_ALIVE', 'report_dek', slots, seed),
+    say('MKT_BELOW_THRESHOLD', 'report_dek', slots, seed),
+    say('MKT_SCOPE', 'report_dek', {}, seed),
   ]);
   const leader = sectorRates[0];
   const evidenceLine = (code: string, extra: Slots = {}) => say(code, 'report_evidence', { ...slots, ...extra }, seed);
@@ -97,7 +99,7 @@ export async function buildReport(): Promise<ResearchReport | null> {
   const words = [title, dek, whatHappened, whyItMatters, bottomLine].join(' ').split(/\s+/).length;
   const report: ResearchReport = {
     id, asOf: snapshot.asOf.toISOString(), title, highlight, dek,
-    tags: ['Solana', 'Zombie Detector', high ? 'Zombie Attention' : 'Broad Trading', ...(leader ? [leader.name] : [])],
+    tags: ['Solana', 'Zombie Detector', ...(high ? ['Zombie Attention'] : []), ...(leader ? [leader.name] : [])],
     readMinutes: Math.max(1, Math.ceil(words / 200)),
     kpis: [
       { label: 'Trending Liquidity', value: today.reserve, format: 'usd', change: change(today.reserve, before?.reserve), changeFormat: 'pct' },
@@ -149,14 +151,31 @@ export async function readReport(id?: string): Promise<ResearchReport | null> {
   const [row] = id
     ? await database.select().from(reports).where(eq(reports.id, id))
     : await database.select().from(reports).orderBy(desc(reports.asOf)).limit(1);
-  return (row?.payload as ResearchReport) ?? null;
+  return row ? correctArchivedCopy(row.payload as ResearchReport) : null;
+}
+
+/** Correct the original report wording while keeping its snapshot, counts and public link. */
+export function correctArchivedCopy(report: ResearchReport): ResearchReport {
+  if (!/still trade organically across/i.test(report.dek)) return report;
+  const summary = report.dek.split(/\s+(?=[\d.]+% still trade organically across)/i)[0];
+  const counts = /^(\d[\d,]*) of (\d[\d,]*) trending Solana tokens/.exec(summary);
+  const below = counts ? Number(counts[2].replaceAll(',', '')) - Number(counts[1].replaceAll(',', '')) : null;
+  const scope = say('MKT_SCOPE', 'report_dek', {}, report.asOf)!;
+  return {
+    ...report,
+    title: say('MKT_ZOMBIE_SHARE_LOW', 'report_title', { highlight: slot.text(report.highlight) }, report.asOf)!,
+    tags: report.tags.filter((tag) => tag !== 'Broad Trading'),
+    dek: join([summary, say('MKT_BELOW_THRESHOLD', 'report_dek', { below: slot.count(below) }, report.asOf), scope]),
+    whyItMatters: scope,
+    bottomLine: summary,
+  };
 }
 
 export async function listReports(): Promise<ResearchSummary[]> {
   const database = await db();
   const rows = await database.select().from(reports).orderBy(desc(reports.asOf)).limit(10);
   return rows.map((row) => {
-    const { id, asOf, title, highlight, dek, tags } = row.payload as ResearchReport;
+    const { id, asOf, title, highlight, dek, tags } = correctArchivedCopy(row.payload as ResearchReport);
     return { id, asOf, title, highlight, dek, tags };
   });
 }

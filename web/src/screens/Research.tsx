@@ -1,3 +1,4 @@
+import { LoadingPanel } from '@/components/loading';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -133,7 +134,7 @@ function ShareExport({ report, onRegenerate, regenerating }: { report: ResearchR
         <TabsContent value="card" className="flex flex-col gap-3">
           <CardPreview report={report} />
           <div className="flex flex-wrap gap-2 [&>*]:flex-1">
-            <Button onClick={onRegenerate} disabled={regenerating}><RefreshCw className={cn(regenerating && 'animate-spin')} /> Regenerate Card</Button>
+            <Button onClick={onRegenerate} disabled={regenerating}><RefreshCw className={cn(regenerating && 'motion-safe:animate-spin')} /> {regenerating ? 'Preparing report…' : 'Regenerate Card'}</Button>
             <Button variant="outline" asChild><a href={png} target="_blank" rel="noreferrer"><Pencil /> Open PNG</a></Button>
           </div>
         </TabsContent>
@@ -200,7 +201,7 @@ export function Research() {
         </div>
       </PageHeader>
       {error && <Empty>{(error as Error).message}</Empty>}
-      {isLoading && <Empty className="h-[300px]">Loading the daily report…</Empty>}
+      {isLoading && <LoadingPanel title="Loading Daily Research…" detail="Reading the saved brief, snapshot evidence and report library." />}
       {data && !data.report && <Empty className="h-[300px]">The first report is written right after the first snapshot.</Empty>}
       {data?.report && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 xl:grid-cols-[minmax(0,1fr)_410px]">

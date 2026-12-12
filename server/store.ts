@@ -1,7 +1,7 @@
 import { desc, eq, sql } from 'drizzle-orm';
 import { methodology } from '../shared/methodology.ts';
 import type { Meta, Metrics, Sector, Signal, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
-import { legacyCode, stateReason, stateShort } from './copy/narratives.ts';
+import { legacyCode, stateReason, stateShort, transitionDetail } from './copy/narratives.ts';
 import { poolAge, zombieSignals } from './detectors/zombie.ts';
 import { sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
@@ -65,15 +65,30 @@ export async function rowsOf(snapshotId: number): Promise<TokenRow[]> {
 
 export async function recentTransitions(limit: number, since?: Date, mint?: string): Promise<Transition[]> {
   const database = await db();
-  const result = await database.execute<any>(sql`
+  const result = await database.execute<{
+    mint: string; from_state: State; to_state: State; as_of: string; reason: string;
+    symbol: string; name: string; image: string | null; pool_created_at: string | null;
+    metrics: Metrics | null; score: number | null;
+    before_at: string | null; before_metrics: Metrics | null; before_score: number | null;
+  }>(sql`
     select tr.mint, tr.from_state, tr.to_state, tr.as_of, tr.reason, t.symbol, t.name, t.image, t.pool_created_at,
-      (select metrics from token_states s where s.mint = tr.mint order by s.as_of desc limit 1) as metrics
+      current.metrics, current.score, previous.as_of as before_at, previous.metrics as before_metrics, previous.score as before_score
     from transitions tr join tokens t on t.mint = tr.mint
+    left join lateral (
+      select metrics, score from token_states s where s.mint = tr.mint and s.as_of = tr.as_of limit 1
+    ) current on true
+    left join lateral (
+      select as_of, metrics, score from token_states s where s.mint = tr.mint and s.as_of < tr.as_of order by s.as_of desc limit 1
+    ) previous on true
     where ${since ? sql`tr.as_of >= ${since}` : sql`true`} and ${mint ? sql`tr.mint = ${mint}` : sql`true`}
     order by tr.as_of desc limit ${limit}`);
-  return result.rows.map((row: any) => ({
+  return result.rows.map((row) => ({
     mint: row.mint, symbol: row.symbol, name: row.name, image: row.image, from: row.from_state, to: row.to_state,
     at: new Date(row.as_of).toISOString(), reason: row.reason,
+    detail: transitionDetail(row.from_state, row.to_state, new Date(row.as_of).toISOString(), row.reason,
+      row.before_at && row.before_metrics && row.before_score != null
+        ? { at: new Date(row.before_at).toISOString(), metrics: row.before_metrics, score: row.before_score } : null,
+      row.metrics && row.score != null ? { metrics: row.metrics, score: row.score } : null),
     marketCapUsd: row.metrics?.marketCapUsd ?? row.metrics?.fdvUsd ?? null, volume24h: row.metrics?.volume?.h24 ?? null,
     poolCreatedAt: row.pool_created_at ? new Date(row.pool_created_at).toISOString() : null,
   }));
