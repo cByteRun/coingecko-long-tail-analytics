@@ -2,7 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
+import { methodology } from '../../shared/methodology.ts';
 import type { Autopsy, ResearchReport, SurvivalStudy } from '../../shared/types.ts';
+import { constants, strongestHits } from '../copy/narratives.ts';
+import { join, say, slot, type Slots } from '../copy/render.ts';
 
 type Node = { type: string; props: Record<string, unknown> };
 const h = (type: string, style: Record<string, unknown>, ...children: (Node | string | null)[]): Node =>
@@ -59,7 +62,7 @@ export async function renderCard(report: Card): Promise<Buffer> {
   h('div', { flexDirection: 'column', gap: 16 },
     h('div', { gap: 18, width: '100%' }, ...kpis),
     h('div', { justifyContent: 'space-between', gap: 16, fontSize: 18, color: '#aac9b8' },
-      h('div', {}, report.caveat ?? 'Heuristic · Manipulation is not proven'),
+      h('div', {}, report.caveat ?? say('NOTE_ZOMBIE', 'notice', {}, '') ?? ''),
       h('div', {}, 'Powered by CoinGecko API · coingecko.com/en/api')))));
   const svg = await satori(tree as never, { width: 1200, height: 675, fonts: await loadFonts() });
   return new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } }).render().asPng();
@@ -68,25 +71,26 @@ export async function renderCard(report: Card): Promise<Buffer> {
 export async function tokenShare({ token, exit, meta }: Autopsy) {
   const ticker = Array.from(token.symbol.trim() || token.mint.slice(0, 8)).slice(0, 18).join('');
   const mint = `${token.mint.slice(0, 6)}…${token.mint.slice(-6)}`;
-  const score = token.state === 'Unknown' ? null : token.score;
-  const finding = `$${ticker} (Solana): ${token.state}${score == null ? '' : `, ${score}/5 zombie signals`}.`;
-  const exitFinding = `Exit capacity: ${exit.level}${exit.shareOfReserve == null ? '' : `. Holder size: ${format(exit.shareOfReserve, 'pct')} of reserve`}.`;
-  const signal = score == null ? undefined : token.signals.find(({ hit }) => hit);
-  const evidence = signal ? `Signal: ${signal.label.toLowerCase()}.` : '';
-  const post = [
-    finding,
-    exitFinding,
-    'Heuristic; manipulation not proven.',
-    exit.reserveUsd == null ? '' : `${format(exit.reserveUsd, 'usd')} pool reserve.`,
-    evidence,
-  ].filter(Boolean);
+  const seed = `${token.mint}|${meta.asOf}|card`;
+  const signal = token.state === 'Unknown' ? undefined : strongestHits(token.signals)[0];
+  const slots: Slots = {
+    ...constants,
+    ticker: slot.ticker(ticker), state: slot.text(token.state), score: slot.count(token.state === 'Unknown' ? null : token.score),
+    level: slot.text(exit.level), share: slot.pct(exit.shareOfReserve), reserve_usd: slot.usd(exit.reserveUsd),
+    signal: slot.text(signal?.label.toLowerCase()), as_of: slot.time(meta.asOf),
+  };
+  const lines = ['CARD_TOKEN', 'CARD_EXIT', 'CARD_RESERVE', 'CARD_SIGNAL'].map((code) => say(code, 'card_dek', slots, seed));
+  const [finding, exitFinding, reserve, evidence] = lines;
+  const zombieNote = token.score >= methodology.zombieScore || token.state === 'Zombie' ? say('NOTE_ZOMBIE', 'x_post', {}, seed) : null;
+  const post = [finding, exitFinding, reserve, evidence, zombieNote, say('NOTE_EXIT', 'notice', {}, seed), say('ATTRIBUTION', 'x_post', slots, seed)]
+    .filter((line): line is string => !!line);
   const png = await renderCard({
     title: `$${ticker} · ${token.state}`,
-    dek: [finding, exitFinding, evidence, 'Exit capacity is estimated from the main pool reserve.'].filter(Boolean).join(' '),
+    dek: join([finding, exitFinding, evidence, say('NOTE_EXIT', 'notice', {}, seed)]),
     asOf: meta.asOf,
     subtitle: `Solana Token Autopsy · ${mint}`,
     kpis: [
-      { label: 'Zombie Signals', value: score, format: 'ratio' },
+      { label: 'Zombie Signals', value: token.state === 'Unknown' ? null : token.score, format: 'ratio' },
       { label: 'Main Pool Reserve', value: exit.reserveUsd, format: 'usd' },
       { label: 'Holder Size / Reserve', value: exit.shareOfReserve, format: 'pct' },
     ],
@@ -97,20 +101,21 @@ export async function tokenShare({ token, exit, meta }: Autopsy) {
 export async function survivalShare({ insight, meta }: SurvivalStudy, scope: string[]) {
   const { aliveShare, zombieShare, dormantShare, launches, days } = insight;
   const cohort = scope.length ? `Filtered Solana cohort (${days}d)` : `Solana launch cohort (${days}d)`;
-  const finding = `${cohort}: ${format(launches, 'count')} launches.`;
-  const states = [
-    [aliveShare, 'alive'], [zombieShare, 'zombie'], [dormantShare, 'dormant'],
-  ] as const;
-  const rates = states.filter(([value]) => value != null).map(([value, state]) => `${format(value, 'pct')} ${state}`);
-  const result = rates.length ? `${rates.join(', ')}.` : 'Lifecycle shares unavailable.';
-  const filters = scope.length ? `Filters: ${scope.join(', ')}.` : '';
-  const post = [finding, result, 'Lifecycle states are heuristic.', filters];
+  const seed = `${meta.asOf}|${scope.join(',')}|card`;
+  const slots: Slots = {
+    cohort: slot.text(cohort), launches: slot.count(launches), alive_share: slot.pct(aliveShare), zombie_share: slot.pct(zombieShare),
+    dormant_share: slot.pct(dormantShare), filters: slot.text(scope.join(', ')), as_of: slot.time(meta.asOf),
+  };
+  const finding = say('CARD_COHORT', 'card_dek', slots, seed);
+  const filters = say('CARD_FILTERS', 'card_dek', slots, seed);
+  const caveat = say('NOTE_COHORT', 'notice', {}, seed) ?? '';
+  const post = [finding, say('NOTE_COHORT', 'x_post', {}, seed), filters, say('ATTRIBUTION', 'x_post', slots, seed)].filter((line): line is string => !!line);
   const png = await renderCard({
     title: cohort,
-    dek: [finding, result, filters].filter(Boolean).join(' '),
+    dek: join([finding, filters]),
     asOf: meta.asOf,
     subtitle: 'Survival Study',
-    caveat: 'Lifecycle states are heuristic',
+    caveat,
     kpis: [
       { label: 'Alive', value: aliveShare, format: 'pct' },
       { label: 'Zombie', value: zombieShare, format: 'pct' },

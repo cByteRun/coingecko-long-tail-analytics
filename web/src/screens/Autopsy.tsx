@@ -79,10 +79,7 @@ function WhyPanel({ data }: { data: AutopsyData }) {
     <section className="panel-glow grid gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="min-w-0">
         <h2 className="flex items-center gap-3 text-[25px] leading-tight font-bold"><Sparkles className="size-7 shrink-0 text-primary" /><span>Why is ${token.symbol.toUpperCase()}{token.state === 'Alive' || token.state === 'Unknown' ? ' ' : ' a '}<span style={{ color: stateColor[token.state] }}>{token.state}</span>?</span></h2>
-        <p className="mt-2.5 text-[14.5px] leading-relaxed text-foreground/85">
-          ${token.symbol.toUpperCase()} is in a {token.state} state. {token.why} Zombie Detector: {token.score} of 5 signals detected on the snapshot and the
-          {' '}{data.trades.count}-trade sample.{token.score >= 3 && !token.why.includes('not proven') ? ' Manipulation not proven: algorithmic trading alone is not manipulation.' : ''}
-        </p>
+        <p className="mt-2.5 text-[14.5px] leading-relaxed text-foreground/85">{data.narrative.why}</p>
       </div>
       <div className="border-white/10 lg:border-l lg:pl-6">
         <p className="mb-2 text-[16px] font-semibold">Key Evidence</p>
@@ -184,7 +181,7 @@ function Repeating({ data }: { data: AutopsyData }) {
   const { size, count: repeated, share, series } = data.repeating;
   return (
     <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Repeating Trade Pattern <InfoTip>Trade sizes rounded to two significant digits. The most frequent size and trades within ±5% of it are highlighted as repeats.</InfoTip></CardTitle><CardDescription>Evidence of repetitive, likely automated trading.</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle>Repeating Trade Pattern <InfoTip>Trade sizes rounded to two significant digits. The most frequent size and trades within ±5% of it are highlighted as repeats.</InfoTip></CardTitle><CardDescription>Sampled trade sizes, repeats highlighted.</CardDescription></CardHeader>
       <CardContent className="mt-2">
         {series.length === 0 ? <Empty className="h-[160px]">No trades returned for this pool.</Empty> : (
           <>
@@ -233,7 +230,7 @@ function LiquidityEvents({ data }: { data: AutopsyData }) {
 }
 
 function ExitGauge({ data }: { data: AutopsyData }) {
-  const { level, reserveUsd, holderValueUsd, shareOfReserve, buffer2x, holderBasis } = data.exit;
+  const { level, reserveUsd, holderValueUsd, shareOfReserve, buffer2x, holderBasis, headline, text } = data.exit;
   const color = { High: '#27e38a', Medium: '#e9b53c', Low: '#f0566b', Unknown: '#7d8c85' }[level];
   const fill = { High: 0.85, Medium: 0.5, Low: 0.22, Unknown: 0 }[level];
   const arc = (from: number, to: number) => {
@@ -244,7 +241,7 @@ function ExitGauge({ data }: { data: AutopsyData }) {
   };
   return (
     <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>Can the pool likely absorb a large holder sale?</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>How large is a holder position against the pool reserve?</CardDescription></CardHeader>
       <CardContent className="mt-1">
         <div className="grid items-center gap-3 min-[480px]:grid-cols-[minmax(130px,0.9fr)_minmax(0,1fr)]">
           <svg viewBox="0 0 160 90" className="w-[170px]">
@@ -262,8 +259,7 @@ function ExitGauge({ data }: { data: AutopsyData }) {
         </div>
         <div className="mt-2 flex items-start gap-2.5 rounded-lg border border-declining/50 bg-declining/10 px-3 py-2 text-[12.5px]">
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-declining" />
-          <p>{shareOfReserve == null ? 'Holder positions or reserve unavailable: Exit Capacity is Unknown.'
-            : <><b>{level === 'Low' ? 'Unlikely to absorb a large sale.' : level === 'Medium' ? 'A large sale would move the price.' : 'Reserve can absorb a large holder sale.'}</b> {holderBasis}: ~{usd(holderValueUsd)}, {pct(shareOfReserve, 0)} of current liquidity.</>}</p>
+          <p><b>{headline}</b> {text}</p>
         </div>
       </CardContent>
     </Card>

@@ -13,7 +13,7 @@
     "snapshot": "node --env-file-if-exists=.env scripts/snapshot.ts",
     "usage": "node --env-file-if-exists=.env scripts/usage.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --root . test",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {

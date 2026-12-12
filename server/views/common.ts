@@ -12,7 +12,7 @@ export function segmentRates(rows: TokenRow[], key: (row: TokenRow) => string, m
   return [...groups].filter(([, list]) => list.length >= minTokens).map(([name, list]) => {
     const known = list.filter((row) => row.state !== 'Unknown');
     return {
-      name, tokens: list.length,
+      name, tokens: list.length, classified: known.length,
       aliveRate: share(known.filter((row) => isAlive(row.state)).length, known.length),
       zombieRate: share(known.filter((row) => row.state === 'Zombie').length, known.length),
       dormantRate: share(known.filter((row) => row.state === 'Dormant').length, known.length),

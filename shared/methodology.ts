@@ -1,10 +1,12 @@
-/** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. */
+/** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/METHODOLOGY.md#parameters. */
 export const methodology = {
   version: 'v0',
   /** Fewer trades than this in 24h and the pool is Unknown, not classified. */
   minTrades24h: 10,
   /** Zombie when at least this many of five signals fire. */
   zombieScore: 3,
+  /** Number of Zombie Detector signals. */
+  signalCount: 5,
   signals: {
     /** Trades per unique wallet in 24h. */
     repetition: 6,
@@ -17,14 +19,38 @@ export const methodology = {
     /** Wallets of the last 6h divided by wallets of 24h while volume holds: no new participants. */
     noExpansion: 0.7,
   },
+  /** No-expansion applies only with at least this many 24h wallets and this share of 24h volume in the last 6h. */
+  expansionWallets: 5,
+  expansionVolume: 0.25,
   /** Declining when the hourly volume rate of the last 6h is at most this share of the 24h rate. */
   declineRate: 0.5,
+  /** The volume-rate Declining rule applies to pools at least this many hours old. */
+  declineAgeHours: 12,
   /** Declining when reserve fell by this share between snapshots. */
   reserveDrop: 0.3,
   /** Reviving when the hourly rate of the last 6h exceeds the rate of the earlier 18h by this factor. */
   revivalRate: 2,
+  /** Reviving also needs this share of 24h wallets active in the last 6h and a pool at least this old. */
+  revivalWallets: 0.4,
+  revivalAgeHours: 24,
   /** Exit capacity: share of the pool reserve a holder position may take. */
   exit: { high: 0.1, medium: 0.35 },
+  /** Repeating trade size: the most common rounded size needs this many trades; trades within this band repeat it. */
+  repeatMin: 3,
+  repeatBand: 0.05,
+  /** Keyless liquidity events: reserve changes of at least this share between snapshots. */
+  liquidityEvent: 0.1,
+  /** Smallest sample for a survival point, D1 survival and a sector rate. */
+  curveMin: 3,
+  d1Min: 3,
+  sectorMin: { report: 5, study: 3 },
+  /** Report framing switches when at least this share of trending tokens is Zombie. */
+  zombieShareHigh: 0.25,
+  /** "Yesterday" needs a snapshot at least this many hours old, "week over week" one at least this many days old. */
+  compareDayHours: 20,
+  compareWeekDays: 6,
+  /** Watchlist: Alive tokens with at most this many signals. */
+  watchScore: 1,
 } as const;
 
 export const states = ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown'] as const;

@@ -34,6 +34,7 @@ export const tokenStates = pgTable('token_states', {
   trendingRank: integer('trending_rank'),
   signals: jsonb('signals').$type<Signal[]>().notNull(),
   metrics: jsonb('metrics').$type<Metrics>().notNull(),
+  code: text('code'),
   why: text('why').notNull(),
 }, (table) => [index('token_states_snapshot').on(table.snapshotId), index('token_states_mint').on(table.mint, table.asOf)]);
 

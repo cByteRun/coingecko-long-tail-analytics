@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUp, ArrowDown, Info, Skull, TrendingUp, Moon, Activity, RefreshCw, HelpCircle } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { methodology } from '@shared/methodology';
 import type { State } from '@shared/types';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -139,7 +140,14 @@ export function Attribution({ asOf, className }: { asOf: string | null; classNam
   return (
     <p className={cn('text-[11.5px] text-muted-foreground', className)}>
       Data: <a className="underline-offset-2 hover:underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a> onchain · Solana
-      {asOf && <> · snapshot {new Date(asOf).toISOString().slice(0, 16).replace('T', ' ')} UTC</>} · Methodology v0, heuristic: manipulation not proven.
+      {asOf && <> · snapshot {new Date(asOf).toISOString().slice(0, 16).replace('T', ' ')} UTC</>} · Methodology {methodology.version}, heuristic: manipulation not proven.
     </p>
   );
+}
+
+/** Generated headline with its key figure emphasized. Text comes from the API. */
+export function Emphasis({ text, highlight }: { text: string; highlight: string }) {
+  const index = highlight ? text.indexOf(highlight) : -1;
+  if (index < 0) return <>{text}</>;
+  return <>{text.slice(0, index)}<span className="text-primary">{highlight}</span>{text.slice(index + highlight.length)}</>;
 }

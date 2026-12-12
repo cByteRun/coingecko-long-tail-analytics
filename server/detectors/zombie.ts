@@ -1,7 +1,10 @@
 import { methodology as m } from '../../shared/methodology.ts';
 import type { Metrics, Signal, Trade } from '../../shared/types.ts';
+import { constants } from '../copy/narratives.ts';
+import { say, slot } from '../copy/render.ts';
 
-const pct = (value: number) => `${Math.round(value * 100)}%`;
+/** Evidence line for a signal, or the coverage gap that leaves it unscored. */
+const line = (code: string, slots: Parameters<typeof say>[2]) => say(code, 'signal', { ...constants, ...slots }, '') ?? '';
 const ratio = (a: number | null, b: number | null) => (a == null || b == null || b <= 0 ? null : a / b);
 
 /** Top-5 wallets by USD volume in a trade sample. */
@@ -29,34 +32,34 @@ export function zombieSignals(metrics: Metrics, trades?: Trade[]): Signal[] {
   const turnover = ratio(volume.h24, reserveUsd);
   const walletShare = ratio(wallets.h6, wallets.h24);
   const volumeShare = ratio(volume.h6, volume.h24);
-  const expansionApplies = walletShare != null && volumeShare != null && (wallets.h24 ?? 0) >= 5;
+  const expansionApplies = walletShare != null && volumeShare != null && (wallets.h24 ?? 0) >= m.expansionWallets;
   const concentration = trades?.length ? walletConcentration(trades).top5Share : null;
 
   return [
     {
       key: 'repetition', label: 'Repeating trades', value: perWallet, threshold: m.signals.repetition,
       hit: perWallet != null && perWallet >= m.signals.repetition,
-      evidence: perWallet == null ? 'No trade counts in the snapshot' : `${perWallet.toFixed(1)} trades per wallet in 24h`,
+      evidence: perWallet == null ? line('COV_NO_TRADE_COUNTS', {}) : line('SIG_REPETITION', { per_wallet: slot.num(perWallet) }),
     },
     {
       key: 'cycling', label: 'Same wallets buy and sell', value: overlap, threshold: m.signals.cycling,
       hit: overlap != null && overlap >= m.signals.cycling,
-      evidence: overlap == null ? 'No buyer and seller counts' : `${pct(overlap)} of wallets both bought and sold`,
+      evidence: overlap == null ? line('COV_NO_BUYERS_SELLERS', {}) : line('SIG_CYCLING', { share: slot.pct(overlap) }),
     },
     {
       key: 'concentration', label: 'Top-5 wallets dominate volume', value: concentration, threshold: m.signals.concentration,
       hit: concentration != null && concentration >= m.signals.concentration,
-      evidence: concentration == null ? 'Checked on the trade sample in Token Autopsy' : `Top-5 wallets = ${pct(concentration)} of sampled volume`,
+      evidence: concentration == null ? line('COV_NEEDS_TRADE_SAMPLE', {}) : line('SIG_CONCENTRATION', { share: slot.pct(concentration) }),
     },
     {
       key: 'turnover', label: 'Turnover far above liquidity', value: turnover, threshold: m.signals.turnover,
       hit: turnover != null && turnover >= m.signals.turnover,
-      evidence: turnover == null ? 'No reserve in the snapshot' : `24h volume = ${turnover.toFixed(1)}× the pool reserve`,
+      evidence: turnover == null ? line('COV_NO_RESERVE', {}) : line('SIG_TURNOVER', { turnover: slot.x(turnover) }),
     },
     {
       key: 'noExpansion', label: 'No new participants', value: expansionApplies ? walletShare : null, threshold: m.signals.noExpansion,
-      hit: expansionApplies && walletShare! >= m.signals.noExpansion && volumeShare! >= 0.25,
-      evidence: expansionApplies ? `${pct(walletShare!)} of 24h wallets also traded in the last 6h` : 'Too few wallets to compare',
+      hit: expansionApplies && walletShare! >= m.signals.noExpansion && volumeShare! >= m.expansionVolume,
+      evidence: expansionApplies ? line('SIG_NO_EXPANSION', { share: slot.pct(walletShare) }) : line('COV_FEW_WALLETS', {}),
     },
   ];
 }

@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Activity, CalendarDays, CheckCircle2, Clock, ExternalLink, FileText, Grid2x2, Info, Layers, Rocket, Share2, Sparkles, Target, TrendingUp, Boxes } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
+import { methodology } from '@shared/methodology';
 import type { State, SurvivalStudy } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Attribution, Empty, InfoTip, PageHeader, stateColor } from '@/components/common';
+import { Attribution, Emphasis, Empty, InfoTip, PageHeader, stateColor } from '@/components/common';
 import { survivalQuery, useSurvival, useTokens } from '@/lib/api';
 import { count, pct } from '@/lib/format';
 import { ChainSelect, DateChip } from './MarketPulse';
@@ -17,16 +18,13 @@ import { ShareDialog } from './ShareDialog';
 const curveColors: Record<string, string> = { all: '#27e38a', ai: '#9b7bf0', meme: '#e8d13a' };
 
 function Insight({ data, onShare }: { data: SurvivalStudy; onShare: () => void }) {
-  const { aliveShare, zombieShare, dormantShare, launches, days, bestSector, bestRatio } = data.insight;
+  const { headline, highlight, body } = data.narrative;
   return (
     <section className="panel-glow grid items-center gap-5 px-4 py-5 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-[14px] font-semibold text-primary"><Sparkles className="size-4" /> Study Insight</p>
-        <h2 className="mt-1.5 text-[28px] leading-[1.15] font-bold tracking-tight"><span className="text-primary">{pct(aliveShare)}</span> of Solana launchpad tokens are <b>still alive</b> in the cohort.</h2>
-        <p className="mt-2 max-w-[760px] text-[14.5px] leading-snug text-foreground/85">
-          Across {count(launches)} launches observed by Token Pulse in the last {days} days, {pct(aliveShare)} still trade organically on a DEX, {pct(zombieShare)} are zombie
-          (trading but weak), and {pct(dormantShare)} are dormant.{bestSector && bestRatio ? ` Survival is ${bestRatio.toFixed(1)}× higher for ${bestSector} than for Meme tokens.` : ''}
-        </p>
+        <h2 className="mt-1.5 text-[28px] leading-[1.15] font-bold tracking-tight"><Emphasis text={headline} highlight={highlight} /></h2>
+        <p className="mt-2 max-w-[760px] text-[14.5px] leading-snug text-foreground/85">{body}</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4 self-stretch border-t pt-4 2xl:flex-nowrap 2xl:border-t-0 2xl:border-l 2xl:pt-0 2xl:pl-6">
         <div className="max-w-[330px]">
@@ -86,13 +84,13 @@ function Curve({ data }: { data: SurvivalStudy }) {
     <Card className="h-full">
       <CardHeader className="flex-col items-stretch gap-0">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <CardTitle><Activity className="size-5 text-primary" /> Survival Curve (Retention) <InfoTip>Share of launch-cohort tokens of at least that age that still trade organically (Alive, Reviving or Declining). A point needs 3+ tokens of that age.</InfoTip></CardTitle>
+          <CardTitle><Activity className="size-5 text-primary" /> Survival Curve (Retention) <InfoTip>Share of launch-cohort tokens of at least that age that still trade organically (Alive, Reviving or Declining). A point needs {methodology.curveMin}+ tokens of that age.</InfoTip></CardTitle>
           <span className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-foreground/85">{data.curves.map((curve) => <span key={curve.key} className="flex items-center gap-1.5 whitespace-nowrap"><span className="size-2 rounded-full" style={{ background: curveColors[curve.key] }} />{curve.label} <span className="text-muted-foreground num">(n={count(curve.n)})</span></span>)}</span>
         </div>
         <CardDescription>Share of launch cohort that remains alive (active) over time.</CardDescription>
       </CardHeader>
       <CardContent className="mt-3 flex flex-1 flex-col">
-        {!any ? <Empty className="h-[200px]">Collecting the cohort. Points appear once 3+ tokens reach each age.</Empty> : (
+        {!any ? <Empty className="h-[200px]">Collecting the cohort. Points appear once {methodology.curveMin}+ tokens reach each age.</Empty> : (
           <>
             <ResponsiveContainer width="100%" height={196}>
               <LineChart data={rows} margin={{ top: 10, right: 52, left: 0, bottom: 0 }}>
@@ -299,11 +297,7 @@ function Week({ data }: { data: SurvivalStudy }) {
 }
 
 function Methodology({ data }: { data: SurvivalStudy }) {
-  const items = [
-    'Data: Solana pools, trades and token categories from the CoinGecko onchain API, stored as hourly snapshots in Postgres.',
-    `Survival: "Alive" = organic trading (Alive, Reviving, Declining); "Zombie" = 3+ of 5 zombie signals; "Dormant" = no trades in 24h. Methodology ${data.meta.methodology}.`,
-    'Limits: the cohort starts with Token Pulse observation, so D30 and D90+ fill over time. CoinGecko coverage, labeling lag and migrations apply.',
-  ];
+  const items = data.limits;
   return (
     <Card className="h-full">
       <CardHeader><CardTitle><Boxes className="size-5 text-primary" /> Methodology &amp; Limits <InfoTip>Thresholds are heuristics until calibrated on validation/labels.csv.</InfoTip></CardTitle></CardHeader>

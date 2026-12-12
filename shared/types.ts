@@ -2,6 +2,9 @@ import type { states } from './methodology.ts';
 
 export type State = (typeof states)[number];
 export type Source = 'trending' | 'new' | 'launch' | 'cohort';
+/** Lifecycle rule that matched, see docs/METHODOLOGY.md#lifecycle-states. */
+export type StateCode = 'STATE_UNKNOWN_NO_DATA' | 'STATE_DORMANT' | 'STATE_UNKNOWN_FEW_TRADES' | 'STATE_ZOMBIE' | 'STATE_REVIVING'
+  | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_ALIVE';
 export type Sector = 'Meme' | 'AI' | 'DeFi' | 'GameFi' | 'Social' | 'Infra' | 'Unclassified';
 
 export interface Signal {
@@ -50,7 +53,12 @@ export interface TokenRow {
   changedAt: string | null;
   score: number;
   signals: Signal[];
+  /** Rule that matched. */
+  code: StateCode;
+  /** Generated reason for the state, stored with the observation. */
   why: string;
+  /** Generated short reason for table rows. */
+  reason: string;
 }
 
 export interface Transition {
@@ -86,6 +94,8 @@ export interface StateCount {
 export interface SegmentRate {
   name: string;
   tokens: number;
+  /** Tokens with a state other than Unknown: the denominator of the rates. */
+  classified: number;
   aliveRate: number | null;
   zombieRate: number | null;
   dormantRate: number | null;
@@ -100,8 +110,18 @@ export interface SurvivalBucket {
   share: number | null;
 }
 
+/** Generated text block: a headline with the part to emphasize, a body, short points and labeled notes. */
+export interface Narrative {
+  headline: string;
+  highlight: string;
+  body: string;
+  points: string[];
+  notes: { label: string; text: string }[];
+}
+
 export interface Pulse {
   meta: Meta;
+  narrative: Narrative;
   insight: { zombies: number; total: number; share: number | null; previousShare: number | null };
   compareLabel: string | null;
   states: StateCount[];
@@ -182,7 +202,13 @@ export interface Autopsy {
     holderBasis: string;
     shareOfReserve: number | null;
     buffer2x: number | null;
+    /** Generated verdict: the position against the level limits. */
+    headline: string;
+    /** Generated explanation with the estimate-by-reserve clause. */
+    text: string;
   };
+  /** Generated paragraph for "Why is $TOKEN …?". */
+  narrative: { why: string };
   evidence: EvidenceItem[];
   summary: { title: string; text: string }[];
 }
@@ -217,7 +243,10 @@ export interface LiveShareCard {
 export interface SurvivalStudy {
   meta: Meta;
   insight: { aliveShare: number | null; zombieShare: number | null; dormantShare: number | null; launches: number; days: number; bestSector: string | null; bestRatio: number | null };
+  narrative: Narrative;
   takeaways: string[];
+  /** Generated methodology and coverage limits for this study. */
+  limits: string[];
   curves: { key: string; label: string; n: number; points: { day: string; share: number | null }[] }[];
   launchpads: SegmentRate[];
   breakdown: (SegmentRate & { launchpad: string; sector: string })[];

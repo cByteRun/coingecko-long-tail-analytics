@@ -140,10 +140,10 @@ async function collect() {
     });
     const before = previous.get(mint);
     const result = classify(o.metrics, before ? { state: before.state, reserveUsd: before.metrics.reserveUsd } : null,
-      o.poolCreatedAt, now.getTime());
+      o.poolCreatedAt, now.getTime(), `${mint}|${now.toISOString()}`);
     stateRows.push({
       snapshotId: snapshot.id, mint, asOf: now, state: result.state, score: result.score, trendingRank: rank,
-      signals: result.signals, metrics: o.metrics, why: result.why,
+      signals: result.signals, metrics: o.metrics, code: result.code, why: result.why,
     });
     if (before && before.state !== result.state) {
       transitionRows.push({ mint, asOf: now, fromState: before.state, toState: result.state, reason: result.why });

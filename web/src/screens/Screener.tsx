@@ -29,19 +29,6 @@ const initial = (state: State) => state[0];
 const watchKey = 'token-pulse-watchlist';
 const readWatch = () => new Set<string>(JSON.parse(localStorage.getItem(watchKey) ?? '[]'));
 
-function why(row: TokenRow) {
-  const m = row.metrics;
-  const rate6 = (m.volume.h6 ?? 0) / 6;
-  const rate24 = (m.volume.h24 ?? 0) / 24;
-  const volumeTrend = rate24 > 0 ? rate6 / rate24 - 1 : null;
-  const hits = row.signals.filter((signal) => signal.hit);
-  if (row.state === 'Zombie') return hits.slice(0, 2).map((signal) => signal.evidence.replace(' in 24h', '').replace('24h volume = ', 'turnover ')).join(', ');
-  if (row.state === 'Reviving' || row.state === 'Declining') return `Volume rate ${signedPct(volumeTrend, 0)}, wallets ${count(m.wallets.h24)}`;
-  if (row.state === 'Dormant') return 'No trades in 24h';
-  if (row.state === 'Unknown') return row.why;
-  return `${count(m.trades.h24)} trades, ${count(m.wallets.h24)} wallets`;
-}
-
 const smart: { key: string; label: string; icon: typeof Skull; tone: string; apply: Record<string, string> }[] = [
   { key: 'zombie', label: 'Zombie candidates', icon: Skull, tone: 'border-zombie/50 bg-zombie/10', apply: { state: 'Zombie' } },
   { key: 'reviving', label: 'Reviving tokens', icon: RefreshCw, tone: 'border-alive/50 bg-alive/10', apply: { state: 'Reviving' } },
@@ -409,7 +396,7 @@ export function Screener() {
                         <TableCell className="pl-4 num">{(current - 1) * perPage + index + 1}</TableCell>
                         <TableCell><span className="flex items-center gap-2"><TokenAvatar image={row.image} symbol={row.symbol} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[80px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[80px] truncate text-[11px] text-muted-foreground">{row.name}</span></span></span></TableCell>
                         <TableCell><StateBadge state={row.state} icon /></TableCell>
-                        <TableCell className="max-w-[118px] truncate text-[11px] text-foreground/85" title={row.why}>{why(row)}</TableCell>
+                        <TableCell className="max-w-[118px] truncate text-[11px] text-foreground/85" title={row.why}>{row.reason}</TableCell>
                         <TableCell><ScoreCell score={row.score} /></TableCell>
                         <TableCell><ExitCell reserve={row.metrics.reserveUsd} /></TableCell>
                         <TableCell className="text-right num">{usd(row.metrics.reserveUsd)}</TableCell>

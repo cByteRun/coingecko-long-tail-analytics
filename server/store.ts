@@ -1,6 +1,8 @@
 import { desc, eq, sql } from 'drizzle-orm';
 import { methodology } from '../shared/methodology.ts';
-import type { Meta, Metrics, Sector, Signal, Source, State, TokenRow, Transition } from '../shared/types.ts';
+import type { Meta, Metrics, Sector, Signal, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
+import { legacyCode, stateReason, stateShort } from './copy/narratives.ts';
+import { zombieSignals } from './detectors/zombie.ts';
 import { sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
 import { snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
@@ -45,13 +47,19 @@ export async function rowsOf(snapshotId: number): Promise<TokenRow[]> {
   const changes = new Map(last.rows.map((row) => [row.mint, row]));
   return rows.map(({ token_states: s, tokens: t }) => {
     const change = changes.get(t.mint);
-    return {
+    const row: TokenRow = {
       mint: t.mint, pool: t.pool, symbol: t.symbol, name: t.name, image: t.image, dex: t.dex, launchpad: t.launchpad,
       sector: t.sector as Sector, poolCreatedAt: t.poolCreatedAt?.toISOString() ?? null, firstSeenAt: t.firstSeenAt.toISOString(),
       sources: t.sources as Source[], trendingRank: s.trendingRank, metrics: s.metrics as Metrics, state: s.state as State,
       previousState: change?.from_state ?? null, changedAt: change ? new Date(change.as_of).toISOString() : null,
-      score: s.score, signals: s.signals as Signal[], why: s.why,
+      score: s.score, signals: s.signals as Signal[], code: 'STATE_ALIVE', why: s.why, reason: '',
     };
+    row.code = (s.code as StateCode | null) ?? legacyCode(row);
+    // Rows stored before codes were persisted get their reason from the templates too.
+    if (!s.code) row.signals = zombieSignals(row.metrics);
+    if (!s.code) row.why = stateReason({ ...row, previousState: null }, `${row.mint}|${s.asOf.toISOString()}`) || row.why;
+    row.reason = stateShort(row);
+    return row;
   });
 }
 

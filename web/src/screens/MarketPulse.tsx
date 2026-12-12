@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Attribution, DeltaPill, Empty, InfoTip, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon } from '@/components/common';
+import { Attribution, DeltaPill, Emphasis, Empty, InfoTip, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon } from '@/components/common';
 import { usePulse } from '@/lib/api';
 import { age, count, date, pct, time, usd } from '@/lib/format';
 import { ShareDialog } from './ShareDialog';
@@ -41,26 +41,20 @@ export function ChainSelect() {
 }
 
 function Insight({ data, onShare }: { data: Pulse; onShare: () => void }) {
-  const { zombies, total, share, previousShare } = data.insight;
+  const { zombies } = data.insight;
+  const { headline, highlight, body, points } = data.narrative;
   return (
     <section className="panel-glow grid items-center gap-5 px-4 py-5 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-[14px] font-semibold text-primary"><Sparkles className="size-4" /> Today's Key Insight</p>
-        <h2 className="mt-1.5 text-[30px] leading-[1.15] font-bold tracking-tight">
-          <span className="text-primary">{zombies} of {total}</span> trending pools are trading like <span className="text-primary">zombies</span> today.
-        </h2>
-        <p className="mt-2 max-w-[760px] text-[14.5px] leading-snug text-foreground/85">
-          {pct(share, 0)} of today's trending Solana tokens show at least 3 of 5 zombie signals: repeated trades from the same wallets,
-          turnover far above liquidity and no new participants
-          {previousShare != null && <> (vs {pct(previousShare, 0)} yesterday)</>}. {data.states.find((s) => s.state === 'Alive')?.count ?? 0} trade
-          with broad, organic activity. Heuristic, manipulation not proven.
-        </p>
+        <h2 className="mt-1.5 text-[30px] leading-[1.15] font-bold tracking-tight"><Emphasis text={headline} highlight={highlight} /></h2>
+        <p className="mt-2 max-w-[760px] text-[14.5px] leading-snug text-foreground/85">{body}</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4 self-stretch border-t pt-4 2xl:flex-nowrap 2xl:border-t-0 2xl:border-l 2xl:pt-0 2xl:pl-6">
         <div>
           <p className="flex items-center gap-2 text-[14px] font-semibold"><Info className="size-4" /> Why it matters</p>
           <ul className="mt-2 space-y-1.5 text-[13px] text-foreground/90">
-            {['Signals where attention is being misallocated', 'Helps you avoid likely dead ends', 'Finds healthier tokens with real momentum'].map((text) => (
+            {points.map((text) => (
               <li key={text} className="flex items-center gap-2"><CheckCircle2 className="size-4 shrink-0 text-primary" />{text}</li>
             ))}
           </ul>
@@ -290,12 +284,7 @@ function ResearchCard({ data, onShare }: { data: Pulse; onShare: () => void }) {
 }
 
 function WhyItMatters({ data }: { data: Pulse }) {
-  const best = [...data.sectors].sort((a, b) => (b.aliveRate ?? 0) - (a.aliveRate ?? 0)).slice(0, 2).map((row) => row.name);
-  const items: [string, string][] = [
-    ['Market quality:', `A high zombie share (${pct(data.insight.share, 0)} today) signals speculative, short-lived flows.`],
-    ['Token hunting:', 'Focus on Alive and Reviving tokens to improve the odds of staying power.'],
-    ['Capital efficiency:', `Avoid liquidity traps and allocate to segments with higher survival${best.length ? ` (e.g., ${best.join(', ')})` : ''}.`],
-  ];
+  const items = data.narrative.notes.map(({ label, text }) => [label, text] as const);
   return (
     <Card className="h-full">
       <CardHeader><CardTitle className="text-[18px]"><Sparkles className="size-5 text-primary" /> Why It Matters</CardTitle></CardHeader>
