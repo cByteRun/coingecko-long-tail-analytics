@@ -41,11 +41,11 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
   const moves = pulse.data?.transitions ?? [];
   return (
     <header className="sticky top-0 z-40 flex h-[54px] items-center gap-4 border-b bg-background/85 px-4 backdrop-blur-md">
-      <Link to="/pulse" className="flex w-[222px] shrink-0 items-center gap-2">
+      <Link to="/pulse" className="flex shrink-0 items-center gap-2 lg:w-[198px]">
         <PulseLogo />
         <span className="leading-none">
           <span className="block text-[19px] font-bold tracking-tight">Token Pulse</span>
-          <span className="block whitespace-nowrap text-[10px] text-foreground/80">Solana Token Lifecycle Intelligence</span>
+          <span className="hidden whitespace-nowrap text-[10px] sm:block text-foreground/80">Solana Token Lifecycle Intelligence</span>
         </span>
       </Link>
       <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scrollbar-thin">
@@ -56,7 +56,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
       <button type="button" onClick={onSearch}
         className="hidden h-9 w-[290px] shrink-0 whitespace-nowrap items-center gap-2 rounded-lg border bg-card/60 px-3 text-left text-[13px] text-muted-foreground hover:border-primary/40 xl:flex cursor-pointer">
         <Search className="size-4 text-foreground/80" />
-        <span className="flex-1">Search tokens, pools, or launchpads...</span>
+        <span className="min-w-0 flex-1 truncate">Search tokens, pools, or launchpads...</span>
         <kbd className="rounded border bg-background px-1.5 py-0.5 font-mono text-[10.5px]">⌘ K</kbd>
       </button>
       <DropdownMenu>
@@ -128,7 +128,7 @@ function Sidebar() {
   const explorer = pathname.startsWith('/screener') ? { label: 'Token Screener', to: '/screener', icon: Search }
     : pathname.startsWith('/autopsy') ? { label: 'Token Autopsy', to: '/autopsy', icon: Search } : { label: 'Token Explorer', to: '/screener', icon: Search };
   return (
-    <aside className="sticky top-[54px] hidden h-[calc(100vh-54px)] w-[214px] shrink-0 flex-col overflow-y-auto border-r bg-[#050f0a]/80 px-2.5 pt-5 pb-4 scrollbar-thin lg:flex">
+    <aside className="sticky top-[54px] hidden h-[calc(100vh-54px)] w-[214px] shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r bg-[#050f0a]/80 px-2.5 pt-5 pb-4 scrollbar-thin lg:flex">
       <p className="px-3 pb-2 text-[12.5px] text-foreground/80">Overview</p>
       <nav className="flex flex-col gap-0.5">
         <SideLink to="/pulse" icon={BarChart3}>Market Pulse</SideLink>
@@ -158,7 +158,7 @@ function Sidebar() {
         <p className="mt-3 text-[12.5px] leading-snug text-foreground/80">Track how Solana tokens survive from launch to D90+.</p>
         <Button asChild className="mt-3 w-full"><Link to="/survival">Open Study →</Link></Button>
       </div>
-      <svg viewBox="0 0 214 160" className="pointer-events-none mt-auto -mx-2.5 -mb-4 w-[214px] opacity-90" aria-hidden>
+      <svg viewBox="0 0 214 160" className="pointer-events-none mt-auto -mx-2.5 -mb-4 w-[calc(100%+1.25rem)] shrink-0 opacity-90" aria-hidden>
         <defs>
           <linearGradient id="wave" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#27e38a" stopOpacity=".35" /><stop offset="1" stopColor="#27e38a" stopOpacity="0" /></linearGradient>
         </defs>
@@ -232,15 +232,28 @@ export function Shell() {
   }, []);
   useEffect(() => {
     if (!hash) { window.scrollTo({ top: 0 }); return; }
-    const timer = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
-    return () => clearTimeout(timer);
+    const scrollToTarget = () => {
+      const target = document.getElementById(hash.slice(1));
+      if (!target) return false;
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+      target.scrollIntoView({ behavior, block: 'start' });
+      return true;
+    };
+    if (scrollToTarget()) return;
+    const main = document.querySelector('main');
+    if (!main) return;
+    const observer = new MutationObserver(() => {
+      if (scrollToTarget()) observer.disconnect();
+    });
+    observer.observe(main, { childList: true, subtree: true });
+    return () => observer.disconnect();
   }, [hash, pathname]);
   return (
     <div className="min-h-screen">
       <TopBar onSearch={() => setSearch(true)} />
       <div className="flex">
         <Sidebar />
-        <main className="min-w-0 flex-1 px-5 pt-4 pb-8"><Outlet /></main>
+        <main className="min-w-0 flex-1 px-3 pt-4 pb-8 sm:px-5"><Outlet /></main>
       </div>
       <SearchDialog open={search} onOpenChange={setSearch} />
     </div>

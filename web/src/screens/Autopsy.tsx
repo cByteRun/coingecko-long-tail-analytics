@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Attribution, Empty, InfoTip, PageHeader, TokenAvatar, stateColor, stateIcon } from '@/components/common';
 import { useAutopsy, useTokens } from '@/lib/api';
-import { age, count, date, dateTime, day, pct, price, shortAddress, signedPct, time, usd } from '@/lib/format';
+import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { ShareDialog } from './ShareDialog';
 import { useResearch } from '@/lib/api';
@@ -22,11 +22,11 @@ const signalTone = ['border-alive/40 bg-alive/10', 'border-zombie/40 bg-zombie/1
 
 function Metric({ label, value, change, suffix }: { label: string; value: string; change: number | null; suffix?: string }) {
   return (
-    <div className="min-w-[96px]">
-      <p className="text-[12px] text-foreground/80">{label}</p>
-      <p className="text-[19px] font-bold num">{value}</p>
-      <p className={cn('text-[13px] num', change == null ? 'text-muted-foreground' : change >= 0 ? 'text-alive' : 'text-zombie')}>
-        {change == null ? '—' : `${change >= 0 ? '▲' : '▼'}${signedPct(change)}`} {suffix && <span className="text-[11px]">{suffix}</span>}
+    <div className="min-w-0 [overflow-wrap:anywhere]">
+      <p className="text-[12px] text-foreground/75">{label}</p>
+      <p className="mt-0.5 text-[18px] leading-tight font-bold num">{value}</p>
+      <p className={cn('mt-0.5 text-[12.5px] num', change == null ? 'text-muted-foreground' : change >= 0 ? 'text-alive' : 'text-zombie')}>
+        {change == null ? '—' : `${change >= 0 ? '▲ ' : '▼ '}${pct(Math.abs(change))}`} {suffix && <span className="text-[11px]">{suffix}</span>}
       </p>
     </div>
   );
@@ -37,25 +37,27 @@ function TokenStrip({ data }: { data: AutopsyData }) {
   const [copied, setCopied] = useState(false);
   const Icon = stateIcon[token.state];
   return (
-    <section className="panel flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3">
-      <TokenAvatar image={token.image} symbol={token.symbol} size={60} className="rounded-xl" />
-      <div>
-        <p className="flex items-center gap-3"><span className="text-[26px] font-bold">{token.name.slice(0, 18)}</span>
+    <section className="panel flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 xl:flex-nowrap">
+      <TokenAvatar image={token.image} symbol={token.symbol} size={56} className="rounded-xl" />
+      <div className="min-w-0">
+        <p className="flex items-center gap-3"><span className="truncate text-[24px] leading-tight font-bold">{token.name.slice(0, 18)}</span>
           <button type="button" className="flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[14px] font-semibold cursor-pointer" onClick={async () => { await navigator.clipboard.writeText(token.mint); setCopied(true); setTimeout(() => setCopied(false), 1200); }}>
             ${token.symbol.toUpperCase()} <Copy className="size-3.5" />{copied && <span className="text-[11px] text-primary">copied</span>}
           </button></p>
-        <p className="text-[13px] text-foreground/80">{token.sector === 'Unclassified' ? 'Token' : token.sector === 'Meme' ? 'Memecoin' : token.sector} &nbsp; Launched {date(token.poolCreatedAt)} ({age(token.poolCreatedAt)} ago)</p>
+        <p className="mt-1 text-[12.5px] text-foreground/75">{token.sector === 'Unclassified' ? 'Token' : token.sector === 'Meme' ? 'Memecoin' : token.sector} · Launched {date(token.poolCreatedAt)} ({age(token.poolCreatedAt).split(' ')[0]} ago)</p>
       </div>
-      <div className={cn('flex items-center gap-2.5 rounded-lg border px-3 py-2')} style={{ borderColor: `color-mix(in srgb, ${stateColor[token.state]} 50%, transparent)`, background: `color-mix(in srgb, ${stateColor[token.state]} 10%, transparent)` }}>
+      <div className="flex shrink-0 items-center gap-2.5 rounded-lg border px-3 py-2" style={{ borderColor: `color-mix(in srgb, ${stateColor[token.state]} 50%, transparent)`, background: `color-mix(in srgb, ${stateColor[token.state]} 10%, transparent)` }}>
         <Icon className="size-5" style={{ color: stateColor[token.state] }} />
         <span><span className="block text-[15px] font-semibold">{token.state}</span><span className="block text-[12px] text-foreground/80">{stateLine[token.state]}</span></span>
       </div>
-      <Metric label="Price" value={price(token.metrics.priceUsd)} change={data.priceChange7d} suffix="(7D)" />
-      <Metric label="Market Cap" value={usd(token.metrics.marketCapUsd ?? token.metrics.fdvUsd)} change={data.marketCapChange7d} suffix="(7D)" />
-      <Metric label="24h Volume" value={usd(token.metrics.volume.h24)} change={data.volumeChange} />
-      <Metric label="Liquidity" value={usd(token.metrics.reserveUsd)} change={data.reserveChange} />
-      <Metric label="Holders" value={count(data.info.holders)} change={data.holdersChange} />
-      <div className="ml-auto h-[64px] w-[190px]">
+      <div className="grid min-w-0 basis-full grid-cols-2 gap-x-4 gap-y-3 border-white/10 sm:grid-cols-5 2xl:flex-1 2xl:border-l 2xl:pl-5">
+        <Metric label="Price" value={price(token.metrics.priceUsd)} change={data.priceChange7d} suffix="(7D)" />
+        <Metric label="Market Cap" value={usd(token.metrics.marketCapUsd ?? token.metrics.fdvUsd)} change={data.marketCapChange7d} suffix="(7D)" />
+        <Metric label="24h Volume" value={usd(token.metrics.volume.h24)} change={data.volumeChange} />
+        <Metric label="Liquidity" value={usd(token.metrics.reserveUsd)} change={data.reserveChange} />
+        <Metric label="Holders" value={count(data.info.holders)} change={data.holdersChange} />
+      </div>
+      <div className="hidden h-[64px] w-[170px] shrink-0 2xl:block">
         <p className="text-[12px] text-foreground/80">Price (7D)</p>
         <ResponsiveContainer width="100%" height={50}>
           <AreaChart data={data.candles}>
@@ -74,10 +76,10 @@ function WhyPanel({ data }: { data: AutopsyData }) {
   const hits = token.signals.filter((signal) => signal.hit);
   const evidence = (hits.length ? hits : token.signals.filter((signal) => signal.value != null)).slice(0, 4);
   return (
-    <section className="panel-glow grid gap-6 px-6 py-4 lg:grid-cols-[1.1fr_1fr]">
-      <div>
-        <h2 className="flex items-center gap-3 text-[25px] font-bold"><Sparkles className="size-7 text-primary" /> Why is ${token.symbol.toUpperCase()} {token.state === 'Alive' || token.state === 'Unknown' ? '' : 'a'} <span style={{ color: stateColor[token.state] }}>{token.state}</span>?</h2>
-        <p className="mt-2 text-[15px] leading-relaxed text-foreground/90">
+    <section className="panel-glow grid gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <h2 className="flex items-center gap-3 text-[25px] leading-tight font-bold"><Sparkles className="size-7 shrink-0 text-primary" /><span>Why is ${token.symbol.toUpperCase()}{token.state === 'Alive' || token.state === 'Unknown' ? ' ' : ' a '}<span style={{ color: stateColor[token.state] }}>{token.state}</span>?</span></h2>
+        <p className="mt-2.5 text-[14.5px] leading-relaxed text-foreground/85">
           ${token.symbol.toUpperCase()} is in a {token.state} state. {token.why} Zombie Detector: {token.score} of 5 signals detected on the snapshot and the
           {' '}{data.trades.count}-trade sample.{token.score >= 3 && !token.why.includes('not proven') ? ' Manipulation not proven: algorithmic trading alone is not manipulation.' : ''}
         </p>
@@ -88,7 +90,7 @@ function WhyPanel({ data }: { data: AutopsyData }) {
           {evidence.map((signal, index) => {
             const Icon = signalIcon[signal.key];
             return (
-              <div key={signal.key} className={cn('flex items-center gap-2.5 rounded-lg border px-3 py-2 text-[13.5px] font-medium', signal.hit ? signalTone[index % signalTone.length] : 'border-border bg-background/40')} title={signal.evidence}>
+              <div key={signal.key} className={cn('flex min-h-[52px] items-center gap-2.5 rounded-lg border px-3 py-2 text-[13px] leading-snug font-medium', signal.hit ? signalTone[index % signalTone.length] : 'border-border bg-background/40')} title={signal.evidence}>
                 <Icon className="size-5 shrink-0" />{signal.evidence}
               </div>
             );
@@ -129,15 +131,15 @@ function VolumeLiquidity({ data }: { data: AutopsyData }) {
   if (series.length) series[series.length - 1].liquidity = data.token.metrics.reserveUsd;
   return (
     <Card className="h-full">
-      <CardHeader><CardTitle>Volume vs. Liquidity <InfoTip>Volume from CoinGecko 4h candles. Liquidity is the pool reserve recorded by Token Pulse snapshots.</InfoTip></CardTitle>
-        <span className="flex gap-3 text-[11.5px]"><span className="flex items-center gap-1"><span className="h-2 w-4 rounded-sm bg-primary" />Volume (4h)</span><span className="flex items-center gap-1"><span className="h-0.5 w-4 bg-dormant" />Liquidity (USD)</span></span></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle>Volume vs. Liquidity <InfoTip>Volume from CoinGecko 4h candles. Liquidity is the pool reserve recorded by Token Pulse snapshots.</InfoTip></CardTitle>
+        <span className="mt-1.5 flex gap-4 text-[11.5px] text-foreground/85"><span className="flex items-center gap-1.5"><span className="h-2 w-3.5 rounded-sm bg-primary" />Volume (4h)</span><span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-dormant" />Liquidity (USD)</span></span></CardHeader>
       <CardContent className="mt-2">
         {series.length < 2 ? <Empty className="h-[170px]">No candles for this pool.</Empty> : (
           <ResponsiveContainer width="100%" height={170}>
             <ComposedChart data={series} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
               <XAxis dataKey="t" tickFormatter={(t) => day(t)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={40} />
-              <YAxis yAxisId="v" tickFormatter={(v) => usd(v, 1)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} width={46} />
-              <YAxis yAxisId="l" orientation="right" tickFormatter={(v) => usd(v, 0)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} width={46} domain={['auto', 'auto']} />
+              <YAxis yAxisId="v" tickFormatter={(v) => usd(v, 1)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} width={50} tickCount={4} />
+              <YAxis yAxisId="l" orientation="right" tickFormatter={(v) => usd(v, 1)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} width={50} domain={['auto', 'auto']} tickCount={4} />
               <ChartTooltip contentStyle={tooltipStyle} labelFormatter={(t) => dateTime(t as number)} formatter={(value, name) => [usd(value as number), name]} />
               <Bar isAnimationActive={false} yAxisId="v" dataKey="volume" fill="#1fb86e" radius={[1, 1, 0, 0]} />
               <Line isAnimationActive={false} yAxisId="l" dataKey="liquidity" stroke="#9b7bf0" strokeWidth={2.2} dot={false} connectNulls />
@@ -155,7 +157,7 @@ function Wallets({ data }: { data: AutopsyData }) {
   return (
     <Card className="h-full">
       <CardHeader className="flex-col items-start gap-0"><CardTitle>Wallet Concentration <InfoTip>Share of USD volume by sender wallet in the last {data.trades.count} trades of the main pool (CoinGecko pool trades).</InfoTip></CardTitle><CardDescription>Trading volume by wallet ({data.trades.window}).</CardDescription></CardHeader>
-      <CardContent className="mt-1 grid grid-cols-[130px_1fr] items-center gap-3">
+      <CardContent className="mt-1 grid items-center gap-3 min-[480px]:grid-cols-[130px_minmax(0,1fr)]">
         {top.length === 0 ? <Empty className="col-span-2 h-[150px]">No trades returned for this pool.</Empty> : (
           <>
             <div className="relative h-[130px] w-[130px]">
@@ -183,12 +185,12 @@ function Repeating({ data }: { data: AutopsyData }) {
   return (
     <Card className="h-full">
       <CardHeader className="flex-col items-start gap-0"><CardTitle>Repeating Trade Pattern <InfoTip>Trade sizes rounded to two significant digits. The most frequent size and trades within ±5% of it are highlighted as repeats.</InfoTip></CardTitle><CardDescription>Evidence of repetitive, likely automated trading.</CardDescription></CardHeader>
-      <CardContent className="relative mt-2">
+      <CardContent className="mt-2">
         {series.length === 0 ? <Empty className="h-[160px]">No trades returned for this pool.</Empty> : (
           <>
-            {size != null && <div className="absolute top-0 left-1/2 z-10 -translate-x-1/2 rounded-md border bg-popover px-3 py-1.5 text-center text-[12.5px]"><b>Repeating trades: ~{usd(size)}</b><br />({repeated} trades, {pct(share, 0)} of count)</div>}
-            <ResponsiveContainer width="100%" height={160}>
-              <BarChart data={series} margin={{ top: 40, right: 0, left: 0, bottom: 0 }}>
+            {size != null && <p className="mb-1.5 flex flex-wrap items-center gap-x-2 text-[12.5px]"><span className="flex items-center gap-1.5 font-semibold"><span className="h-0 w-4 border-t border-dashed border-foreground" />Repeating trades: ~{usd(size)}</span><span className="text-muted-foreground">{repeated} trades, {pct(share, 0)} of count</span></p>}
+            <ResponsiveContainer width="100%" height={150}>
+              <BarChart data={series} margin={{ top: 6, right: 0, left: 0, bottom: 0 }}>
                 <XAxis dataKey="t" tickFormatter={(t) => time(t)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={40} />
                 <YAxis tickFormatter={(v) => usd(v, 0)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} width={50} scale="sqrt" />
                 <ChartTooltip contentStyle={tooltipStyle} labelFormatter={(t) => dateTime(t as number)} formatter={(value) => [usd(value as number), 'Trade size']} />
@@ -244,7 +246,7 @@ function ExitGauge({ data }: { data: AutopsyData }) {
     <Card className="h-full">
       <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>Can the pool likely absorb a large holder sale?</CardDescription></CardHeader>
       <CardContent className="mt-1">
-        <div className="grid grid-cols-[170px_1fr] items-center gap-3">
+        <div className="grid items-center gap-3 min-[480px]:grid-cols-[minmax(130px,0.9fr)_minmax(0,1fr)]">
           <svg viewBox="0 0 160 90" className="w-[170px]">
             <path d={arc(0, 1)} stroke="#1d3328" strokeWidth={16} fill="none" strokeLinecap="round" />
             {fill > 0 && <path d={arc(0, fill)} stroke={color} strokeWidth={16} fill="none" strokeLinecap="round" />}
@@ -298,7 +300,7 @@ function EvidenceLog({ data }: { data: AutopsyData }) {
 function Summary({ data }: { data: AutopsyData }) {
   return (
     <Card className="h-full">
-      <CardHeader><CardTitle className="text-[19px]"><FileText className="size-6 text-primary" /> Analyst Summary – What This Means</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="text-[18px]"><FileText className="size-5 text-primary" /> Analyst Summary – What This Means</CardTitle></CardHeader>
       <CardContent className="mt-3 flex flex-col gap-3.5">
         {data.summary.map((item) => (
           <div key={item.title} className="flex gap-3"><CheckCircle2 className="mt-0.5 size-6 shrink-0 fill-primary/20 text-primary" /><p className="text-[14px] leading-snug"><b>{item.title}</b> {item.text}</p></div>
@@ -334,9 +336,9 @@ export function Autopsy() {
         <>
           <TokenStrip data={data} />
           <WhyPanel data={data} />
-          <div className="grid gap-3 xl:grid-cols-[0.92fr_1fr_1.08fr]"><Timeline data={data} /><VolumeLiquidity data={data} /><Wallets data={data} /></div>
-          <div className="grid gap-3 xl:grid-cols-[0.95fr_0.95fr_1.06fr]"><Repeating data={data} /><LiquidityEvents data={data} /><ExitGauge data={data} /></div>
-          <div className="grid gap-3 xl:grid-cols-[1fr_1.12fr]"><EvidenceLog data={data} /><Summary data={data} /></div>
+          <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)_minmax(0,1.08fr)]"><Timeline data={data} /><VolumeLiquidity data={data} /><Wallets data={data} /></div>
+          <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.95fr)_minmax(0,0.95fr)_minmax(0,1.06fr)]"><Repeating data={data} /><LiquidityEvents data={data} /><ExitGauge data={data} /></div>
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]"><EvidenceLog data={data} /><Summary data={data} /></div>
           <Attribution asOf={data.meta.asOf} />
           {research.data?.report && <ShareDialog open={share} onOpenChange={setShare} reportId={research.data.report.id} />}
         </>

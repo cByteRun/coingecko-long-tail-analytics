@@ -29,7 +29,7 @@
   --secondary: #0f2219;
   --secondary-foreground: #e4efe9;
   --muted: #0d1d16;
-  --muted-foreground: #93a89d;
+  --muted-foreground: #a3b6ac;
   --accent: #10281c;
   --accent-foreground: #eef5f1;
   --destructive: #f0566b;
@@ -94,6 +94,7 @@
   }
   html {
     color-scheme: dark;
+    scroll-padding-top: 70px;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;

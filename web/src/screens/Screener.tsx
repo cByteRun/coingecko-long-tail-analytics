@@ -81,7 +81,7 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
   }, [data, params, watch]);
 }
 
-function FilterChips({ params, setParams, data }: { params: URLSearchParams; setParams: (next: URLSearchParams) => void; data: ScreenerResponse }) {
+function FilterChips({ params, setParams, data, onSave }: { params: URLSearchParams; setParams: (next: URLSearchParams) => void; data: ScreenerResponse; onSave: () => void }) {
   const [open, setOpen] = useState(false);
   const chips: [string, string][] = [['chain', 'Chain: Solana']];
   if (params.get('state')) chips.push(['state', `Status: ${params.get('state')!.split(',').join(' + ')}`]);
@@ -98,18 +98,19 @@ function FilterChips({ params, setParams, data }: { params: URLSearchParams; set
   const options = (pick: (row: TokenRow) => string) => [...new Set(data.tokens.map(pick))].sort();
   return (
     <Card className="px-4 py-3">
-      <div className="flex items-start gap-4">
-        <span className="mt-1.5 flex shrink-0 items-center gap-2 text-[15px] font-semibold"><SlidersHorizontal className="size-4 text-primary" /> Active Filters ({chips.length})</span>
-        <div className="flex flex-1 flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="flex shrink-0 items-center gap-2 text-[15px] font-semibold"><SlidersHorizontal className="size-4 text-primary" /> Active Filters <span className="font-normal text-muted-foreground num">({chips.length})</span></span>
+        <div className="flex min-w-0 flex-1 basis-[150px] flex-wrap gap-2">
           {chips.map(([key, label]) => (
-            <span key={key} className="flex h-8 items-center gap-2 rounded-lg border bg-background/50 px-3 text-[13px]">{label}
+            <span key={key} className="flex min-h-8 max-w-full items-center gap-2 rounded-lg border bg-background/50 px-3 text-[12.5px] [overflow-wrap:anywhere]">{label}
               {key !== 'chain' && <button type="button" onClick={() => remove(key)} className="cursor-pointer text-muted-foreground hover:text-foreground" aria-label={`Remove ${label}`}><X className="size-3.5" /></button>}
             </span>
           ))}
         </div>
-        <div className="flex flex-col items-end gap-2">
-          <button type="button" onClick={() => setOpen(!open)} className="cursor-pointer" aria-label="Edit filters"><ChevronDown className={cn('size-5 transition-transform', open && 'rotate-180')} /></button>
-          <button type="button" onClick={() => setParams(new URLSearchParams())} className="text-[12.5px] underline underline-offset-2 hover:text-primary cursor-pointer">Clear All</button>
+        <div className="flex shrink-0 items-center gap-3">
+          <button type="button" onClick={() => setParams(new URLSearchParams())} className="text-[12.5px] text-foreground/80 underline underline-offset-2 hover:text-primary cursor-pointer">Clear All</button>
+          <Button variant="outline" size="sm" onClick={onSave}><Bookmark /> Save Query</Button>
+          <Button variant="outline" size="icon" className="size-8" onClick={() => setOpen(!open)} aria-label="Edit filters" aria-expanded={open}><ChevronDown className={cn('transition-transform', open && 'rotate-180')} /></Button>
         </div>
       </div>
       {open && (
@@ -144,17 +145,16 @@ function Distribution({ rows }: { rows: TokenRow[] }) {
   const other = counts.slice(3).reduce((sum, row) => sum + row.value, 0);
   const legend = [...top.map((row) => ({ label: row.state, value: row.value, color: stateColor[row.state] })), ...(other ? [{ label: 'Other', value: other, color: '#7d8c85' }] : [])];
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader><CardTitle className="text-[15px]"><Activity className="size-4 text-primary" /> State Distribution <span className="font-normal text-foreground/80">(Filtered Set)</span> <InfoTip>Lifecycle states of the tokens that pass the active filters.</InfoTip></CardTitle></CardHeader>
-      <CardContent className="mt-2 grid grid-cols-[110px_130px_1fr] items-center gap-3">
-        <div><p className="text-[26px] font-bold num">{count(rows.length)}</p><p className="text-[13px] text-foreground/80">tokens</p></div>
-        <div className="relative h-[120px] w-[120px]">
+      <CardContent className="mt-3 flex flex-1 flex-wrap items-center gap-x-5 gap-y-3">
+        <div className="relative h-[120px] w-[120px] shrink-0">
           <ResponsiveContainer><PieChart><Pie isAnimationActive={false} data={legend} dataKey="value" innerRadius={42} outerRadius={58} stroke="none" startAngle={90} endAngle={-270}>{legend.map((row) => <Cell key={row.label} fill={row.color} />)}</Pie></PieChart></ResponsiveContainer>
           <div className="absolute inset-0 grid place-items-center text-center"><div><p className="text-[18px] font-bold num">{count(rows.length)}</p><p className="text-[11px]">Tokens</p></div></div>
         </div>
-        <div className="flex flex-col gap-1.5 text-[13px]">
+        <div className="flex min-w-[145px] flex-1 flex-col gap-2 text-[13px]">
           {legend.map((row) => (
-            <div key={row.label} className="flex items-center justify-between gap-2"><span className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: row.color }} />{row.label}</span><span className="num">{pct(row.value / Math.max(rows.length, 1))} ({row.value})</span></div>
+            <div key={row.label} className="flex items-center justify-between gap-3 whitespace-nowrap"><span className="flex items-center gap-2"><span className="size-2.5 shrink-0 rounded-full" style={{ background: row.color }} />{row.label}</span><span className="num">{pct(row.value / Math.max(rows.length, 1))} <span className="text-muted-foreground">({row.value})</span></span></div>
           ))}
         </div>
       </CardContent>
@@ -165,13 +165,19 @@ function Distribution({ rows }: { rows: TokenRow[] }) {
 function MarketContext({ data, rows }: { data: ScreenerResponse; rows: TokenRow[] }) {
   const series = rows.slice(0, 40).map((row, index) => ({ index, v: row.metrics.volume.h24 ?? 0 })).reverse();
   return (
-    <Card>
+    <Card className="h-full">
       <CardHeader><CardTitle className="text-[15px]"><BarChart3 className="size-4 text-primary" /> Market Context <span className="font-normal text-foreground/80">(Solana · Last 48h)</span> <InfoTip>Volume of all tracked tokens in the snapshot, launches younger than 48h and Zombie → Reviving transitions recorded in the last 48h.</InfoTip></CardTitle></CardHeader>
-      <CardContent className="mt-3 grid grid-cols-[1fr_1fr_1fr_120px] items-end gap-3">
-        <div><p className="text-[12px] text-foreground/80">Total Volume</p><p className="text-[21px] font-bold num">{usd(data.context.volume24h)}</p><p className="text-[13px] text-alive num">{data.context.volumeChange == null ? '24h' : signedPct(data.context.volumeChange)}</p></div>
-        <div><p className="text-[12px] text-foreground/80">New Tokens</p><p className="text-[21px] font-bold num">{count(data.context.newTokens48h)}</p><p className="text-[13px] text-alive">≤ 48h old</p></div>
-        <div><p className="text-[12px] text-foreground/80">Zombie → Reviving</p><p className="text-[21px] font-bold num">{count(data.context.zombieToReviving48h)}</p><p className="text-[13px] text-alive num">{count(data.context.transitions48h)} transitions</p></div>
-        <ResponsiveContainer width="100%" height={56}><LineChart data={series}><Line isAnimationActive={false} dataKey="v" stroke="#27e38a" dot={false} strokeWidth={2} /></LineChart></ResponsiveContainer>
+      <CardContent className="mt-3 grid flex-1 grid-cols-3 items-center gap-x-3 gap-y-2 2xl:grid-cols-[auto_auto_auto_minmax(60px,1fr)]">
+        {([['Total Volume', usd(data.context.volume24h), data.context.volumeChange == null ? '24h' : signedPct(data.context.volumeChange)],
+          ['New Tokens', count(data.context.newTokens48h), '≤ 48h old'],
+          ['Zombie → Reviving', count(data.context.zombieToReviving48h), `${count(data.context.transitions48h)} transitions`]] as const).map(([label, value, note]) => (
+          <div key={label} className="min-w-0 [overflow-wrap:anywhere]">
+            <p className="text-[12px] text-foreground/75">{label}</p>
+            <p className="mt-0.5 text-[21px] leading-tight font-bold num">{value}</p>
+            <p className="mt-0.5 text-[12px] text-alive num">{note}</p>
+          </div>
+        ))}
+        <div className="col-span-full min-w-0 2xl:col-span-1"><ResponsiveContainer width="100%" height={56}><LineChart data={series}><Line isAnimationActive={false} dataKey="v" stroke="#27e38a" dot={false} strokeWidth={2} /></LineChart></ResponsiveContainer></div>
       </CardContent>
     </Card>
   );
@@ -215,29 +221,29 @@ function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClos
   ];
   const shareText = `$${row.symbol} is ${row.state} on Solana: ${row.why}\n\nData: @coingecko onchain API · Token Pulse`;
   return (
-    <aside className="panel flex flex-col gap-3 p-3.5 xl:sticky xl:top-[70px]">
+    <aside className="panel flex min-w-0 flex-col gap-3 self-start p-3.5 xl:sticky xl:top-[70px]">
       <div className="flex items-start gap-3">
         <TokenAvatar image={row.image} symbol={row.symbol} size={40} />
         <div className="min-w-0 flex-1">
-          <p className="flex items-baseline gap-2"><span className="truncate text-[19px] font-bold">{row.name.toUpperCase().slice(0, 14)}</span><span className="text-[13px] text-foreground/80">${row.symbol}</span></p>
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="max-w-full truncate text-[17px] leading-tight font-bold" title={row.name}>{row.name}</span><span className="max-w-full truncate text-[12px] text-muted-foreground" title={row.symbol}>${row.symbol}</span></p>
           <p className="mt-1 flex items-center gap-2 text-[12.5px]"><StateBadge state={row.state} icon /> <SolanaMark className="h-3 w-4" /> Solana</p>
         </div>
-        <button type="button" onClick={() => toggleWatch(row.mint)} aria-label="Watch" className="cursor-pointer"><Star className={cn('size-5', watch.has(row.mint) && 'fill-primary text-primary')} /></button>
-        <button type="button" onClick={onClose} aria-label="Close" className="cursor-pointer"><X className="size-5" /></button>
+        <button type="button" onClick={() => toggleWatch(row.mint)} aria-label="Watch" className="shrink-0 cursor-pointer"><Star className={cn('size-5', watch.has(row.mint) && 'fill-primary text-primary')} /></button>
+        <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>
       </div>
-      <p className="flex items-baseline gap-2"><span className="text-[22px] font-bold num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="text-[22px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
       <div className="rounded-lg border border-primary/35 bg-primary/8 p-3 text-[12.5px] leading-snug"><Info className="mr-1.5 inline size-4 text-primary" />
         {row.previousState ? `Moved ${row.previousState} → ${row.state} ${ago(row.changedAt)}. ` : `Classified ${row.state} in this snapshot. `}{row.why}
       </div>
       <div className="rounded-lg border p-3">
         <p className="mb-2 flex items-center gap-2 text-[15px] font-semibold"><BarChart3 className="size-4 text-primary" /> Top Signals</p>
         {signals.map(([Icon, label, value, good]) => (
-          <div key={label} className="flex items-center justify-between py-1 text-[13px]"><span className="flex items-center gap-2"><Icon className="size-4 text-foreground/70" />{label}</span><span className={cn('font-semibold num', good ? 'text-alive' : 'text-zombie')}>{value}</span></div>
+          <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-start gap-2 py-1 text-[12px]"><span className="flex items-center gap-2"><Icon className="size-4 shrink-0 text-foreground/70" />{label}</span><span className={cn('text-right font-semibold [overflow-wrap:anywhere] num', good ? 'text-alive' : 'text-zombie')}>{value}</span></div>
         ))}
       </div>
       <div className="rounded-lg border p-3">
         <p className="flex items-center gap-2 text-[15px] font-semibold"><Activity className="size-4 text-primary" /> Price &amp; Liquidity (48h)</p>
-        <p className="mt-1 flex gap-4 text-[12px]"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Price</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Liquidity (snapshots)</span></p>
+        <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px]"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Price</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Liquidity (snapshots)</span></p>
         {series.length < 2 ? <Empty className="mt-2 h-[140px]">{chart.isLoading ? 'Loading candles from CoinGecko…' : 'No candles for this pool yet.'}</Empty> : (
           <ResponsiveContainer width="100%" height={150}>
             <AreaChart data={series} margin={{ top: 8, left: 0, right: 0, bottom: 0 }}>
@@ -254,13 +260,16 @@ function SidePanel({ row, onClose, watch, toggleWatch }: { row: TokenRow; onClos
       </div>
       <div className="grid grid-cols-2 gap-2">
         {[['Liquidity', usd(m.reserveUsd), ''], ['Exit Capacity', usd(exitCapacity(m.reserveUsd)), 'bars'], ['Volume 24h', usd(m.volume.h24), ''], ['Unique Wallets', count(m.wallets.h24), '']].map(([label, value, kind]) => (
-          <div key={label} className="rounded-lg border p-2.5"><p className="text-[12px] text-foreground/80">{label}</p>
-            <p className="flex items-center gap-2 text-[19px] font-bold num">{value}{kind === 'bars' && <span className="flex gap-[2px]">{[0, 1, 2, 3, 4].map((index) => <span key={index} className={cn('h-3 w-2 rounded-[1px]', index < exitBars(exitCapacity(m.reserveUsd)) ? 'bg-primary' : 'bg-white/15')} />)}</span>}</p></div>
+          <div key={label} className="min-w-0 rounded-lg border p-2.5"><p className="text-[12px] text-foreground/80">{label}</p>
+            <p className="mt-0.5 flex flex-col gap-1.5 text-[16px] leading-tight font-bold num">
+              <span className={cn('[overflow-wrap:anywhere]', value.length > 10 && 'text-[13px]')}>{value}</span>
+              {kind === 'bars' && <span className="flex gap-[2px]">{[0, 1, 2, 3, 4].map((index) => <span key={index} className={cn('h-1.5 w-2 rounded-[1px]', index < exitBars(exitCapacity(m.reserveUsd)) ? 'bg-primary' : 'bg-white/15')} />)}</span>}
+            </p></div>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Button asChild size="lg"><Link to={`/autopsy/${row.mint}`}>Open Autopsy <ArrowRight /></Link></Button>
-        <Button asChild size="lg" variant="outline"><a href={`https://x.com/intent/post?text=${encodeURIComponent(`${shareText}\n${location.origin}/autopsy/${row.mint}`)}`} target="_blank" rel="noreferrer"><Share2 /> Share Card</a></Button>
+      <div className="flex flex-wrap gap-2 [&>*]:flex-1">
+        <Button asChild className="px-2 text-[13px]"><Link to={`/autopsy/${row.mint}`}>Open Autopsy <ArrowRight /></Link></Button>
+        <Button asChild className="px-2 text-[13px]" variant="outline"><a href={`https://x.com/intent/post?text=${encodeURIComponent(`${shareText}\n${location.origin}/autopsy/${row.mint}`)}`} target="_blank" rel="noreferrer"><Share2 /> Share Card</a></Button>
       </div>
     </aside>
   );
@@ -321,29 +330,32 @@ export function Screener() {
       {error && <Empty>{(error as Error).message}</Empty>}
       {isLoading && <Empty className="h-[300px]">Loading tokens…</Empty>}
       {data && (
-        <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-3">
-            <section className="panel-glow relative flex items-center gap-4 overflow-hidden px-5 py-3.5">
-              <Search className="size-10 shrink-0 text-primary" />
-              <div><h2 className="text-[21px] font-semibold">Find Solana tokens at key lifecycle inflection points.</h2>
-                <p className="text-[13px] text-foreground/85">A filtered, signal-driven view of Zombie and Reviving tokens, built for fast triage and opportunity discovery.</p></div>
-              <svg viewBox="0 0 300 60" className="pointer-events-none absolute right-0 bottom-0 h-full w-[300px] opacity-80" aria-hidden><path d="M0 55 C 80 55, 120 50, 160 40 S 230 30, 250 15 S 280 0, 300 0" fill="none" stroke="#27e38a" strokeWidth="2" /></svg>
+            <section className="panel-glow relative flex items-center gap-4 overflow-hidden px-5 py-4">
+              <Search className="relative z-10 size-9 shrink-0 text-primary" />
+              <div className="relative z-10 min-w-0 lg:pr-[90px]"><h2 className="text-[20px] leading-tight font-semibold">Find Solana tokens at key lifecycle inflection points.</h2>
+                <p className="mt-1 text-[13px] text-foreground/80">A filtered, signal-driven view of Zombie and Reviving tokens, built for fast triage and opportunity discovery.</p></div>
+              <svg viewBox="0 0 200 60" preserveAspectRatio="none" className="pointer-events-none absolute right-0 bottom-0 h-full w-[200px]" aria-hidden>
+                <defs><linearGradient id="hero-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#27e38a" stopOpacity=".22" /><stop offset="1" stopColor="#27e38a" stopOpacity="0" /></linearGradient></defs>
+                <path d="M0 58 C 60 56, 90 48, 120 36 S 170 18, 200 4 L200 60 L0 60Z" fill="url(#hero-fill)" />
+                <path d="M0 58 C 60 56, 90 48, 120 36 S 170 18, 200 4" fill="none" stroke="#27e38a" strokeOpacity=".7" strokeWidth="1.6" />
+              </svg>
             </section>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="mr-2 flex items-center gap-2 text-[15px] font-semibold"><Sparkles className="size-4 text-primary" /> Smart Queries</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-1.5 flex items-center gap-2 text-[15px] font-semibold"><Sparkles className="size-4 text-primary" /> Smart Queries</span>
               {smart.map((query) => (
-                <button key={query.key} type="button" onClick={() => applySmart(query.apply)} className={cn('flex h-9 items-center gap-2 rounded-lg border px-3.5 text-[13.5px] hover:brightness-125 cursor-pointer', query.tone)}>
+                <button key={query.key} type="button" onClick={() => applySmart(query.apply)} className={cn('flex h-9 items-center gap-2 rounded-lg border px-3 text-[13px] whitespace-nowrap transition hover:brightness-125 cursor-pointer', query.tone)}>
                   <query.icon className="size-4" />{query.label}
                 </button>
               ))}
-              <Button variant="outline" className="ml-auto h-9" onClick={saveQuery}><Bookmark /> Save Query</Button>
             </div>
-            <FilterChips params={params} setParams={update} data={data} />
+            <FilterChips params={params} setParams={update} data={data} onSave={saveQuery} />
             <div className="grid gap-3 lg:grid-cols-2"><Distribution rows={rows} /><MarketContext data={data} rows={rows} /></div>
             <Card className="min-w-0">
               <CardHeader className="pb-2">
                 <CardTitle>Tokens <span className="font-normal num">({count(rows.length)})</span> <InfoTip>Anomaly Score counts zombie signals out of 5. Exit Capacity estimates the sell size that moves price ~10% in a constant-product pool. Estimates by reserve, not execution guarantees.</InfoTip></CardTitle>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Select value={params.get('sort') ?? 'score'} onValueChange={(value) => { const next = new URLSearchParams(params); next.set('sort', value); update(next); }}>
                     <SelectTrigger className="h-8 text-[12.5px]"><span className="text-muted-foreground">Sort by:</span> <SelectValue /></SelectTrigger>
                     <SelectContent>{[['score', 'Anomaly Score'], ['changed', 'Last Transition'], ['volume', 'Volume 24h'], ['liquidity', 'Liquidity'], ['wallets', 'Unique Wallets'], ['newest', 'Newest']].map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
@@ -355,32 +367,31 @@ export function Screener() {
               {rows.length === 0 ? <CardContent><Empty className="h-[200px]">No tokens match these filters in the current snapshot.</Empty></CardContent> : (
                 <Table className="text-[11.5px]">
                   <TableHeader><TableRow>
-                    {['#', 'Token', 'Status', 'Why flagged', 'Anomaly Score', 'Exit Capacity', 'Liquidity', 'Volume 24h', '', 'Unique Wallets', 'Age', 'Launchpad', 'DEX', 'Last Transition'].map((label, index) => <TableHead key={label + index} className={cn('text-[11px]', index === 0 && 'pl-4')}>{label}</TableHead>)}
+                    {([['#', 'pl-4'], ['Token'], ['Status'], ['Why flagged'], ['Anomaly\nScore'], ['Exit\nCapacity'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX'], ['Last\nTransition', 'hidden 2xl:table-cell pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
                       <TableRow key={row.mint} onClick={() => setSelected(row.mint)} data-state={active?.mint === row.mint ? 'selected' : undefined}
                         className={cn('cursor-pointer', active?.mint === row.mint && 'outline outline-1 -outline-offset-1 outline-primary/70')}>
                         <TableCell className="pl-4 num">{(current - 1) * perPage + index + 1}</TableCell>
-                        <TableCell><span className="flex items-center gap-2"><TokenAvatar image={row.image} symbol={row.symbol} size={26} /><span className="leading-tight"><span className="block max-w-[84px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block text-[11px] text-muted-foreground">${row.symbol.toUpperCase().slice(0, 9)}</span></span></span></TableCell>
+                        <TableCell><span className="flex items-center gap-2"><TokenAvatar image={row.image} symbol={row.symbol} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[80px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[80px] truncate text-[11px] text-muted-foreground">{row.name}</span></span></span></TableCell>
                         <TableCell><StateBadge state={row.state} icon /></TableCell>
-                        <TableCell className="max-w-[112px] truncate text-[10.5px]" title={row.why}>{why(row)}</TableCell>
+                        <TableCell className="max-w-[118px] truncate text-[11px] text-foreground/85" title={row.why}>{why(row)}</TableCell>
                         <TableCell><ScoreCell score={row.score} /></TableCell>
                         <TableCell><ExitCell reserve={row.metrics.reserveUsd} /></TableCell>
-                        <TableCell className="num">{usd(row.metrics.reserveUsd)}</TableCell>
-                        <TableCell className="num">{usd(row.metrics.volume.h24)}</TableCell>
-                        <TableCell><Sparkline values={row.metrics.pricePath} color={(row.metrics.priceChange24h ?? 0) >= 0 ? '#27e38a' : '#f0566b'} width={48} height={20} /></TableCell>
+                        <TableCell className="text-right num">{usd(row.metrics.reserveUsd)}</TableCell>
+                        <TableCell className="text-right num">{usd(row.metrics.volume.h24)}</TableCell>
+                        <TableCell><Sparkline values={row.metrics.pricePath} color={(row.metrics.priceChange24h ?? 0) >= 0 ? '#27e38a' : '#f0566b'} width={44} height={20} /></TableCell>
                         <TableCell className="text-right num">{count(row.metrics.wallets.h24)}</TableCell>
-                        <TableCell className="num">{age(row.poolCreatedAt, now)}</TableCell>
-                        <TableCell className="text-[12px]">{row.launchpad}</TableCell>
-                        <TableCell className="text-[12px]">{dexLabel(row.dex)}</TableCell>
-                        <TableCell className="text-[12px]">{row.previousState ? `${initial(row.previousState)} → ${initial(row.state)} (${ago(row.changedAt, now)})` : '—'}</TableCell>
+                        <TableCell className="num">{age(row.poolCreatedAt, now).split(' ')[0]}</TableCell>
+                        <TableCell className="leading-tight"><span className="block max-w-[84px] truncate">{row.launchpad}</span><span className="block max-w-[84px] truncate text-[11px] text-muted-foreground">{dexLabel(row.dex)}</span></TableCell>
+                        <TableCell className="hidden pr-4 2xl:table-cell">{row.previousState ? `${initial(row.previousState)} → ${initial(row.state)} (${ago(row.changedAt, now)})` : '—'}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
               )}
-              <div className="flex items-center justify-between px-4 py-3 text-[13px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px]">
                 <span>Showing {rows.length ? (current - 1) * perPage + 1 : 0}–{Math.min(current * perPage, rows.length)} of {count(rows.length)} tokens</span>
                 <span className="flex items-center gap-1">
                   <Button variant="outline" size="icon" className="size-8" disabled={current === 1} onClick={() => setPage(current - 1)}><ChevronLeft /></Button>

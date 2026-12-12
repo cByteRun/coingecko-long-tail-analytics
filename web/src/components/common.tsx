@@ -1,5 +1,5 @@
 import { ArrowRight, ArrowUp, ArrowDown, Info, Skull, TrendingUp, Moon, Activity, RefreshCw, HelpCircle } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { State } from '@shared/types';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -44,8 +44,9 @@ export function Transition({ from, to }: { from: State; to: State }) {
 const palette = ['#27e38a', '#9b7bf0', '#e8b73a', '#46c6e8', '#f0566b', '#f08a3c'];
 export function TokenAvatar({ image, symbol, size = 28, className }: { image: string | null; symbol: string; size?: number; className?: string }) {
   const color = palette[[...symbol].reduce((sum, char) => sum + char.charCodeAt(0), 0) % palette.length];
-  return image ? (
-    <img src={image} alt="" width={size} height={size} loading="lazy"
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  return image && image !== failedImage ? (
+    <img src={image} alt="" width={size} height={size} loading="lazy" onError={() => setFailedImage(image)}
       className={cn('shrink-0 rounded-full bg-muted object-cover ring-1 ring-white/10', className)} style={{ width: size, height: size }} />
   ) : (
     <span className={cn('grid shrink-0 place-items-center rounded-full font-bold ring-1 ring-white/10', className)}
@@ -113,12 +114,12 @@ export function Empty({ children, className }: { children: ReactNode; className?
 
 export function PageHeader({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight">{title}</h1>
-        <p className="text-[14px] text-foreground/80">{description}</p>
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 xl:flex-nowrap">
+      <div className="min-w-0 xl:flex-1">
+        <h1 className="text-[28px] leading-[1.15] font-bold tracking-tight">{title}</h1>
+        <p className="mt-0.5 max-w-[640px] text-[13.5px] leading-snug text-foreground/75">{description}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-3">{children}</div>
+      {children && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">{children}</div>}
     </div>
   );
 }

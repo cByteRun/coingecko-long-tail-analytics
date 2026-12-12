@@ -16,13 +16,13 @@ export function ShareDialog({ open, onOpenChange, reportId }: { open: boolean; o
   const copy = async (value: string, what: string) => { await navigator.clipboard.writeText(value); setCopied(what); setTimeout(() => setCopied(''), 1500); };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Share this research</DialogTitle>
           <DialogDescription>PNG card and post text for X, generated from the immutable report with CoinGecko attribution.</DialogDescription>
         </DialogHeader>
         <img src={`/api/research/${reportId}/card.png`} alt="Share card" className="w-full rounded-lg border" />
-        <pre className="whitespace-pre-wrap rounded-lg border bg-background/60 p-3 font-sans text-[13px]">{text || 'Loading…'}</pre>
+        <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg border bg-background/60 p-3 font-sans text-[13px]">{text || 'Loading…'}</pre>
         <div className="flex flex-wrap gap-2">
           <Button asChild><a href={`https://x.com/intent/post?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer"><ExternalLink /> Post on X</a></Button>
           <Button variant="outline" onClick={() => copy(text, 'text')}><Copy /> {copied === 'text' ? 'Copied' : 'Copy text'}</Button>
