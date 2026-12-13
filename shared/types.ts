@@ -170,6 +170,8 @@ export type PulseScope = 'trending' | 'all';
 
 export interface Pulse {
   scope: PulseScope;
+  /** Latest recorded classified transition in the brief window and selected token universe. */
+  featuredTransition: Transition | null;
   /** What moved in the brief window, why, and what the Zombie reserves mean for a position. */
   read: LifecycleRead | null;
   glossary: StateGlossary;

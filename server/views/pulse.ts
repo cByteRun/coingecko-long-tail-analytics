@@ -155,7 +155,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const info = await meta(snapshot ?? null);
   if (!snapshot) {
     return {
-      scope, snapshots, meta: info, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
+      scope, snapshots, meta: info, featuredTransition: null, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
       insight: { zombies: 0, total: 0, share: null, previousShare: null }, compareLabel: null, comparison: null, brief: null, track: null, flowNote: [],
       states: allStates.map((state) => ({ state, count: 0, share: 0, deltaPp: null })),
       flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], survivalNote: [], segmentNote: { sector: '', launchpad: '' }, sectors: [], launchpads: [], transitions: [], research: null, read: null, glossary: stateGlossary(''),
@@ -220,6 +220,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const windowMoves = (await recentTransitions(400, since, undefined, snapshot.asOf, true)).filter((move) => inView.has(move.mint));
   return {
     scope, snapshots, meta: info,
+    featuredTransition: windowMoves[0] ?? null,
     read: selected.length ? marketRead(selected, windowMoves, scoped, brief?.text ?? '', seed) : null,
     glossary: stateGlossary(seed),
     narrative: selected.length ? narrative(selected, scope, yesterday ? yesterday.Zombie.share : null, moves.classified, snapshot.asOf.toISOString())

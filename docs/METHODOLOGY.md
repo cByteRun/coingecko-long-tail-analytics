@@ -277,6 +277,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `exit_basis`, `exit_headline`, `autopsy_exit` | Exit Capacity card, Risk line | `exit.holderBasis`, `exit.headline`, `exit.text` |
 | `autopsy_watch` | Analyst Summary, What to watch | `summary[2].text` |
 | `pulse_headline`, `pulse_body`, `pulse_point`, `pulse_matters` | Market Pulse Daily Brief headline and body, Why It Matters | `narrative` |
+| Stored transition reason | Market Pulse latest transition in the selected universe and brief window | `featuredTransition.reason` |
 | `pulse_brief` | Market Pulse Daily Brief, sentence above the lifecycle-move tiles | `brief.text` |
 | `pulse_track` | Market Pulse Track Record. Tokens in the view at the snapshot nearest to 24h earlier (at least `trackMinHours` old) are read again in this snapshot: Zombie outcomes, the count that kept their state and Zombie flags not read again. The text names the earlier snapshot and the real horizon. States are compared as recorded, so a methodology change inside the horizon is not reapplied; `pnpm validate:persistence` reclassifies instead. | `track` |
 | `pulse_flow` | Market Pulse Token Cohort Flow, lines under the diagram: migration rate of the 7-day launchpad cohort and the rule codes behind its Unknown pools | `flowNote` |
