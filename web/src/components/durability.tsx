@@ -56,7 +56,7 @@ export function DurabilityCard({ durability, margins }: { durability: StateDurab
           <div className="rounded-lg border px-2.5 py-2"><p className="text-muted-foreground">Moves, {methodology.durability.churnHours}h</p><p className={cn('text-[17px] font-semibold num', level === 'Unsettled' && 'text-[#ff5c7a]')}>{count(recentMoves)}</p></div>
           <div className="rounded-lg border px-2.5 py-2"><p className="text-muted-foreground">Last move</p>
             {move ? <p className="flex items-center gap-1 font-semibold"><span className="size-2 rounded-full" style={{ background: stateColor[move.from] }} />{move.from}<span className="text-muted-foreground">→</span><span className="size-2 rounded-full" style={{ background: stateColor[move.to] }} />{move.to}</p> : <p className="font-semibold">None</p>}
-            {move && <p className="text-[11px] text-muted-foreground">{{ held: 'held next snapshot', reverted: 'went back', onward: 'moved on', pending: 'not read again yet' }[move.check]}</p>}
+            {move && <p className="text-[11px] text-muted-foreground">Next snapshot: {{ held: 'held', reverted: 'went back', onward: 'moved on', pending: 'not read yet' }[move.check]} · now {state}</p>}
           </div>
           <div className="rounded-lg border px-2.5 py-2"><p className="text-muted-foreground">Move type held</p>
             <p className="text-[17px] font-semibold num">{base && read >= methodology.confirmMin ? <>{count(base.held)} <span className="text-[12px] font-normal text-muted-foreground">of {count(read)}</span></> : '—'}</p>

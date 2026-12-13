@@ -202,17 +202,19 @@ export async function trendingSeries(since: Date) {
  * Every move between classified states in a window with its confirmation: the token's next observation after the
  * move, up to `until`. See docs/METHODOLOGY.md#move-confirmation.
  */
-export async function moveChecks(since: Date, until: Date, pair?: { from: State; to: State }): Promise<{ mint: string; from: State; to: State; at: string; check: MoveCheck }[]> {
+export async function moveChecks(since: Date, until: Date, pair?: { from: State; to: State }): Promise<{ mint: string; from: State; to: State; at: string; check: MoveCheck; nextAt: string | null }[]> {
   const database = await db();
-  const result = await database.execute<{ mint: string; from_state: State; to_state: State; as_of: string; next_state: State | null }>(sql`
-    select tr.mint, tr.from_state, tr.to_state, tr.as_of, nxt.state as next_state from transitions tr
+  const result = await database.execute<{ mint: string; from_state: State; to_state: State; as_of: string; next_state: State | null; next_at: string | null }>(sql`
+    select tr.mint, tr.from_state, tr.to_state, tr.as_of, nxt.state as next_state, nxt.as_of as next_at from transitions tr
     left join lateral (
-      select state from token_states s where s.mint = tr.mint and s.as_of > tr.as_of and s.as_of <= ${until} order by s.as_of limit 1
+      select state, as_of from token_states s where s.mint = tr.mint and s.as_of > tr.as_of and s.as_of <= ${until} order by s.as_of limit 1
     ) nxt on true
     where tr.as_of > ${since} and tr.as_of <= ${until} and tr.from_state <> 'Unknown' and tr.to_state <> 'Unknown'
       and ${pair ? sql`tr.from_state = ${pair.from} and tr.to_state = ${pair.to}` : sql`true`}`);
   return result.rows.map((row) => ({
     mint: row.mint, from: row.from_state, to: row.to_state, at: new Date(row.as_of).toISOString(), check: moveCheck(row.from_state, row.to_state, row.next_state),
+    // The time of the first later observation: when the move was read again (an Unknown read leaves it pending).
+    nextAt: row.next_at && row.next_state && row.next_state !== 'Unknown' ? new Date(row.next_at).toISOString() : null,
   }));
 }
 

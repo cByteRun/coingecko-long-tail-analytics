@@ -97,12 +97,58 @@ export interface Transition {
 }
 
 /** GET /api/feed: newest moves between classified states with the reason recorded at the move and the next snapshot's outcome. */
+export type MoveOutcome = 'held' | 'reverted' | 'onward' | 'pending';
+export interface MoveTally { held: number; reverted: number; onward: number; pending: number }
+
+/** One recorded move with what its first later observation showed, when that came, and the state now. */
+export type MoveEvent = Transition & {
+  check: MoveOutcome;
+  /** Time of the first later classified observation, null while pending. */
+  checkedAt: string | null;
+  stateNow: State | null;
+  /** Recorded in the newest snapshot. */
+  isNew: boolean;
+};
+
+/** What the newest snapshot did to a list of moves: moves it recorded and earlier moves it read again. */
+export interface SnapshotDelta {
+  at: string;
+  /** The snapshot before it, null for the first one. */
+  previous: string | null;
+  added: number;
+  reread: MoveTally;
+}
+
 export interface LifecycleFeed {
   meta: Meta;
   scope: 'trending' | 'all';
   since: string | null;
-  items: (Transition & { check: 'held' | 'reverted' | 'onward' | 'pending'; stateNow: State | null })[];
+  items: MoveEvent[];
+  /** The newest snapshot's changes in this scope; null before the first snapshot. */
+  snapshot: SnapshotDelta | null;
+  /** Generated: the window summary, then what the newest snapshot changed. */
   text: string[];
+}
+
+/**
+ * Daily Research, the read of the newest snapshot (docs/DAILY_RESEARCH.md#the-current-read). Rendered on request from the
+ * stored snapshot; the published edition below it stays as published.
+ */
+export interface ResearchNow {
+  asOf: string;
+  snapshotId: number;
+  /** Which rule chose the headline: outcomes of earlier moves, the most common move, or none in the window. */
+  lead: 'outcome' | 'top_move' | 'quiet';
+  window: { since: string; hours: number; moves: number; tally: MoveTally };
+  /** The most common move type in the window and how often it held when read again. */
+  top: { from: State; to: State; count: number; read: number; held: number } | null;
+  zombies: { now: number; tokens: number; day: number | null; dayTokens: number | null; dayAt: string | null };
+  snapshot: SnapshotDelta;
+  /** The moves behind the headline, newest first. */
+  evidence: MoveEvent[];
+  /** Generated. `headline`: the lead line and its support or coverage line; `market`: the Zombie share against a day
+   * earlier; `change`: what this snapshot added and read again. */
+  text: { headline: string[]; market: string | null; change: string | null };
 }
 
 export interface Meta {
@@ -425,7 +471,9 @@ export interface PoolActivity {
     series: { t: number; v: number }[];
   }[];
   /** `split` is the hour of the last move (`move`), else `pools.windowMaxHours` ago. */
-  window: { split: string; move: boolean; hours: number | null; totalBefore: number | null; totalAfter: number | null };
+  window: { split: string; move: boolean; hours: number | null; totalBefore: number | null; totalAfter: number | null;
+    /** End of the compared windows: the last finished hour read. */ cut: string;
+    /** True for a stored snapshot other than the newest: no pools were read. */ archived: boolean };
   verdict: 'moved_out' | 'moved_in' | 'faded' | 'held' | 'single' | 'too_soon' | 'none';
   /** Volume change of the main pool and of all compared pools between the windows. */
   mainChange: number | null; totalChange: number | null;
@@ -442,6 +490,8 @@ export interface StructureRead {
   sample: { coverage: 'split' | 'after' | 'sample' | 'none'; moveAt: string | null; windows: StructureWindow[] };
   /** The sentence on who traded: the trade sample's composition, or why it is missing. */
   lead: string | null;
+  /** Server note on what the measures cover, e.g. no recorded move. */
+  note: string | null;
   /** The busiest wallets' share in one line, without windows or dates, for the first block of Token Autopsy. */
   brief: string | null;
   /** Main pool read Before / At move / Now; `changed` when two stored readings name different pools. */
@@ -466,8 +516,22 @@ export interface StateDurability {
   text: string[];
 }
 
+/** Where Token Autopsy's evidence comes from: the stored snapshot, or CoinGecko reads made when the page was opened. */
+export interface AutopsySources {
+  snapshotAt: string | null;
+  /** When trades, hourly pool volume and holders were read; null for a stored snapshot other than the newest. */
+  readAt: string | null;
+  archived: boolean;
+  trades: { count: number; from: string; to: string } | null;
+  /** Generated lines: what is stored, what was read now, and whether the two signal counts differ. */
+  text: string[];
+}
+
 export interface Autopsy {
   meta: Meta;
+  sources: AutopsySources;
+  /** Zombie signals recounted on the trade sample read now; null without a sample. `token.signals` are the stored ones. */
+  sample: { signals: Signal[]; score: number } | null;
   /** How long the current state has held and how often its move type held. */
   durability: StateDurability;
   /** Trading structure around the last move, see StructureRead. */

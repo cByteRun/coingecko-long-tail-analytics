@@ -1,8 +1,8 @@
 import { ArrowRight, ArrowUpRight, ChevronDown, Network, Radar, Users } from 'lucide-react';
-import type { Signal, StructureRead, StructureWindow } from '@shared/types';
+import type { AutopsySources, Signal, StructureRead, StructureWindow } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Finding, InfoTip, Marked } from '@/components/common';
+import { Finding, InfoTip, Marked, SourceTag } from '@/components/common';
 import { count, pct, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -52,13 +52,13 @@ function ShareMeter({ label, wallets, now, before, color, signal }: {
 }
 
 /** Who made the volume in the CoinGecko trade sample: shares of volume, before and after the move when it splits. */
-function WhoTraded({ windows, concentration }: { windows: StructureWindow[]; concentration?: Signal }) {
+function WhoTraded({ windows, concentration, readAt }: { windows: StructureWindow[]; concentration?: Signal; readAt?: string | null }) {
   const now = windows.at(-1)!;
   const before = windows.length > 1 ? windows[0] : null;
   return (
     <section className="grid content-start gap-3 rounded-xl border bg-background/45 p-3.5">
       <header>
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase"><Users className="size-3.5 text-primary" /> Who made the volume</p>
+        <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase"><Users className="size-3.5 text-primary" /> Who made the volume <SourceTag kind="live" at={readAt} className="tracking-normal normal-case" /></p>
         <p className="mt-0.5 text-[11.5px] text-muted-foreground num">
           {before
             ? <>Trade sample split at the move: {count(before.trades)} trades before, {count(now.trades)} after</>
@@ -121,7 +121,15 @@ function SignalGauge({ label, signal, row, moved }: { label: string; signal: Sig
  * sample, the pool measures the Zombie Detector reads against their cutoffs, then the other pool measures.
  * Every sentence comes from the API; the bars only place server values and API thresholds on a scale.
  */
-export function TradingStructure({ structure, signals = [], moved = true }: { structure: StructureRead; signals?: Signal[]; moved?: boolean }) {
+export function TradingStructure({ structure, signals = [], sample, sources, moved = true }: {
+  structure: StructureRead;
+  /** Signals stored at the snapshot: they decided the state. */
+  signals?: Signal[];
+  /** Signals recounted on the trade sample read now; concentration exists only here. */
+  sample?: Signal[];
+  sources?: AutopsySources;
+  moved?: boolean;
+}) {
   // Without a recorded move there is no Before or At move, so only Now is drawn.
   const hasMove = moved && structure.rows.some((row) => row.at != null);
   const bySignal = new Map(signals.map((signal) => [signal.key, signal]));
@@ -150,12 +158,12 @@ export function TradingStructure({ structure, signals = [], moved = true }: { st
           </details>
         )}
         <div className={cn('grid gap-3', windows.length > 0 && gauges.length > 0 && 'lg:grid-cols-2')}>
-          {windows.length > 0 && <WhoTraded windows={windows} concentration={bySignal.get('concentration')} />}
+          {windows.length > 0 && <WhoTraded windows={windows} concentration={sample?.find((signal) => signal.key === 'concentration')} readAt={sources?.readAt} />}
           {gauges.length > 0 && (
             <section className="grid content-start gap-3 rounded-xl border bg-background/45 p-3.5">
               <header>
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase"><Radar className="size-3.5 text-primary" /> Measures behind the state</p>
-                <p className="mt-0.5 text-[11.5px] text-muted-foreground">Zombie Detector readings now. The tick is the cutoff.</p>
+                <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase"><Radar className="size-3.5 text-primary" /> Measures behind the state <SourceTag kind="snapshot" at={sources?.snapshotAt} className="tracking-normal normal-case" /></p>
+                <p className="mt-0.5 text-[11.5px] text-muted-foreground">Zombie Detector readings stored with the state. The tick is the cutoff.</p>
               </header>
               {gauges.map((gauge) => <SignalGauge key={gauge.signal.key} label={gauge.label} signal={gauge.signal} row={gauge.row} moved={hasMove} />)}
             </section>
@@ -163,7 +171,7 @@ export function TradingStructure({ structure, signals = [], moved = true }: { st
         </div>
         {rest.length > 0 && (
           <div className="grid gap-1.5">
-            <p className="text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase">Other pool measures{hasMove ? ' · now, with before → at move' : ' · now'}</p>
+            <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase">Other pool measures{hasMove ? ' · at the snapshot, with before → at move' : ' · at the snapshot'} <SourceTag kind="snapshot" at={sources?.snapshotAt} className="tracking-normal normal-case" /></p>
             <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-5">
               {rest.map((row) => (
                 <div key={row.key} className={cn('rounded-lg border px-2.5 py-2', hasMove && (row.changed || row.since) && 'border-[#f5c84c]/40')}>
@@ -175,7 +183,7 @@ export function TradingStructure({ structure, signals = [], moved = true }: { st
             </div>
           </div>
         )}
-        {!hasMove && <p className="text-[11.5px] text-muted-foreground">No recorded move into the current state, so there is no Before or At move to compare.</p>}
+        {structure.note && <p className="text-[11.5px] text-muted-foreground"><Marked text={structure.note} /></p>}
         {structure.pool?.changed && <p className="text-[11.5px] text-[#f5c84c]">Main pool differs between readings: {[structure.pool.before, structure.pool.at, structure.pool.now].map((pool) => (pool ? shortAddress(pool) : '—')).join(' → ')}</p>}
       </CardContent>
     </Card>

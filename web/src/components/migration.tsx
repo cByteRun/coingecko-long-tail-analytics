@@ -2,7 +2,7 @@ import { ArrowUpRight, GitFork } from 'lucide-react';
 import type { PoolActivity } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Findings, InfoTip, Marked } from '@/components/common';
+import { Findings, InfoTip, Marked, SourceTag } from '@/components/common';
 import { dateTime, pct, shortAddress, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -38,7 +38,8 @@ export function PoolMigration({ activity }: { activity: PoolActivity }) {
       <CardContent className="mt-2 grid gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className={cn('rounded-md border px-2 py-[2px] text-[12px] font-semibold', activity.verdict.startsWith('moved') ? 'border-[#f5c84c]/50 text-[#f5c84c]' : 'text-foreground/85')}>{verdictLabel[activity.verdict]}</span>
-          {w.hours != null && <span className="text-[11.5px] text-muted-foreground num">{w.hours}h before and after {dateTime(w.split)} UTC</span>}
+          {w.hours != null && <span className="text-[11.5px] text-muted-foreground num">{w.hours}h before and after {dateTime(w.split)} UTC, read to {dateTime(w.cut)} UTC</span>}
+          {!w.archived && <SourceTag kind="live" detail="hourly volume" />}
         </div>
         {differs && (
           <div className="grid grid-cols-2 gap-2">
@@ -76,7 +77,10 @@ export function PoolStatus({ activity, pool }: { activity: PoolActivity; pool: s
   return (
     <div id="pool-migration" className="panel flex scroll-mt-16 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[12.5px]">
       <span className="flex items-center gap-1.5 font-semibold"><GitFork className="size-4 text-primary" /> Pool Migration</span>
-      <span className="rounded-md border px-2 py-[1px] text-[11.5px] text-muted-foreground">{verdictLabel[activity.verdict]}</span>
+      {activity.window.archived ? <SourceTag kind="snapshot" detail="pools not read" /> : <>
+        <span className="rounded-md border px-2 py-[1px] text-[11.5px] text-muted-foreground">{verdictLabel[activity.verdict]}</span>
+        {activity.window.hours != null && <span className="text-[11px] text-muted-foreground num">{activity.window.hours}h each side · read to {dateTime(activity.window.cut)} UTC</span>}
+      </>}
       <span className="min-w-0 flex-1 text-foreground/85">{activity.text[0] && <Marked text={activity.text[0]} />}</span>
       <a href={`https://www.geckoterminal.com/solana/pools/${pool}`} target="_blank" rel="noreferrer" className="inline-flex items-center text-[11.5px] text-muted-foreground hover:text-primary">Main pool on GeckoTerminal<ArrowUpRight className="size-3" /></a>
     </div>

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { Autopsy, Candle, LifecycleFeed, LifecycleRead, Pulse, PulseScope, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck } from '@shared/types';
+import type { Autopsy, Candle, LifecycleFeed, LifecycleRead, Pulse, PulseScope, ResearchNow, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck } from '@shared/types';
 
 class ApiError extends Error {
   readonly status: number;
@@ -98,7 +98,7 @@ export const useFeed = (scope: 'trending' | 'all', mints?: string[]) => useQuery
 export const useResearch = (id?: string) => useQuery({
   queryKey: ['research', id ?? 'latest'],
   queryFn: async () => {
-    const latest = await get<{ report: ResearchReport | null; library: ResearchSummary[] }>('/api/research');
+    const latest = await get<{ report: ResearchReport | null; library: ResearchSummary[]; now: ResearchNow | null }>('/api/research');
     return id ? { ...latest, report: await get<ResearchReport>(`/api/research/${id}`) } : latest;
   },
   ...live,

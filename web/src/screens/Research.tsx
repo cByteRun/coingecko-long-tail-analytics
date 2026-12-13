@@ -13,6 +13,7 @@ import { methodology } from '@shared/methodology';
 import { ago, count, dateTime, day, pct, pp, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { WatchTable } from '@/components/watch';
+import { CurrentRead } from '@/components/now';
 
 const value = (kpi: ResearchReport['kpis'][number]) => (kpi.format === 'usd' ? usd(kpi.value, 2) : kpi.format === 'pct' ? pct(kpi.value) : count(kpi.value));
 const change = (kpi: ResearchReport['kpis'][number]) => (kpi.change == null ? '—' : kpi.changeFormat === 'pp' ? pp(kpi.change) : signedPct(kpi.change));
@@ -254,8 +255,11 @@ export function Research() {
       {error && <Empty>{(error as Error).message}</Empty>}
       {isLoading && <LoadingPanel title="Loading Daily Research…" detail="Reading the saved brief, snapshot evidence and report library." />}
       {data && !data.report && <Empty className="h-[300px]">The first report is written right after the first snapshot.</Empty>}
+      {/* The current read follows the newest snapshot; the published edition below stays as published. */}
+      {!id && data?.now && <CurrentRead now={data.now} />}
       {data?.report && (
         <div className="grid min-w-0 gap-3">
+          {!id && data.now && <h2 className="flex items-center gap-2 px-1 pt-1 text-[15px] font-semibold"><FileText className="size-4 text-primary" /> Published edition <span className="text-[12px] font-normal text-muted-foreground">Fixed at its snapshot, shared as published</span></h2>}
           <Article report={data.report} />
           <TokensToWatch report={data.report} />
           <Library items={data.library} current={data.report.id} />

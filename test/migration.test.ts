@@ -61,3 +61,11 @@ describe('poolActivity', () => {
     expect(plain(shallow.text)).not.toMatch(/reserve is/);
   });
 });
+
+describe('Pool Migration on a stored snapshot', () => {
+  it('compares nothing and says pools are read only for the newest snapshot', () => {
+    const result = poolActivity({ pools: [], moveAt: null, now: Date.parse('2026-12-13T14:00:00Z'), seed: 's', archived: true });
+    expect(result.window.archived).toBe(true);
+    expect(result.brief).toMatch(/read only for the newest snapshot/);
+  });
+});

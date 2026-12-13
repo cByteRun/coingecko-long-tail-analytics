@@ -105,7 +105,7 @@ function useScreenAnchors(location: Location): { hash: string; label: string }[]
       { hash: '#exit-capacity', label: 'Exit Capacity' }, { hash: '#watch-grade', label: 'Watch grade' },
     ] : [];
     case 'research': return [
-      { hash: '#edition-evidence', label: 'Edition evidence' }, { hash: '#tokens-to-watch', label: 'Tokens to watch' },
+      { hash: '#current-read', label: 'Now' }, { hash: '#edition-evidence', label: 'Edition evidence' }, { hash: '#tokens-to-watch', label: 'Tokens to watch' },
       { hash: '#live-update', label: 'Since publication' }, { hash: '#library', label: 'Library' },
     ];
     case 'survival': return [{ hash: '#launchpads', label: 'Launchpads' }];

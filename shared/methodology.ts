@@ -98,12 +98,14 @@ export const methodology = {
   goldenHold: { hours: 12, toleranceHours: 1, minGroup: 10, alpha: 0.05 },
   pools: { compare: 3, windowMaxHours: 24, windowMinHours: 2, shiftMin: 0.2, fadeMin: 0.5, depthMin: 1.25 },
   /**
-   * Lifecycle Feed on Daily Research: moves in the last `hours` before the snapshot, newest first, at most `limit` after
+   * Lifecycle Feed: moves in the last `hours` before the snapshot, newest first, at most `limit` after
    * the scope filter, read from at most `scan` recorded moves.
    */
   feed: { hours: 24, limit: 60, scan: 5000 },
   /** Daily Research: a new immutable edition is written when the latest one is at least this many hours older than the snapshot. */
   reportEditionHours: 6,
+  /** Daily Research, the read of the newest snapshot: at most this many moves are listed as its evidence. */
+  researchNow: { evidence: 6 },
   /** Watchlist: Alive tokens with at most this many signals. */
   watchScore: 1,
   /**

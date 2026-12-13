@@ -155,7 +155,7 @@ Screenshots from locally running Token Pulse with saved CoinGecko snapshots.
 | Wallet Check | `/wallet` | Reads a wallet's Solana holdings, gives each token its lifecycle state and compares each position with its main pool reserve. The address goes in a POST body and never in the page URL |
 | Survival Study | `/survival` | Compares observed cohorts by launchpad, DEX, sector and age |
 | Lifecycle Feed | `/feed` | Every move between classified states in the last 24h, newest first, with the recorded reason, metric pairs, state now and what the next snapshot showed; scopes CoinGecko trending, All observed and My Watchlist. Follows the newest snapshot, like the header |
-| Daily Research | `/research`, `/research/{id}` | Opens the latest or a historical report and its share artwork. A line under the title says whether the edition is the latest snapshot's or a published one with newer snapshots after it, and when the next edition is written |
+| Daily Research | `/research`, `/research/{id}` | Opens with **Now**, a read of the newest snapshot rewritten with every snapshot: what became of the last day's moves (or the most common move, or that nothing moved), the trending Zombie share against a day earlier, what this snapshot added, and the moves behind it, each opening Token Autopsy. Below it, the latest or a historical published edition and its share artwork. A line under the edition title says whether the edition is the latest snapshot's or a published one with newer snapshots after it, and when the next edition is written |
 | Watchlist | `/screener?watch=1` | Add or remove tokens from Screener and Autopsy. Revisit saved mints, including ones outside the latest snapshot |
 | Saved drafts | `/saved` | Choose a saved card, copy the post, download its PNG, or open the X composer. Saves are local to the browser |
 
@@ -208,8 +208,10 @@ The daily report PNG has a separate, versioned HTTP cache of **one year**. Other
 - [Track brief](docs/BRIEF.md) · organizer goals, judging criteria and submission requirements
 - [Product concept](docs/CONCEPT.md) · user needs, product scope and research methodology
 - [Methodology](docs/METHODOLOGY.md) · state flow, Zombie Detector, parameters and text generation
+- [Daily Research](docs/DAILY_RESEARCH.md) · the current read rewritten with every snapshot, the published edition and its exports
+- [Lifecycle Feed](docs/LIFECYCLE_FEED.md) · what counts as an event, its outcome, scopes and the newest snapshot line
 - [Validation ledger](docs/VALIDATION.md) · frozen real cases, format check, blind labels, seven-day persistence, text checks and scoreboard
 - [Architecture](docs/ARCHITECTURE.md) · runtime, data contracts, storage and cache behavior
 - [Repository instructions](AGENTS.md) · documentation and product rules
 
-Repository history starts on December 8, 2026. Work during the track includes Solana snapshot collection, lifecycle classification, five research screens and evidence-backed exports for X.
+Repository history starts on December 8, 2026. Work during the track includes Solana snapshot collection, lifecycle classification, seven research screens and evidence-backed exports for X.

@@ -172,9 +172,10 @@ export function LifecycleStory({ data, moveShown = false }: { data: Autopsy; /**
               {lastMove.reason && <Finding kind="change" size="sm" label={`Why it moved to ${lastMove.to}`} className="mt-2"><Marked text={lastMove.reason} /></Finding>}
             </div>
           ) : <Finding kind="caveat" size="sm" label="No recorded move"><Marked text={token.why} /></Finding>}
-          {story.text.map((line, index) => <Finding key={index} size="sm" label={index ? 'Reserve since' : 'Since then'}><Marked text={line} /></Finding>)}
+          {story.text.map((line, index) => <Finding key={index} size="sm" label={index ? 'Reserve since' : lastMove ? 'Since the move' : 'Since the first observation'}><Marked text={line} /></Finding>)}
           {data.exit.trend && <Finding kind={data.exit.trend.now.level === 'Low' ? 'risk' : 'finding'} size="sm" label="Exit over time"><Marked text={data.exit.trend.text} /></Finding>}
-          {outlook && <Finding size="sm" label="What would move it next"><Marked text={outlook} /></Finding>}
+          {/* A distance to rules, not a forecast: rules that compare two snapshots are read again at the next one. */}
+          {outlook && <Finding size="sm" label="Conditions for a different state"><Marked text={outlook} /></Finding>}
           <Link to={`/screener?${new URLSearchParams({ [peerFilter]: peerValue })}`} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
             <BarChart3 className="size-3.5" /> {peerLabel} <ArrowRight className="size-3" />
           </Link>

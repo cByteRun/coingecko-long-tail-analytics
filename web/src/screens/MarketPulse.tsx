@@ -367,7 +367,7 @@ function ResearchCard({ data, onShare }: { data: Pulse; onShare: () => void }) {
     <Card className="h-full">
       <CardHeader>
         <CardTitle><FileText className="size-5" /> Daily Research</CardTitle>
-        {report && <span className="rounded-full border bg-background/60 px-2.5 py-0.5 text-[12px]" title="Report snapshot">{dateTime(report.asOf)} UTC</span>}
+        {report && <span className="rounded-full border bg-background/60 px-2.5 py-0.5 text-[12px]" title="The published edition is fixed at its snapshot; Daily Research opens with the read of the newest one">Published {dateTime(report.asOf)} UTC</span>}
       </CardHeader>
       <CardContent className="mt-2 flex flex-1 flex-col">
         {!report ? <Empty className="h-[200px]">The first daily report is written after the first snapshot.</Empty> : (

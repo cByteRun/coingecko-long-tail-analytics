@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import {
   Activity, BarChart3, Bell, Bookmark, Boxes, Compass, FileText, Menu, Search, Star, Wallet,
@@ -69,9 +70,27 @@ function useNow() {
   return now;
 }
 
+/**
+ * One snapshot for every screen: when the shell's Market Pulse read reports a new `snapshotId`, every other live query
+ * is refetched at once, so the feed, Daily Research's current read, Screener and Autopsy move to it together rather than
+ * on their own timers. Queries pinned to a snapshot keep their key and are left as they are.
+ */
+function useSnapshotSync(snapshotId: number | undefined) {
+  const client = useQueryClient();
+  const seen = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (snapshotId == null) return;
+    if (seen.current != null && seen.current !== snapshotId) {
+      void client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'pulse' && !query.queryKey.slice(1).some((part) => typeof part === 'string' && /^\d+$/.test(part)) });
+    }
+    seen.current = snapshotId;
+  }, [client, snapshotId]);
+}
+
 /** Brand block: the product name and the age of the snapshot every screen reads. */
 function Brand() {
   const pulse = usePulse('7');
+  useSnapshotSync(pulse.data?.meta.snapshotId);
   const now = useNow();
   const asOf = pulse.data?.meta.asOf ?? null;
   return (

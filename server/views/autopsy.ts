@@ -180,8 +180,12 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
   })) as any;
   if (attributes && !token.image && attributes.image_url !== 'missing.png') token.image = attributes.image_url ?? null;
   if (details && token.sector === 'Unclassified') token.sector = sectorOf(details.categories ?? [], token.launchpad);
+  // Two sources on one page: the stored row (state, reason, signals, score) decides the state; the trade sample read now
+  // recounts the signals as context. `token` keeps the stored values; the recount travels apart as `sample`.
+  const readAt = archived ? null : new Date().toISOString();
   const signals = zombieSignals(token.metrics, trades, poolAge(token.poolCreatedAt, Date.parse(info.asOf ?? new Date().toISOString())));
   const score = scoreOf(signals);
+  const storedSignals = token.signals?.length ? token.signals : signals;
   const wallets = walletConcentration(trades);
   const reserve = token.metrics.reserveUsd;
 
@@ -231,7 +235,7 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
   const recentVolume = candles.slice(-6).reduce((sum, candle) => sum + candle.v, 0);
   const priorVolume = candles.slice(-12, -6).reduce((sum, candle) => sum + candle.v, 0);
   const firstReserve = history.find((row) => (row.metrics as Metrics).reserveUsd)?.metrics as Metrics | undefined;
-  const hits = signals.filter((signal) => signal.hit);
+  const hits = storedSignals.filter((signal) => signal.hit);
   const repeat = repeating(trades);
   const why = join([
     say('AUTOPSY_STATE', 'autopsy_why', { ticker: slot.ticker(token.symbol || token.mint.slice(0, 6)), state: slot.text(token.state), as_of: slot.time(info.asOf) }, seed),
@@ -264,8 +268,24 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
     before: beforeRow ? beforeRow.metrics as Metrics : null, at: atRow ? atRow.metrics as Metrics : null, now: token.metrics,
     moveAt: atRow ? moveAt : null, trades,
     pools: atRow ? { before: (beforeRow?.metrics as Metrics | undefined)?.pool ?? null, at: (atRow.metrics as Metrics).pool ?? null, now: token.pool } : undefined,
-    seed,
+    seed, state: moves[0]?.to === token.state ? undefined : token.state, asOf: info.asOf,
   });
+
+  // Where each piece of evidence comes from, said by the server so the page never reads two sources as one set.
+  const times = trades.map((trade) => Date.parse(trade.at));
+  const sampleWindow = trades.length ? { count: trades.length, from: new Date(Math.min(...times)).toISOString(), to: new Date(Math.max(...times)).toISOString() } : null;
+  const sources = {
+    snapshotAt: info.asOf, readAt, archived, trades: sampleWindow,
+    text: [
+      say('SRC_SNAPSHOT', 'autopsy_source', { at: slot.time(info.asOf) }, seed),
+      archived
+        ? say('SRC_ARCHIVED', 'autopsy_source', { at: slot.time(info.asOf) }, seed)
+        : say('SRC_LIVE', 'autopsy_source', { read_at: slot.time(readAt), n: slot.count(sampleWindow?.count), from: slot.time(sampleWindow?.from), to: slot.time(sampleWindow?.to) }, seed),
+      trades.length && score !== token.score
+        ? say('SRC_SCORE_DIFF', 'autopsy_source', { stored: slot.count(token.score), sample: slot.count(score), total: slot.count(methodology.signalCount) }, seed)
+        : null,
+    ].filter((line): line is string => !!line),
+  };
 
   return {
     meta: info,
@@ -278,10 +298,12 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
       reserveHigh: history.filter((row) => row.asOf < until && row.asOf.getTime() >= until.getTime() - methodology.reserveWindowHours * 3600000)
         .reduce<number | null>((high, row) => Math.max(high ?? 0, (row.metrics as Metrics).reserveUsd ?? 0) || high, null),
     }),
-    poolActivity: poolActivity({ pools: poolInputs, moveAt: atRow ? moveAt : null, now: archived ? until.getTime() : Date.now(), seed }),
+    poolActivity: poolActivity({ pools: poolInputs, moveAt: atRow ? moveAt : null, now: archived ? until.getTime() : Date.now(), seed, archived }),
+    sources,
+    sample: trades.length ? { signals, score } : null,
     goldenHistory: goldenHistory(history.map((row) => ({ asOf: row.asOf, state: row.state as State, score: row.score, metrics: row.metrics as Metrics })), seed),
     watch: watchLens,
-    token: { ...token, signals, score },
+    token: { ...token, signals: storedSignals },
     snapshotScore: token.score,
     info: {
       description: details?.description ?? null, holders: details?.holders?.count ?? null, top10Share: top10,
@@ -310,7 +332,7 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
       { title: `Why it's ${token.state}:`, text: join([token.why, hits.length && score !== token.score
         ? say('AUTOPSY_SAMPLE', 'autopsy_why', { ...constants, sample_n: slot.count(trades.length), score: slot.count(score) }, `${seed}|summary`) : null]) },
       { title: `Risk: ${{ Unknown: 'Unknown', Low: 'High', Medium: 'Medium', High: 'Low' }[level]}.`, text: join([exit.headline, exit.text]) },
-      { title: 'Outlook:', text: watch(token, signals, seed) },
+      { title: 'Outlook:', text: watch(token, storedSignals, seed) },
       ...(watchLens ? [
         { title: watchLens.grade ? `Watch grade: ${watchLens.grade}.` : 'Watchlist:', text: watchLens.reason },
         { title: 'What stands out:', text: watchLens.interest },

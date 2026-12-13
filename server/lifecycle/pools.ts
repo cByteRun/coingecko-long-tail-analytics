@@ -14,8 +14,10 @@ export interface PoolInput {
   pool: string; dex: string; main: boolean; reserveUsd: number | null; candles: Candle[];
 }
 
-export function poolActivity({ pools, moveAt, now, seed }: {
+export function poolActivity({ pools, moveAt, now, seed, archived = false }: {
   pools: PoolInput[];
+  /** A stored snapshot other than the newest: pools are not read for it, so no comparison is made. */
+  archived?: boolean;
   /** The last move into the current state, or null. */
   moveAt: string | null;
   now: number;
@@ -67,14 +69,14 @@ export function poolActivity({ pools, moveAt, now, seed }: {
     other_pool: slot.text(name(other)), other_before: slot.pct(other?.shareBefore), other_after: slot.pct(other?.shareAfter),
     main_change: slot.change(main?.before ? main.after! / main.before - 1 : null),
   };
-  const code = {
+  const code = archived ? 'COV_POOLS_ARCHIVED' : {
     moved_out: 'POOLS_MOVED_OUT', moved_in: 'POOLS_MOVED_IN', faded: 'POOLS_FADED', held: 'POOLS_HELD', single: 'POOLS_SINGLE', too_soon: 'COV_POOLS_TOO_SOON', none: 'COV_POOLS_NONE',
   }[verdict];
   const text: string[] = [];
-  const lead = say(code, 'autopsy_pools', shared, seed);
+  const lead = say(code, 'autopsy_pools', { ...shared, at: archived ? slot.time(new Date(now)) : shared.at }, seed);
   if (lead) text.push(lead);
   // The one-line brief for the first block; without a comparison it is the coverage line itself.
-  const briefCode = { moved_out: 'POOLS_BRIEF_MOVED_OUT', moved_in: 'POOLS_BRIEF_MOVED_IN', faded: 'POOLS_BRIEF_FADED', held: 'POOLS_BRIEF_HELD', single: 'POOLS_BRIEF_SINGLE' }[verdict as string];
+  const briefCode = archived ? undefined : { moved_out: 'POOLS_BRIEF_MOVED_OUT', moved_in: 'POOLS_BRIEF_MOVED_IN', faded: 'POOLS_BRIEF_FADED', held: 'POOLS_BRIEF_HELD', single: 'POOLS_BRIEF_SINGLE' }[verdict as string];
   const brief = briefCode ? say(briefCode, 'autopsy_pools', shared, seed) : lead;
 
   // Depth across pools: the same probe position against the main pool's reserve and against every listed pool's.
@@ -95,7 +97,7 @@ export function poolActivity({ pools, moveAt, now, seed }: {
   }
   return {
     pools: withShares,
-    window: { split: splitAt, move: !!moveAt, hours: usable ? length : null, totalBefore: usable ? totalBefore : null, totalAfter: usable ? totalAfter : null },
+    window: { split: splitAt, move: !!moveAt, hours: usable ? length : null, totalBefore: usable ? totalBefore : null, totalAfter: usable ? totalAfter : null, cut: new Date(nowHour).toISOString(), archived },
     verdict, depth, text, brief: brief || null,
     mainChange: usable && main?.before ? main.after! / main.before - 1 : null,
     totalChange: usable && totalBefore > 0 ? totalAfter / totalBefore - 1 : null,

@@ -8,6 +8,7 @@ import { takeSnapshot } from './snapshot.ts';
 import { autopsy, NotFound, tokenChart } from './views/autopsy.ts';
 import { pulse } from './views/pulse.ts';
 import { lifecycleFeed } from './views/feed.ts';
+import { researchNow } from './views/now.ts';
 import { screener, rowRead } from './views/screener.ts';
 import { survival } from './views/survival.ts';
 import { cachedCard, unfurlHtml } from './media/unfurl.ts';
@@ -157,7 +158,11 @@ const withUpdate = async (stored: ResearchReport | null) => {
   const report = await withRead(stored);
   return { ...report, share: researchPost(report), update: await reportUpdate(report) ?? undefined };
 };
-app.get('/api/research', async (c) => c.json({ report: await withUpdate(await readReport()), library: await listReports() }));
+// The published edition stays as published; `now` is the read of the newest snapshot, rendered on request.
+app.get('/api/research', async (c) => {
+  const [report, library, now] = await Promise.all([readReport().then(withUpdate), listReports(), researchNow()]);
+  return c.json({ report, library, now });
+});
 app.get('/api/research/:id', async (c) => {
   const report = await withUpdate(await readReport(uuid.parse(c.req.param('id'))));
   return report ? c.json(report) : c.json({ error: 'Report not found.' }, 404);

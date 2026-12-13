@@ -266,12 +266,14 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `SURV_` | Market Pulse reading of the survival buckets | `SURV_PULSE_DROP` |
 | `UPD_` | Daily Research: what changed after publication | `UPD_ZOMBIE` |
 | `TRACK_` | Market Pulse track record: earlier states read again now | `TRACK_ZOMBIE` |
-| `FEED_` | Lifecycle Feed summary | `FEED_SUMMARY` |
+| `FEED_` | Lifecycle Feed summary and what the newest snapshot changed in it | `FEED_SUMMARY`, `FEED_SNAPSHOT` |
+| `NOW_` | Daily Research current read: outcome of earlier moves, the most common move, the Zombie share against a day earlier and what the newest snapshot changed | `NOW_OUTCOME` |
 | `MARGIN_` | Token Autopsy Margins to the next state: the nearest rule and its room | `MARGIN_NEAREST` |
 | `GHOLD_` | Market Pulse Does Golden hold Alive: Golden against other Alive tokens on whether Alive held | `GHOLD_RESULT` |
 | `POOLS_` | Token Autopsy Pool Migration: volume of the token's pools before and after the move, and depth across pools | `POOLS_MOVED_OUT` |
 | `GOLD_` | Token Autopsy Golden over time: the run of the four checks and the latest check to change | `GOLD_RUN` |
 | `STRUCT_` | Token Autopsy Trading structure around the move | `STRUCT_AT_MOVE` |
+| `SRC_` | Token Autopsy: where each piece of evidence comes from, the snapshot or a read when the page opened | `SRC_LIVE` |
 | `DUR_` | Token Autopsy State Durability: the level, the last move's outcome and its move type's base rate | `DUR_SETTLED` |
 | `STORY_` | Token Autopsy Lifecycle Story: how long the state has held since the last move and what the reserve did since | `STORY_SINCE` |
 | `CONF_` | Move confirmation: moves read against each token's next snapshot | `CONF_SUMMARY` |
@@ -296,16 +298,18 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `state_short` | Screener "Why" column | `reason` |
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
 | `exit_basis`, `exit_headline`, `exit_comparison`, `autopsy_exit` | Exit Capacity card above the shared scale, three-step read and Risk line. The reserve comparison explains how the reference and estimated holder grades differ or agree, with explicit fallback for missing inputs. | `exit.holderBasis`, `exit.headline`, `exit.text` |
-| `feed_summary` | Lifecycle Feed screen, line above the moves: how many moved in the window and how many held, went back, moved on or are pending | `text` |
+| `feed_summary` | Lifecycle Feed screen, lines above the moves: how many moved in the window and how many held, went back, moved on or are pending (`FEED_SUMMARY`, `FEED_QUIET`); then what the newest snapshot recorded and read again (`FEED_SNAPSHOT`, `FEED_SNAPSHOT_ADDED`, `FEED_SNAPSHOT_QUIET`), counted in the selected scope. See [Lifecycle Feed](LIFECYCLE_FEED.md) | `text`, `snapshot` |
+| `research_now` | Daily Research, Now block above the published edition: the headline chosen by [the current read](DAILY_RESEARCH.md#the-current-read) (`NOW_OUTCOME` with `NOW_TOP_HELD`, `NOW_TOP_MOVE` with `COV_NOW_THIN`, or `NOW_QUIET`), the market line (`NOW_ZOMBIE`) and the snapshot line (`NOW_SNAPSHOT`, `NOW_SNAPSHOT_QUIET`) | `now.text.headline`, `now.text.market`, `now.text.change` |
 | `autopsy_margins` | Token Autopsy State Durability card, Margins to the next state | `margins.text`, `margins.rows` |
 | `golden_hold` | Market Pulse Did the calls hold: Does Golden hold Alive; Token Autopsy Golden over time footnote | `goldenHold.text`, `goldenHold.groups` |
-| `autopsy_pools` | Token Autopsy Pool Migration: verdict, shares per pool before and after the move, depth across pools; the one-line brief (`POOLS_BRIEF_*`) in the first block's Which pool line | `poolActivity.text`, `poolActivity.pools`, `poolActivity.brief` |
+| `autopsy_pools` | Token Autopsy Pool Migration: verdict, shares per pool before and after the move, depth across pools, or `COV_POOLS_ARCHIVED` on a stored snapshot; the one-line brief (`POOLS_BRIEF_*`) in the first block's Which pool line | `poolActivity.text`, `poolActivity.pools`, `poolActivity.brief` |
 | `autopsy_golden` | Token Autopsy Tokens to watch panel, Golden over time: the run of the four checks and the latest change, with a strip per check | `goldenHistory.text`, `goldenHistory.points` |
-| `autopsy_structure` | Token Autopsy Trading Structure: pool measures Before / At move / Now (Now only without a recorded move) and the trade sample split at the move, with Solscan examples; the one-line brief (`STRUCT_BRIEF`, `STRUCT_BRIEF_SPLIT`) in the first block's Who traded line | `structure.text`, `structure.rows`, `structure.sample`, `structure.brief` |
+| `autopsy_structure` | Token Autopsy Trading Structure: pool measures Before / At move / Now (Now only without a recorded move) and the trade sample split at the move, with Solscan examples; the one-line brief (`STRUCT_BRIEF` for the sample read now, `STRUCT_BRIEF_SPLIT` around the move) in the first block's Who traded line; the coverage note `COV_STRUCT_NO_MOVE` | `structure.note`, `structure.text`, `structure.rows`, `structure.sample`, `structure.brief` |
 | `autopsy_durability` | Token Autopsy State Durability, next to Exit Capacity: the level with its run, the last move and what the next snapshot showed, and how often that move type held across the stored history (`COV_DUR_BASE_THIN` below `confirmMin` read again). Token Screener rows show the same level as a chip (`durability`) | `durability.text`, `durability.level` |
 | `autopsy_story` | Token Autopsy Lifecycle Story, right column: snapshots and hours since the last move (or the whole history without a move) and the reserve change since. The block also draws the state per snapshot, reserve, 24h volume, 24h wallets, Zombie signals and the fixed position against the reserve on one time axis, and the server-formatted Before, At move and Now values (`story.compare`) | `story.text`, `story.points`, `story.compare` |
 | `exit_trend` | Autopsy Exit Capacity, Exit over time: the holder estimate (or the $1K reference position without one) against the main pool reserve at the observation before the last move, or the first recorded one, and against the reserve now, with both levels | `exit.trend` |
-| `autopsy_watch` | Lifecycle Story, What would move it next | `summary[2].text` |
+| `autopsy_watch` | Lifecycle Story, Conditions for a different state: the distance to the rules that would change the state, not a forecast | `summary[2].text` |
+| `autopsy_source` | Token Autopsy sources bar under the token strip: what is stored at the snapshot (`SRC_SNAPSHOT`), what was read from CoinGecko when the page opened (`SRC_LIVE`) or that a stored snapshot has no such reads (`SRC_ARCHIVED`), and when the stored and trade-sample signal counts differ (`SRC_SCORE_DIFF`). See [Two sources on one page](#two-sources-on-one-page) | `sources.text`, `sources.readAt`, `sources.trades` |
 | `pulse_headline`, `pulse_body`, `pulse_point`, `pulse_matters` | Market Pulse Daily Brief headline and body, Why It Matters. The headline counts tokens in view that moved between classified states in the brief window (`MKT_MOVES_*`), and falls back to the Zombie count (`MKT_PULSE_*`) when none moved. The body opens with how many states of the Track Record snapshot held (`MKT_PULSE_HELD`) | `narrative` |
 | Stored transition reason | Market Pulse latest transition in the selected universe and brief window | `featuredTransition.reason` |
 | `pulse_brief` | Market Pulse Daily Brief, sentence above the lifecycle-move tiles | `brief.text` |
@@ -363,6 +367,19 @@ STATE_ZOMBIE, score 3
   and sold in 24h; ….
 ```
 
+## Two sources on one page
+
+Token Autopsy shows two sources, and every block is tagged with its source ([autopsy.ts](../server/views/autopsy.ts), API `sources`):
+
+| Source | Tag | What comes from it | Decides the state |
+| --- | --- | --- | --- |
+| Stored at the snapshot | **At snapshot HH:MM UTC** | State, reason, rule code, Zombie signals and score (`token.signals`, `snapshotScore`), pool metrics and their table, history, moves, State Durability, Lifecycle Story, watch grade | Yes |
+| Read from CoinGecko when the page opened | **Read on open HH:MM UTC** | The trade sample (with its size and real interval), signals recounted on it (`sample`), Who made the volume, Wallet Concentration, Repeating Trade Pattern, the Evidence Log's large trades, hourly pool volume (Pool Migration, with the window and the last finished hour read), holders (Exit Capacity's holder estimate), 7-day candles | No |
+
+`token.signals` are the stored signals that made the state, so the first block, Key Evidence, Measures behind the state and the PNG card and X draft all read the same count. The recount on the trade sample travels apart as `sample` and is shown next to the stored count. When the two differ, `SRC_SCORE_DIFF` says so and names the stored count as the one the state rests on until the next snapshot. Concentration is measured only on a trade sample, so it appears on the Who made the volume panel with the read-on-open tag.
+
+A stored snapshot other than the newest (`?snapshot=`) reads nothing from CoinGecko. `SRC_ARCHIVED` says so, Pool Migration reads `COV_POOLS_ARCHIVED` instead of comparing pools, and the read-on-open blocks stay empty. Without a recorded move into the current state, Trading Structure's note (`COV_STRUCT_NO_MOVE`) says the measures show the snapshot alone; the Lifecycle Story labels its run Since the first observation.
+
 ## The lifecycle story
 
 Token Autopsy opens with the token over time ([story.ts](../server/views/story.ts), API `story`). Every stored observation of the token up to the viewed snapshot is one point; recorded moves are drawn where they happened. The last move is shown with the metrics of the observation before it, at it and now. One position, the holder estimate or else the `positionProbeUsd` reference, is held fixed across all points and drawn against the reserve inside the `exit.high` and `exit.medium` bands, so its change comes from the reserve alone. The text counts snapshots and hours since the last move and the reserve change since. Tokens read only live have one point and no story yet.
@@ -375,7 +392,11 @@ A recorded move between two classified states is read against the token's next s
 
 ## Lifecycle Feed
 
-The Lifecycle Feed screen (`/feed`) lists the newest moves between classified states ([feed.ts](../server/views/feed.ts), API `GET /api/feed`): up to `feed.limit` moves in the `feed.hours` before the snapshot, newest first, read from at most `feed.scan` recorded moves, each with the reason stored at the move, its before and after metrics, the state now and its outcome at the next snapshot by the [Move confirmation](#move-confirmation) rule. `scope=trending` keeps tokens on the CoinGecko trending list of the latest snapshot; `scope=all` keeps every observed token. The reader's Watchlist filter sends the watched mints with the request (`mints`) and is not stored. The feed draws on the same stored transitions as the State Transition Matrix and the share card, so one move reads the same in all three.
+The Lifecycle Feed screen (`/feed`) lists the newest moves between classified states ([feed.ts](../server/views/feed.ts), API `GET /api/feed`): up to `feed.limit` moves in the `feed.hours` before the snapshot, newest first, read from at most `feed.scan` recorded moves, each with the reason stored at the move, its before and after metrics, the state now and its outcome at the next snapshot by the [Move confirmation](#move-confirmation) rule, with the time of that read. `scope=trending` keeps tokens on the CoinGecko trending list of the latest snapshot; `scope=all` keeps every observed token. The reader's Watchlist filter sends the watched mints with the request (`mints`) and is not stored. Every count in the summary is taken over all moves in the scope, not only the listed ones. A second line says what the newest snapshot changed: moves it recorded and earlier moves it read again for the first time, or that it changed nothing. Daily Research reads the same move events, so its counts open to the same tokens. Events, order and the snapshot line: [Lifecycle Feed](LIFECYCLE_FEED.md).
+
+## The current read
+
+Daily Research opens with a read of the newest snapshot ([now.ts](../server/views/now.ts), `now` in `GET /api/research`), rendered on request and never stored. Its headline follows a fixed order: the outcome of the window's moves when at least `confirmMin` were read again; else the most common move type with the coverage line; else that nothing moved. The published edition under it stays as published. Rules, windows and publication: [Daily Research](DAILY_RESEARCH.md).
 
 ## Margins to the next state
 
@@ -516,6 +537,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Comparisons | `compareDayHours`, `compareWeekDays` | 20h, 6 days | A delta must be as old as its label | By definition |
 | Daily Brief | `briefVisit.minHours`, `briefVisit.maxDays` | 1h, 7 days | A reload is not a visit; an older visit falls back to the last 24h | No |
 | Daily Research | `reportEditionHours` | 6h | Four editions a day keep the published finding within a quarter day of the market while each link stays stable | No |
+| Daily Research | `researchNow.evidence` | 6 moves | Enough moves to check the headline by hand without crowding it; the full list is on Lifecycle Feed | No |
 | Track record | `trackMinHours` | 6h | Shortest horizon worth showing while no day-old snapshot exists; the text prints the real horizon | No |
 | Golden retention | `goldenHold.hours`, `goldenHold.toleranceHours` | 12h, 1h | Half a day leaves enough tokens read twice in the first two days of history; an hour absorbs a late snapshot | No |
 | Golden retention | `goldenHold.minGroup`, `goldenHold.alpha` | 10 tokens, 0.05 | Fewer than ten tokens cannot separate rates; the level matches the forward test | No |

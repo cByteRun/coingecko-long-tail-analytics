@@ -1,7 +1,8 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, Clock3, GitFork, Network, Sparkles, Star, TrendingDown } from 'lucide-react';
 import type { Autopsy, PoolActivity } from '@shared/types';
-import { Finding, InfoTip, Marked, StateBadge, stateColor } from '@/components/common';
+import { Finding, InfoTip, Marked, SourceTag, StateBadge, stateColor } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -22,13 +23,13 @@ export const outcomeLabel = { held: 'Held at the next snapshot', reverted: 'Went
 export const poolsMatter = (activity: PoolActivity) => ['moved_out', 'moved_in', 'faded'].includes(activity.verdict);
 
 /** One evidence line in the verdict: a label, the API sentence and where to check it. */
-function Evidence({ icon: Icon, label, text, to, tone }: { icon: typeof Network; label: string; text?: string | null; to: string; tone?: 'flag' }) {
+function Evidence({ icon: Icon, label, text, to, tone, source }: { icon: typeof Network; label: string; text?: string | null; to: string; tone?: 'flag'; source?: ReactNode }) {
   if (!text) return null;
   return (
     <Link to={to} className={cn('group grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 rounded-lg border bg-background/45 px-3 py-2 hover:border-primary/50', tone === 'flag' && 'border-[#f5c84c]/45')}>
       <Icon className={cn('mt-0.5 size-4', tone === 'flag' ? 'text-[#f5c84c]' : 'text-primary')} />
       <span className="min-w-0">
-        <span className="flex items-center gap-1 text-[11px] font-semibold tracking-[.06em] text-muted-foreground uppercase">{label}<ArrowRight className="size-3 opacity-0 transition-opacity group-hover:opacity-100" /></span>
+        <span className="flex flex-wrap items-center gap-1 text-[11px] font-semibold tracking-[.06em] text-muted-foreground uppercase">{label}{source && <span className="tracking-normal normal-case">{source}</span>}<ArrowRight className="size-3 opacity-0 transition-opacity group-hover:opacity-100" /></span>
         <span className="mt-0.5 block text-[12.5px] leading-snug text-foreground/90"><Marked text={text} /></span>
       </span>
     </Link>
@@ -48,6 +49,8 @@ export function MoveVerdict({ data, onShare }: { data: Autopsy; onShare: () => v
   const [rule, ...others] = story.compare;
   const ruled = rule?.rule ? rule : null;
   const [headline, reserve] = story.text;
+  const { sources } = data;
+  const sample = sources.trades ? `${sources.trades.count} trades, ${dateTime(sources.trades.from)}–${dateTime(sources.trades.to).split(', ')[1]} UTC` : undefined;
   const row = (entry: typeof story.compare[number], strong = false) => (
     <tr key={entry.label} className={cn('border-t border-border/40', strong && 'text-[13px]')}>
       <td className={cn('py-1', strong ? 'font-semibold' : 'text-foreground/85')}>{entry.label}</td>
@@ -68,7 +71,7 @@ export function MoveVerdict({ data, onShare }: { data: Autopsy; onShare: () => v
         {/* The key finding in one sentence: how long the state has held, since the move or since the first reading. */}
         {headline && <p className="mt-2 text-[17px] leading-snug font-semibold text-foreground"><Marked text={headline} /></p>}
         {lastMove && <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground"><Clock3 className="size-3.5" />Move recorded {dateTime(lastMove.at)} UTC</p>}
-        <Finding kind="change" label={lastMove ? 'Why the rule fired' : `Why ${token.state}`} className="mt-3">
+        <Finding kind="change" label={<>{lastMove ? 'Why the rule fired' : `Why ${token.state}`} <SourceTag kind="snapshot" at={sources.snapshotAt} className="ml-1 tracking-normal normal-case" /></>} className="mt-3">
           <Marked text={lastMove?.reason || token.reason || token.why} />
           <Link to="#token-evidence" className="mt-1.5 flex w-fit items-center gap-1 text-[11.5px] font-medium text-primary hover:underline">{lastMove ? 'Signals behind the state' : 'Signals that fired'} <ArrowRight className="size-3" /></Link>
         </Finding>
@@ -97,9 +100,10 @@ export function MoveVerdict({ data, onShare }: { data: Autopsy; onShare: () => v
             <p className="mt-1 text-[18px] font-bold">{outcomeLabel[check]}</p>
           </Link>
         )}
-        <Evidence icon={TrendingDown} label="Reserve since" text={reserve} to="#status-timeline" />
-        <Evidence icon={Network} label={lastMove ? 'Who traded' : 'Trading evidence'} text={structure.brief ?? structure.lead} to="#trading-structure" />
-        <Evidence icon={GitFork} label="Which pool" text={poolActivity.brief ?? poolActivity.text[0]} to="#pool-migration" tone={poolsMatter(poolActivity) ? 'flag' : undefined} />
+        <Evidence icon={TrendingDown} label="Reserve since" text={reserve} to="#status-timeline" source={<SourceTag kind="snapshot" at={sources.snapshotAt} />} />
+        <Evidence icon={Network} label={lastMove ? 'Who traded' : 'Trading evidence'} text={structure.brief ?? structure.lead} to="#trading-structure" source={sources.archived ? undefined : <SourceTag kind="live" at={sources.readAt} detail={sample} />} />
+        <Evidence icon={GitFork} label="Which pool" text={poolActivity.brief ?? poolActivity.text[0]} to="#pool-migration" tone={poolsMatter(poolActivity) ? 'flag' : undefined}
+          source={poolActivity.window.archived ? undefined : <SourceTag kind="live" at={sources.readAt} detail={poolActivity.window.hours != null ? `${poolActivity.window.hours}h each side` : undefined} />} />
         {goldenHistory.text[1] && data.watch?.grade && <Evidence icon={Star} label="Golden checks" text={goldenHistory.text[1]} to="#watch-grade" />}
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
           <Button size="sm" onClick={onShare}><Sparkles /> Share this finding</Button>

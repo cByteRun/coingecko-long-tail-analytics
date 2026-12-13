@@ -82,3 +82,15 @@ describe('trade sample', () => {
     expect(windowStats('Sample', [])).toBeNull();
   });
 });
+
+describe('Trading structure coverage note', () => {
+  it('says the measures show the snapshot alone when no move is recorded', () => {
+    const result = tradingStructure({ before: null, at: null, now: metrics(), moveAt: null, trades: [], seed: 's', state: 'Zombie', asOf: '2026-12-13T20:19:00Z' });
+    expect(plain([result.note ?? ''])).toMatch(/No recorded move into Zombie/);
+  });
+
+  it('adds no note when a move is recorded', () => {
+    const result = tradingStructure({ before: metrics(), at: metrics(), now: metrics(), moveAt: '2026-12-13T10:00:00Z', trades: [], seed: 's', state: undefined, asOf: null });
+    expect(result.note).toBeNull();
+  });
+});

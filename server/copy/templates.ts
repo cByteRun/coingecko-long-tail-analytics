@@ -11,7 +11,7 @@ export type Context =
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
   | 'watch_coverage' | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
   | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position' | 'read_tag'
-  | 'card_dek' | 'x_post' | 'notice' | 'feed_summary';
+  | 'card_dek' | 'x_post' | 'notice' | 'feed_summary' | 'research_now' | 'autopsy_source';
 
 export interface Template {
   code: string;
@@ -129,6 +129,35 @@ export const templates: Template[] = [
   t('FEED_SUMMARY', 'feed_summary',
     '{{moves}} moves in the last {{hours}}h: {{held}} held at the next snapshot, {{reverted}} went back, {{onward}} moved on and {{pending}} have no later reading yet.'),
   t('FEED_QUIET', 'feed_summary', 'No token in view moved between classified states in the last {{hours}}h.'),
+  // Token Autopsy, where each piece of evidence comes from, docs/METHODOLOGY.md#two-sources-on-one-page.
+  t('SRC_SNAPSHOT', 'autopsy_source', 'State, reason, Zombie signals, the metrics table and the history are stored at the {{at}} snapshot.'),
+  t('SRC_LIVE', 'autopsy_source',
+    'Trades ({{n}}, {{from}} to {{to}}), hourly pool volume and holders were read from CoinGecko at {{read_at}}, after the snapshot: they describe trading now and do not change the stored state.',
+    'Hourly pool volume and holders were read from CoinGecko at {{read_at}}, after the snapshot; CoinGecko returned no trade sample. They do not change the stored state.'),
+  t('SRC_ARCHIVED', 'autopsy_source', 'This is the stored {{at}} snapshot. Trades, pool volume and holders are read only for the newest snapshot, so the sections built on them are empty here.'),
+  t('SRC_SCORE_DIFF', 'autopsy_source',
+    'The stored state counts {{stored}} of {{total}} Zombie signals; the trade sample read now counts {{sample}}. The state rests on the stored count until the next snapshot.'),
+  t('COV_STRUCT_NO_MOVE', 'autopsy_structure', 'No recorded move into {{state}}, so the pool measures show the {{at}} snapshot alone, with no Before or At move to compare.'),
+  t('COV_POOLS_ARCHIVED', 'autopsy_pools', 'Pool volume is read only for the newest snapshot, so the pools cannot be compared for the {{at}} snapshot. Open the latest observation to compare them.'),
+  // The feed's newest snapshot, docs/LIFECYCLE_FEED.md#the-newest-snapshot: what this snapshot added and which earlier moves it read again.
+  t('FEED_SNAPSHOT', 'feed_summary',
+    'The {{at}} snapshot recorded {{added}} new moves and read {{reread}} earlier moves again: {{held}} held, {{reverted}} went back and {{onward}} moved on.'),
+  t('FEED_SNAPSHOT_ADDED', 'feed_summary', 'The {{at}} snapshot recorded {{added}} new moves; no earlier move was read again in it.'),
+  t('FEED_SNAPSHOT_QUIET', 'feed_summary', 'The {{at}} snapshot recorded no new move in this view and read no earlier move again; the list is the same as at {{previous}}.'),
+  // Daily Research, the read of the newest snapshot, docs/DAILY_RESEARCH.md#the-current-read. Counts only; no forecast.
+  t('NOW_OUTCOME', 'research_now',
+    'Of {{read}} moves of trending tokens in the last {{hours}}h read again at the next snapshot, {{held}} held, {{reverted}} went back and {{onward}} moved on.'),
+  t('NOW_TOP_HELD', 'research_now', 'The most common move, {{from}} → {{to}}, held {{held}} of {{read}} times it was read again.'),
+  t('NOW_TOP_MOVE', 'research_now',
+    '{{count}} trending tokens moved {{from}} → {{to}} in the last {{hours}}h, the most common of {{total}} moves between classified states.'),
+  t('COV_NOW_THIN', 'research_now', 'Only {{read}} of the {{total}} moves were read again, fewer than {{min}}, so no held count leads this read.'),
+  t('NOW_QUIET', 'research_now', 'No trending token moved between classified states in the last {{hours}}h, across {{tokens}} trending tokens.'),
+  t('NOW_ZOMBIE', 'research_now',
+    '{{zombies}} of {{tokens}} trending tokens read Zombie ({{share}}), against {{zombies_day}} of {{tokens_day}} ({{share_day}}) at {{day_at}}.',
+    '{{zombies}} of {{tokens}} trending tokens read Zombie ({{share}}); no snapshot a day earlier is stored to compare.'),
+  t('NOW_SNAPSHOT', 'research_now',
+    'The {{at}} snapshot added {{added}} new moves and read {{reread}} earlier moves again, {{held}} of them held.'),
+  t('NOW_SNAPSHOT_QUIET', 'research_now', 'The {{at}} snapshot added no new move and read no earlier move again, so this read matches the one at {{previous}}.'),
   // Trading structure, docs/METHODOLOGY.md#trading-structure. Observed trading only: no role or intent.
   t('STRUCT_AT_MOVE', 'autopsy_structure', 'At the move, {{label}} went from {{before}} to {{at}}.'),
   t('STRUCT_STEADY', 'autopsy_structure', 'No pool structure measure changed by {{change}} or more at the move: the move rests on the rule\'s own measure, the volume rate or the reserve, not on a change in who traded.'),
@@ -142,8 +171,8 @@ export const templates: Template[] = [
   t('STRUCT_ONE_WAY', 'autopsy_structure',
     'One-way repeat wallets, at least {{min}} trades all on one side: {{wallets}} in the {{window}} window, {{share}} of its volume. The role behind them is unknown.'),
   // One-line briefs for the first block of Token Autopsy; the full sentences with windows and dates stay in the card.
-  t('STRUCT_BRIEF', 'autopsy_structure', 'The five busiest wallets made {{top}} of volume in {{n}} sampled trades.'),
-  t('STRUCT_BRIEF_SPLIT', 'autopsy_structure', 'The five busiest wallets went from {{top_before}} of volume before the move to {{top_after}} after it.'),
+  t('STRUCT_BRIEF', 'autopsy_structure', 'In the trade sample read now, the five busiest wallets made {{top}} of volume over {{n}} trades.'),
+  t('STRUCT_BRIEF_SPLIT', 'autopsy_structure', 'Around the move, the five busiest wallets went from {{top_before}} of volume before it to {{top_after}} after it.'),
   t('STRUCT_POOL_CHANGED', 'autopsy_structure',
     'The main pool changed between the readings, from {{from_pool}} to {{to_pool}}: part of the move can come from reading a different pool.'),
   // Golden over time, docs/METHODOLOGY.md#golden-over-time. Current rules re-applied to stored observations.

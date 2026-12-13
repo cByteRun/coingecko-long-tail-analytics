@@ -61,7 +61,9 @@ export function windowStats(label: StructureWindow['label'], trades: Trade[]): S
   };
 }
 
-export function tradingStructure({ before, at, now, moveAt, trades, pools, seed }: {
+export function tradingStructure({ before, at, now, moveAt, trades, pools, seed, state, asOf }: {
+  /** The current state and its snapshot time, named when no move is recorded. */
+  state?: string; asOf?: string | null;
   before: Metrics | null; at: Metrics | null; now: Metrics;
   /** Main pool of each reading; stored readings before v0.11 have none. */
   pools?: { before: string | null; at: string | null; now: string | null };
@@ -150,6 +152,7 @@ export function tradingStructure({ before, at, now, moveAt, trades, pools, seed 
     rows: rows.map(({ key, label, before: b, at: a, now: n, changed, since: s }) => ({ key, label, before: b, at: a, now: n, changed, since: s })),
     sample: { coverage, moveAt, windows },
     lead: composition >= 0 && composition < text.length ? text[composition] : null,
+    note: !moveAt && state ? say('COV_STRUCT_NO_MOVE', 'autopsy_structure', { state: slot.text(state), at: slot.time(asOf) }, seed) : null,
     brief: brief ?? (composition >= 0 && composition < text.length ? text[composition] : null),
     ...(pools ? { pool: { ...pools, changed: poolChanged } } : {}),
     text,
