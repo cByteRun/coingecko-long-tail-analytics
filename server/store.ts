@@ -50,6 +50,7 @@ export async function meta(snapshot: SnapshotRef | null): Promise<Meta> {
   const [{ count }] = await database.select({ count: sql<number>`count(*)::int` }).from(snapshots);
   return {
     asOf: snapshot?.asOf.toISOString() ?? null,
+    snapshotId: snapshot?.id,
     source: sourceMode(),
     snapshots: count,
     collecting: count < 2,
@@ -158,11 +159,11 @@ export async function screenerTransitionCounts(since: Date, until?: Date) {
 /** The latest move per token between two classified states in a window, for the Market Pulse daily brief. */
 export async function lifecycleMoves(since: Date, until: Date) {
   const database = await db();
-  const result = await database.execute<{ mint: string; from_state: State; to_state: State }>(sql`
-    select distinct on (mint) mint, from_state, to_state from transitions
+  const result = await database.execute<{ mint: string; from_state: State; to_state: State; as_of: string; reason: string }>(sql`
+    select distinct on (mint) mint, from_state, to_state, as_of, reason from transitions
     where as_of > ${since} and as_of <= ${until} and from_state <> 'Unknown' and to_state <> 'Unknown'
     order by mint, as_of desc`);
-  return result.rows.map((row) => ({ mint: row.mint, from: row.from_state, to: row.to_state }));
+  return result.rows.map((row) => ({ mint: row.mint, from: row.from_state, to: row.to_state, at: new Date(row.as_of).toISOString(), reason: cleanArchivedEvidence(row.reason) }));
 }
 
 export async function tokenHistory(mint: string) {

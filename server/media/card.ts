@@ -78,7 +78,7 @@ const pill = (state: State, size = 22) => h('div', {
 const chevron = () => h('div', { width: 14, height: 14, borderTop: `3px solid ${ink.muted}`, borderRight: `3px solid ${ink.muted}`, transform: 'rotate(45deg)', margin: '0 6px' });
 
 type Column =
-  | { title: string; lines: (string | { text: string; kind: LineKind })[] }
+  | { title: string; lines: (string | { text: string; kind: LineKind })[]; maxLines?: number }
   | { title: string; pairs: { label: string; before: string; after: string }[] }
   | { title: string; meter: { value: number | null; text: string | null; zones: { to: number; label: string; color: string }[] } }
   | { title: string; stack: { label: string; value: number | null; color: string }[] }
@@ -101,7 +101,7 @@ interface CardModel {
 function column(item: Column): Node {
   const body: (Node | null)[] = [];
   if ('lines' in item) {
-    item.lines.slice(0, 3).forEach((line) => {
+    item.lines.slice(0, item.maxLines ?? 3).forEach((line) => {
       // A caveat reads quieter than a finding, as on screen: hollow bullet, muted text.
       const { text, kind } = typeof line === 'string' ? { text: line, kind: 'finding' as LineKind } : line;
       const caveat = kind === 'caveat';
@@ -195,8 +195,9 @@ const exitZones = () => [
 const lowerFirst = (text: string) => text.replace(/^([⁣]?)([A-Z])(?=[a-z])/, (_, open: string, letter: string) => open + letter.toLowerCase());
 const strip = (text: string | null | undefined) => (text ? text.replace(/\.\s*$/, '') : null);
 
-export async function tokenShare({ token, exit, meta, snapshotScore, lastMove }: Autopsy) {
-  const ticker = Array.from(token.symbol.trim() || token.mint.slice(0, 8)).slice(0, 18).join('');
+export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, watch }: Autopsy) {
+  const golden = watch?.grade === 'Golden';
+  const ticker = Array.from(token.symbol.trim() || token.mint.slice(0, 8)).slice(0, golden ? 10 : 18).join('');
   const mint = `${token.mint.slice(0, 4)}…${token.mint.slice(-4)}`;
   const seed = `${token.mint}|${meta.asOf}|card`;
   const hits = token.state === 'Unknown' ? [] : strongestHits(token.signals);
@@ -209,23 +210,30 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove }:
     signal: slot.text(hits[0]?.label.toLowerCase()), as_of: slot.time(meta.asOf),
     from_state: slot.text(moved?.from), moved_at: slot.time(moved?.at),
     reason: slot.text(strip(token.reason)),
+    wallets_24h: slot.count(token.metrics.wallets.h24),
+    buyers: slot.count(token.metrics.buyers24h), sellers: slot.count(token.metrics.sellers24h),
+    probe_usd: slot.usd(methodology.positionProbeUsd),
     // Zombie: the strongest fired signal. Other states: the rule reason, which names the metric and window.
     evidence: slot.text(zombie && hits.length ? lowerFirst(strip(hits[0].evidence)!) : strip(token.reason ? lowerFirst(token.reason) : null)),
   };
-  const headline = say(zombie ? 'CARD_HEAD_ZOMBIE' : moved ? 'CARD_HEAD_MOVE' : 'CARD_HEAD_STATE', 'card_dek', slots, seed) ?? '';
+  const headline = say(golden ? 'CARD_HEAD_GOLDEN' : zombie ? 'CARD_HEAD_ZOMBIE' : moved ? 'CARD_HEAD_MOVE' : 'CARD_HEAD_STATE', 'card_dek', slots, seed) ?? '';
   const zombieNote = snapshotScore >= methodology.zombieScore || zombie ? say('NOTE_ZOMBIE', 'x_post', {}, seed) : null;
   // Zombie posts already count the signals in the first line, so the why line is optional there.
-  const head = say(zombie ? 'POST_TOKEN_ZOMBIE' : 'POST_TOKEN_STATE', 'x_post', slots, seed);
-  const why = say('POST_WHY', 'x_post', slots, seed);
+  const head = say(golden ? 'POST_TOKEN_GOLDEN' : zombie ? 'POST_TOKEN_ZOMBIE' : 'POST_TOKEN_STATE', 'x_post', slots, seed);
+  const why = say(golden ? 'POST_GOLDEN_CHECKS' : 'POST_WHY', 'x_post', slots, seed);
   const stamp = say('SNAPSHOT', 'x_post', slots, seed);
   const fullExit = say('POST_EXIT', 'x_post', slots, seed);
   // Shorter exit lines, in order, until the required lines, the footer and a page link fit one post.
-  const exitLines = [fullExit, say('POST_EXIT_SHORT', 'x_post', slots, seed), say('POST_EXIT_SHORT', 'x_post', { ...slots, reserve_usd: null }, seed)];
-  const exitLine = exitLines.find((line) => fitsPost([head, zombie ? null : why, line, zombieNote, stamp])) ?? exitLines.at(-1);
+  const exitLines = golden ? [fullExit, say('POST_GOLDEN_HOLDER', 'x_post', slots, seed), say('POST_GOLDEN_HOLDER_SHORT', 'x_post', slots, seed)]
+    : [fullExit, say('POST_EXIT_SHORT', 'x_post', slots, seed), say('POST_EXIT_SHORT', 'x_post', { ...slots, reserve_usd: null }, seed)];
+  const shortGoldenWhy = golden ? say('POST_GOLDEN_CHECKS', 'x_post', { ...slots, buyers: null, sellers: null }, seed) : null;
+  const options = golden ? [why, shortGoldenWhy] : [why];
+  const compact = options.flatMap((reason) => exitLines.map((line) => ({ reason, line })))
+    .find(({ reason, line }) => fitsPost([head, zombie ? null : reason, line, zombieNote, stamp]));
   const post = fitPost([
     { text: head, required: true },
-    { text: why, required: !zombie },
-    { text: exitLine, required: true },
+    { text: compact?.reason ?? shortGoldenWhy ?? why, required: !zombie },
+    { text: compact?.line ?? exitLines.at(-1), required: true },
     { text: zombieNote, required: true },
     { text: stamp, required: true },
   ]);
@@ -237,8 +245,9 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove }:
     state: { from: moved?.from ?? null, to: token.state },
     headline,
     columns: [
-      { title: zombie ? 'Why: Zombie signals that fired' : 'Why this state', lines: whyLines },
-      ...(changes.length ? [{ title: 'What changed at the move', pairs: changes }] : []),
+      golden ? { title: 'Why Golden', lines: watch.checks.map((check) => check.text), maxLines: watch.checks.length }
+        : { title: zombie ? 'Why: Zombie signals that fired' : 'Why this state', lines: whyLines },
+      ...(!golden && changes.length ? [{ title: 'What changed at the move', pairs: changes }] : []),
       { title: 'Exit Capacity · top holder', meter: { value: exit.shareOfReserve, text: exit.headline, zones: exitZones() } },
     ],
     notices: [zombieNote ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, say('NOTE_EXIT', 'notice', {}, seed), say('NOTE_MARKS', 'notice', {}, seed)],

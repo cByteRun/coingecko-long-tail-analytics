@@ -8,6 +8,7 @@ import type { Autopsy, TokenRow, Transition } from '../shared/types.ts';
 import { check, format } from '../server/copy/render.ts';
 import { marketRead, tokenRead } from '../server/copy/read.ts';
 import { stateShort } from '../server/copy/narratives.ts';
+import { tokenLens } from '../server/copy/watch.ts';
 import { exitEstimate, exitLevel, probeExit } from '../server/exit.ts';
 import { classify } from '../server/lifecycle/classify.ts';
 import { tokenShare } from '../server/media/card.ts';
@@ -143,6 +144,32 @@ describe('market read', () => {
       expect(read.visual.topSignal.count).toBeLessThanOrEqual(read.visual.topSignal.of);
     }
   });
+});
+
+it('keeps all Golden evidence and room for a source link in a compact X draft', async () => {
+  // Illustrative Golden case exercising a long non-ASCII ticker and large wallet counts.
+  const sample = cases.find((item) => row(item).state === 'Alive')!;
+  const reference = row(sample);
+  const token = {
+    ...reference, symbol: '猫'.repeat(18), score: m.watch.goldenScore,
+    metrics: {
+      ...reference.metrics, reserveUsd: m.positionProbeUsd / m.exit.high,
+      wallets: { ...reference.metrics.wallets, h24: 105000 },
+      buyers24h: 75000, sellers24h: 32000,
+    },
+  };
+  const asOf = sample.snapshot.asOf;
+  const watch = tokenLens(token, [token], new Date(asOf));
+  expect(watch.grade).toBe('Golden');
+  const exit = exitEstimate({ top: [{ value: m.positionProbeUsd, percentage: null, label: null }], top10Percent: null,
+    marketCapUsd: null, fdvUsd: null }, token.metrics.reserveUsd, asOf);
+  const share = await tokenShare({ token, exit, watch, snapshotScore: token.score, lastMove: null, meta: { asOf } } as Autopsy);
+  const text = share.post.join('\n');
+  expect(text).toMatch(/Alive.*Golden/);
+  expect(text).toMatch(/0 (?:Zombie )?signals.*Exit High.*105,000 wallets.*buyers.*sellers/);
+  expect(text).toMatch(/Holder.*estimate by reserve/i);
+  expect(fitsPost(share.post)).toBe(true);
+  expect(Buffer.from(share.png, 'base64').subarray(1, 4).toString()).toBe('PNG');
 });
 
 describe('frozen case inputs are locked', () => {

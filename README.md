@@ -87,7 +87,7 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`. The deployment bu
 
 | Judging criterion | What Token Pulse delivers | Where to verify |
 | --- | --- | --- |
-| Usefulness | A reason to investigate or skip a market, plus an estimate of exit capacity | Filter `/screener?state=Zombie&trending=1`, select a token and compare **Why flagged** with **Exit Capacity** in Autopsy |
+| Usefulness | A reason to investigate a market and an estimate of position size relative to its main pool reserve | Open **Reached Zombie** on Market Pulse. Select a token in the matching transition list and compare **Why this state** with **Exit Capacity** in Autopsy |
 | CoinGecko data at work | Pool snapshots, wallet-level evidence and cohort analysis drive the findings | Trace the inputs and outputs in the [API table](#how-coingecko-api-is-used) |
 | Execution | A working path from a live snapshot to an evidence-backed export | Follow the [quickstart](#setup) and download a token PNG |
 | Solana integration | Mint-level analysis, DEX pools, trader addresses, transaction signatures and a read-only wallet connection | Open `/wallet`, click **Try the public Pump.fun multisig** (labeled on the [PUMP buybacks dashboard](https://dune.com/asxn_research/pump-buybacks)) or connect Phantom, then open a holding's Autopsy. [Solana integration](#how-solana-is-used) |
@@ -105,10 +105,10 @@ The Market Pulse hero features the latest recorded transition in the selected to
 
 **Tokens to watch** adds Golden, Revival and Clean grades alongside lifecycle states, with an example and its evidence from the same snapshot. Select **Snapshot Watchlist** to restrict the lifecycle view to eligible CoinGecko trending tokens. **Watch Grade Track Record** shows which earlier candidates kept a grade, changed, left the list or could not be re-read.
 
-1. **0:00–0:35 · Finding.** In Market Pulse, read how many **CoinGecko Trending** Solana tokens are classified Zombie and click **Inspect … Tokens**. Switch to **All Observed** to see all six states across the latest snapshot. Daily Research covers the CoinGecko trending subset.
-2. **0:35–1:05 · Segment.** In Token Screener, compare **Why flagged**, **Anomaly Score** and **Exit Capacity**. Select a token and click **Open Autopsy**.
+1. **0:00–0:35 · Finding.** In Market Pulse, compare how many **CoinGecko Trending** Solana tokens are classified Zombie now with how many reached Zombie during the brief window. Daily Research covers the CoinGecko trending subset.
+2. **0:35–1:05 · Segment.** Click **Reached Zombie** in **Lifecycle moves** to see the exact set counted in that window. In Token Screener, read the recorded move, **Why this state** and **Position vs. reserve**. Select a token and click **Open Autopsy**.
 3. **1:05–2:15 · Evidence.** In Token Autopsy, compare the signal explanations, wallet concentration and holder position against the pool reserve. Open a transaction from **Evidence Log** when one is available.
-4. **2:15–3:00 · Share.** Open **Create Token Share Card** and check the finding and attribution. **Export PNG** downloads the artwork. **Post on X** opens a draft for the user to publish.
+4. **2:15–3:00 · Share.** Open **Create Token Share Card** and check the finding, snapshot and attribution. **Export PNG** downloads the artwork. **Open X draft** opens a draft with a link to the pinned Autopsy observation when served from a public origin. For a Golden token, both exports explain why it earned the grade.
 
 ## 🖼️ Product screens
 

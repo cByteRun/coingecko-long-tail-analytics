@@ -96,7 +96,7 @@ export function InsightTicker() {
   }
   if (watch.length) {
     groups.push(
-      <Group key="watch" icon={Sparkles} label="Tokens to watch" to="/screener?trending=watch&sort=grade" tone="text-[#f5c84c]">
+      <Group key="watch" icon={Sparkles} label="Latest snapshot · Tokens to watch" to="/screener?trending=watch&sort=grade" tone="text-[#f5c84c]">
         {watch.map((row) => (
           <TokenItem key={row.mint} row={row}>
             <GradeChip grade={row.lens.grade} className="text-[10.5px]" />

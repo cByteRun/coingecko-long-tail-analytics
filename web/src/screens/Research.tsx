@@ -1,7 +1,7 @@
 import { LoadingPanel } from '@/components/loading';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { ArrowRight, BarChart3, Bookmark, Droplet, FileText, Layers, RefreshCw, Share2, Skull, Users } from 'lucide-react';
+import { ArrowRight, BarChart3, Bookmark, Droplet, FileText, Layers, RefreshCw, Share2, Skull, Star, Users } from 'lucide-react';
 import { Bar, ComposedChart, Line, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { ResearchReport, ResearchSummary, ResearchUpdate, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
@@ -88,12 +88,17 @@ function TokensToWatch({ report }: { report: ResearchReport }) {
       <Card id="tokens-to-watch" className="min-w-0 scroll-mt-20 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 text-[19px] font-semibold"><Layers className="size-5 text-primary" /> Tokens to watch</h3>
-          {report.snapshotId != null && <Button variant="outline" size="sm" asChild>
-            <Link to={'/screener?' + new URLSearchParams({ snapshot: String(report.snapshotId), trending: 'watch', sort: 'grade' })}>Screen all watchlist matches <ArrowRight /></Link>
-          </Button>}
+          <div className="flex flex-wrap gap-2">
+            {report.snapshotId != null && <Button variant="outline" size="sm" asChild>
+              <Link to={'/screener?' + new URLSearchParams({ snapshot: String(report.snapshotId), trending: 'watch', sort: 'grade' })}>All matches at publication <ArrowRight /></Link>
+            </Button>}
+            <Button variant="outline" size="sm" asChild><Link to="/screener?trending=watch&sort=grade">Latest snapshot <ArrowRight /></Link></Button>
+            <Button variant="outline" size="sm" asChild><Link to="/screener?watch=1"><Star /> Saved by you</Link></Button>
+          </div>
         </div>
+        <p className="mt-1 text-xs text-muted-foreground">At publication · {dateTime(report.asOf)} UTC</p>
         {report.watchCoverage?.text && <p className="mt-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-[13px] leading-relaxed"><Marked text={report.watchCoverage.text} /></p>}
-        {report.watch.length === 0 ? <Empty className="mt-2">No Reviving or clean Alive tokens in this snapshot.</Empty> : <WatchTable watch={report.watch} now={report.update?.snapshots ? report.update.watch : null} />}
+        {report.watch.length === 0 ? <Empty className="mt-2">No Reviving or clean Alive tokens in this snapshot.</Empty> : <WatchTable watch={report.watch} now={report.update?.snapshots ? report.update.watch : null} snapshotId={report.snapshotId ?? undefined} />}
       </Card>
   );
 }

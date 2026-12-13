@@ -57,12 +57,15 @@ export const useTokenMove = (mint: string, snapshotId: number | undefined) => us
   queryFn: ({ signal }) => get<{ read: LifecycleRead }>(`/api/tokens/${mint}/read?snapshot=${snapshotId}`, signal),
 });
 
-export const useTokens = (snapshot?: string) => useQuery({
-  queryKey: ['tokens', snapshot], ...live, placeholderData: undefined, retry: false, networkMode: 'always',
+export const useTokens = (snapshot?: string, movedSince?: string) => useQuery({
+  queryKey: ['tokens', snapshot, movedSince], ...live, placeholderData: undefined, retry: false, networkMode: 'always',
   queryFn: async ({ signal }) => {
     const timeout = AbortSignal.timeout(tokenLoadTimeoutSeconds * 1000);
     try {
-      const data = await get<ScreenerResponse>(snapshot ? `/api/tokens?snapshot=${encodeURIComponent(snapshot)}` : '/api/tokens', AbortSignal.any([signal, timeout]));
+      const params = new URLSearchParams();
+      if (snapshot) params.set('snapshot', snapshot);
+      if (movedSince) params.set('movedSince', movedSince);
+      const data = await get<ScreenerResponse>(`/api/tokens${params.size ? `?${params}` : ''}`, AbortSignal.any([signal, timeout]));
       if (!Array.isArray(data?.tokens) || !data.meta || !data.context) {
         throw new Error('The server returned an invalid token snapshot.');
       }
@@ -75,9 +78,9 @@ export const useTokens = (snapshot?: string) => useQuery({
     }
   },
 });
-export const useAutopsy = (mint: string | undefined) => useQuery({
-  queryKey: ['autopsy', mint], enabled: !!mint, refetchInterval: 120000,
-  queryFn: ({ signal }) => get<Autopsy>(`/api/tokens/${mint}`, signal),
+export const useAutopsy = (mint: string | undefined, snapshot?: string) => useQuery({
+  queryKey: ['autopsy', mint, snapshot], enabled: !!mint, refetchInterval: snapshot ? false : 120000,
+  queryFn: ({ signal }) => get<Autopsy>(`/api/tokens/${mint}${snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : ''}`, signal),
   retry: (failureCount, error) => failureCount < 2 && (!(error instanceof ApiError) || error.status >= 500 || error.status === 429),
 });
 export const survivalQuery = (params: Record<string, string>) =>

@@ -25,19 +25,28 @@ const row = plainDeep(list.tokens.find((token) => token.mint === mint));
 if (!row) throw new Error('Token is not in the latest snapshot.');
 const post = share.post.join(' ');
 // The text the share dialog opens on X: server lines, CoinGecko footer and a public page link.
-const draft = attributedPost(share.post, `https://tokenpulse.example/token/${mint}`);
+const source = new URL(`/autopsy/${mint}`, 'https://tokenpulse.example');
+if (autopsy.meta.snapshotId != null) source.searchParams.set('snapshot', String(autopsy.meta.snapshotId));
+const draft = attributedPost(share.post, source.href);
 const asOf = format(slot.time(autopsy.meta.asOf)!);
 const reserve = format(slot.usd(autopsy.exit.reserveUsd)!);
 const png = Buffer.from(share.png, 'base64');
+const golden = autopsy.watch?.grade === 'Golden';
+const walletCount = slot.count(autopsy.token.metrics.wallets.h24);
+const holderShare = slot.pct(autopsy.exit.shareOfReserve);
 
 const checks: [string, boolean, string][] = [
   ['Same snapshot on every screen', list.meta.asOf === autopsy.meta.asOf && pulse.meta.asOf === autopsy.meta.asOf, `${autopsy.meta.asOf}`],
   ['Same state in Screener, Autopsy and post', row.state === autopsy.token.state && post.includes(`: ${row.state}`), row.state],
   ['Screener reason is the stored state reason', autopsy.narrative.why.includes(row.why), row.why],
   ['Card uses the signal count that decided the state', autopsy.snapshotScore === row.score && (row.state !== 'Zombie' || post.includes(`${row.score} of 5`)), `snapshot ${row.score}, trade sample ${autopsy.token.score}`],
-  ['Post names why the token has this state', row.state === 'Zombie' ? post.includes('Zombie signals') : post.includes(row.reason.replace(/\.$/, '').slice(1)), row.reason],
-  ['Same reserve in Autopsy and post', autopsy.exit.reserveUsd == null || post.includes(reserve), reserve],
-  ['Same Exit level in Autopsy and post', post.includes(`Exit Capacity ${autopsy.exit.level}`), autopsy.exit.level],
+  ['Post explains the shared finding', golden
+    ? post.includes('Golden') && post.includes(`${row.score} `) && post.includes('Exit High')
+      && !!walletCount && post.includes(format(walletCount)) && post.includes('buyers') && post.includes('sellers')
+    : row.state === 'Zombie' ? post.includes('Zombie signals') : post.includes(row.reason.replace(/\.$/, '').slice(1)), golden ? 'Golden checks' : row.reason],
+  ['Same reserve or holder share in Autopsy and post', autopsy.exit.reserveUsd == null || post.includes(reserve)
+    || (golden && (holderShare ? post.includes(format(holderShare)) : autopsy.exit.level === 'Unknown')), reserve],
+  ['Same Exit level in Autopsy and post', post.includes(`Exit Capacity ${autopsy.exit.level}`) || (golden && post.includes(`Holder ${autopsy.exit.level}`)), autopsy.exit.level],
   ['Exit text is an estimate by reserve', autopsy.exit.level === 'Unknown' || (/estimate by reserve/i.test(autopsy.exit.text) && /estimate by reserve/i.test(post)), ''],
   ['Zombie evidence and heuristic count', row.state !== 'Zombie' || (/heuristic signals/i.test(post) && /signals/i.test(autopsy.narrative.why)), ''],
   ['X draft keeps every server line', share.post.every((line) => draft.includes(line)), ''],

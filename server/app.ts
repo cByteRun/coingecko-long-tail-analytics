@@ -39,7 +39,10 @@ app.get('/api/tokens', async (c) => {
   try {
     const selected = snapshotId.safeParse(c.req.query('snapshot'));
     if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
-    const data = await screener(selected.data);
+    const since = c.req.query('movedSince');
+    const movedSince = since === undefined ? undefined : new Date(since);
+    if (movedSince && Number.isNaN(movedSince.getTime())) return c.json({ error: 'Invalid lifecycle window.' }, 400);
+    const data = await screener(selected.data, movedSince);
     if (selected.data !== undefined && !data.meta.asOf) return c.json({ error: 'That snapshot is no longer available.' }, 404);
     return c.json(data);
   } catch (error) {
@@ -62,14 +65,22 @@ app.get('/api/tokens/:mint/icon', async (c) => {
     'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
   });
 });
-app.get('/api/tokens/:mint/share', async (c) => c.json(await tokenShare(await autopsy(mint.parse(c.req.param('mint'))))));
+app.get('/api/tokens/:mint/share', async (c) => {
+  const selected = snapshotId.safeParse(c.req.query('snapshot'));
+  if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
+  return c.json(await tokenShare(await autopsy(mint.parse(c.req.param('mint')), selected.data)));
+});
 app.get('/api/tokens/:mint/read', async (c) => {
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
   const result = await rowRead(mint.parse(c.req.param('mint')), selected.data);
   return result ? c.json(result) : c.json({ error: 'Token is not in that snapshot.' }, 404);
 });
-app.get('/api/tokens/:mint', async (c) => c.json(await autopsy(mint.parse(c.req.param('mint')))));
+app.get('/api/tokens/:mint', async (c) => {
+  const selected = snapshotId.safeParse(c.req.query('snapshot'));
+  if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
+  return c.json(await autopsy(mint.parse(c.req.param('mint')), selected.data));
+});
 const survivalFilters = (q: Record<string, string | undefined>) => ({
   launchpad: q.launchpad || undefined, dex: q.dex || undefined, sector: q.sector || undefined,
   days: q.days ? Number(q.days) : undefined, age: q.age || undefined,

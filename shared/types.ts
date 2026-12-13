@@ -63,6 +63,8 @@ export interface TokenRow {
   probe?: { share: number | null; level: ExitLevel; impact?: string };
   /** Three-step read of this exact Screener snapshot. */
   read?: LifecycleRead;
+  /** Latest classified move within the requested Market Pulse brief window. */
+  briefMove?: Pick<Transition, 'from' | 'to' | 'at' | 'reason'>;
   /** Token Screener only: the watch lens of a trending token on the watchlist, ranked against the snapshot's trending tokens. */
   lens?: TokenLens;
 }
@@ -86,6 +88,7 @@ export interface Transition {
 
 export interface Meta {
   asOf: string | null;
+  snapshotId?: number;
   source: 'pro' | 'public';
   snapshots: number;
   collecting: boolean;

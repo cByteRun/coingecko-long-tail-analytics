@@ -142,6 +142,8 @@ Liquid-reference false alarms, v0.1: Zombie 0 of 2, Exit Low 2 of 2 (BOME, ZEC).
 
 ### Format check
 
+On the 2026-12-13 13:29 UTC snapshot (v0.9), all five destination counts matched the Screener transition selection in each of the three Market Pulse scopes. Chrome opened exactly 5 of 5 reported CoinGecko Trending transitions to Zombie. PUNCH passed 15 of 15 format checks. Its PNG displayed the four Golden checks and an estimated holder position at 8.0% of reserve. Its X draft used 279 of 280 characters with a sample public evidence URL. Verified the pinned Autopsy route locally. Agent verification, no blind labels.
+
 On v0.9, PUNCH passed 15 of 15 checks through the running API on the 2026-12-13 13:14 UTC snapshot. The Screener returned all three read steps and a reference-position interpretation for 1,339 of 1,339 rows in that snapshot and 139 of 139 rows in a retained snapshot. Chrome opened the FAUCAT preview and Autopsy share dialog. Agent verification, no blind labels.
 
 On v0.9, SLC passed 15 of 15 checks through the running API on the 2026-12-13 13:00 UTC snapshot. Autopsy showed the $1K reference at High and the live holder estimate of about $514.8K at Low against the same $859.2K reserve. The post retained the holder level and reserve notice, and the PNG rendered.

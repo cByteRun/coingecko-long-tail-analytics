@@ -294,6 +294,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `wallet_headline`, `wallet_body`, `wallet_point`, `wallet_note` | Wallet Check summary and How to read this | `narrative` |
 | `wallet_reason`, `wallet_exit` | Wallet Check holdings, Why and Exit Capacity columns | `holdings[].reason`, `holdings[].exitText` |
 | `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
+| `CARD_HEAD_GOLDEN`, `POST_TOKEN_GOLDEN`, `POST_GOLDEN_*` | Token Autopsy exports a Golden observation with its four snapshot checks. The PNG uses the same `watch.checks` as Autopsy. The X draft shortens the evidence as needed to retain the grade, four checks, holder reserve estimate, time and room for the evidence link. | `GET /api/tokens/{mint}/share` |
 | `read_what`, `read_why`, `read_position`, `read_tag` | The read on Market Pulse, Token Autopsy, Daily Research and the Token Screener preview | `read`, `tokens[].read`, `/api/tokens/:mint/read` |
 | `read_position` (`READ_PROBE_*`) | Token Screener shows the approximate USD limit of the reference position’s reserve band, or explains missing reserve data. Limits are the pool reserve multiplied by the existing Exit Capacity parameters. The result is an estimate by reserve. | `tokens[].probe.impact`, `tokens[].read.position` |
 | `state_tag`, `state_plain` | State cards, Autopsy state badge, plain-words box of the read | `glossary`, `read.plain` |

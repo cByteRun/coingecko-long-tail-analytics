@@ -47,6 +47,7 @@ const briefLabel: Partial<Record<State, string>> = {
 
 /** Market Pulse hero: today's finding, the lifecycle moves of the last 24h and the next step. Every sentence comes from the API. */
 function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => void; snapshot?: string }) {
+  const sourceSnapshot = data.snapshots.find((entry) => entry.asOf === data.meta.asOf)?.id;
   const { share, previousShare } = data.insight;
   const { headline, highlight, body } = data.narrative;
   const watchScope = data.scope === 'watch';
@@ -115,7 +116,9 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
           {moves.map(({ state, count: value }) => {
             const Icon = stateIcon[state];
             return (
-              <Link key={state} to={screenerPath(data.scope, state, snapshot, true)} className="group flex flex-col rounded-lg border bg-card/70 px-3 py-2.5 transition-colors hover:border-primary/45">
+              <Link key={state} to={data.brief && sourceSnapshot !== undefined
+                ? screenerPath(data.scope, undefined, String(sourceSnapshot), true, { since: data.brief.since, to: state })
+                : screenerPath(data.scope, state, snapshot, true)} className="group flex flex-col rounded-lg border bg-card/70 px-3 py-2.5 transition-colors hover:border-primary/45">
                 <span className="flex items-center gap-1.5 text-[11.5px] text-foreground/80"><Icon className="size-3.5" style={{ color: stateColor[state] }} />{briefLabel[state]}</span>
                 <span className="text-[24px] leading-tight font-bold num" style={{ color: value ? stateColor[state] : undefined }}>{count(value)}</span>
                 <span className="text-[11px] text-muted-foreground group-hover:text-foreground">tokens in view →</span>
@@ -129,12 +132,16 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
   );
 }
 
-function screenerPath(scope: PulseScope, state?: State, snapshot?: string, changes = false) {
+function screenerPath(scope: PulseScope, state?: State, snapshot?: string, changes = false, brief?: { since: string; to: State }) {
   const params = new URLSearchParams();
   if (state) params.set('state', state);
   if (scope !== 'all') params.set('trending', scope === 'watch' ? 'watch' : '1');
   if (snapshot) params.set('snapshot', snapshot);
-  if (changes) { params.set('changed', '1'); params.set('sort', 'changed'); }
+  if (brief) {
+    params.set('movedSince', brief.since);
+    params.set('movedTo', brief.to);
+  } else if (changes) params.set('changed', '1');
+  if (changes) params.set('sort', 'changed');
   else if (scope === 'watch') params.set('sort', 'grade');
   return params.size ? `/screener?${params}` : '/screener';
 }

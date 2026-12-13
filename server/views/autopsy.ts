@@ -11,7 +11,7 @@ import { join, say, slot, type Slots } from '../copy/render.ts';
 import { exitEstimate, type HolderInput } from '../exit.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { tokenLens } from '../copy/watch.ts';
-import { latestSnapshot, latestTokenSnapshot, meta, recentTransitions, rowsOf, tokenHistory } from '../store.ts';
+import { latestSnapshot, latestTokenSnapshot, meta, recentTransitions, rowsOf, snapshotHistory, tokenHistory } from '../store.ts';
 import { mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
 const usd = (value: number) => '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -119,12 +119,17 @@ function watch({ state, metrics, code: rule }: TokenRow, signals: Autopsy['token
   return say(code, 'autopsy_watch', slots, seed) ?? '';
 }
 
-export async function autopsy(mint: string): Promise<Autopsy> {
+export async function autopsy(mint: string, snapshotId?: number): Promise<Autopsy> {
   let snapshot = await latestSnapshot();
   const latestId = snapshot?.id;
+  if (snapshotId !== undefined && snapshotId !== latestId) {
+    [snapshot] = await snapshotHistory(snapshotId);
+    if (!snapshot) throw new NotFound('That snapshot is no longer available.');
+  }
   let rows = snapshot ? await rowsOf(snapshot.id, snapshot.asOf) : [];
   let observed = rows.find((row) => row.mint === mint);
   if (!observed) {
+    if (snapshotId !== undefined) throw new NotFound('Token is not in that snapshot.');
     snapshot = await latestTokenSnapshot(mint);
     rows = snapshot ? await rowsOf(snapshot.id, snapshot.asOf) : [];
     observed = rows.find((row) => row.mint === mint);

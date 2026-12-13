@@ -1,10 +1,12 @@
 import { Link } from 'react-router';
-import { Check, Leaf, Sparkles, TrendingUp, X } from 'lucide-react';
+import { Check, Leaf, Sparkles, Star, TrendingUp, X } from 'lucide-react';
+import { useState } from 'react';
 import type { ResearchReport, State, TokenLens, WatchGrade, WatchLens } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { Marked, StateBadge, TokenAvatar } from '@/components/common';
 import { count, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { plain } from '@shared/marks';
 
 type Row = ResearchReport['watch'][number];
@@ -125,21 +127,29 @@ export function RankBar({ rank, of }: { rank: number; of: number }) {
   );
 }
 
-function TokenCell({ row, now }: { row: Row; now: State | null | undefined }) {
+function TokenCell({ row, now, snapshotId }: { row: Row; now: State | null | undefined; snapshotId?: number }) {
+  const saved = useWatchlist().includes(row.mint);
+  const [saveError, setSaveError] = useState(false);
+  const symbol = row.symbol.toUpperCase();
   return (
     <div className="flex items-start gap-3">
       <GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade} />
       <div className="min-w-0 space-y-1.5">
-        <Link to={`/autopsy/${row.mint}`} className="block leading-tight hover:text-primary">
-          <b className="text-[14px]">{row.symbol.toUpperCase()}</b>
+        <Link to={`/autopsy/${row.mint}${snapshotId == null ? '' : `?snapshot=${snapshotId}`}#watch-grade`} className="block leading-tight hover:text-primary">
+          <b className="text-[14px]">{symbol}</b>
           <span className="block text-[11.5px] break-words text-muted-foreground">{row.name}</span>
         </Link>
         <div className="flex flex-wrap items-center gap-1.5">
           {row.lens && <GradeChip grade={row.lens.grade} />}
           <StateBadge state={row.state} />
-          {now !== undefined && (now ? (now !== row.state && <span className="flex items-center gap-1 text-[11px] text-muted-foreground">now <StateBadge state={now} /></span>)
-            : <span className="text-[11px] text-muted-foreground">not re-read</span>)}
         </div>
+        {now !== undefined && <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+          Latest snapshot {now ? <StateBadge state={now} /> : <span>· no new observation</span>}
+        </div>}
+        <button type="button" aria-pressed={saved} aria-label={saved ? `Remove $${symbol} from My watchlist` : `Save $${symbol} to My watchlist`}
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          onClick={() => setSaveError(!toggleWatch(row.mint))}><Star className={cn('size-3.5', saved && 'fill-primary')} />{saved ? 'Saved by you' : 'Save to My watchlist'}</button>
+        {saveError && <p role="status" className="text-xs">Could not save this token in this browser.</p>}
         <p className="text-[11.5px] text-muted-foreground">24h price <b className={cn('num', (row.change ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(row.change)}</b></p>
       </div>
     </div>
@@ -162,7 +172,7 @@ function InterestCell({ row }: { row: Row }) {
 }
 
 /** Tokens to watch in a Daily Research edition: the grade mark, why the token is listed and what makes it interesting. */
-export function WatchTable({ watch, now }: { watch: Row[]; now: Record<string, State | null> | null }) {
+export function WatchTable({ watch, now, snapshotId }: { watch: Row[]; now: Record<string, State | null> | null; snapshotId?: number }) {
   return (
     <div className="mt-2 space-y-3">
       <GradeLegend />
@@ -170,7 +180,7 @@ export function WatchTable({ watch, now }: { watch: Row[]; now: Record<string, S
       <div className="grid gap-2">
         {watch.map((row) => (
           <article key={row.mint} aria-label={row.symbol} className={cn('grid min-w-0 gap-3 rounded-lg border p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.5fr)]', row.lens?.grade === 'Golden' && 'border-[#f5c84c]/35 bg-[#f5c84c]/[0.04]')}>
-            <TokenCell row={row} now={now ? now[row.mint] : undefined} />
+            <TokenCell row={row} now={now ? now[row.mint] : undefined} snapshotId={snapshotId} />
             <section><h4 className="mb-1 text-xs font-semibold text-muted-foreground">Why to watch</h4><WhyCell row={row} /></section>
             <section><h4 className="mb-1 text-xs font-semibold text-muted-foreground">Standout measures</h4><InterestCell row={row} /></section>
           </article>

@@ -1,7 +1,7 @@
 import { LoadingPanel } from '@/components/loading';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useState } from 'react';
-import { Link, Navigate, useLocation, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { Activity, ArrowUpRight, BarChart3, Copy, Droplet, FileText, Repeat, ArrowRight, Sparkles, Star, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { Autopsy as AutopsyData, Signal, State } from '@shared/types';
@@ -387,6 +387,8 @@ function Summary({ data }: { data: AutopsyData }) {
 
 export function Autopsy() {
   const { mint } = useParams();
+  const [params] = useSearchParams();
+  const snapshot = params.get('snapshot') || undefined;
   const { hash } = useLocation();
   const watching = useWatchlist().includes(mint ?? '');
   const [watchError, setWatchError] = useState(false);
@@ -394,7 +396,7 @@ export function Autopsy() {
   const research = useResearch();
   const [marketShare, setMarketShare] = useState(false);
   const [tokenShareMint, setTokenShareMint] = useState<string>();
-  const { data, error, isLoading, isFetching, refetch } = useAutopsy(mint);
+  const { data, error, isLoading, isFetching, refetch } = useAutopsy(mint, snapshot);
   if (!mint) {
     const pick = [...(tokens.data?.tokens ?? [])].filter((row) => row.trendingRank != null).sort((a, b) => b.score - a.score || (b.metrics.volume.h24 ?? 0) - (a.metrics.volume.h24 ?? 0))[0];
     if (pick) return <Navigate to={`/autopsy/${pick.mint}${hash}`} replace />;
@@ -416,6 +418,7 @@ export function Autopsy() {
           }}><Droplet /> Compare positions</Link>
         </Button>}
         <Button disabled={!data} onClick={() => setTokenShareMint(mint)}><Sparkles /> Create Token Share Card</Button>
+        {snapshot && <Button variant="outline" asChild><Link to={`/autopsy/${mint}`}>Open latest observation</Link></Button>}
         {research.data?.report
           ? <Button variant="outline" onClick={() => setMarketShare(true)}>Market Share Card</Button>
           : <Button variant="outline" asChild><Link to="/research">Market Research</Link></Button>}
@@ -441,7 +444,7 @@ export function Autopsy() {
           <Attribution asOf={data.meta.asOf} />
         </>
       )}
-      <TokenShareDialog mint={mint} symbol={data?.token.symbol} open={tokenShareMint === mint} onOpenChange={(open) => setTokenShareMint(open ? mint : undefined)} />
+      <TokenShareDialog mint={mint} symbol={data?.token.symbol} snapshotId={data?.meta.snapshotId} open={tokenShareMint === mint} onOpenChange={(open) => setTokenShareMint(open ? mint : undefined)} />
       {research.data?.report && <ShareDialog open={marketShare} onOpenChange={setMarketShare} reportId={research.data.report.id} />}
     </div>
   );

@@ -47,10 +47,11 @@ type LiveCardSource = { api: string; path: string; title: string; filename: stri
 type ShareDialogProps = { open: boolean; onOpenChange: (open: boolean) => void } &
   ({ reportId: string; live?: never } | { reportId?: never; live: LiveCardSource });
 
-export function TokenShareDialog({ mint, symbol, open, onOpenChange }: { mint: string; symbol?: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function TokenShareDialog({ mint, symbol, snapshotId, open, onOpenChange }: { mint: string; symbol?: string; snapshotId?: number; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const query = snapshotId == null ? '' : `?snapshot=${snapshotId}`;
   return <ShareDialog open={open} onOpenChange={onOpenChange} live={{
-    api: `/api/tokens/${mint}/share`,
-    path: `/autopsy/${mint}`,
+    api: `/api/tokens/${mint}/share${query}`,
+    path: `/autopsy/${mint}${query}`,
     title: symbol ? `Share ${symbol.toUpperCase()}` : 'Share this token',
     filename: `token-pulse-${mint}.png`,
   }} />;

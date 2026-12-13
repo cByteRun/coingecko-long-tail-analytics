@@ -53,6 +53,8 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
     const coverage = params.get('trending');
     const exit = params.get('exit');
     const states = params.get('state')?.split(',').filter(Boolean) ?? [];
+    const movedSince = params.get('movedSince');
+    const movedTo = params.get('movedTo');
     const minLiq = Number(params.get('minLiq') ?? 0);
     const maxAge = Number(params.get('maxAge') ?? 0);
     const q = params.get('q')?.toLowerCase();
@@ -65,6 +67,7 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
       && (!minLiq || (row.metrics.reserveUsd ?? 0) >= minLiq)
       && (!maxAge || (row.poolCreatedAt && now - Date.parse(row.poolCreatedAt) <= maxAge * 3600000))
       && (!params.get('changed') || row.changedAt != null)
+      && (!movedSince || (row.briefMove && (!movedTo || row.briefMove.to === movedTo)))
       && (!exit || row.probe?.level === exit)
       && (!params.get('trap') || ((row.metrics.reserveUsd ?? 0) < 20000 && (row.metrics.volume.h24 ?? 0) > 5 * (row.metrics.reserveUsd ?? Infinity)))
       && (!params.get('watch') || watch.has(row.mint))
@@ -75,7 +78,7 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
       // Golden, then Revival, then Clean, then 24h price change, as in Daily Research.
       grade: (row) => (row.lens?.grade ? gradeRank[row.lens.grade] : 0) * 1e9 + Math.max(-1e8, Math.min(1e8, row.metrics.priceChange24h ?? -1e8)),
       score: (row) => row.score * 1e12 + (row.metrics.volume.h24 ?? 0),
-      changed: (row) => (row.changedAt ? Date.parse(row.changedAt) : 0),
+      changed: (row) => Date.parse(row.briefMove?.at ?? row.changedAt ?? '') || 0,
       volume: (row) => row.metrics.volume.h24 ?? 0,
       liquidity: (row) => row.metrics.reserveUsd ?? 0,
       wallets: (row) => row.metrics.wallets.h24 ?? 0,
@@ -97,11 +100,19 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
   if (params.get('launchpad')) chips.push(['launchpad', `Launchpad: ${params.get('launchpad')}`]);
   if (params.get('dex')) chips.push(['dex', `DEX: ${params.get('dex')}`]);
   if (params.get('changed')) chips.push(['changed', 'Recorded transitions']);
+  const movedSince = params.get('movedSince');
+  const movedTo = params.get('movedTo');
+  if (movedSince && Number.isFinite(Date.parse(movedSince))) chips.push(['movedSince', `${movedTo ? `Moved to ${movedTo}` : 'Lifecycle moves'} since ${dateTime(movedSince)} UTC`]);
   if (params.get('exit')) chips.push(['exit', 'Exit Capacity: ' + params.get('exit')]);
   if (params.get('trap')) chips.push(['trap', 'Low-liquidity traps']);
-  if (params.get('watch')) chips.push(['watch', 'Personal watchlist']);
+  if (params.get('watch')) chips.push(['watch', 'Saved by you']);
   if (params.get('grade')) chips.push(['grade', `Watch grade: ${params.get('grade')}`]);
-  const remove = (key: string) => { const next = new URLSearchParams(params); next.delete(key); setParams(next); };
+  const remove = (key: string) => {
+    const next = new URLSearchParams(params);
+    next.delete(key);
+    if (key === 'movedSince') next.delete('movedTo');
+    setParams(next);
+  };
   const set = (key: string, value: string) => { const next = new URLSearchParams(params); if (value === 'any') next.delete(key); else next.set(key, value); setParams(next); };
   const options = (pick: (row: TokenRow) => string) => [...new Set(data.tokens.map(pick))].sort();
   const fields = [
@@ -218,9 +229,12 @@ function ScoreCell({ score }: { score: number }) {
 }
 
 function StateEvidence({ row }: { row: TokenRow }) {
-  return <p className="whitespace-normal wrap-anywhere text-xs leading-relaxed text-foreground/85">
-    <Marked text={row.why || row.reason || '—'} />
-  </p>;
+  return <div className="space-y-1 whitespace-normal wrap-anywhere text-xs leading-relaxed text-foreground/85">
+    {row.briefMove && <p><strong>{row.briefMove.from} → {row.briefMove.to}</strong> <span className="text-muted-foreground">· {dateTime(row.briefMove.at)} UTC</span>
+      <br /><Marked text={row.briefMove.reason} /></p>}
+    {(!row.briefMove || row.briefMove.to !== row.state || row.briefMove.reason !== row.why) &&
+      <p>{row.briefMove && <strong>Current {row.state}: </strong>}<Marked text={row.why || row.reason || '—'} /></p>}
+  </div>;
 }
 
 function PositionSummary({ probe }: { probe: TokenRow['probe'] }) {
@@ -243,6 +257,7 @@ function PositionSummary({ probe }: { probe: TokenRow['probe'] }) {
 
 function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; snapshot?: string; snapshotId?: number }) {
   const historical = !!snapshot;
+  const observationPath = `/autopsy/${row.mint}${row.briefMove && snapshotId != null ? `?snapshot=${snapshotId}` : ''}`;
   const move = useTokenMove(row.mint, row.read?.visual.move?.at ? snapshotId : undefined);
   const read = row.read && { ...row.read, pairs: move.data?.read.pairs ?? row.read.pairs };
   const [shareMint, setShareMint] = useState<string>();
@@ -294,10 +309,10 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: {
         ))}
       </div>
       <div className="flex flex-wrap gap-2 [&>*]:flex-1">
-        <Button asChild className="px-2 text-[13px]"><Link to={`/autopsy/${row.mint}`}>{historical ? 'Open live Autopsy' : 'Open Autopsy'} <ArrowRight /></Link></Button>
+        <Button asChild className="px-2 text-[13px]"><Link to={observationPath}>{historical && !row.briefMove ? 'Open live Autopsy' : 'Open Autopsy'} <ArrowRight /></Link></Button>
         {!historical && <Button className="px-2 text-[13px]" variant="outline" onClick={() => setShareMint(row.mint)}><Share2 /> Share Token Card</Button>}
       </div>
-      {!historical && <TokenShareDialog mint={row.mint} symbol={row.symbol} open={shareMint === row.mint} onOpenChange={(open) => setShareMint(open ? row.mint : undefined)} />}
+      {!historical && <TokenShareDialog mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} open={shareMint === row.mint} onOpenChange={(open) => setShareMint(open ? row.mint : undefined)} />}
     </aside>
   );
 }
@@ -344,11 +359,11 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch }: {
         <div className="flex-1 rounded-lg border bg-primary/5 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><StateBadge state={row.state} icon /><ScoreCell score={row.score} /></div>
           <div className="mt-2">
-            <p className="mb-0.5 text-[11px] font-semibold text-muted-foreground">Why flagged</p>
+            <p className="mb-0.5 text-[11px] font-semibold text-muted-foreground">Why this state</p>
             <StateEvidence row={row} />
           </div>
           {row.lens && <div className="mt-2 border-t border-border/60 pt-2">
-            <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">Why to watch {row.lens.grade && <GradeChip grade={row.lens.grade} />}</p>
+            <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">Why watch {row.lens.grade && <GradeChip grade={row.lens.grade} />}</p>
             <p className="text-xs leading-relaxed text-foreground/85"><Marked text={row.lens.reason} /></p>
             {row.lens.standouts.length > 0 && <div className="mt-1.5"><StandoutTags lens={row.lens} limit={3} /></div>}
           </div>}
@@ -373,7 +388,8 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch }: {
 export function Screener() {
   const [params, setParams] = useSearchParams();
   const snapshot = params.get('snapshot') || undefined;
-  const { data, isFetching, error, refetch } = useTokens(snapshot);
+  const movedSince = params.get('movedSince') || undefined;
+  const { data, isFetching, error, refetch } = useTokens(snapshot, movedSince);
   const watchedMints = useWatchlist();
   const watch = useMemo(() => new Set(watchedMints), [watchedMints]);
   const [watchError, setWatchError] = useState(false);
@@ -436,9 +452,9 @@ export function Screener() {
 
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader art={{ from: 'Signals', to: 'Lifecycle state' }} title={watching ? 'Watchlist' : 'Token Screener'} description={watching ? 'Revisit tokens saved in this browser.' : 'Find tokens by lifecycle state, then see which signals explain why they were flagged.'}
+      <PageHeader art={{ from: 'Signals', to: 'Lifecycle state' }} title={watching ? 'My watchlist' : 'Token Screener'} description={watching ? 'Saved by you in this browser.' : movedSince ? 'Latest classified move per token in the selected window.' : 'Find tokens by lifecycle state and see the signals behind each state.'}
         jump={data?.meta.asOf && !watching ? { to: '#token-filters', label: 'Jump to filters' } : undefined}>
-        {snapshot && <Button variant="outline" asChild><Link to={`/screener?${new URLSearchParams([...params].filter(([key]) => key !== 'snapshot'))}`}>Return to live snapshot</Link></Button>}
+        {snapshot && <Button variant="outline" asChild><Link to={`/screener?${new URLSearchParams([...params].filter(([key]) => !['snapshot', 'movedSince', 'movedTo'].includes(key)))}`}>Return to live snapshot</Link></Button>}
         <Button variant="outline" asChild><Link to={watching ? '/screener' : '/screener?watch=1'}><Star />{watching ? 'Browse tokens' : 'Watchlist'}</Link></Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="outline" className="h-10"><Bookmark /> Saved Views <ChevronDown /></Button></DropdownMenuTrigger>
@@ -543,7 +559,7 @@ export function Screener() {
               ) : (
                 <Table className="text-[11.5px]">
                   <TableHeader><TableRow>
-                    {([['#', 'pl-4'], ['Token'], ['Status'], ['Why flagged\n· why to watch'], ['Signals'], ['Position\nvs. reserve'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX'], ['Last\nTransition', 'hidden 2xl:table-cell pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
+                    {([['#', 'pl-4'], ['Token'], ['Status'], ['Why this state'], ['Signals'], ['Position\nvs. reserve'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX'], [movedSince ? 'Move in window' : 'Last\nTransition', 'hidden 2xl:table-cell pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
@@ -554,6 +570,7 @@ export function Screener() {
                         <TableCell><span className="flex flex-col items-start gap-1"><StateBadge state={row.state} icon />{row.lens?.grade && <GradeChip grade={row.lens.grade} />}</span></TableCell>
                         <TableCell className="w-[30%] min-w-[16rem] max-w-[28rem] py-2"><StateEvidence row={row} />
                           {row.lens && <div className="mt-1.5 space-y-1 border-t border-border/50 pt-1.5">
+                            <p className="text-[11px] font-semibold text-muted-foreground">Why watch</p>
                             <p className="whitespace-normal text-[11.5px] leading-snug text-foreground/75"><Marked text={row.lens.reason} /></p>
                             <StandoutTags lens={row.lens} />
                           </div>}
@@ -566,7 +583,9 @@ export function Screener() {
                         <TableCell className="text-right num">{count(row.metrics.wallets.h24)}</TableCell>
                         <TableCell className="num">{age(row.poolCreatedAt, now).split(' ')[0]}</TableCell>
                         <TableCell className="leading-tight"><span className="block max-w-[84px] truncate">{row.launchpad}</span><span className="block max-w-[84px] truncate text-[11px] text-muted-foreground">{dexLabel(row.dex)}</span></TableCell>
-                        <TableCell className="hidden pr-4 2xl:table-cell">{row.previousState ? `${initial(row.previousState)} → ${initial(row.state)} (${ago(row.changedAt, now)})` : '—'}</TableCell>
+                        <TableCell className="hidden pr-4 2xl:table-cell">{row.briefMove
+                          ? `${initial(row.briefMove.from)} → ${initial(row.briefMove.to)} (${ago(row.briefMove.at, now)})`
+                          : row.previousState ? `${initial(row.previousState)} → ${initial(row.state)} (${ago(row.changedAt, now)})` : '—'}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
