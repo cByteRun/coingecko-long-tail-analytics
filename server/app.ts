@@ -31,7 +31,8 @@ app.get('/api/pulse', async (c) => {
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
   // The previous visit arrives as an ISO time from the reader's browser; anything else is ignored.
   const since = new Date(c.req.query('since') ?? '');
-  return c.json(await pulse(compareDays, c.req.query('scope') === 'all' ? 'all' : 'trending', selected.data,
+  const scope = c.req.query('scope');
+  return c.json(await pulse(compareDays, scope === 'all' || scope === 'watch' ? scope : 'trending', selected.data,
     Number.isNaN(since.getTime()) ? undefined : since));
 });
 app.get('/api/tokens', async (c) => {

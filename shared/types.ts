@@ -166,12 +166,20 @@ export interface Narrative {
   notes: { label: string; text: string }[];
 }
 
-export type PulseScope = 'trending' | 'all';
+export type PulseScope = 'trending' | 'all' | 'watch';
+
+export interface PulseWatch {
+  trending: number;
+  grades: { grade: WatchGrade; count: number; example: WatchRow | null }[];
+  coverage?: ResearchReport['watchCoverage'];
+  track: { asOf: string; grades: { grade: WatchGrade; total: number; kept: number; changed: number; left: number; unread: number }[] } | null;
+}
 
 export interface Pulse {
   scope: PulseScope;
   /** Latest recorded classified transition in the brief window and selected token universe. */
   featuredTransition: Transition | null;
+  watch: PulseWatch | null;
   /** What moved in the brief window, why, and what the Zombie reserves mean for a position. */
   read: LifecycleRead | null;
   glossary: StateGlossary;

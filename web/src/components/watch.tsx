@@ -25,6 +25,10 @@ export const grades: Record<WatchGrade, { icon: typeof Check; tone: string; ring
   },
 };
 
+export function GradeDefinition({ grade }: { grade: WatchGrade }) {
+  return <>{grades[grade].definition}</>;
+}
+
 export function GradeChip({ grade, className }: { grade: WatchGrade; className?: string }) {
   const { icon: Icon, tone } = grades[grade];
   return (
@@ -104,7 +108,7 @@ export function GradeLegend({ className }: { className?: string }) {
     <ul aria-label="Watch grades" className={cn('grid gap-2 text-[11.5px] text-muted-foreground sm:grid-cols-3', className)}>
       {(['Golden', 'Revival', 'Clean'] as const).map((grade) => <li key={grade} className="rounded-lg border bg-background/50 p-2">
         <GradeChip grade={grade} />
-        <p className="mt-1 leading-snug">{grades[grade].definition}</p>
+        <p className="mt-1 leading-snug"><GradeDefinition grade={grade} /></p>
       </li>)}
     </ul>
   );

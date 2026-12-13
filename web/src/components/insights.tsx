@@ -22,9 +22,9 @@ export function isCurrent(to: string, location: Location) {
   return [...target.searchParams].every(([key, value]) => here.get(key) === value) && !location.hash;
 }
 
-/** Counts behind the rail badges: the trending tokens of the latest snapshot, the population Daily Research reads. */
-function useLensCounts() {
-  const tokens = useTokens();
+/** Counts behind the rail badges: the trending tokens of the selected or latest snapshot, the population Daily Research reads. */
+function useLensCounts(snapshot?: string) {
+  const tokens = useTokens(snapshot);
   return useMemo(() => {
     const trending = (tokens.data?.tokens ?? []).filter((row) => row.trendingRank != null);
     const by = <K extends string>(key: (row: TokenRow) => K | null | undefined) => trending.reduce<Partial<Record<K, number>>>((acc, row) => {
@@ -86,10 +86,18 @@ function useScreenAnchors(location: Location): { hash: string; label: string }[]
   const screen = location.pathname.split('/')[1];
   const hasMint = !!location.pathname.split('/')[2];
   switch (screen) {
-    case 'pulse': return [
-      { hash: '#daily-brief', label: 'Daily brief' }, { hash: '#the-read', label: 'The read' }, { hash: '#lifecycle-mix', label: 'Lifecycle mix' },
-      { hash: '#transitions', label: 'State transitions' }, { hash: '#why-it-matters', label: 'Why it matters' },
-    ];
+    case 'pulse': {
+      const watch = new URLSearchParams(location.search).get('scope') === 'watch';
+      return [
+        { hash: '#daily-brief', label: 'Daily brief' },
+        { hash: '#watch-snapshot', label: 'Tokens to watch' },
+        { hash: '#watch-track', label: 'Watch grade history' },
+        ...(!watch ? [{ hash: '#the-read', label: 'The read' }] : []),
+        { hash: '#lifecycle-mix', label: 'Lifecycle mix' },
+        { hash: '#transitions', label: 'State transitions' },
+        ...(!watch ? [{ hash: '#why-it-matters', label: 'Why it matters' }] : []),
+      ];
+    }
     case 'autopsy': return hasMint ? [
       { hash: '#token-read', label: 'The read' }, { hash: '#watch-grade', label: 'Watch grade' }, { hash: '#token-evidence', label: 'Evidence' },
       { hash: '#status-timeline', label: 'Status timeline' }, { hash: '#exit-capacity', label: 'Exit Capacity' },
@@ -111,8 +119,11 @@ function useScreenAnchors(location: Location): { hash: string; label: string }[]
  */
 export function InsightRail() {
   const location = useLocation();
-  const pulse = usePulse('7');
-  const counts = useLensCounts();
+  const onPulse = location.pathname === '/pulse';
+  const snapshot = onPulse ? new URLSearchParams(location.search).get('snapshot') ?? undefined : undefined;
+  const pulse = usePulse('7', 'trending', snapshot);
+  const counts = useLensCounts(snapshot);
+  const dated = snapshot ? '&snapshot=' + encodeURIComponent(snapshot) : '';
   const watchlist = useWatchlist();
   const drafts = useSavedDrafts();
   const anchors = useScreenAnchors(location);
@@ -145,10 +156,10 @@ export function InsightRail() {
                 title={`Trending tokens where a ${probe} position is at Exit Capacity ${level}`} />
             ))}
           </RailLink>
-          <RailLink to="/screener?trending=watch&sort=grade" icon={Sparkles} title="Tokens to watch" hint="Why each one is worth a revisit">
+          <RailLink to={onPulse ? here('#watch-snapshot') : '/pulse#watch-snapshot'} icon={Sparkles} title="Tokens to watch" hint="Why each one is worth a revisit">
             {(['Golden', 'Revival', 'Clean'] as const).map((grade) => {
               const { icon: Icon, tone, definition } = grades[grade];
-              return <MiniChip key={grade} to={`/screener?trending=watch&grade=${grade}&sort=grade`} label={<><Icon className="size-3" />{grade}</>} value={counts.grade[grade]} tone={tone} title={`${grade}: ${definition}`} />;
+              return <MiniChip key={grade} to={`/screener?trending=watch&grade=${grade}&sort=grade${dated}`} label={<><Icon className="size-3" />{grade}</>} value={counts.grade[grade]} tone={tone} title={`${grade}: ${definition}`} />;
             })}
           </RailLink>
           <RailLink to="/pulse#why-it-matters" icon={FileSearch} title="Evidence" hint="Why it matters, with sources" />

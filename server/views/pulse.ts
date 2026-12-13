@@ -1,6 +1,7 @@
 import { marketRead, stateGlossary } from '../copy/read.ts';
 import { methodology as m, states as allStates } from '../../shared/methodology.ts';
-import type { Narrative, Pulse, PulseScope, ResearchSummary, SegmentRate, State, StateCount, SurvivalBucket, TokenRow } from '../../shared/types.ts';
+import type { Narrative, Pulse, PulseScope, PulseWatch, ResearchSummary, SegmentRate, State, StateCount, SurvivalBucket, TokenRow, WatchGrade } from '../../shared/types.ts';
+import { watchable, watchCoverage, watchGrade, watchRow } from '../copy/watch.ts';
 import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { readReport, reportUpdate } from '../media/daily.ts';
@@ -147,6 +148,41 @@ function flowNote(launched: number, migrated: TokenRow[], days: number, seed: st
 }
 
 /** `visit` is the reader's previous visit; within `briefVisit` it opens the Daily Brief window instead of the last 24h. */
+const watchGrades: WatchGrade[] = ['Golden', 'Revival', 'Clean'];
+const isSnapshotWatch = (row: TokenRow) => row.trendingRank != null && watchable(row);
+
+function snapshotWatch(rows: TokenRow[], asOf: Date, baseline: { rows: TokenRow[]; asOf: Date } | null): PulseWatch {
+  const trending = rows.filter((row) => row.trendingRank != null);
+  const ranked = trending.filter(watchable).sort((a, b) => a.trendingRank! - b.trendingRank!);
+  const currentGrades = ranked.map((row) => ({ row, grade: watchGrade(row) }));
+  const earlier = baseline?.rows.filter(isSnapshotWatch).map((row) => ({ row, grade: watchGrade(row) }));
+  const currentByMint = new Map(rows.map((row) => [row.mint, row]));
+  return {
+    trending: trending.length,
+    coverage: watchCoverage(trending, asOf),
+    grades: watchGrades.map((grade) => {
+      const group = currentGrades.filter((entry) => entry.grade === grade);
+      const example = group[0]?.row;
+      return { grade, count: group.length, example: example ? watchRow(example, trending, asOf, example.why) : null };
+    }),
+    track: baseline && earlier ? {
+      asOf: baseline.asOf.toISOString(),
+      grades: watchGrades.map((grade) => {
+        const group = earlier.filter((entry) => entry.grade === grade);
+        const result = { grade, total: group.length, kept: 0, changed: 0, left: 0, unread: 0 };
+        for (const { row } of group) {
+          const current = currentByMint.get(row.mint);
+          if (!current || current.state === 'Unknown') result.unread++;
+          else if (!isSnapshotWatch(current)) result.left++;
+          else if (watchGrade(current) === grade) result.kept++;
+          else result.changed++;
+        }
+        return result;
+      }),
+    } : null,
+  };
+}
+
 export async function pulse(compareDays = 7, scope: PulseScope = 'trending', snapshotId?: number, visit?: Date): Promise<Pulse> {
   const history = await snapshotHistory();
   const snapshot = snapshotId === undefined ? history[0] : history.find((item) => item.id === snapshotId) ?? (await snapshotHistory(snapshotId))[0];
@@ -155,7 +191,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const info = await meta(snapshot ?? null);
   if (!snapshot) {
     return {
-      scope, snapshots, meta: info, featuredTransition: null, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
+      scope, snapshots, meta: info, featuredTransition: null, watch: null, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
       insight: { zombies: 0, total: 0, share: null, previousShare: null }, compareLabel: null, comparison: null, brief: null, track: null, flowNote: [],
       states: allStates.map((state) => ({ state, count: 0, share: 0, deltaPp: null })),
       flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], survivalNote: [], segmentNote: { sector: '', launchpad: '' }, sectors: [], launchpads: [], transitions: [], research: null, read: null, glossary: stateGlossary(''),
@@ -163,7 +199,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   }
   const now = snapshot.asOf.getTime();
   const rows = await rowsOf(snapshot.id, snapshot.asOf);
-  const selectScope = (tokens: TokenRow[]) => scope === 'all' ? tokens : tokens.filter((row) => row.trendingRank != null);
+  const selectScope = (tokens: TokenRow[]) => scope === 'all' ? tokens : tokens.filter(scope === 'watch' ? isSnapshotWatch : (row) => row.trendingRank != null);
   const selected = selectScope(rows);
   const current = counts(selected);
 
@@ -171,8 +207,10 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const fullComparison = await snapshotNear(target, snapshot.asOf, compareDays * day);
   const baseline = fullComparison ?? await snapshotNear(target, snapshot.asOf, 1);
   const dayAgo = await snapshotNear(new Date(now - day), snapshot.asOf, m.compareDayHours * 3600000);
-  const earlier = baseline ? selectScope(await rowsOf(baseline.id)) : [];
-  const priorDay = dayAgo ? (baseline?.id === dayAgo.id ? earlier : selectScope(await rowsOf(dayAgo.id))) : [];
+  const earlierRows = baseline ? await rowsOf(baseline.id) : [];
+  const dayRows = dayAgo ? (baseline?.id === dayAgo.id ? earlierRows : await rowsOf(dayAgo.id)) : [];
+  const earlier = selectScope(earlierRows);
+  const priorDay = selectScope(dayRows);
   const before = earlier.length && selected.length ? counts(earlier) : null;
   const yesterday = priorDay.length ? counts(priorDay) : null;
 
@@ -201,7 +239,8 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const moves = await screenerTransitionCounts(new Date(now - day), snapshot.asOf);
   // A day-old snapshot when there is one; otherwise the closest one that is old enough, with its real age in the text.
   const trackFrom = dayAgo ?? await snapshotNear(new Date(now - day), snapshot.asOf, m.trackMinHours * 3600000);
-  const trackRows = !trackFrom ? [] : trackFrom.id === dayAgo?.id ? priorDay : selectScope(await rowsOf(trackFrom.id));
+  const trackRows = !trackFrom ? [] : trackFrom.id === dayAgo?.id ? dayRows : await rowsOf(trackFrom.id);
+  const watch = snapshotWatch(rows, snapshot.asOf, trackFrom ? { rows: trackRows, asOf: trackFrom.asOf } : null);
   const gap = visit ? now - visit.getTime() : NaN;
   const sinceVisit = gap >= m.briefVisit.minHours * 3600000 && gap <= m.briefVisit.maxDays * day;
   const since = sinceVisit ? visit! : new Date(now - day);
@@ -221,9 +260,10 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   return {
     scope, snapshots, meta: info,
     featuredTransition: windowMoves[0] ?? null,
-    read: selected.length ? marketRead(selected, windowMoves, scoped, brief?.text ?? '', seed) : null,
+    watch,
+    read: scope !== 'watch' && selected.length ? marketRead(selected, windowMoves, scoped, brief?.text ?? '', seed) : null,
     glossary: stateGlossary(seed),
-    narrative: selected.length ? narrative(selected, scope, yesterday ? yesterday.Zombie.share : null, moves.classified, snapshot.asOf.toISOString())
+    narrative: scope !== 'watch' && selected.length ? narrative(selected, scope, yesterday ? yesterday.Zombie.share : null, moves.classified, snapshot.asOf.toISOString())
       : { headline: '', highlight: '', body: '', points: [], notes: [] },
     insight: {
       zombies: current.Zombie.count, total: selected.length, share: share(current.Zombie.count, selected.length),
@@ -233,7 +273,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     comparison,
     brief,
     states,
-    track: trackRecord(trackRows, rows, trackFrom?.asOf ?? null, snapshot.asOf, seed),
+    track: trackRecord(selectScope(trackRows), rows, trackFrom?.asOf ?? null, snapshot.asOf, seed),
     flowNote: flowNote(recent.length, migrated, 7, seed),
     flow: {
       launched: recent.length, dexPools: migrated.length, windowDays: 7,
@@ -244,7 +284,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     segmentNote: { sector: segmentNote(sectors, seed), launchpad: segmentNote(launchpads, seed) },
     sectors,
     launchpads,
-    transitions: await recentTransitions(5, new Date(now - day), undefined, snapshot.asOf, true),
+    transitions: scope === 'watch' ? windowMoves.slice(0, 5) : await recentTransitions(5, new Date(now - day), undefined, snapshot.asOf, true),
     research: await latestResearch(snapshot.asOf, snapshot.id === history[0]?.id),
   };
 }
