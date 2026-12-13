@@ -17,6 +17,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  --ticker-h: 44px;
   --radius: 0.625rem;
   --background: #090a0d;
   --foreground: #f4f3f7;
@@ -338,6 +339,48 @@
       linear-gradient(110deg, #9945ffb0, #14f195b0) border-box;
     box-shadow: 0 0 22px -10px #9945ff90;
   }
+  /* Header tabs: one per screen, an underline marks the current one. */
+  .screen-tab[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0.5rem;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #14f195, #9945ff);
+  }
+  /* Insight rail: key questions, not screens. */
+  .rail-item { @apply relative rounded-lg transition-colors; }
+  .rail-item:hover { background: var(--accent); }
+  .rail-item-active { background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 18%, transparent), color-mix(in srgb, var(--primary) 4%, transparent)); color: var(--primary); }
+  .rail-item-active::before { content: ''; position: absolute; inset-block: 0.5rem; left: 0; width: 3px; border-radius: 999px; background: var(--primary); }
+  .rail-step {
+    @apply mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full border text-[10.5px] font-bold;
+    border-color: color-mix(in srgb, var(--primary) 50%, transparent);
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+  }
+  /* Footer ticker with the snapshot's findings. */
+  .insight-ticker { height: var(--ticker-h); }
+  .ticker-source { background: linear-gradient(90deg, #14f19514, transparent); }
+  .ticker-viewport {
+    overflow: hidden;
+    mask-image: linear-gradient(90deg, transparent, #000 2.5%, #000 97.5%, transparent);
+  }
+  .ticker-track {
+    display: flex;
+    width: max-content;
+    animation: ticker-scroll var(--ticker-duration, 60s) linear infinite;
+  }
+  .ticker-viewport:hover .ticker-track,
+  .ticker-viewport:focus-within .ticker-track,
+  .ticker-viewport[data-paused] .ticker-track { animation-play-state: paused; }
+  .ticker-label {
+    @apply flex h-6 shrink-0 items-center gap-1 rounded-md border border-current/30 bg-current/5 px-2 text-[10.5px] font-semibold tracking-[0.06em] uppercase whitespace-nowrap;
+  }
+  .ticker-item {
+    @apply flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-[12px] whitespace-nowrap;
+  }
   .side-card {
     @apply rounded-xl border p-3;
     background: linear-gradient(160deg, #14f19512, #9945ff14 70%), var(--card);
@@ -538,6 +581,9 @@
   0% { box-shadow: 0 0 0 0 #14f19588; }
   70%, 100% { box-shadow: 0 0 0 7px #14f19500; }
 }
+@keyframes ticker-scroll {
+  to { transform: translateX(-50%); }
+}
 @keyframes signal-arrive {
   from { opacity: .6; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -548,5 +594,8 @@
 @media (prefers-reduced-motion: reduce) {
   .read-flow::after, .snap-mark-changed, .ia-stream i, .ia-prism, .ia-card, .ia-card b, .signal-enter, .workspace-ambient, .live-dot, .finding, .finding::after { animation: none; }
   .screen-jump svg, .signal-card { transition: none; }
+  .ticker-track { animation: none; }
+  .ticker-viewport { overflow-x: auto; mask-image: none; }
+  .ticker-copy, .ticker-pause { display: none; }
   .screen-jump:hover svg { transform: none; }
 }

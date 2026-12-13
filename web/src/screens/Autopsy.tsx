@@ -430,7 +430,7 @@ export function Autopsy() {
       {data && (
         <>
           <TokenStrip data={data} />
-          <LifecycleReadCard read={data.read} title={`The read on $${data.token.symbol.toUpperCase()}`}
+          <LifecycleReadCard id="token-read" read={data.read} title={`The read on $${data.token.symbol.toUpperCase()}`}
             links={{ move: '#status-timeline', evidence: '#token-evidence', position: '#exit-capacity' }} />
           <WatchPanel data={data} />
           <WhyPanel key={mint} data={data} />

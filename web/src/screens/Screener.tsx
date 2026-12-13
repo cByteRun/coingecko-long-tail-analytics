@@ -68,6 +68,7 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
       && (!exit || row.probe?.level === exit)
       && (!params.get('trap') || ((row.metrics.reserveUsd ?? 0) < 20000 && (row.metrics.volume.h24 ?? 0) > 5 * (row.metrics.reserveUsd ?? Infinity)))
       && (!params.get('watch') || watch.has(row.mint))
+      && (!params.get('grade') || row.lens?.grade === params.get('grade'))
       && (!q || row.symbol.toLowerCase().includes(q) || row.name.toLowerCase().includes(q)));
     const sort = params.get('sort') ?? 'score';
     const key: Record<string, (row: TokenRow) => number> = {
@@ -99,6 +100,7 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
   if (params.get('exit')) chips.push(['exit', 'Exit Capacity: ' + params.get('exit')]);
   if (params.get('trap')) chips.push(['trap', 'Low-liquidity traps']);
   if (params.get('watch')) chips.push(['watch', 'Personal watchlist']);
+  if (params.get('grade')) chips.push(['grade', `Watch grade: ${params.get('grade')}`]);
   const remove = (key: string) => { const next = new URLSearchParams(params); next.delete(key); setParams(next); };
   const set = (key: string, value: string) => { const next = new URLSearchParams(params); if (value === 'any') next.delete(key); else next.set(key, value); setParams(next); };
   const options = (pick: (row: TokenRow) => string) => [...new Set(data.tokens.map(pick))].sort();

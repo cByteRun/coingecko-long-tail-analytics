@@ -81,6 +81,7 @@ token-pulse/
 ├── web/
 │   ├── public/                     [implemented]  brand asset and bundled fonts
 │   └── src/                        [implemented]  screen routes, UI, API query layer and read-only Wallet Standard connection (lib/wallet.ts)
+│       └── components/             [implemented]  app shell: screen tabs (shell.tsx), Key insights rail (insights.tsx), snapshot ticker (ticker.tsx)
 ├── test/copy.test.ts               [implemented]  generated-text checks and classifier reasons
 ├── test/cases.test.ts              [implemented]  replays every frozen case
 ├── test/wallet.test.ts             [implemented]  Wallet Check selection, Exit levels and text checks on synthetic holdings

@@ -187,20 +187,22 @@ function PoolsVisual({ pools }: { pools: NonNullable<ReadVisual['pools']> }) {
  * The read every main screen leads with: what happened, why, and what it means for a position.
  * Text, labels and notices come from the API; the figures are drawn from `read.visual`.
  */
-export function LifecycleReadCard({ read, title = 'The read', question, className, compact, links }: {
+export function LifecycleReadCard({ read, title = 'The read', question, className, compact, links, id }: {
   read: LifecycleRead; title?: string; question?: string; className?: string; compact?: boolean;
   links?: { move: string; evidence: string; position: string };
+  /** Anchor of the card; its steps get `${id}-what`, `${id}-why` and `${id}-position` for the insight rail. */
+  id?: string;
 }) {
   const tone = read.plain ? stateColor[read.plain.state] : 'var(--primary)';
   const { visual } = read;
   return (
-    <section aria-label={title} className={cn('read-card signal-enter', compact && 'read-card-compact', className)}>
+    <section id={id} aria-label={title} className={cn('read-card signal-enter', id && 'scroll-mt-20', compact && 'read-card-compact', className)}>
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="read-eyebrow"><Sparkles aria-hidden="true" className="size-3.5" />{title}</p>
         {question && !compact && <p className="text-[13px] text-muted-foreground">{question}</p>}
       </header>
       <ol className={cn('mt-3 grid gap-3', !compact && 'lg:grid-cols-3')}>
-        <li className="read-step">
+        <li id={id && `${id}-what`} className="read-step scroll-mt-20">
           <span className="read-step-n">1</span>
           <p className="read-step-title">What happened <StepTag text={read.tags.what} /></p>
           {visual.move && <MoveVisual move={visual.move} />}
@@ -214,7 +216,7 @@ export function LifecycleReadCard({ read, title = 'The read', question, classNam
           )}
           {links && <Link className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline" to={links.move}>View timeline <ArrowRight className="size-3" /></Link>}
         </li>
-        <li className="read-step">
+        <li id={id && `${id}-why`} className="read-step scroll-mt-20">
           <span className="read-step-n">2</span>
           <p className="read-step-title">Why <StepTag text={read.tags.why} /></p>
           {visual.signals && visual.signals.fired > 0 && <SignalsVisual signals={visual.signals} />}
@@ -239,7 +241,7 @@ export function LifecycleReadCard({ read, title = 'The read', question, classNam
           )}
           {links && <Link className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline" to={links.evidence}>Inspect evidence <ArrowRight className="size-3" /></Link>}
         </li>
-        <li className="read-step">
+        <li id={id && `${id}-position`} className="read-step scroll-mt-20">
           <span className="read-step-n">3</span>
           <p className="read-step-title">What it means for a position <StepTag text={read.tags.position} /></p>
           {visual.exit && <ExitPositionScale exit={visual.exit} />}

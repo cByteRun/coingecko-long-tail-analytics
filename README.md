@@ -128,13 +128,15 @@ Screenshots from locally running Token Pulse with saved CoinGecko snapshots.
 | Screen | Route | What it does |
 | --- | --- | --- |
 | Market Pulse | `/pulse` | Opens the latest snapshot by default. Choose a retained date and a comparison horizon to review historical states |
-| Token Screener | `/screener` | Filter presets surface recorded transitions, Zombie evidence and Low Exit Capacity for the reference position. **Snapshot watchlist** shows Golden, Revival and Clean grades for the loaded snapshot. Open a dated snapshot from Daily Research to screen its selection or export the filtered rows as CSV |
+| Token Screener | `/screener` | Filter presets surface recorded transitions, Zombie evidence and Low Exit Capacity for the reference position. **Snapshot watchlist** shows Golden, Revival and Clean grades for the loaded snapshot. Narrow it to one grade with `grade=Golden`, `Revival` or `Clean`. Open a dated snapshot from Daily Research to screen its selection or export the filtered rows as CSV |
 | Token Autopsy | `/autopsy/{mint}` | Explains the state using trades, wallet concentration and exit capacity |
 | Wallet Check | `/wallet` | Reads a wallet's Solana holdings, gives each token its lifecycle state and compares each position with its main pool reserve. The address goes in a POST body and never in the page URL |
 | Survival Study | `/survival` | Compares observed cohorts by launchpad, DEX, sector and age |
 | Daily Research | `/research`, `/research/{id}` | Opens the latest or a historical report and its share artwork |
 | Watchlist | `/screener?watch=1` | Add or remove tokens from Screener and Autopsy. Revisit saved mints, including ones outside the latest snapshot |
 | Saved drafts | `/saved` | Choose a saved card, copy the post, download its PNG, or open the X composer. Saves are local to the browser |
+
+**App shell.** Screens sit as tabs in the header. The left **Key insights** rail follows the read every screen leads with — 1 What happened, 2 Why it happened, 3 Position impact — then opens each lens: Lifecycle state, State transitions, Why it was flagged, Position vs. reserve (Exit Capacity High, Medium and Low counts for the reference position), Tokens to watch (Golden, Revival and Clean counts), Evidence and Daily insight, plus anchors of the screen in view. On Token Autopsy the three steps open that token's own sections. The footer ticker shows the latest snapshot with CoinGecko attribution and snapshot time: the Daily Research title, the trending Zombie count, recorded state moves and graded tokens to watch. Each item opens Token Autopsy or the screen behind it, a star adds or removes the token from My watchlist, and **Open in Screener** applies a preset (all observed, CoinGecko trending, Snapshot watchlist, one grade, My watchlist). The ticker pauses on hover, focus or with its pause button.
 
 The dashboard uses brief entrance motion and respects the system reduced-motion setting.
 

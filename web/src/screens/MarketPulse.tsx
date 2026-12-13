@@ -467,7 +467,7 @@ export function MarketPulse() {
     <div className={cn('flex flex-col gap-3.5 transition-opacity', isPlaceholderData && 'pointer-events-none opacity-60')} aria-busy={loading || isPlaceholderData}>
       {!data?.meta.asOf && <PageHeader art={{ from: 'CoinGecko snapshot', to: 'Daily brief' }} title="Market Pulse" description="See what changed across the Solana tokens in your selected snapshot." />}
       {data?.meta.asOf && data.insight.total > 0 && <DailyBrief data={data} onShare={() => setShare(true)} snapshot={snapshot} />}
-      {data?.read && <LifecycleReadCard read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
+      {data?.read && <LifecycleReadCard id="the-read" read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Market Pulse view">
         <ToggleGroup type="single" value={scope} onValueChange={changeScope} aria-label="Snapshot coverage">
           <ToggleGroupItem value="trending">CoinGecko Trending</ToggleGroupItem>
@@ -492,7 +492,7 @@ export function MarketPulse() {
         <>
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-1 pt-1" role="status">
             <div className="min-w-0">
-              <h2 className="flex flex-wrap items-center gap-x-2 text-[15px] font-semibold">Lifecycle mix
+              <h2 id="lifecycle-mix" className="flex scroll-mt-20 flex-wrap items-center gap-x-2 text-[15px] font-semibold">Lifecycle mix
                 <InfoTip>{data.scope === 'trending'
                   ? 'Unique Solana tokens from CoinGecko’s 24h trending pools in the snapshot.'
                   : 'Unique Solana tokens from trending and new pools, available launch samples, and refreshed known pools in the snapshot.'} Percentage points (pp) compare the shares of two observations; each snapshot uses its own token count.</InfoTip>
