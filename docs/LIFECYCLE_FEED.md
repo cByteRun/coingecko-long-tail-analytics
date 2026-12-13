@@ -11,6 +11,26 @@ Lifecycle Feed (`/feed`, `GET /api/feed`) answers: **which tokens moved to anoth
 
 Events are built once, in `moveEvents` ([feed.ts](../server/views/feed.ts)), and read by both the feed and the Daily Research [current read](DAILY_RESEARCH.md#the-current-read).
 
+## Since your last read
+
+A returning reader first sees what is new for them ([feed.ts](../server/views/feed.ts) `sinceRead`). The last read is the newest snapshot this browser showed on the feed. It is kept in the browser (`token-pulse-feed-read`), sent as `read` with the request, and never stored on the server. It is read once per visit, so the block keeps counting from the same point while new snapshots arrive.
+
+| Event | Counts as | Marked |
+| --- | --- | --- |
+| Move recorded after the last read | New move | **New move** |
+| Earlier move whose first later read came after the last read | New outcome | **New outcome**, with its outcome outlined in the same row |
+
+The block lists both, latest change first, with the outcome tally of the new outcomes. A move both recorded and read again since the last read counts as a new move. The text:
+
+| Case | Code |
+| --- | --- |
+| Something new | `FEED_READ`: new moves, earlier moves read again, and how many held, went back and moved on |
+| The last read is older than the `feed.hours` window | `FEED_READ_OLDER`: counts from the window start and says so |
+| Nothing new in the scope | `FEED_READ_QUIET` |
+| The newest snapshot was already read | `FEED_READ_CURRENT` |
+
+The full window follows under **All moves**, with the same marks. My Watchlist is the default scope when the Watchlist holds tokens.
+
 ## Order and scope
 
 Newest first, from at most `feed.scan` moves in the `feed.hours` before the snapshot. The list shows the first `feed.limit` of them. Scopes:

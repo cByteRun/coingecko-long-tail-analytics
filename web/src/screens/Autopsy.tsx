@@ -9,7 +9,7 @@ import { methodology } from '@shared/methodology';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Attribution, Empty, Finding, InfoTip, PageHeader, SourceTag, StateBadge, stateColor, stateIcon, Marked, chartTooltipAppearance } from '@/components/common';
+import { screenQuestion, Attribution, Empty, Finding, InfoTip, PageHeader, SourceTag, StateBadge, stateColor, stateIcon, Marked, chartTooltipAppearance } from '@/components/common';
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -331,7 +331,7 @@ export function Autopsy() {
   }
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace a token’s lifecycle state to the trading signals and reserve of its main pool."
+      <PageHeader question={screenQuestion.autopsy} art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace a token’s lifecycle state to the trading signals and reserve of its main pool."
         jump={data ? { to: '#move-evidence', label: 'See the evidence' } : undefined}>
         <Button variant="outline" disabled={!data && !watching} aria-pressed={watching} onClick={() => setWatchError(!toggleWatch(mint))}><Star /> {watching ? 'Remove from Watchlist' : 'Add to Watchlist'}</Button>
         {snapshot && !data?.pin && data?.meta.snapshotId !== undefined && <Button variant="outline" asChild><Link to={`/autopsy/${mint}`}>Open latest observation</Link></Button>}

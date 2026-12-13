@@ -46,18 +46,50 @@ function snapshotLine(delta: SnapshotDelta, seed: string) {
 }
 
 /**
+ * What is new for a returning reader, docs/LIFECYCLE_FEED.md#since-your-last-read: moves recorded after `readAt`, and
+ * earlier moves whose first later read came after it. `readAt` is the newest snapshot the reader saw; it is kept in the
+ * browser and sent with the request, never stored. A read older than the feed window counts from the window start.
+ */
+export function sinceRead(events: MoveEvent[], readAt: string, windowStart: string, at: string, hours: number, seed: string): NonNullable<LifecycleFeed['sinceRead']> & { marked: MoveEvent[] } {
+  const from = readAt > windowStart ? readAt : windowStart;
+  const marked = events.map((event): MoveEvent => {
+    const time = new Date(event.at).toISOString();
+    return time > from ? { ...event, sinceRead: 'move' } : event.checkedAt && event.checkedAt > from ? { ...event, sinceRead: 'outcome' } : event;
+  });
+  const fresh = marked.filter((event) => event.sinceRead);
+  const added = fresh.filter((event) => event.sinceRead === 'move').length;
+  const outcomes = tally(fresh.filter((event) => event.sinceRead === 'outcome').map((event) => event.check));
+  const read = outcomes.held + outcomes.reverted + outcomes.onward;
+  const slots = {
+    read_at: slot.time(readAt), from: slot.time(from), at: slot.time(at), hours: slot.count(hours), added: slot.count(added), outcomes: slot.count(read),
+    held: slot.count(outcomes.held), reverted: slot.count(outcomes.reverted), onward: slot.count(outcomes.onward),
+  };
+  const older = readAt <= windowStart;
+  const code = readAt >= at ? 'FEED_READ_CURRENT' : !fresh.length ? 'FEED_READ_QUIET' : older ? 'FEED_READ_OLDER' : 'FEED_READ';
+  // New outcomes first by when they were read, then new moves by when they were recorded: the latest change leads.
+  const changedAt = (event: MoveEvent) => (event.sinceRead === 'outcome' ? event.checkedAt! : new Date(event.at).toISOString());
+  return {
+    readAt, from, older, added, outcomes,
+    items: [...fresh].sort((a, b) => changedAt(b).localeCompare(changedAt(a))).slice(0, m.feed.limit),
+    marked, text: say(code, 'feed_summary', slots, seed),
+  };
+}
+
+/**
  * Lifecycle Feed, docs/LIFECYCLE_FEED.md: the newest moves between classified states with the reason recorded at the
  * move and what the token's next snapshot showed. `mints` narrows the feed to the reader's Watchlist; the list never
  * leaves this request. Every count of the summary is taken in the selected scope.
  */
-export async function lifecycleFeed(scope: 'trending' | 'all', mints?: Set<string>): Promise<LifecycleFeed> {
+export async function lifecycleFeed(scope: 'trending' | 'all', mints?: Set<string>, readAt?: string): Promise<LifecycleFeed> {
   const snapshot = await latestSnapshot();
   const info = await meta(snapshot);
   if (!snapshot) return { meta: info, scope, since: null, items: [], snapshot: null, text: [] };
   const { since, at, previous, events, now } = await moveEvents(snapshot);
   const inScope = (mint: string) => (!mints || mints.has(mint)) && (scope === 'all' || now.get(mint)?.trendingRank != null);
   const scoped = events.filter((event) => inScope(event.mint));
-  const items = scoped.slice(0, m.feed.limit);
+  const seedRead = `${at}|feed|${scope}|read`;
+  const read = readAt ? sinceRead(scoped, readAt, since.toISOString(), at, m.feed.hours, seedRead) : null;
+  const items = (read?.marked ?? scoped).slice(0, m.feed.limit);
   const t = tally(scoped.map((item) => item.check));
   const delta = snapshotDelta(scoped, at, previous);
   const seed = `${at}|feed|${scope}`;
@@ -70,5 +102,6 @@ export async function lifecycleFeed(scope: 'trending' | 'all', mints?: Set<strin
       : say('FEED_QUIET', 'feed_summary', { hours: slot.count(m.feed.hours) }, seed),
     snapshotLine(delta, seed),
   ].filter((line): line is string => !!line);
-  return { meta: info, scope, since: since.toISOString(), items, snapshot: delta, text };
+  return { meta: info, scope, since: since.toISOString(), items, snapshot: delta, text,
+    ...(read ? { sinceRead: { readAt: read.readAt, from: read.from, older: read.older, added: read.added, outcomes: read.outcomes, items: read.items, text: read.text } } : {}) };
 }

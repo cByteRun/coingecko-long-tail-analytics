@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Attribution, Emphasis, Empty, Finding, InfoTip, PageHeader, stateColor, Marked } from '@/components/common';
+import { screenQuestion, Attribution, Emphasis, Empty, Finding, InfoTip, PageHeader, stateColor, Marked } from '@/components/common';
 import { survivalQuery, useSurvival, useTokens } from '@/lib/api';
 import { count, pct } from '@/lib/format';
 import { DateChip } from './MarketPulse';
@@ -373,7 +373,7 @@ export function Survival() {
   };
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader art={{ from: 'Launch cohort', to: 'Who still trades' }} title="Survival Study" description="What share of observed launches is still active at a chosen age, and where it lasts longer."
+      <PageHeader question={screenQuestion.survival} art={{ from: 'Launch cohort', to: 'Who still trades' }} title="Survival Study" description="What share of observed launches is still active at a chosen age, and where it lasts longer."
         jump={data?.meta.asOf ? { to: '#launchpads', label: 'Compare launchpads' } : undefined}>
         <DateChip asOf={data?.meta.asOf ?? null} />
       </PageHeader>

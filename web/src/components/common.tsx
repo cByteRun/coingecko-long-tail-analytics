@@ -159,8 +159,24 @@ export function InsightArt({ from = 'Market data', to = 'Finding', className }: 
   );
 }
 
-export function PageHeader({ title, description, children, jump, art }: {
+/**
+ * The one question each screen answers, shown under its title. Interface copy: it names the screen's job, never a
+ * finding. Every screen leads to the product's answer: which tokens changed state, why, and did the move hold.
+ */
+export const screenQuestion = {
+  pulse: 'What changed on the market since my last visit, and did earlier states hold?',
+  feed: 'What is new for me since my last read, and did earlier moves hold?',
+  screener: 'Which tokens are in each state, and which of them moved?',
+  autopsy: 'Why did this token move, and did the move hold?',
+  wallet: 'Which tokens I hold changed state, and why?',
+  survival: 'Which launches still trade at a given age, by launchpad and sector?',
+  research: 'What is the finding of the day, and what became of earlier moves?',
+} as const;
+
+export function PageHeader({ title, description, children, jump, art, question }: {
   title: string; description: string; children?: ReactNode; jump?: { to: string; label: string };
+  /** The screen's question, from `screenQuestion`. */
+  question?: string;
   /** Labels of the background illustration: what goes in and what comes out on this screen. */
   art?: { from: string; to: string };
 }) {
@@ -170,6 +186,7 @@ export function PageHeader({ title, description, children, jump, art }: {
       <InsightArt from={art?.from} to={art?.to} />
       <div className="relative min-w-0 flex-1 basis-[285px]">
         <h1 className="screen-title">{title}</h1>
+        {question && <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/35 bg-primary/[0.07] px-2.5 py-0.5 text-[12.5px] text-foreground/90"><HelpCircle className="size-3.5 shrink-0 text-primary" /><span className="text-muted-foreground">This screen answers:</span> {question}</p>}
         <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-muted-foreground">{description}</p>
         {jump && <Link to={jump.to.startsWith('#') ? { search, hash: jump.to } : jump.to} className="screen-jump mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary">{jump.label}<ArrowRight aria-hidden="true" className="size-4" /></Link>}
       </div>

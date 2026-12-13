@@ -41,7 +41,7 @@ app.get('/api/pulse', async (c) => {
 app.get('/api/feed', async (c) => {
   const list = c.req.query('mints');
   const mints = list ? new Set(list.split(',').slice(0, 200).map((id) => mint.parse(id))) : undefined;
-  return c.json(await lifecycleFeed(c.req.query('scope') === 'all' ? 'all' : 'trending', mints));
+  return c.json(await lifecycleFeed(c.req.query('scope') === 'all' ? 'all' : 'trending', mints, moveParam(c.req.query('read'))));
 });
 app.get('/api/tokens', async (c) => {
   try {

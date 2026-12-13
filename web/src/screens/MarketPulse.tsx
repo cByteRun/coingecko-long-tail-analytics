@@ -1,11 +1,10 @@
-import { EvidencePath, findingPath } from '@/components/path';
+import { findingPath } from '@/components/path';
 import { GoldenHoldCard } from '@/components/golden';
 import { outcomeLabel } from '@/components/verdict';
 import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket, Search } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket, Search, Activity, Sprout, HelpCircle } from 'lucide-react';
 import type { Pulse, PulseScope, SegmentRate, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,13 +12,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Attribution, Emphasis, MarkLegend, Empty, Finding, Findings, InfoTip, InsightArt, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
+import { screenQuestion, Attribution, Emphasis, MarkLegend, Empty, Finding, Findings, InfoTip, InsightArt, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
 import { methodology } from '@shared/methodology';
 import { usePulse } from '@/lib/api';
 import { readLastVisit, writeLastVisit } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 import { LifecycleReadCard } from '@/components/read';
-import { age, count, date, dateTime, pct, pp, time, usd } from '@/lib/format';
+import { count, date, dateTime, pct, pp, time } from '@/lib/format';
 import { GradeChip, GradeDefinition, GradedAvatar } from '@/components/watch';
 import { ShareDialog } from './ShareDialog';
 import { ControlsCard, MoveConfirmCard } from '@/components/checks';
@@ -67,6 +66,7 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
           <span className="live-dot" aria-hidden="true" />
           <span className="text-muted-foreground">{date(data.meta.asOf!)} · {time(data.meta.asOf!)} UTC · CoinGecko {watchScope ? 'snapshot watchlist' : data.scope === 'trending' ? 'trending' : 'observed'} tokens</span>
         </p>
+        <p className="mt-2 inline-flex w-fit max-w-full items-center gap-1.5 rounded-full border border-primary/35 bg-primary/[0.07] px-2.5 py-0.5 text-[12.5px] text-foreground/90"><HelpCircle className="size-3.5 shrink-0 text-primary" /><span className="text-muted-foreground">This screen answers:</span> {screenQuestion.pulse}</p>
         {watchScope ? <h1 id="daily-brief" className="brief-title mt-3">Snapshot Watchlist</h1> : (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div>
@@ -186,90 +186,6 @@ function StateCards({ data, snapshot }: { data: Pulse; snapshot?: string }) {
   );
 }
 
-const flowColors: Record<string, string> = { Alive: '#27e38a', Declining: '#e9b53c', Zombie: '#f0566b', Dormant: '#9b7bf0', Reviving: '#36d7a0', Unknown: 'var(--unknown)' };
-
-function CohortFlow({ data }: { data: Pulse }) {
-  const { launched, dexPools, states } = data.flow;
-  const rowH = 30;
-  const rowGap = 8;
-  const height = states.length * rowH + Math.max(0, states.length - 1) * rowGap;
-  const mid = height / 2;
-  let stack = mid - Math.min(34, height) / 2;
-  return (
-    <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0">
-        <CardTitle>Token Cohort Flow <InfoTip>Tokens from launchpads observed in the last 7 days, those that migrated from the bonding curve to a DEX pool, and the lifecycle state of the migrated pools now.</InfoTip></CardTitle>
-        <CardDescription>From launch to today's lifecycle states (last 7 days)</CardDescription>
-      </CardHeader>
-      <CardContent className="mt-4 flex flex-1 items-center overflow-x-auto scrollbar-thin">
-        <div className="flex w-full min-w-[380px] items-center">
-          <div className="grid h-[112px] w-[88px] shrink-0 place-items-center rounded-lg border border-primary/60 bg-primary/10 px-1 text-center">
-            <div><p className="text-[12px] text-foreground/85">Launchpad</p><p className="text-[21px] leading-tight font-bold num">{count(launched)}</p><p className="text-[11px] leading-tight text-foreground/75">new tokens<br />(7D)</p></div>
-          </div>
-          <svg viewBox="0 0 28 20" className="mx-1 h-4 w-6 shrink-0" aria-hidden><path d="M0 7h16V1l12 9-12 9v-6H0z" fill="#27e38a" /></svg>
-          <div className="grid h-[112px] w-[98px] shrink-0 place-items-center rounded-lg border border-primary/40 bg-card px-1 text-center">
-            <div><p className="text-[12px] text-foreground/85">DEX Pools</p><p className="text-[21px] leading-tight font-bold num">{count(dexPools)}</p><p className="text-[10.5px] leading-tight text-foreground/75">migrated to a DEX<br />({pct(launched ? dexPools / launched : null)} of launches)</p></div>
-          </div>
-          <svg className="h-auto min-w-[16px] flex-1" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" style={{ height }} aria-hidden>
-            {states.map(({ state, share }, index) => {
-              const width = Math.max(2, share * 34);
-              const y1 = stack;
-              stack += width;
-              const y2 = index * (rowH + rowGap) + rowH / 2 - width / 2;
-              return <path key={state} d={`M0 ${y1} C 55 ${y1}, 45 ${y2}, 100 ${y2} L100 ${y2 + width} C 45 ${y2 + width}, 55 ${y1 + width}, 0 ${y1 + width} Z`} fill={flowColors[state]} opacity={0.4} />;
-            })}
-          </svg>
-          <div className="flex w-[136px] shrink-0 flex-col" style={{ gap: rowGap }}>
-            {states.map(({ state, share, count: value }) => (
-              <div key={state} className="flex items-center justify-between gap-1 rounded-md border px-2 text-[12px] whitespace-nowrap" style={{ height: rowH,
-                borderColor: `color-mix(in srgb, ${flowColors[state]} 50%, transparent)`, background: `color-mix(in srgb, ${flowColors[state]} 14%, transparent)` }}>
-                <span className="font-medium">{state}</span><span className="text-foreground/85 num">{pct(share, 0)} ({count(value)})</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </CardContent>
-      <Findings lines={data.flowNote} className="mx-4 mb-4" />
-    </Card>
-  );
-}
-
-function SurvivalDistribution({ data }: { data: Pulse }) {
-  const rows = data.survival.map((bucket) => ({ ...bucket, value: bucket.share == null ? 0 : bucket.share * 100 }));
-  const any = rows.some((row) => row.tokens > 0);
-  return (
-    <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0">
-        <CardTitle>Survival Distribution <InfoTip>Launch-cohort tokens grouped by pool age. Share = tokens with a trade in the last 24h. Buckets fill as the cohort ages; CoinGecko's Pump.fun study is a separate, bonding-curve reference.</InfoTip></CardTitle>
-        <CardDescription>Share of tokens still trading by age (launch cohort observed by Token Pulse)</CardDescription>
-      </CardHeader>
-      <CardContent className="mt-1 flex-1">
-        {!any ? <Empty className="h-[190px]">Collecting the launch cohort. Buckets appear as tokens age.</Empty> : (
-          <div>
-            <ResponsiveContainer width="100%" height={176}>
-              <BarChart data={rows} margin={{ top: 20, right: 0, left: 0, bottom: 0 }} barCategoryGap="18%">
-                <CartesianGrid stroke="#173326" vertical={false} />
-                <YAxis domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} tickFormatter={(v) => `${v}%`} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} width={38} />
-                <XAxis dataKey="label" hide />
-                <Bar dataKey="value" radius={[3, 3, 0, 0]} isAnimationActive={false} minPointSize={2}>
-                  {rows.map((row) => <Cell key={row.key} fill={row.share == null ? '#1a3a2b' : '#22c87a'} />)}
-                  <LabelList dataKey="share" position="top" formatter={(value: unknown) => (value == null ? 'pending' : pct(value as number))} fill="#eef5f1" fontSize={12} fontWeight={600} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-            <div className="grid grid-cols-[38px_repeat(4,minmax(0,1fr))] text-center">
-              <span />
-              {rows.map((row) => <span key={row.key} className="text-[11.5px] leading-tight">{row.label}<span className="block truncate px-0.5 text-[10px] text-muted-foreground">{row.hint}</span></span>)}
-              <span className="mt-2 border-t pt-1.5 text-left text-[10.5px] text-muted-foreground">Tokens</span>
-              {rows.map((row) => <span key={row.key} className="mt-2 border-t pt-1.5 text-[12px] num">{count(row.tokens)}</span>)}
-            </div>
-            <Findings lines={data.survivalNote} className="mt-3" />
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
 
 const sectorIcon: Record<string, typeof Cpu> = { Meme: Smile, AI: Cpu, DeFi: Layers, GameFi: Gamepad2, Social: Users, Infra: Database };
 
@@ -330,34 +246,51 @@ function Comparison({ data }: { data: Pulse }) {
   );
 }
 
-function Transitions({ data, snapshot }: { data: Pulse; snapshot?: string }) {
+/**
+ * Where to go next from the market read. Market Pulse answers what changed on the market; each card names the question
+ * of another screen and shows its first answer from the API, so the reader picks a screen by its question.
+ */
+function NextScreens({ data, onShare }: { data: Pulse; onShare: () => void }) {
+  const recent = data.transitions.slice(0, 3);
   return (
-    <Card id="transitions" className="h-full scroll-mt-16">
-      <CardHeader className="pb-2">
-        <CardTitle>{data.scope === 'watch' ? 'Watchlist State Transitions' : 'Latest State Transitions'} <InfoTip>Every change of state between two snapshots is stored in Postgres. The path of a token, e.g. Alive → Declining → Zombie, is its lifecycle. This list shows moves between classified states; first classifications out of Unknown are left out.</InfoTip></CardTitle>
-        <Link to={screenerPath(data.scope, undefined, snapshot, true)} className="text-[12px] font-medium text-primary hover:underline">View all →</Link>
-      </CardHeader>
-      {data.transitions.length === 0 ? (
-        <CardContent><Empty className="h-[210px]">{data.scope === 'watch' ? 'No moves between classified states for these watchlist tokens in the brief window.' : 'No moves between classified states were recorded in the 24 hours leading up to this snapshot.'}</Empty></CardContent>
-      ) : (
-        <Table>
-          <TableHeader><TableRow className="bg-white/[0.02]"><TableHead className="pl-4">Token</TableHead><TableHead>{data.scope === 'watch' ? 'Transition' : 'Transition (24h)'}</TableHead><TableHead className="hidden text-right 2xl:table-cell">Mcap</TableHead><TableHead className="text-right">Vol (24h)</TableHead><TableHead className="pr-4 text-right">Age</TableHead></TableRow></TableHeader>
-          <TableBody>
-            {data.transitions.map((move) => (
-              <TableRow key={move.mint + move.at} className="cursor-pointer">
-                <TableCell className="pl-4"><Link to={findingPath(move.mint, data.meta.snapshotId, move.at)} className="flex items-center gap-2.5"><TokenAvatar image={move.image} mint={move.mint} symbol={move.symbol} size={28} />
-                  <span className="leading-tight"><span className="block font-semibold">{move.symbol.toUpperCase()}</span><span className="block max-w-[90px] truncate text-[11.5px] text-muted-foreground">{move.name}</span></span></Link></TableCell>
-                <TableCell><span className="inline-flex items-center gap-1.5"><StateBadge state={move.from} /><ArrowRight className="size-3.5" /><StateBadge state={move.to} /></span><InfoTip><Marked text={move.detail} /></InfoTip>
-                  <EvidencePath mint={move.mint} snapshot={data.meta.snapshotId} move={move.at} className="mt-1" /></TableCell>
-                <TableCell className="hidden text-right num 2xl:table-cell">{usd(move.marketCapUsd)}</TableCell>
-                <TableCell className="text-right num">{usd(move.volume24h)}</TableCell>
-                <TableCell className="pr-4 text-right num">{age(move.poolCreatedAt).split(' ')[0]}</TableCell>
-              </TableRow>
+    <section aria-label="Next screens" className="grid gap-3 min-[1024px]:grid-cols-3">
+      <Card id="transitions" className="h-full scroll-mt-16">
+        <CardHeader className="flex-col items-start gap-0.5">
+          <CardTitle><Activity className="size-5 text-primary" /> Lifecycle Feed</CardTitle>
+          <p className="text-[12.5px] text-muted-foreground">What is new for me since my last read, and did earlier moves hold?</p>
+        </CardHeader>
+        <CardContent className="mt-2 flex flex-1 flex-col gap-2">
+          <p className="text-[13px]"><b className="text-[20px] num">{count(data.brief?.moved ?? data.transitions.length)}</b> <span className="text-muted-foreground">moves in this view, each with its reason and outcome</span></p>
+          <ul className="grid gap-1">
+            {recent.map((move) => (
+              <li key={move.mint + move.at}>
+                <Link to={findingPath(move.mint, data.meta.snapshotId, move.at, '#move-verdict')} className="flex items-center gap-2 rounded-md border bg-background/45 px-2 py-1 text-[12px] hover:border-primary/50">
+                  <TokenAvatar image={move.image} mint={move.mint} symbol={move.symbol} size={18} />
+                  <span className="w-20 truncate font-semibold">{move.symbol.toUpperCase()}</span>
+                  <StateBadge state={move.from} /><ArrowRight className="size-3 text-muted-foreground" /><StateBadge state={move.to} />
+                  <span className="ml-auto text-[11px] text-muted-foreground num">{time(move.at)}</span>
+                </Link>
+              </li>
             ))}
-          </TableBody>
-        </Table>
-      )}
-    </Card>
+          </ul>
+          <span className="flex-1" />
+          <Button asChild variant="outline" className="w-fit"><Link to="/feed">Open Lifecycle Feed <ArrowRight /></Link></Button>
+        </CardContent>
+      </Card>
+      <ResearchCard data={data} onShare={onShare} />
+      <Card className="h-full">
+        <CardHeader className="flex-col items-start gap-0.5">
+          <CardTitle><Sprout className="size-5 text-primary" /> Survival Study</CardTitle>
+          <p className="text-[12.5px] text-muted-foreground">Which launches still trade at a given age, by launchpad and sector?</p>
+        </CardHeader>
+        <CardContent className="mt-2 flex flex-1 flex-col gap-2">
+          {data.survivalNote[0] && <p className="text-[13px] leading-snug text-foreground/85"><Marked text={data.survivalNote[0]} /></p>}
+          {data.flowNote[0] && <p className="text-[12px] leading-snug text-muted-foreground"><Marked text={data.flowNote[0]} /></p>}
+          <span className="flex-1" />
+          <Button asChild variant="outline" className="w-fit"><Link to="/survival">Open Survival Study <ArrowRight /></Link></Button>
+        </CardContent>
+      </Card>
+    </section>
   );
 }
 
@@ -448,7 +381,7 @@ function TransitionMatrix({ data }: { data: Pulse }) {
   const track = data.track;
   const rows = track?.matrix ?? [];
   return (
-    <Card className="h-full">
+    <Card id="transition-matrix" className="h-full scroll-mt-16">
       <CardHeader className="flex-col items-start gap-0">
         <CardTitle><Layers className="size-5 text-primary" /> Lifecycle Track Record <InfoTip>Each row is a state recorded at the earlier snapshot; each column is where those tokens are in this snapshot. The diagonal counts states that held. Tokens that were not read again are counted apart, never as a change. It measures whether a state persists, not whether it was right: blind hand labels in the validation ledger answer that. States are compared as recorded, under the methodology version of the time.</InfoTip></CardTitle>
         <CardDescription>Where did each state of the earlier snapshot go?{track?.then ? ` ${dateTime(track.then)} UTC → ${data.meta.asOf ? `${dateTime(data.meta.asOf)} UTC` : 'now'}.` : ''}</CardDescription>
@@ -611,7 +544,7 @@ export function MarketPulse() {
   };
   return (
     <div className={cn('flex flex-col gap-3.5 transition-opacity', isPlaceholderData && 'pointer-events-none opacity-60')} aria-busy={loading || isPlaceholderData}>
-      {!data?.meta.asOf && <PageHeader art={{ from: 'CoinGecko snapshot', to: 'Daily brief' }} title="Market Pulse" description="See what changed across the Solana tokens in your selected snapshot." />}
+      {!data?.meta.asOf && <PageHeader question={screenQuestion.pulse} art={{ from: 'CoinGecko snapshot', to: 'Daily brief' }} title="Market Pulse" description="See what changed across the Solana tokens in your selected snapshot." />}
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Market Pulse view">
         <ToggleGroup className="flex-wrap justify-start" type="single" value={scope} onValueChange={changeScope} aria-label="Snapshot coverage">
           <ToggleGroupItem value="trending">CoinGecko Trending</ToggleGroupItem>
@@ -635,10 +568,7 @@ export function MarketPulse() {
       {!loading && data && !data.meta.asOf && <Empty className="h-[300px]">The first snapshot is being collected from CoinGecko.</Empty>}
       {data?.meta.asOf && (
         <>
-          <div className="grid gap-3 min-[1024px]:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
-            <Transitions data={data} snapshot={snapshot} />
-            <ResearchCard data={data} onShare={() => setShare(true)} />
-          </div>
+          {data.read && <LifecycleReadCard id="the-read" read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
           <section id="outcomes" aria-labelledby="outcomes-title" className="scroll-mt-20">
             <h2 id="outcomes-title" className="mb-0.5 flex items-center gap-2 px-1 text-[15px] font-semibold">Did yesterday’s calls hold?
               <InfoTip>Four checks on the states, each with its own rule in the validation ledger: whether a move survives the next snapshot, whether healthy markets stay quiet, where an earlier snapshot’s states went, and states locked before their outcome.</InfoTip></h2>
@@ -651,7 +581,6 @@ export function MarketPulse() {
               {data.goldenHold && <GoldenHoldCard hold={data.goldenHold} />}
             </div>
           </section>
-          {data.read && <LifecycleReadCard id="the-read" read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-1 pt-1" role="status">
             <div className="min-w-0">
               <h2 id="lifecycle-mix" className="flex scroll-mt-20 flex-wrap items-center gap-x-2 text-[15px] font-semibold">Lifecycle mix
@@ -669,13 +598,10 @@ export function MarketPulse() {
             <Link to={screenerPath(data.scope, undefined, snapshot)} className="text-xs font-medium text-primary hover:underline">Open in Token Screener →</Link>
           </div>
           <StateCards data={data} snapshot={snapshot} />
-          <div className="grid gap-3 min-[1024px]:grid-cols-2 min-[1400px]:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)_minmax(0,0.9fr)]">
-            <CohortFlow data={data} />
-            <SurvivalDistribution data={data} />
-            <div className="min-[1024px]:col-span-2 min-[1400px]:col-span-1"><Comparison data={data} /></div>
-          </div>
+          <Comparison data={data} />
           {data.watch && <WatchSnapshot watch={data.watch} snapshot={snapshot} />}
           {data.narrative.notes.length > 0 && <WhyItMatters data={data} />}
+          <NextScreens data={data} onShare={() => setShare(true)} />
           <Attribution asOf={data.meta.asOf} />
           {data.research && <ShareDialog open={share} onOpenChange={setShare} reportId={data.research.id} />}
         </>

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Attribution, Delta, Emphasis, Empty, InfoTip, PageHeader, StateBadge, TokenAvatar, stateColor, Marked } from '@/components/common';
+import { screenQuestion, Attribution, Delta, Emphasis, Empty, InfoTip, PageHeader, StateBadge, TokenAvatar, stateColor, Marked } from '@/components/common';
 import { checkWallet } from '@/lib/api';
 import { pct, shortAddress, signedPct, usd } from '@/lib/format';
 import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
@@ -318,7 +318,7 @@ export function Wallet() {
   const data = check.data;
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader art={{ from: 'Holdings', to: 'Exit capacity' }} title="Wallet Check" description="Lifecycle states and Exit Capacity for the tokens a Solana wallet holds. Read-only, from CoinGecko onchain data." />
+      <PageHeader question={screenQuestion.wallet} art={{ from: 'Holdings', to: 'Exit capacity' }} title="Wallet Check" description="Lifecycle states and Exit Capacity for the tokens a Solana wallet holds. Read-only, from CoinGecko onchain data." />
       {!data && <Start onAddress={run} pending={check.isPending} error={check.error?.message ?? null} />}
       {check.isPending && <LoadingPanel title="Checking wallet holdings…" detail="Reading holdings and pool reserves from CoinGecko. Tokens outside the snapshot are checked live." />}
       {data && address && (

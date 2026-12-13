@@ -95,9 +95,9 @@ export const useSurvival = (params: Record<string, string>) => {
   const query = survivalQuery(params);
   return useQuery({ queryKey: ['survival', query], queryFn: () => get<SurvivalStudy>(`/api/survival?${query}`), ...live });
 };
-export const useFeed = (scope: 'trending' | 'all', mints?: string[]) => useQuery({
-  queryKey: ['feed', scope, mints?.join(',')], ...live, enabled: !mints || mints.length > 0,
-  queryFn: ({ signal }) => get<LifecycleFeed>(`/api/feed?scope=${scope}${mints ? `&mints=${mints.join(',')}` : ''}`, signal),
+export const useFeed = (scope: 'trending' | 'all', mints?: string[], read?: string) => useQuery({
+  queryKey: ['feed', scope, mints?.join(','), read], ...live, enabled: !mints || mints.length > 0,
+  queryFn: ({ signal }) => get<LifecycleFeed>(`/api/feed?scope=${scope}${mints ? `&mints=${mints.join(',')}` : ''}${read ? `&read=${encodeURIComponent(read)}` : ''}`, signal),
 });
 
 export const useResearch = (id?: string) => useQuery({

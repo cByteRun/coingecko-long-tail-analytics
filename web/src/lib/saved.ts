@@ -60,3 +60,12 @@ export function readLastVisit() {
 export function writeLastVisit(asOf: string) {
   try { localStorage.setItem(visitKey, asOf); } catch { /* the brief falls back to the last 24h */ }
 }
+
+const feedReadKey = 'token-pulse-feed-read';
+/** The newest snapshot the reader saw on Lifecycle Feed. Stays in this browser; sent only to ask what is new since. */
+export function readFeedRead() {
+  try { return localStorage.getItem(feedReadKey) ?? undefined; } catch { return undefined; }
+}
+export function writeFeedRead(asOf: string) {
+  try { localStorage.setItem(feedReadKey, asOf); } catch { /* the feed then shows the full window only */ }
+}

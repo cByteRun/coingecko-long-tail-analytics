@@ -108,6 +108,8 @@ export type MoveEvent = Transition & {
   stateNow: State | null;
   /** Recorded in the newest snapshot. */
   isNew: boolean;
+  /** Set when the request names a last read: recorded after it, or first read again after it. */
+  sinceRead?: 'move' | 'outcome';
 };
 
 /** What the newest snapshot did to a list of moves: moves it recorded and earlier moves it read again. */
@@ -128,6 +130,20 @@ export interface LifecycleFeed {
   snapshot: SnapshotDelta | null;
   /** Generated: the window summary, then what the newest snapshot changed. */
   text: string[];
+  /** Present when the request names the reader's last read: what is new since then. */
+  sinceRead?: {
+    readAt: string;
+    /** The later of the last read and the window start. */
+    from: string;
+    /** The last read is older than the feed window. */
+    older: boolean;
+    added: number;
+    /** Earlier moves first read again after the last read. */
+    outcomes: MoveTally;
+    /** New moves and new outcomes, latest change first. */
+    items: MoveEvent[];
+    text: string | null;
+  };
 }
 
 /**

@@ -146,6 +146,14 @@ export const templates: Template[] = [
   t('COV_STRUCT_NO_MOVE', 'autopsy_structure', 'No recorded move into {{state}}, so the pool measures show the {{at}} snapshot alone, with no Before or At move to compare.'),
   t('COV_POOLS_ARCHIVED', 'autopsy_pools', 'Pool volume is read only for the newest snapshot, so the pools cannot be compared for the {{at}} snapshot. Open the latest observation to compare them.'),
   // The feed's newest snapshot, docs/LIFECYCLE_FEED.md#the-newest-snapshot: what this snapshot added and which earlier moves it read again.
+  // Lifecycle Feed for a returning reader, docs/LIFECYCLE_FEED.md#since-your-last-read.
+  t('FEED_READ', 'feed_summary',
+    'Since your last read at {{read_at}}: {{added}} new moves, and {{outcomes}} earlier moves read again ({{held}} held, {{reverted}} went back, {{onward}} moved on).',
+    'Since your last read at {{read_at}}: {{added}} new moves, and {{outcomes}} earlier moves read again.'),
+  t('FEED_READ_OLDER', 'feed_summary',
+    'Your last read at {{read_at}} is older than the {{hours}}h window, so this counts from {{from}}: {{added}} new moves, and {{outcomes}} earlier moves read again ({{held}} held, {{reverted}} went back, {{onward}} moved on).'),
+  t('FEED_READ_QUIET', 'feed_summary', 'Nothing new since your last read at {{read_at}}: no move and no new outcome in this scope through the {{at}} snapshot.'),
+  t('FEED_READ_CURRENT', 'feed_summary', 'You have read the newest snapshot, {{at}}. New moves and outcomes appear here after the next one.'),
   t('FEED_SNAPSHOT', 'feed_summary',
     'The {{at}} snapshot recorded {{added}} new moves and read {{reread}} earlier moves again: {{held}} held, {{reverted}} went back and {{onward}} moved on.'),
   t('FEED_SNAPSHOT_ADDED', 'feed_summary', 'The {{at}} snapshot recorded {{added}} new moves; no earlier move was read again in it.'),

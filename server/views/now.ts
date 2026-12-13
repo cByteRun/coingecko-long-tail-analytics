@@ -65,12 +65,11 @@ export async function researchNow(): Promise<ResearchNow | null> {
       : say('NOW_SNAPSHOT_QUIET', 'research_now', { at: slot.time(at), previous: slot.time(previous) }, seed),
   ];
 
-  // Evidence: the moves the headline counts. Outcome-led reads list moves read again, those that went back or moved on
-  // first; a top-move read lists that move type; both newest first within the order.
+  // Evidence: the moves the headline counts. An outcome-led read lists one move per outcome (went back, moved on,
+  // held), newest of each, then fills by the same order; a top-move read lists that move type, newest first.
   const rank: Record<MoveEvent['check'], number> = { reverted: 0, onward: 1, held: 2, pending: 3 };
-  const evidence = (lead === 'outcome'
-    ? scoped.filter((event) => event.check !== 'pending').sort((a, b) => rank[a.check] - rank[b.check] || Date.parse(b.at) - Date.parse(a.at))
-    : scoped.filter((event) => top && event.from === top.from && event.to === top.to)).slice(0, m.researchNow.evidence);
+  const evidence = lead === 'outcome' ? pickOutcomes(scoped, rank, m.researchNow.evidence)
+    : scoped.filter((event) => top && event.from === top.from && event.to === top.to).slice(0, m.researchNow.evidence);
 
   return {
     asOf: at, snapshotId: snapshot.id, lead,
@@ -78,4 +77,12 @@ export async function researchNow(): Promise<ResearchNow | null> {
     top, zombies, snapshot: delta, evidence,
     text: { headline: lines.filter((line): line is string => !!line), market: market ?? null, change: change ?? null },
   };
+}
+
+/** One read-again move per outcome kind in `rank` order, newest of each, then the rest in the same order, up to `limit`. */
+export function pickOutcomes(events: MoveEvent[], rank: Record<MoveEvent['check'], number>, limit: number): MoveEvent[] {
+  const read = events.filter((event) => event.check !== 'pending')
+    .sort((a, b) => rank[a.check] - rank[b.check] || Date.parse(b.at) - Date.parse(a.at));
+  const firsts = read.filter((event, index) => read.findIndex((other) => other.check === event.check) === index);
+  return [...firsts, ...read.filter((event) => !firsts.includes(event))].slice(0, limit);
 }

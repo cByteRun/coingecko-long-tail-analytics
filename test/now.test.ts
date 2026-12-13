@@ -59,3 +59,14 @@ describe('Lifecycle Feed newest snapshot', () => {
     expect(line).toMatch(/no new move/);
   });
 });
+
+describe('Current read evidence', () => {
+  it('lists one move per outcome kind before repeating a kind', async () => {
+    const { pickOutcomes } = await import('../server/views/now.ts');
+    const ev = (mint: string, check: 'held' | 'reverted' | 'onward' | 'pending', at: string) => ({ mint, check, at }) as never;
+    const rank = { reverted: 0, onward: 1, held: 2, pending: 3 };
+    const picked = pickOutcomes([ev('r1', 'reverted', '2026-12-13T20:00:00Z'), ev('r2', 'reverted', '2026-12-13T19:00:00Z'),
+      ev('h1', 'held', '2026-12-13T20:30:00Z'), ev('o1', 'onward', '2026-12-13T18:00:00Z'), ev('p1', 'pending', '2026-12-13T21:00:00Z')], rank, 3);
+    expect(picked.map((event: { mint: string }) => event.mint)).toEqual(['r1', 'o1', 'h1']);
+  });
+});

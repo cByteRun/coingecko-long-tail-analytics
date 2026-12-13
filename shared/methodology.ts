@@ -105,7 +105,7 @@ export const methodology = {
   /** Daily Research: a new immutable edition is written when the latest one is at least this many hours older than the snapshot. */
   reportEditionHours: 6,
   /** Daily Research, the read of the newest snapshot: at most this many moves are listed as its evidence. */
-  researchNow: { evidence: 6 },
+  researchNow: { evidence: 3 },
   /** Watchlist: Alive tokens with at most this many signals. */
   watchScore: 1,
   /**

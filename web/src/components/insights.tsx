@@ -92,12 +92,12 @@ function useScreenAnchors(location: Location): { hash: string; label: string }[]
       const watch = new URLSearchParams(location.search).get('scope') === 'watch';
       return [
         { hash: '#daily-brief', label: 'Daily brief' },
-        { hash: '#transitions', label: 'State transitions' },
-        { hash: '#outcomes', label: 'Did calls hold?' },
         ...(!watch ? [{ hash: '#the-read', label: 'The read' }] : []),
+        { hash: '#outcomes', label: 'Did calls hold?' },
         { hash: '#lifecycle-mix', label: 'Lifecycle mix' },
         { hash: '#watch-snapshot', label: 'Tokens to watch' },
         { hash: '#watch-track', label: 'Watch grade history' },
+        { hash: '#transitions', label: 'Feed · Research · Survival' },
         ...(!watch ? [{ hash: '#why-it-matters', label: 'Why it matters' }] : []),
       ];
     }
@@ -154,7 +154,7 @@ export function InsightRail() {
   const onToken = location.pathname.startsWith('/autopsy/');
   const here = (hash: string) => `${location.pathname}${location.search}${hash}`;
   // Off a token the three steps open the snapshot read on Market Pulse; on a token TokenRoute opens its own sections.
-  const steps = { what: '/pulse#transitions', why: '/pulse#the-read-why', position: '/pulse#outcomes' };
+  const steps = { what: '/pulse#daily-brief', why: '/pulse#the-read-why', position: '/pulse#outcomes' };
   const insight = pulse.data?.insight;
   const probe = usd(methodology.positionProbeUsd);
   // On a token the rail reads the same Autopsy query the screen already loaded, so it adds no request.

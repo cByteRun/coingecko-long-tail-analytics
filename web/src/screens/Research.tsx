@@ -7,7 +7,7 @@ import type { ResearchReport, ResearchSummary, ResearchUpdate, State } from '@sh
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ShareDialog } from './ShareDialog';
-import { Attribution, Emphasis, Empty, Finding, PageHeader, StateBadge, TokenAvatar, Marked } from '@/components/common';
+import { screenQuestion, Attribution, Emphasis, Empty, Finding, PageHeader, StateBadge, TokenAvatar, Marked } from '@/components/common';
 import { useResearch } from '@/lib/api';
 import { methodology } from '@shared/methodology';
 import { ago, count, dateTime, day, pct, pp, signedPct, usd } from '@/lib/format';
@@ -246,7 +246,7 @@ export function Research() {
   const { data, error, isLoading } = useResearch(id);
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader art={{ from: 'Snapshots', to: 'Edition' }} title="Daily Research" description="Read a finding from a dated Solana snapshot and share its evidence."
+      <PageHeader question={screenQuestion.research} art={{ from: 'Snapshots', to: 'Edition' }} title="Daily Research" description="Read a finding from a dated Solana snapshot and share its evidence."
         jump={data?.report ? { to: '#library', label: 'Browse past briefs' } : undefined}>
         <Button variant="outline" asChild><Link to="/feed"><Activity /> Lifecycle Feed</Link></Button>
         <Button variant="outline" asChild><Link to="/saved"><Bookmark /> Saved drafts</Link></Button>

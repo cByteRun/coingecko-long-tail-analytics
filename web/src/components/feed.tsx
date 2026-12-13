@@ -1,14 +1,14 @@
 import { EvidencePath, findingPath } from '@/components/path';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Activity } from 'lucide-react';
 import { methodology } from '@shared/methodology';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, Findings, InfoTip, Marked, StateBadge, TokenAvatar, stateColor } from '@/components/common';
 import { useFeed } from '@/lib/api';
-import { useWatchlist } from '@/lib/saved';
+import { readFeedRead, useWatchlist, writeFeedRead } from '@/lib/saved';
 import { ago, count, dateTime, time } from '@/lib/format';
-import type { MoveOutcome, MoveTally } from '@shared/types';
+import type { MoveEvent, MoveOutcome, MoveTally } from '@shared/types';
 import { cn } from '@/lib/utils';
 
 /** Outcome of a move at its first later read; the same chip on Lifecycle Feed and on Daily Research. */
@@ -47,31 +47,101 @@ export function OutcomeBar({ tally }: { tally: MoveTally }) {
 
 type Filter = 'trending' | 'all' | 'watch';
 
-/** Lifecycle Feed (its own screen, /feed): what moved, why, and what the next snapshot showed. Every sentence comes from the API. */
+/** One move in the feed: token and move, reason with its metrics, and the outcome; what is new since the last read is marked. */
+function FeedRow({ item, snapshotId, now }: { item: MoveEvent; snapshotId?: number; now: number }) {
+  return (
+    <li className={cn('grid gap-1.5 rounded-lg border bg-background/50 px-3 py-2.5 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto] sm:items-start sm:gap-3',
+      item.sinceRead === 'move' && 'border-primary/45', item.sinceRead === 'outcome' && 'border-[#a78bfa]/45')}>
+      <Link to={findingPath(item.mint, snapshotId, item.at, '#state-durability')} className="flex min-w-0 items-center gap-2 hover:text-primary">
+        <TokenAvatar image={item.image} mint={item.mint} symbol={item.symbol} size={26} />
+        <span className="min-w-0">
+          <span className="block truncate font-semibold">{item.symbol}</span>
+          <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground">
+            <span className="size-2 rounded-full" style={{ background: stateColor[item.from] }} />{item.from} → <span className="size-2 rounded-full" style={{ background: stateColor[item.to] }} />{item.to}
+          </span>
+        </span>
+      </Link>
+      <EvidencePath mint={item.mint} snapshot={snapshotId} move={item.at} className="sm:col-start-1 sm:row-start-2" />
+      <div className="min-w-0 text-[12.5px] leading-snug text-foreground/85">
+        <Marked text={item.reason} />
+        {item.changes && item.changes.length > 0 && (
+          <p className="mt-1 flex flex-wrap gap-x-3 text-[11.5px] text-muted-foreground num">
+            {item.changes.filter((pair) => pair.before !== pair.after).slice(0, 3).map((pair) => <span key={pair.label}>{pair.label}: {pair.before} → {pair.after}</span>)}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-end">
+        <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          {item.sinceRead === 'move' && <span className="rounded border border-primary/50 px-1 text-[10px] font-semibold text-primary">New move</span>}
+          {item.sinceRead === 'outcome' && <span className="rounded border border-[#a78bfa]/60 px-1 text-[10px] font-semibold text-[#c4b5fd]">New outcome</span>}
+          {!item.sinceRead && item.isNew && <span className="rounded border border-primary/50 px-1 text-[10px] font-semibold text-primary">New in this snapshot</span>}
+          {ago(item.at, now)}
+        </span>
+        <span className={cn(item.sinceRead === 'outcome' && 'rounded-md ring-1 ring-[#a78bfa]/70 ring-offset-2 ring-offset-background')}><OutcomeChip check={item.check} at={item.checkedAt} /></span>
+        {item.stateNow && item.stateNow !== item.to && <span className="flex items-center gap-1 text-[11px] text-muted-foreground">now <StateBadge state={item.stateNow} /></span>}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Lifecycle Feed (its own screen, /feed): what is new since the reader's last read first, then every move of the
+ * window with why and what the next snapshot showed. Every sentence comes from the API. The last read is the newest
+ * snapshot this browser showed; it stays in the browser and is sent only to ask what is new since.
+ */
 export function LifecycleFeed() {
-  const [filter, setFilter] = useState<Filter>('trending');
   const watch = useWatchlist();
-  const { data: loaded, error, isLoading } = useFeed(filter === 'trending' ? 'trending' : 'all', filter === 'watch' ? watch : undefined);
+  const [filter, setFilter] = useState<Filter>(() => (watch.length ? 'watch' : 'trending'));
+  // Read once per visit, so the block keeps answering "since my last visit" while new snapshots arrive.
+  const [readAt] = useState(readFeedRead);
+  const { data: loaded, error, isLoading } = useFeed(filter === 'trending' ? 'trending' : 'all', filter === 'watch' ? watch : undefined, readAt);
   const data = filter === 'watch' && !watch.length ? undefined : loaded;
+  const seen = data?.snapshot?.at;
+  useEffect(() => { if (seen) writeFeedRead(seen); }, [seen]);
   const items = data?.items ?? [];
+  const fresh = data?.sinceRead;
   // Ages read against the clock, like the shell's snapshot age, so both say the same.
   const now = Date.now();
   return (
     <Card id="lifecycle-feed" className="min-w-0 scroll-mt-20 p-4 sm:p-5">
       <CardHeader className="flex-col items-start gap-2 p-0 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <CardTitle className="text-[18px]"><Activity className="size-5 text-primary" /> Lifecycle Feed <InfoTip>Each move between classified states in the last {methodology.feed.hours}h, newest first, with the reason recorded at the move and what the token's next snapshot showed: held, went back to the state it left, or moved on. The same transitions feed the State Transition Matrix and the share card.</InfoTip></CardTitle>
-          <CardDescription>What changed, why, and did it hold?{data?.since ? ` Since ${dateTime(data.since)} UTC.` : ''}</CardDescription>
+          <CardTitle className="text-[18px]"><Activity className="size-5 text-primary" /> Lifecycle Feed <InfoTip>What is new since your last read comes first: moves recorded after it and earlier moves read again after it. Below, each move between classified states in the last {methodology.feed.hours}h, newest first, with the reason recorded at the move and what the token's next snapshot showed: held, went back to the state it left, or moved on. Your last read stays in this browser.</InfoTip></CardTitle>
+          <CardDescription>What is new for me since my last read, and did earlier moves hold?</CardDescription>
         </div>
         <div role="tablist" aria-label="Feed scope" className="flex gap-1 rounded-lg border p-0.5 text-[12.5px]">
-          {([['trending', 'CoinGecko trending'], ['all', 'All observed'], ['watch', 'My Watchlist']] as [Filter, string][]).map(([key, label]) => (
+          {([['watch', 'My Watchlist'], ['trending', 'CoinGecko trending'], ['all', 'All observed']] as [Filter, string][]).map(([key, label]) => (
             <button key={key} role="tab" aria-selected={filter === key} onClick={() => setFilter(key)}
-              className={cn('rounded-md px-2.5 py-1', filter === key ? 'bg-primary/15 font-semibold text-primary' : 'text-muted-foreground hover:text-foreground')}>{label}</button>
+              className={cn('rounded-md px-2.5 py-1', filter === key ? 'bg-primary/15 font-semibold text-primary' : 'text-muted-foreground hover:text-foreground')}>{label}{key === 'watch' && watch.length ? ` · ${watch.length}` : ''}</button>
           ))}
         </div>
       </CardHeader>
       <CardContent className="mt-3 grid gap-3 p-0">
-        {data && <Findings lines={data.text} kinds={['finding', 'change']} />}
+        {isLoading && <p className="text-[12.5px] text-muted-foreground">Loading the newest moves…</p>}
+        {error && <Empty className="h-[120px]">{(error as Error).message}</Empty>}
+        {filter === 'watch' && !watch.length && <Empty className="h-[120px]">Add tokens to your Watchlist from Token Screener or Token Autopsy.</Empty>}
+
+        {fresh && (
+          <section aria-labelledby="since-read" className="grid gap-2.5 rounded-xl border border-primary/35 bg-primary/[0.04] p-3.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 id="since-read" className="text-[15px] font-semibold">Since your last read <span className="font-normal text-muted-foreground num">· {dateTime(fresh.readAt)} UTC</span></h3>
+              <span className="flex flex-wrap gap-x-4 text-[12px] text-muted-foreground">
+                <span>New moves <b className="text-foreground num">{count(fresh.added)}</b></span>
+                <span>New outcomes <b className="text-foreground num">{count(fresh.outcomes.held + fresh.outcomes.reverted + fresh.outcomes.onward)}</b></span>
+              </span>
+            </div>
+            {fresh.text && <Findings lines={[fresh.text]} kinds={['change']} />}
+            {fresh.outcomes.held + fresh.outcomes.reverted + fresh.outcomes.onward > 0 && <OutcomeBar tally={fresh.outcomes} />}
+            {fresh.items.length > 0 && <ol className="grid gap-2">{fresh.items.map((item) => <FeedRow key={`${item.mint}|${item.at}`} item={item} snapshotId={data?.meta.snapshotId} now={now} />)}</ol>}
+          </section>
+        )}
+
+        {data && (
+          <div className="grid gap-2">
+            <h3 className="mt-1 text-[13px] font-semibold text-muted-foreground">All moves · last {methodology.feed.hours}h</h3>
+            <Findings lines={data.text} kinds={['finding', 'change']} />
+          </div>
+        )}
         {data?.snapshot && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border bg-background/45 px-3 py-2 text-[12px]">
             <span className="flex items-center gap-1.5 font-semibold"><span className="live-dot" aria-hidden="true" />Snapshot {time(data.snapshot.at)} UTC</span>
@@ -81,37 +151,9 @@ export function LifecycleFeed() {
             <span className="ml-auto text-muted-foreground">Showing {count(items.length)} newest</span>
           </div>
         )}
-        {isLoading && <p className="text-[12.5px] text-muted-foreground">Loading the newest moves…</p>}
-        {error && <Empty className="h-[120px]">{(error as Error).message}</Empty>}
-        {(data || (filter === 'watch' && !watch.length)) && !items.length && <Empty className="h-[120px]">{filter === 'watch' ? (watch.length ? 'No token on your Watchlist moved in this window.' : 'Add tokens to your Watchlist from Token Screener or Token Autopsy.') : 'No move in this window.'}</Empty>}
+        {data && !items.length && <Empty className="h-[120px]">{filter === 'watch' ? 'No token on your Watchlist moved in this window.' : 'No move in this window.'}</Empty>}
         <ol className="grid gap-2">
-          {items.map((item) => (
-            <li key={`${item.mint}|${item.at}`} className="grid gap-1.5 rounded-lg border bg-background/50 px-3 py-2.5 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto] sm:items-start sm:gap-3">
-              <Link to={findingPath(item.mint, data?.meta.snapshotId, item.at, '#state-durability')} className="flex min-w-0 items-center gap-2 hover:text-primary">
-                <TokenAvatar image={item.image} mint={item.mint} symbol={item.symbol} size={26} />
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold">{item.symbol}</span>
-                  <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground">
-                    <span className="size-2 rounded-full" style={{ background: stateColor[item.from] }} />{item.from} → <span className="size-2 rounded-full" style={{ background: stateColor[item.to] }} />{item.to}
-                  </span>
-                </span>
-              </Link>
-              <EvidencePath mint={item.mint} snapshot={data?.meta.snapshotId} move={item.at} className="sm:col-start-1 sm:row-start-2" />
-              <div className="min-w-0 text-[12.5px] leading-snug text-foreground/85">
-                <Marked text={item.reason} />
-                {item.changes && item.changes.length > 0 && (
-                  <p className="mt-1 flex flex-wrap gap-x-3 text-[11.5px] text-muted-foreground num">
-                    {item.changes.filter((pair) => pair.before !== pair.after).slice(0, 3).map((pair) => <span key={pair.label}>{pair.label}: {pair.before} → {pair.after}</span>)}
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-end">
-                <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">{item.isNew && <span className="rounded border border-primary/50 px-1 text-[10px] font-semibold text-primary">New in this snapshot</span>}{ago(item.at, now)}</span>
-                <OutcomeChip check={item.check} at={item.checkedAt} />
-                {item.stateNow && item.stateNow !== item.to && <span className="flex items-center gap-1 text-[11px] text-muted-foreground">now <StateBadge state={item.stateNow} /></span>}
-              </div>
-            </li>
-          ))}
+          {items.map((item) => <FeedRow key={`${item.mint}|${item.at}`} item={item} snapshotId={data?.meta.snapshotId} now={now} />)}
         </ol>
       </CardContent>
     </Card>

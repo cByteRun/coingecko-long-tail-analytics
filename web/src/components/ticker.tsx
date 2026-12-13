@@ -84,7 +84,7 @@ export function InsightTicker() {
   }
   if (moves.length) {
     groups.push(
-      <Group key="moves" icon={ArrowRight} label="State moves" to="/pulse#transitions" tone="text-primary">
+      <Group key="moves" icon={ArrowRight} label="State moves" to="/feed" tone="text-primary">
         {moves.map((move) => (
           <TokenItem key={move.mint + move.at} row={move}>
             <StateBadge state={move.from} className="px-1.5 text-[10.5px]" /><ArrowRight className="size-3 text-muted-foreground" /><StateBadge state={move.to} className="px-1.5 text-[10.5px]" />

@@ -15,7 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, stateColor, Marked, chartTooltipAppearance } from '@/components/common';
+import { screenQuestion, Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, stateColor, Marked, chartTooltipAppearance } from '@/components/common';
 import { ConfirmBars } from '@/components/checks';
 import { tokenLoadTimeoutSeconds, useTokenChart, useTokenMove, useTokens } from '@/lib/api';
 import { age, ago, count, dateTime, pct, price, signedPct, time, usd } from '@/lib/format';
@@ -529,7 +529,7 @@ export function Screener() {
 
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader art={{ from: 'Signals', to: 'Lifecycle state' }} title={watching ? 'My watchlist' : 'Token Screener'} description={watching ? 'Saved by you in this browser.' : movedSince ? 'Latest classified move per token in the selected window.' : 'Find tokens by lifecycle state and see the signals behind each state.'}
+      <PageHeader art={{ from: 'Signals', to: 'Lifecycle state' }} title={watching ? 'My watchlist' : 'Token Screener'} question={watching ? undefined : screenQuestion.screener} description={watching ? 'Saved by you in this browser.' : movedSince ? 'Latest classified move per token in the selected window.' : 'Find tokens by lifecycle state and see the signals behind each state.'}
         jump={data?.meta.asOf && !watching ? { to: '#token-filters', label: 'Jump to filters' } : undefined}>
         {snapshot && <Button variant="outline" asChild><Link to={`/screener?${new URLSearchParams([...params].filter(([key]) => !['snapshot', 'movedSince', 'movedTo'].includes(key)))}`}>Return to live snapshot</Link></Button>}
         <Button variant="outline" asChild><Link to={watching ? '/screener' : '/screener?watch=1'}><Star />{watching ? 'Browse tokens' : 'Watchlist'}</Link></Button>
