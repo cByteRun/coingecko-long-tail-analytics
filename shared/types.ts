@@ -59,6 +59,8 @@ export interface TokenRow {
   why: string;
   /** Generated short reason for table rows. */
   reason: string;
+  /** Token Screener only: a `positionProbeUsd` position against the main pool reserve, with its Exit Capacity level. */
+  probe?: { share: number | null; level: ExitLevel };
 }
 
 export interface Transition {
@@ -347,6 +349,28 @@ export interface LifecycleRead {
   positionKind: LineKind;
   /** The state the read is about, in plain words. */
   plain: { state: State; tag: string; text: string } | null;
+  /** One short generated label per step, for a reader who only scans. */
+  tags: { what: string | null; why: string | null; position: string | null };
+  /** Required notices for this read (Zombie heuristic, estimate by reserve, missing data), generated. */
+  notices: string[];
+  /** Figures the screen draws instead of reading them in a sentence. */
+  visual: ReadVisual;
+}
+
+
+export interface ReadVisual {
+  /** Token: the move into the current state. */
+  move?: { from: State | null; to: State; at: string | null; token: { mint: string; symbol: string; image: string | null } };
+  /** Market: tokens that moved in the window, Zombie first, and the count per target state. */
+  moves?: { tokens: { mint: string; symbol: string; image: string | null; from: State; to: State }[]; into: { state: State; count: number }[] };
+  /** Token: the Zombie signals of the snapshot. */
+  signals?: { fired: number; total: number; needed: number; items: { key: Signal['key']; label: string; hit: boolean }[] };
+  /** Market: the most common signal among Zombie tokens. */
+  topSignal?: { key: Signal['key']; label: string; count: number; of: number };
+  /** Token: a position against the main pool reserve, with the level limits. */
+  exit?: { share: number | null; level: ExitLevel; high: number; medium: number; basis: 'holder' | 'probe' };
+  /** Market: the exit level of a reference position in every Zombie pool. */
+  pools?: { probeUsd: number; levels: ExitLevel[] };
 }
 
 /** Plain-language tag and definition per lifecycle state. */

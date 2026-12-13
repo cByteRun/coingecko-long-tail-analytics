@@ -112,6 +112,8 @@ The question is how large a holder position is next to the main pool reserve.
 
 The level compares sizes. It does not simulate a sale: routing, fees and other pools change a real outcome, and every Exit text says it is an estimate by reserve.
 
+**Reference position.** The Token Screener column (`probe` on each row) and its preview read size a `positionProbeUsd` position against the main pool reserve with the same limits.
+
 **Market level.** The read on Market Pulse and Daily Research sizes a reference position of `positionProbeUsd` against every Zombie reserve in the view and counts how many pass `exit.high` and `exit.medium`, with the median Zombie reserve. It describes the pools, not any holder.
 
 Blind spots. Only the main pool's reserve counts, so a token that trades across many pools and exchanges reads lower than its real depth. An unlabeled exchange or custody wallet counts as a holder. Autopsy reads top holders at request time with a one-hour cache, while the reserve comes from the snapshot. The [validation ledger](VALIDATION.md#discrepancies) lists the cases where this showed.
@@ -240,7 +242,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `wallet_headline`, `wallet_body`, `wallet_point`, `wallet_note` | Wallet Check summary and How to read this | `narrative` |
 | `wallet_reason`, `wallet_exit` | Wallet Check holdings, Why and Exit Capacity columns | `holdings[].reason`, `holdings[].exitText` |
 | `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
-| `read_what`, `read_why`, `read_position` | The read on Market Pulse, Token Autopsy and Daily Research | `read` |
+| `read_what`, `read_why`, `read_position`, `read_tag` | The read on Market Pulse, Token Autopsy, Daily Research and the Token Screener preview | `read`, `/api/tokens/:mint/read` |
 | `state_tag`, `state_plain` | State cards, Autopsy state badge, plain-words box of the read | `glossary`, `read.plain` |
 
 Cards and posts follow the three product questions in order: how the token or cohort changed, which signals explain it, and what the pool says about a position.
@@ -281,8 +283,10 @@ Market Pulse, Token Autopsy and Daily Research lead with the same three steps, b
 | --- | --- | --- |
 | What happened | `READ_TOKEN_MOVE` when the last recorded move leads into the current state, else `READ_TOKEN_STATE` | The brief of the window: `BRIEF_MOVES` or `BRIEF_QUIET`, latest classified move per token |
 | Why | Zombie: up to three fired signals, strongest first. Other states: the stored rule reason. Metric pairs before and after the move | `READ_MKT_SIGNAL` (most common fired signal among Zombie tokens, with its count) and `READ_MOVE_LINE` for two moves, into Zombie first, then by 24h volume |
-| What it means for a position | `exit.text`: top holder against the main pool reserve | `READ_MKT_POSITION` (see Exit Capacity, market level) or `COV_READ_POSITION` |
+| What it means for a position | Token Autopsy: `exit.text`, top holder against the main pool reserve. Token Screener preview (`/api/tokens/:mint/read`, no holder call): `READ_TOKEN_PROBE`, a `positionProbeUsd` position against the reserve, or `COV_TOKEN_PROBE` | `READ_MKT_POSITION` (see Exit Capacity, market level) or `COV_READ_POSITION` |
 | Plain words | `PLAIN_<STATE>` tag and definition of the token's state | `PLAIN_ZOMBIE` when the view has Zombie tokens |
+
+Each step also carries a short label from `read_tag` (`READ_TAG_MOVE`, `READ_TAG_SIGNALS`, `READ_TAG_EXIT`, `READ_TAG_MOVES`, `READ_TAG_TOP_SIGNAL`, `READ_TAG_POOLS`, `COV_TAG_EXIT`), the read lists its required notices (`NOTE_ZOMBIE` when a Zombie or a Zombie score is in it, `NOTE_EXIT` when a position is sized), and `visual` holds the figures the screen draws instead of a sentence: the move with the token avatar, the moved tokens and counts per target state, the five signals with the ones that fired, the most common signal with its count, the position on the `exit.high` / `exit.medium` scale, and one Exit level per Zombie pool. The screen draws these figures and adds no conclusion of its own.
 
 `PLAIN_<STATE>` in contexts `state_tag` and `state_plain` also label the state cards on Market Pulse and the state badge in Token Autopsy, served as `glossary`. Each definition names its rule with methodology parameters, so it changes with them. Editions written before the read existed get it rendered on request from their own snapshot.
 

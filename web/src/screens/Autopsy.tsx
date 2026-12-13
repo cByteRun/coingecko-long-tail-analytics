@@ -8,10 +8,11 @@ import type { Autopsy as AutopsyData, Signal, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Attribution, Empty, Finding, InfoTip, PageHeader, TokenAvatar, stateColor, stateIcon, Marked, LifecycleReadCard } from '@/components/common';
+import { Attribution, Empty, Finding, InfoTip, PageHeader, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { LifecycleReadCard } from '@/components/read';
 import { ShareDialog, TokenShareDialog } from './ShareDialog';
 import { useResearch } from '@/lib/api';
 

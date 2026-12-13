@@ -9,7 +9,7 @@ export type Context =
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
-  | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position'
+  | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position' | 'read_tag'
   | 'card_dek' | 'x_post' | 'notice';
 
 export interface Template {
@@ -288,6 +288,20 @@ export const templates: Template[] = [
   t('READ_MKT_POSITION', 'read_position',
     'In Zombie pools, a {{probe_usd}} position is above the {{exit_high}} High limit in {{n_thin}} of {{zombies}} and above {{exit_medium}} in {{n_low}}. The median Zombie reserve is {{median_reserve}}. Estimate by reserve, not an execution simulation.'),
   t('COV_READ_POSITION', 'read_position', 'No Zombie pools in this view to size a position against.'),
+  // Token read without holder data (Token Screener): a reference position against the reserve.
+  t('READ_TOKEN_PROBE', 'read_position',
+    'A {{probe_usd}} position is {{probe_share}} of the {{reserve_usd}} main pool reserve: {{level}} Exit Capacity. Token Autopsy sizes the top holder. Estimate by reserve, not an execution simulation.'),
+  t('COV_TOKEN_PROBE', 'read_position', 'No main pool reserve to size a position against.'),
+  // One short label per step of the read.
+  t('READ_TAG_MOVE', 'read_tag', '{{from_state}} → {{state}}'),
+  t('READ_TAG_STATE', 'read_tag', '{{state}}, no recorded move'),
+  t('READ_TAG_MOVES', 'read_tag', '{{moved}} moves, {{zombie_in}} into Zombie'),
+  t('READ_TAG_SIGNALS', 'read_tag', '{{score}} of {{signals_total}} Zombie signals'),
+  t('READ_TAG_RULE', 'read_tag', '{{rule}}'),
+  t('READ_TAG_TOP_SIGNAL', 'read_tag', '{{signal}} in {{n}} of {{zombies}}'),
+  t('READ_TAG_EXIT', 'read_tag', 'Exit Capacity {{level}}'),
+  t('READ_TAG_POOLS', 'read_tag', '{{n_thin}} of {{zombies}} Zombie pools thin for {{probe_usd}}'),
+  t('COV_TAG_EXIT', 'read_tag', 'No reserve to compare'),
 
   // Cards and X drafts.
   t('CARD_TOKEN', 'card_dek', '{{ticker}} (Solana): {{state}}, {{score}} of {{signals_total}} Zombie signals.', '{{ticker}} (Solana): {{state}}.'),

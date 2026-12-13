@@ -1,6 +1,18 @@
-import type { ScreenerResponse } from '../../shared/types.ts';
-import { latestSnapshot, meta, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
+import type { LifecycleRead, ScreenerResponse } from '../../shared/types.ts';
+import { exitLevel, tokenRead } from '../copy/read.ts';
+import { methodology as m } from '../../shared/methodology.ts';
+import { latestSnapshot, meta, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
 import { ageDays, day } from './common.ts';
+
+/** Token read for the Token Screener preview, from one snapshot row and its last move. */
+export async function rowRead(mint: string, snapshotId?: number): Promise<{ read: LifecycleRead } | null> {
+  const snapshot = snapshotId === undefined ? await latestSnapshot() : (await snapshotHistory(snapshotId))[0];
+  if (!snapshot) return null;
+  const token = (await rowsOf(snapshot.id, snapshot.asOf)).find((row) => row.mint === mint);
+  if (!token) return null;
+  const [lastMove] = await recentTransitions(1, undefined, mint, snapshot.asOf);
+  return { read: tokenRead({ token, lastMove: lastMove ?? null, asOf: snapshot.asOf.toISOString() }) };
+}
 
 export async function screener(snapshotId?: number): Promise<ScreenerResponse> {
   const snapshot = snapshotId === undefined ? await latestSnapshot() : (await snapshotHistory(snapshotId))[0];
@@ -25,7 +37,11 @@ export async function screener(snapshotId?: number): Promise<ScreenerResponse> {
   }
   return {
     meta: info,
-    tokens,
+    // Same rule as the read: a reference position against each main pool reserve.
+    tokens: tokens.map((row) => {
+      const share = row.metrics.reserveUsd ? m.positionProbeUsd / row.metrics.reserveUsd : null;
+      return { ...row, probe: { share, level: exitLevel(share) } };
+    }),
     context: {
       volume24h,
       volumeChange,

@@ -74,7 +74,7 @@ Anomaly Score is a count of triggered signals. Snapshot classification uses aggr
 
 ### Exit Capacity
 
-Screener estimates a sale size associated with roughly a 10% price move under a constant-product assumption. Autopsy compares the estimated value of a holder position to the main pool reserve. It uses the largest reported top holder that is not a liquidity account when available and can fall back to an estimated average top-ten position from metadata. The ratio yields High at up to 10%, Medium at up to 35%, Low above that and Unknown when inputs are insufficient. Route, fees and actual pool depth affect execution.
+Screener sizes a $1K reference position against each main pool reserve. Autopsy compares the estimated value of a holder position to the main pool reserve. It uses the largest reported top holder that is not a liquidity account when available and can fall back to an estimated average top-ten position from metadata. The ratio yields High at up to 10%, Medium at up to 35%, Low above that and Unknown when inputs are insufficient. Route, fees and actual pool depth affect execution.
 
 ## Validation plan
 

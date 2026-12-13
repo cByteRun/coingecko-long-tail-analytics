@@ -145,7 +145,7 @@ async function editionRead(trending: TokenRow[], asOf: Date): Promise<LifecycleR
     since: slot.time(new Date(now - day)), moved: slot.count(counted.length),
     zombie_in: slot.count(into('Zombie')), reviving_in: slot.count(into('Reviving')), dormant_in: slot.count(into('Dormant')),
   }, seed) ?? '';
-  return marketRead(trending, moves, what, seed);
+  return marketRead(trending, moves, counted, what, seed);
 }
 
 /** Editions stored before the market read existed get it rendered on request from their own snapshot. */

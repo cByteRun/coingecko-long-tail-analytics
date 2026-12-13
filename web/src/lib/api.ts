@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { Autopsy, Candle, Pulse, PulseScope, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck } from '@shared/types';
+import type { Autopsy, Candle, Pulse, PulseScope, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck, LifecycleRead } from '@shared/types';
 
 export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, { headers: { accept: 'application/json' }, signal });
@@ -36,6 +36,12 @@ export const usePulse = (compare: string, scope: PulseScope = 'trending', snapsh
   placeholderData: (previous) => (previous?.scope === scope ? previous : undefined),
 });
 export const tokenLoadTimeoutSeconds = 15;
+
+/** Light token read from one snapshot row: what happened, why, and a reference position against the reserve. */
+export const useTokenRead = (mint: string, snapshot?: string) => useQuery({
+  queryKey: ['token-read', mint, snapshot], retry: false,
+  queryFn: ({ signal }) => get<{ read: LifecycleRead }>(`/api/tokens/${mint}/read${snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : ''}`, signal),
+});
 
 export const useTokens = (snapshot?: string) => useQuery({
   queryKey: ['tokens', snapshot], ...live, placeholderData: undefined, retry: false, networkMode: 'always',

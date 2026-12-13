@@ -3,8 +3,8 @@ import { LoadingPanel } from '@/components/loading';
 import { toggleWatch as updateWatch, useWatchlist } from '@/lib/saved';
 import { Link, useSearchParams } from 'react-router';
 import {
-  AlertTriangle, ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Droplet, Grid2x2, Info, List,
-  Scale, Search, Share2, SlidersHorizontal, Sparkles, Star, Users, X, Activity, RefreshCw, Skull, Check,
+  AlertTriangle, ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Grid2x2, List,
+  Search, Share2, SlidersHorizontal, Sparkles, Star, X, Activity, RefreshCw, Skull, Check,
 } from 'lucide-react';
 import { Area, AreaChart, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { ScreenerResponse, State, TokenRow } from '@shared/types';
@@ -15,16 +15,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, TokenAvatar, stateColor, Marked } from '@/components/common';
-import { tokenLoadTimeoutSeconds, useTokenChart, useTokens } from '@/lib/api';
+import { tokenLoadTimeoutSeconds, useTokenChart, useTokenRead, useTokens } from '@/lib/api';
 import { age, ago, count, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { plain } from '@shared/marks';
+import { methodology } from '@shared/methodology';
+import type { ExitLevel } from '@shared/types';
+import { LifecycleReadCard } from '@/components/read';
 import { TokenShareDialog } from './ShareDialog';
 
 const dexLabel = (id: string) => ({ 'pump-fun': 'Pump.fun', pumpswap: 'PumpSwap', raydium: 'Raydium', 'raydium-clmm': 'Raydium', 'raydium-cp': 'Raydium', 'raydium-launchlab': 'LaunchLab', meteora: 'Meteora', 'meteora-damm-v2': 'Meteora', 'meteora-dbc': 'Meteora DBC', orca: 'Orca' } as Record<string, string>)[id] ?? id;
 
 /** Sell size that moves price about 10% in a constant-product pool: half the reserve is the quote side. */
-export const exitCapacity = (reserve: number | null) => (reserve == null ? null : (reserve / 2) * (1 / Math.sqrt(0.9) - 1));
-const exitBars = (value: number | null) => (value == null ? 0 : Math.max(1, Math.min(5, Math.round(Math.log10(Math.max(value, 10)) - 1))));
+const levelTone: Record<ExitLevel, string> = { High: 'text-alive', Medium: 'text-declining', Low: 'text-zombie', Unknown: 'text-muted-foreground' };
+const levelBars: Record<ExitLevel, number> = { High: 3, Medium: 2, Low: 1, Unknown: 0 };
 
 const initial = (state: State) => state[0];
 
@@ -181,34 +185,27 @@ function ScoreCell({ score }: { score: number }) {
   );
 }
 
-function ExitCell({ reserve }: { reserve: number | null }) {
-  const value = exitCapacity(reserve);
-  const bars = exitBars(value);
+/** Exit Capacity level of the reference position, as the server classified it. */
+function ExitCell({ probe }: { probe: TokenRow['probe'] }) {
+  const level = probe?.level ?? 'Unknown';
   return (
-    <span className="flex flex-col gap-0.5">
-      <span className="text-[12px] num">{usd(value)}</span>
-      <span className="flex gap-[2px]">{[0, 1, 2, 3, 4].map((index) => <span key={index} className={cn('h-[5px] w-[7px] rounded-[1px]', index < bars ? 'bg-primary' : 'bg-white/15')} />)}</span>
+    <span className="flex flex-col gap-0.5" title={probe?.share == null ? 'No reserve' : `${(probe.share * 100).toFixed(1)}% of the reserve`}>
+      <span className={cn('text-[12px] font-semibold', levelTone[level])}>{level}</span>
+      <span className="flex gap-[2px]">{[0, 1, 2].map((index) => <span key={index} className={cn('h-[5px] w-[9px] rounded-[1px]', index < levelBars[level] ? 'bg-current ' + levelTone[level] : 'bg-white/15')} />)}</span>
     </span>
   );
 }
 
-function SidePanel({ row, onClose, watch, toggleWatch, historical }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; historical: boolean }) {
+function SidePanel({ row, onClose, watch, toggleWatch, snapshot }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; snapshot?: string }) {
+  const historical = !!snapshot;
+  const tokenRead = useTokenRead(row.mint, snapshot);
   const [shareMint, setShareMint] = useState<string>();
   const chart = useTokenChart(historical ? undefined : row.mint, row.pool);
   const m = row.metrics;
-  const rate6 = (m.volume.h6 ?? 0) / 6;
-  const rate24 = (m.volume.h24 ?? 0) / 24;
   const candles = chart.data?.candles ?? [];
   const reserves = chart.data?.reserveHistory ?? [];
   const series = candles.map((candle) => ({ t: candle.t, price: candle.c, reserve: reserves.filter((r) => r.t <= candle.t).at(-1)?.reserve ?? null }));
   if (series.length && reserves.length) series[series.length - 1].reserve = reserves.at(-1)!.reserve;
-  const signals: [typeof Activity, string, string, boolean][] = [
-    [BarChart3, 'Volume rate (6h vs 24h)', signedPct(rate24 ? rate6 / rate24 - 1 : null, 0), rate6 >= rate24],
-    [Users, 'Unique wallets (24h)', count(m.wallets.h24), true],
-    [Droplet, 'Turnover / liquidity', m.reserveUsd ? `${((m.volume.h24 ?? 0) / m.reserveUsd).toFixed(1)}×` : '—', (m.volume.h24 ?? 0) / (m.reserveUsd || 1) < 10],
-    [ArrowLeftRight, 'Buys / sells (24h)', `${count(m.buys24h)} / ${count(m.sells24h)}`, (m.buys24h ?? 0) >= (m.sells24h ?? 0)],
-    [Scale, 'Buyer / seller ratio', m.buyers24h && m.sellers24h ? `${(m.buyers24h / m.sellers24h).toFixed(1)}×` : '—', (m.buyers24h ?? 0) >= (m.sellers24h ?? 0)],
-  ];
   return (
     <aside className="panel flex min-w-0 flex-col gap-3 p-3.5">
       <div className="flex items-start gap-3">
@@ -221,15 +218,11 @@ function SidePanel({ row, onClose, watch, toggleWatch, historical }: { row: Toke
         <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>
       </div>
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="text-[22px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
-      <div className="rounded-lg border border-primary/35 bg-primary/8 p-3 text-[12.5px] leading-snug"><Info className="mr-1.5 inline size-4 text-primary" />
-        {row.previousState ? `Moved ${row.previousState} → ${row.state} ${ago(row.changedAt)}. ` : `Classified ${row.state} in this snapshot. `}<Marked text={row.why} />
-      </div>
-      <div className="rounded-lg border p-3">
-        <p className="mb-2 flex items-center gap-2 text-[15px] font-semibold"><BarChart3 className="size-4 text-primary" /> Top Signals</p>
-        {signals.map(([Icon, label, value, good]) => (
-          <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-start gap-2 py-1 text-[12px]"><span className="flex items-center gap-2"><Icon className="size-4 shrink-0 text-foreground/70" />{label}</span><span className={cn('text-right font-semibold [overflow-wrap:anywhere] num', good ? 'text-alive' : 'text-zombie')}>{value}</span></div>
-        ))}
-      </div>
+      {tokenRead.data
+        ? <LifecycleReadCard compact read={tokenRead.data.read} title={`The read on $${row.symbol.toUpperCase()}`} />
+        : tokenRead.isLoading
+          ? <LoadingPanel compact className="min-h-[160px]" title="Reading this token…" detail="What happened, why, and what it means for a position." />
+          : <Empty className="h-[120px]">The read is unavailable for this token.</Empty>}
       {!historical && <div className="rounded-lg border p-3">
         <p className="flex items-center gap-2 text-[15px] font-semibold"><Activity className="size-4 text-primary" /> Price &amp; Liquidity (48h)</p>
         <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px]"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Price</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Liquidity (snapshots)</span></p>
@@ -250,11 +243,10 @@ function SidePanel({ row, onClose, watch, toggleWatch, historical }: { row: Toke
         )}
       </div>}
       <div className="grid grid-cols-2 gap-2">
-        {[['Liquidity', usd(m.reserveUsd), ''], ['Exit Capacity', usd(exitCapacity(m.reserveUsd)), 'bars'], ['Volume 24h', usd(m.volume.h24), ''], ['Unique Wallets', count(m.wallets.h24), '']].map(([label, value, kind]) => (
+        {[['Liquidity', usd(m.reserveUsd), ''], ['Trades 24h', count(m.trades.h24), ''], ['Volume 24h', usd(m.volume.h24), ''], ['Unique Wallets', count(m.wallets.h24), '']].map(([label, value, kind]) => (
           <div key={label} className="min-w-0 rounded-lg border p-2.5"><p className="text-[12px] text-foreground/80">{label}</p>
             <p className="mt-0.5 flex flex-col gap-1.5 text-[16px] leading-tight font-bold num">
               <span className={cn('[overflow-wrap:anywhere]', value.length > 10 && 'text-[13px]')}>{value}</span>
-              {kind === 'bars' && <span className="flex gap-[2px]">{[0, 1, 2, 3, 4].map((index) => <span key={index} className={cn('h-1.5 w-2 rounded-[1px]', index < exitBars(exitCapacity(m.reserveUsd)) ? 'bg-primary' : 'bg-white/15')} />)}</span>}
             </p></div>
         ))}
       </div>
@@ -366,8 +358,9 @@ export function Screener() {
     } catch { setQueryNotice('Could not save this query in this browser.'); }
   };
   const exportCsv = () => {
-    const header = ['mint', 'symbol', 'state', 'score', 'reserve_usd', 'volume_24h', 'wallets_24h', 'pool_created_at', 'launchpad', 'dex', 'why'];
-    const lines = rows.map((row) => [row.mint, row.symbol, row.state, row.score, row.metrics.reserveUsd, row.metrics.volume.h24, row.metrics.wallets.h24, row.poolCreatedAt, row.launchpad, row.dex, row.why]
+    const header = ['mint', 'symbol', 'state', 'score', 'reserve_usd', 'volume_24h', 'wallets_24h', 'exit_capacity', 'probe_share_of_reserve', 'pool_created_at', 'launchpad', 'dex', 'why'];
+    // CSV carries plain text: marks only highlight snapshot values on screen.
+    const lines = rows.map((row) => [row.mint, row.symbol, row.state, row.score, row.metrics.reserveUsd, row.metrics.volume.h24, row.metrics.wallets.h24, row.probe?.level, row.probe?.share, row.poolCreatedAt, row.launchpad, row.dex, plain(row.why)]
       .map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(','));
     const url = URL.createObjectURL(new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv' }));
     Object.assign(document.createElement('a'), { href: url, download: `token-pulse-${data?.meta.asOf?.slice(0, 16) ?? 'tokens'}.csv` }).click();
@@ -412,7 +405,7 @@ export function Screener() {
         </Empty>
       )}
       {data?.meta.asOf && (!watching || watch.size > 0) && (
-        <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-3', active && (grid ? 'xl:grid-cols-[300px_minmax(0,1fr)]' : 'xl:grid-cols-[minmax(0,1fr)_320px]'))}>
+        <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-3', active && 'xl:grid-cols-[minmax(0,1fr)_360px]')}>
           <div className="flex min-w-0 flex-col gap-3">
             <section className="panel-glow relative flex items-center gap-4 overflow-hidden px-5 py-4">
               <Search className="relative z-10 size-9 shrink-0 text-primary" />
@@ -437,7 +430,7 @@ export function Screener() {
             <div className="grid gap-3 lg:grid-cols-2"><Distribution rows={rows} /><MarketContext data={data} rows={rows} /></div>
             <Card className="min-w-0">
               <CardHeader className="pb-2">
-                <CardTitle>Tokens <span className="font-normal num">({count(rows.length)})</span> <InfoTip>Anomaly Score counts zombie signals out of 5. Exit Capacity estimates the sell size that moves price ~10% in a constant-product pool. Estimates by reserve, not execution guarantees.</InfoTip></CardTitle>
+                <CardTitle>Tokens <span className="font-normal num">({count(rows.length)})</span> <InfoTip>Anomaly Score counts zombie signals out of 5. Exit Capacity is the level of a {usd(methodology.positionProbeUsd)} position against the main pool reserve: High up to {Math.round(methodology.exit.high * 100)}%, Medium up to {Math.round(methodology.exit.medium * 100)}%, Low above. Estimate by reserve, not an execution simulation.</InfoTip></CardTitle>
                 <div className="flex flex-wrap items-center gap-2">
                   <Select value={params.get('sort') ?? 'score'} onValueChange={(value) => { const next = new URLSearchParams(params); next.set('sort', value); update(next); }}>
                     <SelectTrigger className="h-8 text-[12.5px]"><span className="text-muted-foreground">Sort by:</span> <SelectValue /></SelectTrigger>
@@ -480,7 +473,7 @@ export function Screener() {
                         <TableCell><StateBadge state={row.state} icon /></TableCell>
                         <TableCell className="max-w-[118px] truncate text-[11px] text-foreground/85" title={row.why}><Marked text={row.reason} /></TableCell>
                         <TableCell><ScoreCell score={row.score} /></TableCell>
-                        <TableCell><ExitCell reserve={row.metrics.reserveUsd} /></TableCell>
+                        <TableCell><ExitCell probe={row.probe} /></TableCell>
                         <TableCell className="text-right num">{usd(row.metrics.reserveUsd)}</TableCell>
                         <TableCell className="text-right num">{usd(row.metrics.volume.h24)}</TableCell>
                         <TableCell><Sparkline values={row.metrics.pricePath} color={(row.metrics.priceChange24h ?? 0) >= 0 ? '#27e38a' : '#f0566b'} width={44} height={20} /></TableCell>
@@ -509,8 +502,8 @@ export function Screener() {
             </Card>
             <Attribution asOf={data.meta.asOf} />
           </div>
-          {active && <div ref={panel} className={cn('min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[70px] xl:max-h-[calc(100dvh-82px)] xl:overflow-y-auto', grid && 'xl:order-first')}>
-            <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} historical={!!snapshot} />
+          {active && <div ref={panel} className={cn('min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[70px] xl:max-h-[calc(100dvh-82px)] xl:overflow-y-auto')}>
+            <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} snapshot={snapshot} />
           </div>}
         </div>
       )}

@@ -220,7 +220,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const windowMoves = (await recentTransitions(400, since, undefined, snapshot.asOf, true)).filter((move) => inView.has(move.mint));
   return {
     scope, snapshots, meta: info,
-    read: selected.length ? marketRead(selected, windowMoves, brief?.text ?? '', seed) : null,
+    read: selected.length ? marketRead(selected, windowMoves, scoped, brief?.text ?? '', seed) : null,
     glossary: stateGlossary(seed),
     narrative: selected.length ? narrative(selected, scope, yesterday ? yesterday.Zombie.share : null, moves.classified, snapshot.asOf.toISOString())
       : { headline: '', highlight: '', body: '', points: [], notes: [] },

@@ -7,12 +7,13 @@ import type { ResearchReport, ResearchSummary, ResearchUpdate } from '@shared/ty
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ShareDialog } from './ShareDialog';
-import { Attribution, Emphasis, Empty, Finding, Findings, PageHeader, StateBadge, TokenAvatar, Marked, LifecycleReadCard } from '@/components/common';
+import { Attribution, Emphasis, Empty, Finding, Findings, PageHeader, StateBadge, TokenAvatar, Marked } from '@/components/common';
 import { PulseLogo } from '@/components/shell';
 import { useResearch } from '@/lib/api';
 import { methodology } from '@shared/methodology';
 import { ago, count, date, dateTime, day, pct, pp, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { LifecycleReadCard } from '@/components/read';
 
 const value = (kpi: ResearchReport['kpis'][number]) => (kpi.format === 'usd' ? usd(kpi.value, 2) : kpi.format === 'pct' ? pct(kpi.value) : count(kpi.value));
 const change = (kpi: ResearchReport['kpis'][number]) => (kpi.change == null ? '—' : kpi.changeFormat === 'pp' ? pp(kpi.change) : signedPct(kpi.change));

@@ -201,7 +201,7 @@ export async function autopsy(mint: string): Promise<Autopsy> {
     holdersChange: null,
     timeline,
     lastMove: moves[0] ?? null,
-    read: tokenRead({ token, exit, lastMove: moves[0] ?? null, meta: info }),
+    read: tokenRead({ token, exit, lastMove: moves[0] ?? null, asOf: info.asOf }),
     glossary: stateGlossary(seed),
     candles,
     reserveHistory: history.filter((row) => (row.metrics as Metrics).reserveUsd != null)

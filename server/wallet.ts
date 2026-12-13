@@ -65,8 +65,9 @@ export function pickHoldings(input: Balances) {
   };
 }
 
-export const exitLevel = (share: number | null): ExitLevel =>
-  share == null ? 'Unknown' : share <= m.exit.high ? 'High' : share <= m.exit.medium ? 'Medium' : 'Low';
+import { exitLevel } from './copy/read.ts';
+
+export { exitLevel };
 
 type Picked = ReturnType<typeof pickHoldings>;
 

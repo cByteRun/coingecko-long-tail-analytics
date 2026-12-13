@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { isMarked, plain, segments } from '@shared/marks';
 import { Link, useLocation } from 'react-router';
 import { methodology } from '@shared/methodology';
-import type { LifecycleRead, LineKind, State } from '@shared/types';
+import type { LineKind, State } from '@shared/types';
 import { coingeckoImage, iconTimeoutMs } from '@shared/icons';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -231,66 +231,6 @@ export function Marked({ text, emphasis }: { text: string | null | undefined; em
         );
       })}
     </>
-  );
-}
-
-/**
- * The read every main screen leads with: what happened, why, and what it means for a position.
- * All text comes from the API; the step titles are interface copy.
- */
-export function LifecycleReadCard({ read, title = 'The read', question, className }: {
-  read: LifecycleRead; title?: string; question?: string; className?: string;
-}) {
-  const tone = read.plain ? stateColor[read.plain.state] : 'var(--primary)';
-  return (
-    <section aria-label={title} className={cn('read-card signal-enter', className)}>
-      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="read-eyebrow"><Sparkles aria-hidden="true" className="size-3.5" />{title}</p>
-        {question && <p className="text-[13px] text-muted-foreground">{question}</p>}
-      </header>
-      <ol className="mt-3 grid gap-3 lg:grid-cols-3">
-        <li className="read-step">
-          <span className="read-step-n">1</span>
-          <p className="read-step-title">What happened</p>
-          <p className="text-[15px] leading-snug font-medium text-foreground"><Marked text={read.what} /></p>
-          {read.plain && (
-            <div className="mt-3 rounded-lg border px-3 py-2 text-[12.5px] leading-snug" style={{ borderColor: `color-mix(in srgb, ${tone} 40%, transparent)`, background: `color-mix(in srgb, ${tone} 8%, transparent)` }}>
-              <p className="font-semibold" style={{ color: tone }}>{read.plain.state} in plain words: <Marked text={read.plain.tag} /></p>
-              <p className="mt-0.5 text-foreground/80"><Marked text={read.plain.text} /></p>
-            </div>
-          )}
-        </li>
-        <li className="read-step">
-          <span className="read-step-n">2</span>
-          <p className="read-step-title">Why</p>
-          <ul className="flex flex-col gap-1.5 text-[13.5px] leading-snug text-foreground/90">
-            {read.why.map((line, index) => <li key={index} className="flex gap-2"><span aria-hidden="true" className="mt-[7px] size-1.5 shrink-0 rounded-full bg-primary" /><span><Marked text={line} /></span></li>)}
-          </ul>
-          {read.pairs.length > 0 && (
-            <table className="mt-3 w-full text-[12.5px]">
-              <caption className="pb-1 text-left text-[11px] font-semibold tracking-[.1em] text-muted-foreground uppercase">At the move</caption>
-              <tbody>
-                {read.pairs.slice(0, 4).map((pair) => (
-                  <tr key={pair.label} className="border-t border-white/5">
-                    <td className="py-1 text-muted-foreground">{pair.label}</td>
-                    <td className="py-1 text-right num text-muted-foreground">{pair.before}</td>
-                    <td className="px-1.5 py-1 text-center text-muted-foreground">→</td>
-                    <td className="py-1 text-right num font-semibold"><mark className="snap-mark">{pair.after}</mark></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </li>
-        <li className="read-step">
-          <span className="read-step-n">3</span>
-          <p className="read-step-title">What it means for a position</p>
-          {read.position
-            ? <Finding kind={read.positionKind} size="sm" label={read.positionKind === 'caveat' ? 'Not enough data' : read.positionKind === 'risk' ? 'Exit risk' : 'Exit room'}>{read.position}</Finding>
-            : <p className="text-[13px] text-muted-foreground">No pool reserve to size a position against.</p>}
-        </li>
-      </ol>
-    </section>
   );
 }
 

@@ -7,7 +7,7 @@ import { createReport, listReports, readReport, reportUpdate, withRead } from '.
 import { takeSnapshot } from './snapshot.ts';
 import { autopsy, NotFound, tokenChart } from './views/autopsy.ts';
 import { pulse } from './views/pulse.ts';
-import { screener } from './views/screener.ts';
+import { screener, rowRead } from './views/screener.ts';
 import { survival } from './views/survival.ts';
 import { walletAddress, walletCheck, WalletUnavailable } from './wallet.ts';
 import { iconFor, monogram, storedSymbol } from './icons.ts';
@@ -62,6 +62,12 @@ app.get('/api/tokens/:mint/icon', async (c) => {
   });
 });
 app.get('/api/tokens/:mint/share', async (c) => c.json(await tokenShare(await autopsy(mint.parse(c.req.param('mint'))))));
+app.get('/api/tokens/:mint/read', async (c) => {
+  const selected = snapshotId.safeParse(c.req.query('snapshot'));
+  if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
+  const result = await rowRead(mint.parse(c.req.param('mint')), selected.data);
+  return result ? c.json(result) : c.json({ error: 'Token is not in that snapshot.' }, 404);
+});
 app.get('/api/tokens/:mint', async (c) => c.json(await autopsy(mint.parse(c.req.param('mint')))));
 const survivalFilters = (q: Record<string, string | undefined>) => ({
   launchpad: q.launchpad || undefined, dex: q.dex || undefined, sector: q.sector || undefined,
