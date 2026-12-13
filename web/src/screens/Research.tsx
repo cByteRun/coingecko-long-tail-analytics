@@ -24,7 +24,6 @@ function Title({ report, className }: { report: ResearchSummary; className?: str
 }
 
 function Article({ report }: { report: ResearchReport }) {
-  const now = report.update?.snapshots ? report.update.watch : null;
   const [lead, ...rest] = report.kpis;
   return (
     <Card className="p-4">
@@ -82,11 +81,17 @@ function Article({ report }: { report: ResearchReport }) {
             <ul className="mt-1.5 space-y-1.5 text-[13.5px] leading-snug">{report.evidence.map((item) => <li key={item.label} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-primary" /><span><b>{item.label}</b> <Marked text={item.text} /></span></li>)}</ul></section>
         </div>
       </div>
-      <section className="mt-6 border-t pt-4">
-        <h3 className="flex items-center gap-2 text-[19px] font-semibold"><Layers className="size-5 text-primary" /> Tokens to watch</h3>
-        {report.watch.length === 0 ? <Empty className="mt-2">No Reviving or clean Alive tokens in this snapshot.</Empty> : <WatchTable watch={report.watch} now={now} />}
-      </section>
     </Card>
+  );
+}
+
+function TokensToWatch({ report }: { report: ResearchReport }) {
+  return (
+      <Card id="tokens-to-watch" className="min-w-0 scroll-mt-20 p-4 sm:p-5 xl:col-span-2">
+        <h3 className="flex items-center gap-2 text-[19px] font-semibold"><Layers className="size-5 text-primary" /> Tokens to watch</h3>
+        {report.watchCoverage?.text && <p className="mt-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-[13px] leading-relaxed"><Marked text={report.watchCoverage.text} /></p>}
+        {report.watch.length === 0 ? <Empty className="mt-2">No Reviving or clean Alive tokens in this snapshot.</Empty> : <WatchTable watch={report.watch} now={report.update?.snapshots ? report.update.watch : null} />}
+      </Card>
   );
 }
 
@@ -172,6 +177,7 @@ export function Research() {
           <div className="flex min-w-0 flex-col gap-3">
             <Library items={data.library} current={data.report.id} />
           </div>
+          <TokensToWatch report={data.report} />
           <Attribution asOf={data.report.asOf} />
           <ShareDialog key={data.report.id} open={shareOpen} onOpenChange={setShareOpen} reportId={data.report.id} />
         </div>

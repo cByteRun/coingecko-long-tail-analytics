@@ -9,7 +9,7 @@ export type Context =
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
-  | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
+  | 'watch_coverage' | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
   | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position' | 'read_tag'
   | 'card_dek' | 'x_post' | 'notice';
 
@@ -173,8 +173,9 @@ export const templates: Template[] = [
 
   // Tokens to watch: why the token is on the list (its grade) and the Golden conditions it meets or misses.
   t('WATCH_GOLDEN', 'watch_reason',
-    'Meets all {{conditions}} Golden conditions: clean trading, a deep pool for a {{probe_usd}} position, a broad wallet base and more buyers than sellers.',
-    'Clean and broad at once: no Zombie signal, a pool deep enough for a {{probe_usd}} position, a wide wallet base and more buyers than sellers.'),
+    'Met all {{conditions}} Golden checks in this snapshot.'),
+  t('WATCH_COVERAGE', 'watch_coverage',
+    '{{exit_count}} of {{candidates}} candidates had Exit High for the {{probe_usd}} reference position. {{golden_count}} of {{candidates}} met all Golden checks.'),
   t('WATCH_REVIVAL', 'watch_reason',
     'Reviving: the 6h hourly volume rate is {{rate_ratio}} the rate of the earlier 18h, and {{wallet_share}} of 24h wallets traded in the last 6h.',
     'Reviving: the 6h hourly volume rate is {{rate_ratio}} the rate of the earlier 18h.'),

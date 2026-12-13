@@ -8,7 +8,7 @@ import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { db } from '../db/client.ts';
 import { reports } from '../db/schema.ts';
 import { latestSnapshot, lifecycleMoves, recentTransitions, rowsOf, snapshotAt, snapshotNear, trendingSeries } from '../store.ts';
-import { pickWatch, watchLens, watchRow } from '../copy/watch.ts';
+import { pickWatch, watchCoverage, watchLens, watchRow } from '../copy/watch.ts';
 import { ageDays, day, launchCohort, segmentRates, share } from '../views/common.ts';
 
 const sum = (rows: TokenRow[], pick: (row: TokenRow) => number | null) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
@@ -115,6 +115,7 @@ export async function buildReport(): Promise<ResearchReport | null> {
       { label: 'Launch survival:', text: (today.d1Survival == null ? evidenceLine('COV_D1_PENDING') : evidenceLine('EV_D1')) ?? '' },
     ].filter((item) => item.text),
     watch,
+    watchCoverage: watchCoverage(today.trending, snapshot.asOf),
     bottomLine,
     post: '',
     url: `/research/${id}`,
@@ -148,7 +149,7 @@ async function editionRead(trending: TokenRow[], asOf: Date): Promise<LifecycleR
 export async function withRead(report: ResearchReport): Promise<ResearchReport> {
   if (report.read) return report;
   const snapshot = await snapshotAt(new Date(report.asOf));
-  if (!snapshot) return report;
+  if (!snapshot || snapshot.asOf.toISOString() !== report.asOf) return report;
   const trending = (await rowsOf(snapshot.id)).filter((row) => row.trendingRank != null);
   return trending.length ? { ...report, read: await editionRead(trending, snapshot.asOf) } : report;
 }
@@ -228,13 +229,14 @@ export async function readReport(id?: string, until?: Date): Promise<ResearchRep
  * their order and the snapshot stay as published; a token missing from that snapshot keeps no lens.
  */
 async function withLens(report: ResearchReport): Promise<ResearchReport> {
-  if (report.watch.every((row) => row.lens)) return report;
+  if (report.watchCoverage && report.watch.every((row) => row.lens)) return report;
   const snapshot = await snapshotAt(new Date(report.asOf));
-  if (!snapshot) return report;
+  if (!snapshot || snapshot.asOf.toISOString() !== report.asOf) return report;
   const trending = (await rowsOf(snapshot.id)).filter((row) => row.trendingRank != null);
   const byMint = new Map(trending.map((row) => [row.mint, row]));
   return {
     ...report,
+    watchCoverage: report.watchCoverage ?? watchCoverage(trending, snapshot.asOf),
     watch: report.watch.map((row) => {
       const token = byMint.get(row.mint);
       return row.lens || !token ? row : { ...row, lens: watchLens(token, trending, snapshot.asOf) };

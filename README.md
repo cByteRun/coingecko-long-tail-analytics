@@ -121,6 +121,8 @@ Screenshots from locally running Token Pulse with saved CoinGecko snapshots.
 
 ![Survival Study with retention curves, launchpad outcomes and cohort flow](docs/screenshots/survival-study.jpg)
 
+![Daily Research showing candidate coverage, Golden checks and CoinGecko evidence for a dated edition](docs/screenshots/research-golden.jpg)
+
 </details>
 
 | Screen | Route | What it does |

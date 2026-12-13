@@ -6,7 +6,7 @@ import type { ResearchReport } from '@shared/types';
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const full = new Intl.NumberFormat('en-US');
 
-export const researchPng = (id: string) => `/api/research/${id}/card.png?v=4`;
+export const researchPng = (id: string) => `/api/research/${id}/card.png?v=5`;
 
 /** Server lines, the CoinGecko footer and, when it still fits, the page link. The server already fitted the lines. */
 export function attributedPost(lines: string[], link: string) {

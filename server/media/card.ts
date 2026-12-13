@@ -5,7 +5,7 @@ import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import { methodology } from '../../shared/methodology.ts';
 import { fitPost, fitsPost } from '../../shared/share.ts';
-import type { Autopsy, LineKind, ResearchReport, State, SurvivalStudy } from '../../shared/types.ts';
+import type { Autopsy, LineKind, ResearchReport, State, SurvivalStudy, WatchGrade } from '../../shared/types.ts';
 import { constants, strongestHits } from '../copy/narratives.ts';
 import { say, slot, type Slots } from '../copy/render.ts';
 
@@ -83,7 +83,7 @@ type Column =
   | { title: string; meter: { value: number | null; text: string | null; zones: { to: number; label: string; color: string }[] } }
   | { title: string; stack: { label: string; value: number | null; color: string }[] }
   | { title: string; kpis: { label: string; value: string; change?: string | null; up?: boolean | null }[] }
-  | { title: string; tokens: { symbol: string; state: State }[] };
+  | { title: string; tokens: { symbol: string; state: State; grade?: WatchGrade }[] };
 
 interface CardModel {
   /** Interface label of the screen the card comes from. */
@@ -142,7 +142,10 @@ function column(item: Column): Node {
         kpi.change ? h('div', { fontSize: 16, fontWeight: 700, color: kpi.up == null ? ink.muted : kpi.up ? '#14f195' : '#ff5d6c' }, kpi.change) : null))));
   } else {
     item.tokens.slice(0, 4).forEach((token) => body.push(h('div', { justifyContent: 'space-between', alignItems: 'center' },
-      h('div', { fontSize: 21, fontWeight: 700, color: ink.text }, token.symbol), pill(token.state, 15))));
+      h('div', { fontSize: 19, fontWeight: 700, color: ink.text, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }, token.symbol),
+      h('div', { alignItems: 'center', gap: 5, flexShrink: 0 },
+        token.grade === 'Golden' ? h('div', { color: '#f5c84c', background: '#f5c84c20', border: '1px solid #f5c84c70', borderRadius: 10, padding: '3px 6px', fontSize: 12, fontWeight: 800 }, token.grade) : null,
+        pill(token.state, 13)))));
   }
   return h('div', {
     flexDirection: 'column', gap: 12, flex: 1, minWidth: 0, padding: '18px 22px', borderRadius: 18,
@@ -287,7 +290,8 @@ const kpiChange = (kpi: ResearchReport['kpis'][number]) => (kpi.change == null ?
 /** X draft for a Daily Research edition, from its stored text: the finding, one evidence line and the tokens to watch. */
 export function researchPost(report: ResearchReport): string[] {
   const seed = `${report.id}|post`;
-  const tokens = report.watch.slice(0, 2).map((token) => `$${token.symbol} (${token.lens?.grade === 'Golden' ? 'Golden, ' : ''}${token.state})`).join(', ');
+  const watch = [...report.watch.filter((token) => token.lens?.grade === 'Golden'), ...report.watch.filter((token) => token.lens?.grade !== 'Golden')];
+  const tokens = watch.slice(0, 2).map((token) => `$${token.symbol} (${token.lens?.grade === 'Golden' ? 'Golden, ' : ''}${token.state})`).join(', ');
   return fitPost([
     { text: say('POST_RESEARCH', 'x_post', { finding: slot.text(report.title.replace(/\.?$/, '.')) }, seed), required: true },
     { text: tokens ? say('POST_WATCH', 'x_post', { tokens: slot.text(tokens) }, seed) : null, required: false },
@@ -307,7 +311,7 @@ export async function researchCard(report: ResearchReport): Promise<Buffer> {
     columns: [
       { title: 'Market today', kpis: report.kpis.slice(0, 3).map((kpi) => ({ label: kpi.label.replace(/ \(.*\)$/, ''), value: kpiFormat(kpi), change: kpiChange(kpi), up: kpi.change == null ? null : kpi.change >= 0 })) },
       ...(report.evidence[0] ? [{ title: 'Evidence', lines: report.evidence.slice(0, 2).map((item) => `${item.label} ${item.text}`) }] : []),
-      ...(report.watch.length ? [{ title: 'Tokens to watch', tokens: report.watch.slice(0, 4).map((token) => ({ symbol: `$${token.symbol}`, state: token.state })) }] : []),
+      ...(report.watch.length ? [{ title: 'Tokens to watch', tokens: report.watch.slice(0, 4).map((token) => ({ symbol: `$${token.symbol}`, state: token.state, grade: token.lens?.grade })) }] : []),
     ],
     notices: [say('NOTE_ZOMBIE', 'notice', {}, seed), say('NOTE_MARKS', 'notice', {}, seed)],
   });

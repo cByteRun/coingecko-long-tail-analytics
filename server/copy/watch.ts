@@ -1,5 +1,5 @@
 import { methodology as m } from '../../shared/methodology.ts';
-import type { StandoutKey, TokenRow, WatchGrade, WatchLens, WatchRow } from '../../shared/types.ts';
+import type { ResearchReport, StandoutKey, TokenRow, WatchGrade, WatchLens, WatchRow } from '../../shared/types.ts';
 import { probeExit } from '../exit.ts';
 import { constants, rates } from './narratives.ts';
 import { join, say, slot, type Slot, type Slots } from './render.ts';
@@ -33,6 +33,21 @@ export function watchGrade(row: TokenRow): WatchGrade {
   const checks = goldenChecks(row);
   if (Object.values(checks).every(Boolean)) return 'Golden';
   return row.state === 'Reviving' ? 'Revival' : 'Clean';
+}
+
+/** Count every eligible candidate before the display limit is applied. */
+export function watchCoverage(trending: TokenRow[], asOf: Date): ResearchReport['watchCoverage'] {
+  const candidates = trending.filter(watchable);
+  if (!candidates.length) return undefined;
+  const checks = candidates.map(goldenChecks);
+  const exitHigh = checks.filter(({ exit }) => exit).length;
+  const golden = checks.filter((row) => Object.values(row).every(Boolean)).length;
+  return {
+    candidates: candidates.length, exitHigh, golden,
+    text: say('WATCH_COVERAGE', 'watch_coverage', {
+      ...constants, candidates: slot.count(candidates.length), exit_count: slot.count(exitHigh), golden_count: slot.count(golden),
+    }, asOf.toISOString()) ?? '',
+  };
 }
 
 const gradeOrder: Record<WatchGrade, number> = { Golden: 0, Revival: 1, Clean: 2 };

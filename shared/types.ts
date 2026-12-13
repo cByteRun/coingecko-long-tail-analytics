@@ -351,6 +351,8 @@ export interface ResearchReport extends ResearchSummary {
   whyItMatters: string;
   evidence: { label: string; text: string }[];
   watch: WatchRow[];
+  /** Counts for the full candidate set, before the edition limits the displayed rows. */
+  watchCoverage?: { candidates: number; exitHigh: number; golden: number; text: string };
   bottomLine: string;
   post: string;
   /** Market read stored with the edition; editions written before it have none. */

@@ -4,7 +4,7 @@ import { plain } from '../shared/marks.ts';
 import type { Metrics, TokenRow } from '../shared/types.ts';
 import { check, forbidden } from '../server/copy/render.ts';
 import { templates } from '../server/copy/templates.ts';
-import { goldenChecks, measures, pickWatch, rankOf, standsOut, watchable, watchGrade, watchLens } from '../server/copy/watch.ts';
+import { goldenChecks, measures, pickWatch, rankOf, standsOut, watchable, watchCoverage, watchGrade, watchLens } from '../server/copy/watch.ts';
 import { classify } from '../server/lifecycle/classify.ts';
 
 /**
@@ -92,6 +92,15 @@ describe('Golden conditions', () => {
 });
 
 describe('Watchlist selection', () => {
+  it('reports depth and Golden counts across all candidates before limiting the watchlist', () => {
+    const peers = Array.from({ length: m.watch.rows + 1 }, () => token(golden()));
+    const lowBreadth = token(golden({ wallets: { h1: 1, h6: 300, h24: m.watch.goldenWallets - 1 } }));
+    const unknown = token(golden(), 24, { state: 'Unknown' });
+    const coverage = watchCoverage([...peers, lowBreadth, unknown], asOf);
+    expect(coverage).toMatchObject({ candidates: peers.length + 1, exitHigh: peers.length + 1, golden: peers.length });
+    expect(plain(coverage?.text ?? '')).toContain(`${peers.length} of ${peers.length + 1} met all Golden checks`);
+  });
+
   it('lists only Reviving or Alive tokens with at most watchScore signals, Golden first, at most watch.rows', () => {
     const rows = [
       token(golden({ wallets: { h1: 1, h6: 600, h24: 900 }, priceChange24h: 90 })),

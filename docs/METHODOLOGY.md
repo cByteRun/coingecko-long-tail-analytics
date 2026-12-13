@@ -169,7 +169,7 @@ Each Daily Research edition lists up to `watch.rows` tokens. Each row answers tw
 | Wallet count | 24h wallets ≥ `watch.goldenWallets` | Not met |
 | Buyer balance | 24h buyers ≥ `watch.goldenBuyerRatio` × 24h sellers, with at least one buyer | Either count missing: not met |
 
-Golden is a grade within the watchlist, not a forecast or a recommendation. It says the token cleared four observed conditions in one snapshot. Its persistence is checked with the rest of the edition in "Since publication".
+Golden records a pass on four observed checks in a single snapshot. Exit High is the minimum pool-depth check for the reference position. Wallet breadth and buyer/seller participation distinguish active pools that clear that minimum. The edition reports how many eligible trending candidates pass the depth check and how many meet every Golden condition, before limiting the displayed rows. CoinGecko supplies the main pool reserve, 24h wallets, and 24h buyer and seller counts. Those wallet groups can overlap. The signal score comes from the recorded lifecycle observation. Daily Research shows subsequent lifecycle states in "Since publication".
 
 **Why to watch** (`watch_reason`, `watch_check`, `watch_condition`). Golden gets `WATCH_GOLDEN`, Revival gets `WATCH_REVIVAL` with the 6h-to-earlier-18h rate ratio and the recent wallet share, and Clean gets `WATCH_CLEAN` with the score and the names of the fired signals. A token that is not Golden adds `WATCH_GAP`: how many of the four conditions it misses and their names. Under the reason, each condition is listed with its value and requirement, marked met or not.
 
@@ -279,6 +279,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `pulse_survival` | Market Pulse Survival Distribution, lines under the chart. A bucket with fewer than `curveMin` tokens adds no clause. The D90+ line states that the group is sampled from megafilter pages of pools about 90 days old and from tokens first seen on trending lists, so its rate is not compared with D1. | `survivalNote` |
 | `pulse_segment` | Market Pulse Sector / Launchpad Comparison, line under the bars. It sets the two segments with the most classified tokens (at least `sectorMin.study`) side by side by active rate (Alive, Declining or Reviving) and Zombie rate without ranking them; segments below the minimum are dimmed. | `segmentNote.sector`, `segmentNote.launchpad` |
 | `report_*` | Daily Research | report fields |
+| `watch_coverage` | Daily Research candidate coverage before the display limit | `watchCoverage.text` |
 | `watch_reason`, `watch_check`, `watch_condition` | Daily Research Tokens to watch, "Why to watch" column: the grade reason, what keeps it short of Golden and the four conditions | `watch[].lens.reason`, `watch[].lens.checks` |
 | `watch_interest`, `watch_standout`, `watch_tag`, `watch_meaning` | Daily Research Tokens to watch, "What makes it interesting" column: the meaning of the strongest standouts, the standout count and the rank bars | `watch[].lens.interest`, `watch[].lens.standouts` |
 | `report_update` | Daily Research "Since publication" panel; first line on the Market Pulse Daily Research card. Trending Zombie count then and now, tokens that reached or left Zombie (read in both snapshots), tokens to watch that kept their state | `update.text`, `research.updateLine` |
