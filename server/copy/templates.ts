@@ -4,7 +4,7 @@
  */
 export type Context =
   | 'signal' | 'state_reason' | 'state_short' | 'transition'
-  | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
+  | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'autopsy_structure' | 'autopsy_golden' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_confirm' | 'pulse_controls' | 'screener_headline' | 'pulse_forward' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
@@ -129,6 +129,28 @@ export const templates: Template[] = [
   t('FEED_SUMMARY', 'feed_summary',
     '{{moves}} moves in the last {{hours}}h: {{held}} held at the next snapshot, {{reverted}} went back, {{onward}} moved on and {{pending}} have no later reading yet.'),
   t('FEED_QUIET', 'feed_summary', 'No token in view moved between classified states in the last {{hours}}h.'),
+  // Trading structure, docs/METHODOLOGY.md#trading-structure. Observed trading only: no role or intent.
+  t('STRUCT_AT_MOVE', 'autopsy_structure', 'At the move, {{label}} went from {{before}} to {{at}}.'),
+  t('STRUCT_STEADY', 'autopsy_structure', 'No pool structure measure changed by {{change}} or more at the move: the move rests on the rule\'s own measure, the volume rate or the reserve, not on a change in who traded.'),
+  t('STRUCT_SINCE', 'autopsy_structure', 'Since the move, {{label}} went from {{at}} to {{now}}.'),
+  t('STRUCT_SAMPLE_SPLIT', 'autopsy_structure',
+    'In the trade sample, the five busiest wallets made {{top_before}} of volume before the move ({{n_before}} trades) and {{top_after}} after it ({{n_after}} trades); wallets that both bought and sold made {{two_before}} and {{two_after}}.'),
+  t('STRUCT_SAMPLE', 'autopsy_structure', 'In {{n}} sampled trades from {{from}} to {{to}}, the five busiest wallets made {{top}} of volume and wallets that both bought and sold made {{two}}.'),
+  t('COV_STRUCT_AFTER', 'autopsy_structure',
+    'The trade sample ({{n}} trades, {{from}} to {{to}}) holds fewer than {{min}} trades on one side of the move, so it describes trading now: the five busiest wallets made {{top}} of volume, two-sided wallets {{two}}.'),
+  t('COV_STRUCT_NO_SAMPLE', 'autopsy_structure', 'CoinGecko returned no trade sample for this pool, so only the pool measures are compared.'),
+  t('STRUCT_ONE_WAY', 'autopsy_structure',
+    'One-way repeat wallets, at least {{min}} trades all on one side: {{wallets}} in the {{window}} window, {{share}} of its volume. The role behind them is unknown.'),
+  t('STRUCT_POOL_CHANGED', 'autopsy_structure',
+    'The main pool changed between the readings, from {{from_pool}} to {{to_pool}}: part of the move can come from reading a different pool.'),
+  // Golden over time, docs/METHODOLOGY.md#golden-over-time. Current rules re-applied to stored observations.
+  t('GOLD_RUN', 'autopsy_golden', 'All four Golden checks pass since {{since}}, {{snapshots}} snapshots over {{hours}}h; they passed in {{passed}} of {{of}} snapshots with their inputs.'),
+  t('GOLD_ALWAYS', 'autopsy_golden', 'All four Golden checks passed in every stored snapshot, {{passed}} of {{of}}.'),
+  t('GOLD_LOST', 'autopsy_golden', 'Not Golden now: all four checks passed in {{passed}} of {{of}} snapshots, and the current run without them began {{since}}.'),
+  t('GOLD_NEVER', 'autopsy_golden', 'All four Golden checks have not passed together in any of {{of}} stored snapshots.'),
+  t('GOLD_CHECK_GAINED', 'autopsy_golden', 'Latest change: {{check}} started passing at {{at}} and has held for {{snapshots}} snapshots.'),
+  t('GOLD_CHECK_LOST', 'autopsy_golden', 'Latest change: {{check}} stopped passing at {{at}}, {{snapshots}} snapshots ago.'),
+  t('COV_GOLD_NO_HISTORY', 'autopsy_golden', 'No stored observation yet, so the Golden checks have no history.'),
   // State Durability, docs/METHODOLOGY.md#state-durability.
   t('DUR_SETTLED', 'autopsy_durability', 'Settled: {{state}} since {{at}}, through {{snapshots}} later snapshots over {{hours}}h.'),
   t('DUR_HOLDING', 'autopsy_durability', 'Holding: {{state}} since {{at}}, through {{snapshots}} later snapshots over {{hours}}h; Settled takes {{settled_snapshots}} snapshots and {{settled_hours}}h.'),

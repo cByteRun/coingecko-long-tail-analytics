@@ -264,6 +264,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `UPD_` | Daily Research: what changed after publication | `UPD_ZOMBIE` |
 | `TRACK_` | Market Pulse track record: earlier states read again now | `TRACK_ZOMBIE` |
 | `FEED_` | Daily Research Lifecycle Feed summary | `FEED_SUMMARY` |
+| `GOLD_` | Token Autopsy Golden over time: the run of the four checks and the latest check to change | `GOLD_RUN` |
+| `STRUCT_` | Token Autopsy Trading structure around the move | `STRUCT_AT_MOVE` |
 | `DUR_` | Token Autopsy State Durability: the level, the last move's outcome and its move type's base rate | `DUR_SETTLED` |
 | `STORY_` | Token Autopsy Lifecycle Story: how long the state has held since the last move and what the reserve did since | `STORY_SINCE` |
 | `CONF_` | Move confirmation: moves read against each token's next snapshot | `CONF_SUMMARY` |
@@ -289,6 +291,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
 | `exit_basis`, `exit_headline`, `exit_comparison`, `autopsy_exit` | Exit Capacity card above the shared scale, three-step read and Risk line. The reserve comparison explains how the reference and estimated holder grades differ or agree, with explicit fallback for missing inputs. | `exit.holderBasis`, `exit.headline`, `exit.text` |
 | `feed_summary` | Daily Research Lifecycle Feed, line above the moves: how many moved in the window and how many held, went back, moved on or are pending | `text` |
+| `autopsy_golden` | Token Autopsy Tokens to watch panel, Golden over time: the run of the four checks and the latest change, with a strip per check | `goldenHistory.text`, `goldenHistory.points` |
+| `autopsy_structure` | Token Autopsy Trading Structure: pool measures Before / At move / Now and the trade sample split at the move, with Solscan examples | `structure.text`, `structure.rows`, `structure.sample` |
 | `autopsy_durability` | Token Autopsy State Durability, next to Exit Capacity: the level with its run, the last move and what the next snapshot showed, and how often that move type held across the stored history (`COV_DUR_BASE_THIN` below `confirmMin` read again). Token Screener rows show the same level as a chip (`durability`) | `durability.text`, `durability.level` |
 | `autopsy_story` | Token Autopsy Lifecycle Story, right column: snapshots and hours since the last move (or the whole history without a move) and the reserve change since. The block also draws the state per snapshot, reserve, 24h volume, 24h wallets, Zombie signals and the fixed position against the reserve on one time axis, and the server-formatted Before, At move and Now values (`story.compare`) | `story.text`, `story.points`, `story.compare` |
 | `exit_trend` | Autopsy Exit Capacity, Exit over time: the holder estimate (or the $1K reference position without one) against the main pool reserve at the observation before the last move, or the first recorded one, and against the reserve now, with both levels | `exit.trend` |
@@ -362,6 +366,39 @@ A recorded move between two classified states is read against the token's next s
 
 Daily Research opens with the newest moves between classified states ([feed.ts](../server/views/feed.ts), API `GET /api/feed`): up to `feed.limit` moves in the `feed.hours` before the snapshot, newest first, read from at most `feed.scan` recorded moves, each with the reason stored at the move, its before and after metrics, the state now and its outcome at the next snapshot by the [Move confirmation](#move-confirmation) rule. `scope=trending` keeps tokens on the CoinGecko trending list of the latest snapshot; `scope=all` keeps every observed token. The reader's Watchlist filter sends the watched mints with the request (`mints`) and is not stored. The feed draws on the same stored transitions as the State Transition Matrix and the share card, so one move reads the same in all three.
 
+## Golden over time
+
+Golden is four checks on one snapshot. Token Autopsy shows them over time ([golden.ts](../server/lifecycle/golden.ts), API `goldenHistory`): the current rules are re-applied to every stored observation of the token, so each check, and all four together, has a status now (pass, fail, or missing when its input is absent), the time its current run began, the run's length in snapshots and hours, and `k of n` snapshots that passed among those with the input. The last `watch.historyPoints` observations are drawn as a strip per check. The text names the run of all four (`GOLD_RUN`, `GOLD_ALWAYS`, `GOLD_LOST`, `GOLD_NEVER`) and the most recent check to change (`GOLD_CHECK_GAINED`, `GOLD_CHECK_LOST`). A missing input is never counted as a failure. Whether a Golden run predicts that Alive holds is not yet tested; until it is, the history describes, it does not forecast.
+
+## Trading structure
+
+Token Autopsy explains a move with **who traded, before and after it** ([structure.ts](../server/lifecycle/structure.ts), API `structure`). It describes observed trading and never names a participant's role or intent. Two layers:
+
+**1. Pool structure, Before / At move / Now.** Eight measures read from the stored CoinGecko metrics of the observation before the last move, the one at it and the newest one, so they exist for every recorded move. Snapshots minutes apart share almost all of a 24h window, so the 1h measures carry most of the change between them:
+
+| Measure | Value | Reads as |
+| --- | --- | --- |
+| Volume ÷ reserve, 1h | `volume_usd.h1` ÷ `reserve_in_usd` | How hard the reserve is worked now |
+| Trades per wallet, 1h | `transactions.h1` ÷ unique wallets 1h | Repeat trading in the last hour |
+| Wallets of the last 1h ÷ 24h | unique wallets 1h ÷ 24h | Participation in the last hour |
+| Volume ÷ reserve, 24h | `volume_usd.h24` ÷ `reserve_in_usd` | How hard the reserve is worked |
+| Trades per wallet, 24h | `transactions.h24` ÷ unique wallets 24h | Repeat trading by the same wallets |
+| Average trade, 24h | `volume_usd.h24` ÷ `transactions.h24` | Trade size |
+| Buyers per seller, 24h | buyers 24h ÷ sellers 24h | Side balance of participants |
+| Wallets of the last 6h ÷ 24h | unique wallets 6h ÷ 24h | Recent participation |
+
+A measure **changed** at the move (or since it) when it moved by at least `structure.changeMin` of its earlier value and the printed values differ. The text names the two largest changes at the move and the largest since (`STRUCT_AT_MOVE`, `STRUCT_SINCE`), or says that none changed (`STRUCT_STEADY`): the state then moved on volume or reserve, not on who traded.
+
+**2. Trade sample split at the move.** The CoinGecko `pools/{pool}/trades` sample (up to 300 trades, 24h) is split at the move time when each side holds at least `structure.windowMinTrades` trades; otherwise it is read as one window and the text says it describes trading now (`COV_STRUCT_AFTER`). Each window gives its bounds, size, the share of volume made by the five busiest wallets, wallets that both bought and sold and their volume share, and **one-way repeat wallets**: at least `structure.oneWayTrades` trades, all buys or all sells (`STRUCT_ONE_WAY`). Each window links the largest trade of its busiest, a two-sided and a one-way repeat wallet on Solscan; a transaction that fits more than one is shown once. Two-sided trading can be market making, arbitrage or ordinary trading, and one-way repeats can be a split order or several separate decisions: the sample cannot tell, so no role is named.
+
+**Pool change.** From v0.11 each observation stores its main pool (`metrics.pool`). When the readings before, at and after the move name different pools, the text says so first (`STRUCT_POOL_CHANGED`) and the comparison spans two pools: part of the move can come from reading a different pool. Observations stored before v0.11 have no pool, so no change is claimed for them.
+
+**Shell.** The Key insights rail shows the Latest move: the newest move in the Market Pulse window that a later snapshot has read again (else the newest), with its reason and the token's State Durability (`latestMove` in `/api/pulse`). On a token, the rail's Did it hold step carries that token's durability level.
+
+**Wallet path.** Wallet Check links each holding that changed state to its State Durability and Trading Structure in Token Autopsy and to the token on Solscan, and shows the coverage of the checked value: snapshot reads with history, live reads without it, and holdings with no pool. Only snapshot reads can show a move.
+
+These measures explain a move in Token Autopsy only; the classifier does not read them. They join a state rule only after checks on controls and frozen moves.
+
 ## State Durability
 
 Exit Capacity measures a position against the reserve. State Durability measures the state itself: **can the current reading be relied on, or is it a fresh move that may not hold?** Built in [durability.ts](../server/lifecycle/durability.ts) from stored observations and recorded moves, API `durability` on Token Autopsy and `durability` on each Token Screener row.
@@ -426,6 +463,9 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Daily Brief | `briefVisit.minHours`, `briefVisit.maxDays` | 1h, 7 days | A reload is not a visit; an older visit falls back to the last 24h | No |
 | Daily Research | `reportEditionHours` | 6h | Four editions a day keep the published finding within a quarter day of the market while each link stays stable | No |
 | Track record | `trackMinHours` | 6h | Shortest horizon worth showing while no day-old snapshot exists; the text prints the real horizon | No |
+| Golden over time | `watch.historyPoints` | 48 snapshots | About half a day at the 15-minute interval: enough to see a run start or end | No |
+| Trading structure | `structure.changeMin` | 25% | A quarter of the earlier value is a change worth naming, above snapshot noise in these ratios | No |
+| Trading structure | `structure.windowMinTrades`, `structure.oneWayTrades` | 20 trades, 5 trades | Fewer than 20 trades cannot show concentration; five trades on one side is a repeat, not chance | No |
 | State Durability | `durability.settledSnapshots`, `durability.settledHours` | 6, 12h | Half a day across six readings: longer than the 2.2h noise seen in persistence, shorter than the 24h reserve window | No |
 | State Durability | `durability.churnMoves`, `durability.churnHours` | 3, 24h | Three moves in a day means the state did not hold through one market day | No |
 | Lifecycle Feed | `feed.hours`, `feed.limit`, `feed.scan` | 24h, 60 moves, 5000 moves | One market day; enough moves to read without paging; covers a day of recorded moves (about 3,900 on 2026-12-13) | No |

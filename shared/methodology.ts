@@ -86,6 +86,12 @@ export const methodology = {
    */
   durability: { settledSnapshots: 6, settledHours: 12, churnMoves: 3, churnHours: 24 },
   /**
+   * Trading structure, docs/METHODOLOGY.md#trading-structure. A pool measure changed when it moved by at least `changeMin`
+   * of its earlier value. The trade sample is split at the move when each side holds `windowMinTrades` trades. A one-way
+   * repeat wallet made at least `oneWayTrades` trades, all buys or all sells.
+   */
+  structure: { changeMin: 0.25, windowMinTrades: 20, oneWayTrades: 5 },
+  /**
    * Lifecycle Feed on Daily Research: moves in the last `hours` before the snapshot, newest first, at most `limit` after
    * the scope filter, read from at most `scan` recorded moves.
    */
@@ -99,7 +105,7 @@ export const methodology = {
    * at least `goldenWallets` wallets in 24h and at least `goldenBuyerRatio` buyers per seller.
    * A metric stands out when the token ranks within the top `standoutShare` of the edition's trending tokens.
    */
-  watch: { rows: 4, goldenScore: 0, goldenWallets: 1000, goldenBuyerRatio: 1, standoutShare: 0.25, standoutsMax: 3 },
+  watch: { rows: 4, goldenScore: 0, goldenWallets: 1000, goldenBuyerRatio: 1, standoutShare: 0.25, standoutsMax: 3, historyPoints: 48 },
   /** An active pool stands for the token only with at least this share of the token's largest pool reserve. */
   mainPoolActiveShare: 0.05,
   /**

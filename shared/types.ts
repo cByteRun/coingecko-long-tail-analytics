@@ -32,6 +32,8 @@ export interface Metrics {
   wallets: { h1: number | null; h6: number | null; h24: number | null };
   buyers24h: number | null;
   sellers24h: number | null;
+  /** Main pool the metrics were read from. Stored with observations from v0.11 on; absent before. */
+  pool?: string;
 }
 
 export interface TokenRow {
@@ -237,6 +239,11 @@ export interface Pulse {
   scope: PulseScope;
   /** Latest recorded classified transition in the brief window and selected token universe. */
   featuredTransition: Transition | null;
+  /**
+   * The newest move in view that a later snapshot has read again (else the newest), with the token's State Durability,
+   * for the app shell's Latest move insight.
+   */
+  latestMove?: { move: Transition; durability: StateDurability } | null;
   watch: PulseWatch | null;
   /** What moved in the brief window, why, and what the Zombie reserves mean for a position. */
   read: LifecycleRead | null;
@@ -350,6 +357,47 @@ export interface LifecycleStory {
   text: string[];
 }
 
+export type GoldenKey = 'signals' | 'exit' | 'wallets' | 'buyers';
+type GoldenMark = 'pass' | 'fail' | 'missing';
+interface GoldenRun {
+  now: GoldenMark; since: string | null; snapshots: number; hours: number | null;
+  /** Snapshots where it passed, out of those with its inputs. */
+  passed: number; of: number;
+  /** When the current run began after a readable opposite mark; null when the run spans the whole history. */
+  changedAt: string | null;
+}
+/** Golden over time, docs/METHODOLOGY.md#golden-over-time: each check re-applied to every stored observation. */
+export interface GoldenHistory {
+  /** The last `watch.historyPoints` observations, each check's mark and all four together. */
+  points: ({ t: number; all: GoldenMark } & Record<GoldenKey, GoldenMark>)[];
+  checks: ({ key: GoldenKey } & GoldenRun)[];
+  golden: GoldenRun;
+  text: string[];
+}
+
+/** One window of the CoinGecko trade sample, docs/METHODOLOGY.md#trading-structure. */
+export interface StructureWindow {
+  label: 'Before move' | 'After move' | 'Sample';
+  from: string; to: string; trades: number; wallets: number; volumeUsd: number;
+  /** Share of window volume made by the five busiest wallets. */
+  top5Share: number | null;
+  /** Wallets that both bought and sold, and their share of window volume. */
+  twoSidedWallets: number; twoSidedShare: number | null;
+  /** Wallets with at least `structure.oneWayTrades` trades all on one side, and their share of window volume. */
+  oneWayWallets: number; oneWayShare: number | null;
+  /** The largest trade of the busiest, a two-sided and a one-way repeat wallet, linked on Solscan. */
+  examples: { kind: 'Busiest wallet' | 'Two-sided wallet' | 'One-way repeat wallet'; tx: string; usd: number; wallet: string; side: 'buy' | 'sell' }[];
+}
+
+/** Trading structure around the last move: pool measures Before / At move / Now, and the trade sample split at the move. */
+export interface StructureRead {
+  rows: { key: string; label: string; before: string | null; at: string | null; now: string; changed: boolean; since: boolean }[];
+  sample: { coverage: 'split' | 'after' | 'sample' | 'none'; moveAt: string | null; windows: StructureWindow[] };
+  /** Main pool read Before / At move / Now; `changed` when two stored readings name different pools. */
+  pool?: { before: string | null; at: string | null; now: string | null; changed: boolean };
+  text: string[];
+}
+
 /** State Durability, docs/METHODOLOGY.md#state-durability: how long the current state has held and how often its move type held. */
 export type DurabilityLevel = 'Settled' | 'Holding' | 'New' | 'Unsettled' | 'Unknown';
 export interface StateDurability {
@@ -371,6 +419,10 @@ export interface Autopsy {
   meta: Meta;
   /** How long the current state has held and how often its move type held. */
   durability: StateDurability;
+  /** Trading structure around the last move, see StructureRead. */
+  structure: StructureRead;
+  /** The four Golden checks across the token's stored observations. */
+  goldenHistory: GoldenHistory;
   /** The token over time, see LifecycleStory. */
   story: LifecycleStory;
   /** Watch grade, Golden conditions and edition ranks against the snapshot's trending tokens; null without a snapshot. */

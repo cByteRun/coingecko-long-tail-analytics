@@ -169,7 +169,8 @@ async function collect() {
       o.poolCreatedAt, now.getTime(), `${mint}|${now.toISOString()}`);
     stateRows.push({
       snapshotId: snapshot.id, mint, asOf: now, state: result.state, score: result.score, trendingRank: rank,
-      signals: result.signals, metrics: o.metrics, code: result.code, why: result.why,
+      // The main pool is stored with the metrics, so a later read can tell a pool change from a market change.
+      signals: result.signals, metrics: { ...o.metrics, pool: o.pool }, code: result.code, why: result.why,
     });
     if (before && before.state !== result.state) {
       transitionRows.push({ mint, asOf: now, fromState: before.state, toState: result.state, reason: result.why });

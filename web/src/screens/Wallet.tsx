@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowUpRight, CheckCircle2, Info, Loader2, Lock, ShieldCheck, Sparkles, Wallet as WalletIcon } from 'lucide-react';
-import type { ExitLevel, WalletCheck } from '@shared/types';
+import type { ExitLevel, WalletCheck, WalletHolding } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -158,6 +158,25 @@ function ShareBar({ parts }: { parts: { key: string; share: number; color: strin
   );
 }
 
+/** How much of the checked value has a lifecycle history: only snapshot reads can show a move. */
+function Coverage({ data }: { data: WalletCheck }) {
+  const sum = (source: WalletHolding['source']) => data.holdings.filter((holding) => holding.source === source).reduce((total, holding) => total + holding.share, 0);
+  const parts = [
+    { key: 'snapshot', share: sum('snapshot'), color: '#4fb8ff', label: 'Snapshot, with history' },
+    { key: 'live', share: sum('live'), color: '#a78bfa', label: 'Live read, no history' },
+    { key: 'none', share: sum('none'), color: '#3a4048', label: 'No pool' },
+  ];
+  return (
+    <div className="mt-1 border-t pt-2">
+      <p className="mb-1.5 text-[11px] font-semibold tracking-[.06em] text-muted-foreground uppercase">Coverage of the checked value</p>
+      <div className="flex h-2 overflow-hidden rounded-full bg-muted">{parts.map((part) => <div key={part.key} style={{ width: `${part.share * 100}%`, background: part.color }} title={`${part.label}: ${pct(part.share)}`} />)}</div>
+      <ul className="mt-1.5 grid gap-0.5 text-[11px] text-muted-foreground">
+        {parts.map((part) => <li key={part.key} className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{ background: part.color }} />{part.label}<span className="ml-auto num">{pct(part.share)}</span></li>)}
+      </ul>
+    </div>
+  );
+}
+
 function Mixes({ data }: { data: WalletCheck }) {
   const moved = data.holdings.filter((holding) => holding.move && data.meta.asOf
     && Date.parse(data.meta.asOf) - Date.parse(holding.move.at) <= methodology.wallet.movedHours * 3600000);
@@ -173,7 +192,7 @@ function Mixes({ data }: { data: WalletCheck }) {
           {moved.length ? (
             <ul className="grid gap-1.5 text-[12.5px]">
               {moved.map((holding) => (
-                <li key={holding.mint}>
+                <li key={holding.mint} className="grid gap-0.5">
                   <Link to={`/autopsy/${holding.mint}#state-durability`} className="flex items-center gap-1.5 hover:text-primary">
                     <span className="font-semibold">{holding.symbol}</span>
                     <span className="size-2 rounded-full" style={{ background: stateColor[holding.move!.from] }} />{holding.move!.from}
@@ -181,10 +200,18 @@ function Mixes({ data }: { data: WalletCheck }) {
                     <span className="size-2 rounded-full" style={{ background: stateColor[holding.move!.to] }} />{holding.move!.to}
                     <span className="ml-auto num text-muted-foreground">{pct(holding.share)}</span>
                   </Link>
+                  {/* The evidence path: the move and its durability, the trades around it, then the token on Solscan. */}
+                  <span className="flex flex-wrap gap-x-2 pl-0.5 text-[11px] text-muted-foreground">
+                    {holding.durability && <DurabilityChip level={holding.durability} />}
+                    <Link to={`/autopsy/${holding.mint}#state-durability`} className="hover:text-primary">Durability</Link>·
+                    <Link to={`/autopsy/${holding.mint}#trading-structure`} className="hover:text-primary">Trading Structure</Link>·
+                    <a href={`https://solscan.io/token/${holding.mint}`} target="_blank" rel="noreferrer" className="inline-flex items-center hover:text-primary">Solscan<ArrowUpRight className="size-3" /></a>
+                  </span>
                 </li>
               ))}
             </ul>
           ) : <p className="text-[12.5px] text-muted-foreground">No checked holding changed state in this window.</p>}
+          <Coverage data={data} />
         </CardContent>
       </Card>
       <Card>
@@ -233,6 +260,7 @@ function Holdings({ data }: { data: WalletCheck }) {
                     <span className="min-w-0"><span className="block font-semibold">{holding.symbol}</span><span className="block max-w-[140px] truncate text-[11.5px] text-muted-foreground">{holding.name}</span></span>
                     <ArrowUpRight className="size-3.5 text-muted-foreground" />
                   </Link>
+                  <a href={`https://solscan.io/token/${holding.mint}`} target="_blank" rel="noreferrer" className="mt-0.5 ml-[36px] inline-flex items-center text-[11px] text-muted-foreground hover:text-primary">Solscan<ArrowUpRight className="size-3" /></a>
                 </TableCell>
                 <TableCell className="text-right num">{usd(holding.valueUsd)}</TableCell>
                 <TableCell className="text-right num">{pct(holding.share)}</TableCell>

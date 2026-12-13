@@ -79,6 +79,8 @@ token-pulse/
 │   ├── views/story.ts              [implemented]  Token Autopsy Lifecycle Story: points, moves, before / at / now and generated lines
 │   ├── lifecycle/confirm.ts        [implemented]  move confirmation: held, went back, moved on at the next snapshot
 │   ├── lifecycle/durability.ts     [implemented]  State Durability: level, last move outcome and its move type's base rate
+│   ├── lifecycle/structure.ts      [implemented]  Trading structure around the last move: pool measures Before / At move / Now, trade sample split at the move, main pool change
+│   ├── lifecycle/golden.ts         [implemented]  Golden over time: the four Golden checks re-applied to each stored observation
 │   ├── views/feed.ts               [implemented]  Daily Research Lifecycle Feed: newest moves, reasons and outcomes
 │   ├── views/confirm.ts            [implemented]  move confirmation tally and generated lines for Market Pulse and Token Screener
 │   ├── controls.ts                 [implemented]  controls C1: scores recorded pools responses of pre-registered deep markets
@@ -92,7 +94,7 @@ token-pulse/
 ├── web/
 │   ├── public/                     [implemented]  brand asset and bundled fonts
 │   └── src/                        [implemented]  screen routes, UI, API query layer and read-only Wallet Standard connection (lib/wallet.ts)
-│       └── components/             [implemented]  app shell: screen tabs (shell.tsx), Key insights rail (insights.tsx), snapshot ticker (ticker.tsx), Autopsy Lifecycle Story (story.tsx)
+│       └── components/             [implemented]  app shell: screen tabs (shell.tsx), Key insights rail with the Latest move and its State Durability (insights.tsx), Trading Structure (structure.tsx), Golden over time (golden.tsx), snapshot ticker (ticker.tsx), Autopsy Lifecycle Story (story.tsx)
 ├── test/copy.test.ts               [implemented]  generated-text checks and classifier reasons
 ├── test/cases.test.ts              [implemented]  replays every frozen case
 ├── test/invariants.test.ts         [implemented]  classifier against the Methodology oracle at every cutoff, Screener rows, reason wording

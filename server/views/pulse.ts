@@ -8,7 +8,9 @@ import { readReport, reportUpdate } from '../media/daily.ts';
 import { forwardResults } from '../forward.ts';
 import { confirmation } from './confirm.ts';
 import { latestControls } from '../controls.ts';
-import { lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
+import { lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear, tokenHistory } from '../store.ts';
+import { stateDurability } from '../lifecycle/durability.ts';
+import { tally } from '../lifecycle/confirm.ts';
 import { isBondingCurve } from '../universe/pools.ts';
 import { ageDays, compareLabel, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
 
@@ -342,6 +344,27 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     text: say(scoped.length ? 'BRIEF_MOVES' : 'BRIEF_QUIET', 'pulse_brief', briefSlots, snapshot.asOf.toISOString()) ?? '',
   } : null;
   const windowMoves = (await recentTransitions(400, since, undefined, snapshot.asOf, true)).filter((move) => inView.has(move.mint));
+  // Latest move insight: the newest move a later snapshot has read again, so its outcome is known; else the newest.
+  let latestMove: Pulse['latestMove'] = null;
+  const readAgain = await moveChecks(since, snapshot.asOf);
+  const outcomeOf = new Map(readAgain.map((check) => [`${check.mint}|${check.at}`, check.check]));
+  const pick = windowMoves.find((move) => (outcomeOf.get(`${move.mint}|${new Date(move.at).toISOString()}`) ?? 'pending') !== 'pending') ?? windowMoves[0];
+  if (pick) {
+    const [history, tokenMoves, base] = await Promise.all([
+      tokenHistory(pick.mint), recentTransitions(20, undefined, pick.mint, snapshot.asOf),
+      moveChecks(new Date(0), snapshot.asOf, { from: pick.from, to: pick.to }),
+    ]);
+    const until = history.filter((row) => row.asOf <= snapshot.asOf);
+    const current = until.at(-1);
+    if (current) latestMove = {
+      move: pick,
+      durability: stateDurability({
+        state: current.state as State, history: until.map((row) => ({ asOf: row.asOf, state: row.state as State })), moves: tokenMoves,
+        base: { ...tally(base.map((row) => row.check)), since: base.map((row) => row.at).sort()[0] ?? null },
+        asOf: snapshot.asOf.toISOString(), seed: `${pick.mint}|${snapshot.asOf.toISOString()}`,
+      }),
+    };
+  }
   const recorded = trackRecord(selectScope(trackRows), rows, trackFrom?.asOf ?? null, snapshot.asOf, seed);
   const track = recorded && trackFrom && recorded.then ? { ...recorded, thenSnapshot: trackFrom.id } : recorded;
   const change = {
@@ -352,6 +375,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   return {
     scope, snapshots, meta: info,
     featuredTransition: windowMoves[0] ?? null,
+    latestMove,
     watch,
     read: scope !== 'watch' && selected.length ? marketRead(selected, windowMoves, scoped, brief?.text ?? '', seed) : null,
     glossary: stateGlossary(seed),

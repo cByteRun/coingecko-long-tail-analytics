@@ -11,6 +11,8 @@ import { join, say, slot, type Slots } from '../copy/render.ts';
 import { exitEstimate, exitTrend, type HolderInput } from '../exit.ts';
 import { lifecycleStory } from './story.ts';
 import { stateDurability } from '../lifecycle/durability.ts';
+import { tradingStructure } from '../lifecycle/structure.ts';
+import { goldenHistory } from '../lifecycle/golden.ts';
 import { tally } from '../lifecycle/confirm.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { tokenLens } from '../copy/watch.ts';
@@ -238,10 +240,24 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
     asOf: info.asOf, seed,
   });
 
+  // Trading structure around the last move: the observation before it, at it and now, and the trade sample split at it.
+  const moveAt = moves[0] && moves[0].to === token.state ? moves[0].at : null;
+  const atIndex = moveAt ? history.findIndex((row) => row.asOf.getTime() === Date.parse(moveAt)) : -1;
+  const atRow = atIndex >= 0 ? history[atIndex] : null;
+  const beforeRow = atIndex > 0 ? history[atIndex - 1] : null;
+  const structure = tradingStructure({
+    before: beforeRow ? beforeRow.metrics as Metrics : null, at: atRow ? atRow.metrics as Metrics : null, now: token.metrics,
+    moveAt: atRow ? moveAt : null, trades,
+    pools: atRow ? { before: (beforeRow?.metrics as Metrics | undefined)?.pool ?? null, at: (atRow.metrics as Metrics).pool ?? null, now: token.pool } : undefined,
+    seed,
+  });
+
   return {
     meta: info,
     story,
     durability,
+    structure,
+    goldenHistory: goldenHistory(history.map((row) => ({ asOf: row.asOf, state: row.state as State, score: row.score, metrics: row.metrics as Metrics })), seed),
     watch: watchLens,
     token: { ...token, signals, score },
     snapshotScore: token.score,

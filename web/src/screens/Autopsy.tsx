@@ -15,6 +15,8 @@ import { cn } from '@/lib/utils';
 import { ExitPositionScale } from '@/components/read';
 import { LifecycleStory } from '@/components/story';
 import { DurabilityCard } from '@/components/durability';
+import { TradingStructure } from '@/components/structure';
+import { GoldenTimeline } from '@/components/golden';
 import { ShareDialog, TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
 import { useResearch } from '@/lib/api';
@@ -109,6 +111,7 @@ function WatchPanel({ data }: { data: AutopsyData }) {
             <span key={href}>{index > 0 && ' · '}<Link to={href} className="font-medium text-primary hover:underline">{label}</Link></span>
           ))}
         </p>
+        <div className="mt-3"><GoldenTimeline history={data.goldenHistory} /></div>
       </div>
       <div className="min-w-0 lg:border-l lg:border-white/10 lg:pl-4">
         <p className="text-[13px] font-semibold">What makes it interesting</p>
@@ -319,6 +322,7 @@ export function Autopsy() {
           <TokenStrip data={data} />
           <LifecycleStory data={data} />
           <WhyPanel key={mint} data={data} />
+          <TradingStructure structure={data.structure} />
           <div className="grid gap-3 xl:grid-cols-2"><Wallets data={data} /><Repeating data={data} /></div>
           <div className="grid gap-3 xl:grid-cols-2"><ExitGauge data={data} /><DurabilityCard durability={data.durability} /></div>
           <VolumeLiquidity data={data} />

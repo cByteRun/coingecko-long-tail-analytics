@@ -5,7 +5,9 @@ import {
 } from 'lucide-react';
 import type { ExitLevel, TokenRow, WatchGrade } from '@shared/types';
 import { methodology } from '@shared/methodology';
-import { usePulse, useTokens } from '@/lib/api';
+import { useAutopsy, usePulse, useTokens } from '@/lib/api';
+import { Marked, stateColor } from '@/components/common';
+import { DurabilityChip, durabilityTone } from '@/components/durability';
 import { count, usd } from '@/lib/format';
 import { useSavedDrafts, useWatchlist } from '@/lib/saved';
 import { cn } from '@/lib/utils';
@@ -134,6 +136,10 @@ export function InsightRail() {
     : { what: '/pulse#transitions', why: '/pulse#the-read-why', position: '/pulse#outcomes' };
   const insight = pulse.data?.insight;
   const probe = usd(methodology.positionProbeUsd);
+  // On a token the rail reads the same Autopsy query the screen already loaded, so it adds no request.
+  const tokenMint = onToken ? location.pathname.split('/')[2] : undefined;
+  const tokenView = useAutopsy(tokenMint, new URLSearchParams(location.search).get('snapshot') ?? undefined);
+  const latest = pulse.data?.latestMove;
   return (
     <aside className="insight-rail sticky top-[60px] hidden h-[calc(100vh-60px-var(--ticker-h))] w-[232px] shrink-0 flex-col overflow-y-auto border-r bg-background/90 px-2 py-3 scrollbar-thin lg:flex">
       <nav aria-label="Key insights" className="flex flex-col gap-3 pb-3">
@@ -141,8 +147,31 @@ export function InsightRail() {
           <p className={group}>{onToken ? 'This token over time' : 'The question'}</p>
           <RailLink step={1} to={steps.what} title={onToken ? 'What moved' : 'Which tokens moved'} hint={onToken ? 'Its states across snapshots' : 'Moves between states'} badge={onToken ? undefined : pulse.data?.brief?.moved} />
           <RailLink step={2} to={steps.why} title="Why it moved" hint="Signals and metrics before and at the move" />
-          <RailLink step={3} to={onToken ? here('#status-timeline') : steps.position} title={onToken ? 'Did it hold' : 'Did the calls hold'} hint={onToken ? 'Snapshots since the move' : 'Confirmation, controls, forward test'} badge={onToken || !pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
+          <RailLink step={3} to={onToken ? here('#state-durability') : steps.position} title={onToken ? 'Did it hold' : 'Did the calls hold'} hint={onToken ? 'State Durability since the move' : 'Confirmation, controls, forward test'} badge={onToken || !pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`}>
+            {onToken && tokenView.data && <DurabilityChip level={tokenView.data.durability.level} />}
+          </RailLink>
         </div>
+
+        {latest && (
+          <div className="grid gap-0.5 border-t pt-2.5">
+            <p className={group}>Latest move</p>
+            <Link to={`/autopsy/${latest.move.mint}#state-durability`} className="rail-item mx-1 grid gap-1 rounded-lg border px-2.5 py-2 text-[11.5px] leading-snug hover:border-primary/45"
+              style={{ borderColor: `color-mix(in srgb, ${durabilityTone[latest.durability.level]} 35%, transparent)` }}>
+              <span className="flex items-center gap-1 font-semibold">
+                <span className="truncate">{latest.move.symbol}</span>
+                <span className="size-2 shrink-0 rounded-full" style={{ background: stateColor[latest.move.from] }} />{latest.move.from}
+                <span className="text-muted-foreground">→</span>
+                <span className="size-2 shrink-0 rounded-full" style={{ background: stateColor[latest.move.to] }} />{latest.move.to}
+              </span>
+              <span className="line-clamp-2 text-muted-foreground"><Marked text={latest.move.reason} /></span>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <DurabilityChip level={latest.durability.level} />
+                {latest.durability.level !== 'Unknown' && <span className="text-[10.5px] text-muted-foreground num">{count(latest.durability.snapshots)} snapshots · {latest.durability.hours ?? '—'}h</span>}
+                {latest.durability.move && latest.durability.move.check !== 'pending' && <span className="text-[10.5px] text-muted-foreground">· {{ held: 'held', reverted: 'went back', onward: 'moved on', pending: '' }[latest.durability.move.check]}</span>}
+              </span>
+            </Link>
+          </div>
+        )}
 
         <div className="grid gap-0.5 border-t pt-2.5">
           <p className={group}>Key insights</p>
