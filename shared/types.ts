@@ -275,6 +275,7 @@ export interface Autopsy {
     level: 'High' | 'Medium' | 'Low' | 'Unknown';
     reserveUsd: number | null;
     holderValueUsd: number | null;
+    positionBands: { highUsd: number; mediumUsd: number } | null;
     holderBasis: string;
     shareOfReserve: number | null;
     buffer2x: number | null;

@@ -1,6 +1,6 @@
 import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket, Activity, Search, Droplet } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import type { Pulse, PulseScope, SegmentRate, State } from '@shared/types';
@@ -419,13 +419,23 @@ function WhyItMatters({ data }: { data: Pulse }) {
 
 export function MarketPulse() {
   const [params, setParams] = useSearchParams();
+  const { pathname, hash } = useLocation();
+  const navigate = useNavigate();
   const requestedCompare = params.get('compare') ?? '7';
   const compare = ['1', '7', '30', '90'].includes(requestedCompare) ? requestedCompare : '7';
   const snapshot = params.get('snapshot') || undefined;
   const [share, setShare] = useState(false);
   const scope: PulseScope = params.get('scope') === 'all' ? 'all' : 'trending';
   const [lastVisit] = useState(readLastVisit);
-  const { data, error, isLoading, isPlaceholderData } = usePulse(compare, scope, snapshot, snapshot ? undefined : lastVisit);
+  const { data, error, isFetching, isPending, isPaused, failureCount, isPlaceholderData, refetch } = usePulse(compare, scope, snapshot, snapshot ? undefined : lastVisit);
+  const useLatest = Boolean(snapshot && data && !isPlaceholderData && !data.meta.asOf && data.snapshots.length);
+  useEffect(() => {
+    if (!useLatest) return;
+    const next = new URLSearchParams(params);
+    next.delete('snapshot');
+    navigate({ pathname, search: next.toString(), hash }, { replace: true });
+  }, [hash, navigate, params, pathname, useLatest]);
+  const loading = !data?.meta.asOf && (isFetching || useLatest || (isPending && !isPaused));
   useEffect(() => {
     if (!snapshot && data?.meta.asOf) writeLastVisit(data.meta.asOf);
   }, [snapshot, data?.meta.asOf]);
@@ -442,7 +452,7 @@ export function MarketPulse() {
     setParams(next);
   };
   return (
-    <div className={cn('flex flex-col gap-3.5 transition-opacity', isPlaceholderData && 'pointer-events-none opacity-60')} aria-busy={isPlaceholderData}>
+    <div className={cn('flex flex-col gap-3.5 transition-opacity', isPlaceholderData && 'pointer-events-none opacity-60')} aria-busy={loading || isPlaceholderData}>
       {!data?.meta.asOf && <PageHeader art={{ from: 'CoinGecko snapshot', to: 'Daily brief' }} title="Market Pulse" description="See what changed across the Solana tokens in your selected snapshot." />}
       {data?.meta.asOf && data.insight.total > 0 && <DailyBrief data={data} onShare={() => setShare(true)} snapshot={snapshot} />}
       {data?.read && <LifecycleReadCard read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
@@ -455,9 +465,17 @@ export function MarketPulse() {
         <MarkLegend className="hidden xl:flex" />
         <SnapshotPicker asOf={data?.meta.asOf ?? null} snapshots={data?.snapshots ?? []} snapshot={snapshot} onSelect={(value) => setOption('snapshot', value, 'latest')} />
       </div>
-      {error && <Empty>{(error as Error).message}</Empty>}
-      {isLoading && <LoadingPanel title="Loading Market Pulse…" detail="Reading the latest CoinGecko snapshot and recorded lifecycle transitions." />}
-      {data && !data.meta.asOf && <Empty className="h-[300px]">{snapshot ? 'This snapshot is unavailable. Choose another date or Latest snapshot.' : 'The first snapshot is being collected from CoinGecko.'}</Empty>}
+      {loading && <LoadingPanel className="min-h-[320px]" title="Loading Market Pulse…"
+        detail={failureCount ? 'Reconnecting to the snapshot API.' : 'Reading the CoinGecko snapshot and recorded lifecycle transitions.'} />}
+      {!loading && (error || isPaused) && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
+          <p>{isPaused ? 'Waiting for a connection to the snapshot API.' : data?.meta.asOf
+            ? 'Showing the last loaded snapshot. Market Pulse will retry automatically.'
+            : 'The snapshot API did not respond. Market Pulse will retry automatically.'}</p>
+          <Button size="sm" variant="outline" disabled={isFetching || isPaused} onClick={() => void refetch()}>Retry Market Pulse</Button>
+        </div>
+      )}
+      {!loading && data && !data.meta.asOf && <Empty className="h-[300px]">The first snapshot is being collected from CoinGecko.</Empty>}
       {data?.meta.asOf && (
         <>
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-1 pt-1" role="status">

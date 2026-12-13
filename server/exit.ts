@@ -45,6 +45,9 @@ export function exitEstimate(input: HolderInput, reserve: number | null, seed: s
   const code = `EXIT_${level.toUpperCase()}`;
   return {
     level, reserveUsd: reserve, holderValueUsd: holderValue, holderBasis, shareOfReserve: ratio,
+    positionBands: reserve != null && Number.isFinite(reserve) && reserve > 0
+      ? { highUsd: reserve * methodology.exit.high, mediumUsd: reserve * methodology.exit.medium }
+      : null,
     buffer2x: holderValue != null ? holderValue * 2 : null,
     headline: say(code, 'exit_headline', slots, seed) ?? '',
     text: say(code, 'autopsy_exit', slots, seed) ?? say('EXIT_UNKNOWN', 'autopsy_exit', slots, seed) ?? '',

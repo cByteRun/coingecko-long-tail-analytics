@@ -1,11 +1,20 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { Autopsy, Candle, Pulse, PulseScope, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck, LifecycleRead } from '@shared/types';
 
+class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, { headers: { accept: 'application/json' }, signal });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(body?.error ?? `Request failed (HTTP ${response.status}).`);
+    throw new ApiError(body?.error ?? `Request failed (HTTP ${response.status}).`, response.status);
   }
   return await response.json() as T;
 }
@@ -31,7 +40,12 @@ const live = { refetchInterval: 60000, placeholderData: keepPreviousData };
 export const usePulse = (compare: string, scope: PulseScope = 'trending', snapshot?: string, since?: string) => useQuery({
   ...live,
   queryKey: ['pulse', compare, scope, snapshot, since],
-  queryFn: ({ signal }) => get<Pulse>(`/api/pulse?compare=${compare}&scope=${scope}${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}${since ? `&since=${encodeURIComponent(since)}` : ''}`, signal),
+  queryFn: ({ signal }) => get<Pulse>(`/api/pulse?compare=${compare}&scope=${scope}${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}${since ? `&since=${encodeURIComponent(since)}` : ''}`,
+    AbortSignal.any([signal, AbortSignal.timeout(8000)])),
+  retry: (failureCount, error) => failureCount < 2 && (!(error instanceof ApiError) || error.status >= 500 || error.status === 429),
+  retryDelay: (attempt) => 1000 * 2 ** attempt,
+  refetchInterval: (query) => query.state.status === 'error' ? 15000 : live.refetchInterval,
+  refetchOnReconnect: 'always',
   // Keep the previous snapshot on screen while the next one loads, so marked values can show what changed.
   placeholderData: (previous) => (previous?.scope === scope ? previous : undefined),
 });

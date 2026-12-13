@@ -219,27 +219,38 @@ function Repeating({ data }: { data: AutopsyData }) {
   );
 }
 
-function LiquidityEvents({ data }: { data: AutopsyData }) {
-  const fromSnapshots = data.liquidity.some((event) => event.source === 'snapshots');
+function PositionBands({ data }: { data: AutopsyData }) {
+  const bands = data.exit.positionBands;
+  const sector = data.token.sector;
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
   return (
-    <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Liquidity Add / Remove Events <InfoTip>With an Analyst key: CoinGecko liquidity_events with transactions. Otherwise reserve changes of 10% or more between Token Pulse snapshots.</InfoTip></CardTitle>
-        <CardDescription>{fromSnapshots ? 'Reserve changes ≥10% between snapshots.' : 'Major pool liquidity changes.'}</CardDescription></CardHeader>
-      <CardContent className="mt-1">
-        {data.liquidity.length === 0 ? <Empty className="h-[160px]">No liquidity changes recorded yet. Reserve history builds with every snapshot.</Empty> : (
-          <Table>
-            <TableHeader><TableRow><TableHead>Time (UTC)</TableHead><TableHead>Event</TableHead><TableHead className="text-right">Δ Liquidity (USD)</TableHead><TableHead className="text-right">Liquidity After</TableHead></TableRow></TableHeader>
-            <TableBody>
-              {data.liquidity.slice(0, 5).map((event) => (
-                <TableRow key={event.at + event.usd}>
-                  <TableCell>{dateTime(event.at)}</TableCell>
-                  <TableCell><span className={cn('rounded px-2 py-0.5 text-[11.5px] font-medium', event.kind === 'add' ? 'bg-alive/20 text-alive' : 'bg-zombie/25 text-zombie')}>{event.kind === 'add' ? 'Add' : 'Remove'}</span></TableCell>
-                  <TableCell className={cn('text-right num', event.kind === 'add' ? 'text-alive' : 'text-zombie')}>{event.usd >= 0 ? '+' : '-'}{usd(Math.abs(event.usd))}</TableCell>
-                  <TableCell className="text-right num">{usd(event.after)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+    <Card>
+      <CardHeader className="flex-col items-start gap-0">
+        <CardTitle>Position size by capacity</CardTitle>
+        <CardDescription>Approximate USD boundaries at this main pool reserve.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {bands ? (
+          <dl className="grid gap-2 sm:grid-cols-3">
+            <div className="rounded-lg border border-alive/30 border-t-2 bg-alive/5 px-3 py-2">
+              <dt className="text-xs font-semibold text-alive">High</dt>
+              <dd className="mt-1 text-sm num">Up to {money.format(bands.highUsd)}</dd>
+            </div>
+            <div className="rounded-lg border border-declining/30 border-t-2 bg-declining/5 px-3 py-2">
+              <dt className="text-xs font-semibold text-declining">Medium</dt>
+              <dd className="mt-1 text-sm num">Above {money.format(bands.highUsd)} to {money.format(bands.mediumUsd)}</dd>
+            </div>
+            <div className="rounded-lg border border-zombie/30 border-t-2 bg-zombie/5 px-3 py-2">
+              <dt className="text-xs font-semibold text-zombie">Low</dt>
+              <dd className="mt-1 text-sm num">Above {money.format(bands.mediumUsd)}</dd>
+            </div>
+          </dl>
+        ) : <Empty className="py-4">Main pool reserve is unavailable.</Empty>}
+        <p className="mt-3 text-xs text-muted-foreground">Estimate by reserve.</p>
+        {sector !== 'Unclassified' && (
+          <Link to={`/screener?${new URLSearchParams({ sector })}`} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline">
+            Compare {sector} tokens in Screener <ArrowUpRight className="size-3.5" />
+          </Link>
         )}
       </CardContent>
     </Card>
@@ -250,7 +261,7 @@ function ExitGauge({ data }: { data: AutopsyData }) {
   const { level, reserveUsd, holderValueUsd, holderBasis, headline, text } = data.exit;
   const positionScale = data.read.visual.exit;
   return (
-    <Card id="exit-capacity" className="h-full scroll-mt-16">
+    <Card id="exit-capacity" tabIndex={-1} className="h-full scroll-mt-16 focus-visible:outline-2 focus-visible:outline-primary">
       <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>Holder estimate and Token Screener reference position against the same pool reserve.</CardDescription></CardHeader>
       <CardContent className="mt-1">
         {positionScale && <ExitPositionScale exit={positionScale} reserve={reserveUsd} holderUsd={holderValueUsd} />}
@@ -323,7 +334,14 @@ export function Autopsy() {
       <PageHeader art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace a token’s lifecycle state to the trading signals and reserve of its main pool."
         jump={data ? { to: '#token-evidence', label: 'See the evidence' } : undefined}>
         <Button variant="outline" disabled={!data && !watching} aria-pressed={watching} onClick={() => setWatchError(!toggleWatch(mint))}><Star /> {watching ? 'Remove from Watchlist' : 'Add to Watchlist'}</Button>
-        {data && <Button variant="outline" asChild><Link to="#exit-capacity"><Droplet /> Compare positions</Link></Button>}
+        {data && <Button variant="outline" asChild>
+          <Link to="#exit-capacity" onClick={(event) => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            const target = document.getElementById('exit-capacity');
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ block: 'start' });
+          }}><Droplet /> Compare positions</Link>
+        </Button>}
         <Button disabled={!data} onClick={() => setTokenShareMint(mint)}><Sparkles /> Create Token Share Card</Button>
         {research.data?.report
           ? <Button variant="outline" onClick={() => setMarketShare(true)}>Market Share Card</Button>
@@ -342,7 +360,8 @@ export function Autopsy() {
           <LifecycleReadCard read={data.read} title={`The read on $${data.token.symbol.toUpperCase()}`} question="What happened to this token, why, and what it means for a position." />
           <WhyPanel key={mint} data={data} />
           <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)_minmax(0,1.08fr)]"><Timeline data={data} /><VolumeLiquidity data={data} /><Wallets data={data} /></div>
-          <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.95fr)_minmax(0,0.95fr)_minmax(0,1.06fr)]"><Repeating data={data} /><LiquidityEvents data={data} /><ExitGauge data={data} /></div>
+          <div className="grid gap-3 xl:grid-cols-2"><ExitGauge data={data} /><PositionBands data={data} /></div>
+          <Repeating data={data} />
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]"><EvidenceLog data={data} /><Summary data={data} /></div>
           <Attribution asOf={data.meta.asOf} />
         </>
