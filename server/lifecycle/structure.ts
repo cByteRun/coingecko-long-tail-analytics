@@ -115,8 +115,10 @@ export function tradingStructure({ before, at, now, moveAt, trades, pools, seed 
     ? [windowStats('Before move', earlier), windowStats('After move', later)]
     : [windowStats('Sample', trades)]).filter((w): w is StructureWindow => !!w);
   const coverage: StructureRead['sample']['coverage'] = !trades.length ? 'none' : split ? 'split' : move == null ? 'sample' : 'after';
+  let brief: string | null = null;
   if (split) {
     const [b, a] = windows;
+    brief = say('STRUCT_BRIEF_SPLIT', 'autopsy_structure', { top_before: slot.pct(b.top5Share), top_after: slot.pct(a.top5Share) }, seed) || null;
     composition = text.length;
     const line = say('STRUCT_SAMPLE_SPLIT', 'autopsy_structure', {
       top_before: slot.pct(b.top5Share), top_after: slot.pct(a.top5Share), two_before: slot.pct(b.twoSidedShare), two_after: slot.pct(a.twoSidedShare),
@@ -125,6 +127,7 @@ export function tradingStructure({ before, at, now, moveAt, trades, pools, seed 
     if (line) text.push(line);
   } else if (windows[0]) {
     const w = windows[0];
+    brief = say('STRUCT_BRIEF', 'autopsy_structure', { top: slot.pct(w.top5Share), n: slot.count(w.trades) }, seed) || null;
     composition = text.length;
     const line = say(coverage === 'after' ? 'COV_STRUCT_AFTER' : 'STRUCT_SAMPLE', 'autopsy_structure', {
       n: slot.count(w.trades), from: slot.time(w.from), to: slot.time(w.to), top: slot.pct(w.top5Share), two: slot.pct(w.twoSidedShare),
@@ -147,6 +150,7 @@ export function tradingStructure({ before, at, now, moveAt, trades, pools, seed 
     rows: rows.map(({ key, label, before: b, at: a, now: n, changed, since: s }) => ({ key, label, before: b, at: a, now: n, changed, since: s })),
     sample: { coverage, moveAt, windows },
     lead: composition >= 0 && composition < text.length ? text[composition] : null,
+    brief: brief ?? (composition >= 0 && composition < text.length ? text[composition] : null),
     ...(pools ? { pool: { ...pools, changed: poolChanged } } : {}),
     text,
   };

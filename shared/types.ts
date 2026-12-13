@@ -429,6 +429,8 @@ export interface PoolActivity {
   verdict: 'moved_out' | 'moved_in' | 'faded' | 'held' | 'single' | 'too_soon' | 'none';
   /** Volume change of the main pool and of all compared pools between the windows. */
   mainChange: number | null; totalChange: number | null;
+  /** The verdict in one line, without windows or pool addresses, for the first block of Token Autopsy. */
+  brief: string | null;
   /** A `positionProbeUsd` position against the main pool's reserve and against every compared pool's. */
   depth: { mainReserve: number | null; allReserve: number | null; mainShare: number | null; allShare: number | null };
   text: string[];
@@ -440,6 +442,8 @@ export interface StructureRead {
   sample: { coverage: 'split' | 'after' | 'sample' | 'none'; moveAt: string | null; windows: StructureWindow[] };
   /** The sentence on who traded: the trade sample's composition, or why it is missing. */
   lead: string | null;
+  /** The busiest wallets' share in one line, without windows or dates, for the first block of Token Autopsy. */
+  brief: string | null;
   /** Main pool read Before / At move / Now; `changed` when two stored readings name different pools. */
   pool?: { before: string | null; at: string | null; now: string | null; changed: boolean };
   text: string[];

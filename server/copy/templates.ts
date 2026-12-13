@@ -141,6 +141,9 @@ export const templates: Template[] = [
   t('COV_STRUCT_NO_SAMPLE', 'autopsy_structure', 'CoinGecko returned no trade sample for this pool, so only the pool measures are compared.'),
   t('STRUCT_ONE_WAY', 'autopsy_structure',
     'One-way repeat wallets, at least {{min}} trades all on one side: {{wallets}} in the {{window}} window, {{share}} of its volume. The role behind them is unknown.'),
+  // One-line briefs for the first block of Token Autopsy; the full sentences with windows and dates stay in the card.
+  t('STRUCT_BRIEF', 'autopsy_structure', 'The five busiest wallets made {{top}} of volume in {{n}} sampled trades.'),
+  t('STRUCT_BRIEF_SPLIT', 'autopsy_structure', 'The five busiest wallets went from {{top_before}} of volume before the move to {{top_after}} after it.'),
   t('STRUCT_POOL_CHANGED', 'autopsy_structure',
     'The main pool changed between the readings, from {{from_pool}} to {{to_pool}}: part of the move can come from reading a different pool.'),
   // Golden over time, docs/METHODOLOGY.md#golden-over-time. Current rules re-applied to stored observations.
@@ -150,6 +153,11 @@ export const templates: Template[] = [
   t('POOLS_FADED', 'autopsy_pools', 'Trading fell in every compared pool, not only the main one: across {{pools}} pools, volume over {{hours}}h went from {{before}} before {{at}} to {{after}} after ({{change}}), and no other pool gained a large share.'),
   t('POOLS_HELD', 'autopsy_pools', 'No large shift between pools: across {{pools}} pools, volume over {{hours}}h went from {{before}} before {{at}} to {{after}} after, and the main pool {{main_pool}} held {{main_before}} then {{main_after}} of it.'),
   t('POOLS_SINGLE', 'autopsy_pools', 'The token trades in one listed pool, so a change cannot be a move to another pool: its volume over {{hours}}h went from {{before}} before {{at}} to {{after}} after.'),
+  t('POOLS_BRIEF_MOVED_OUT', 'autopsy_pools', 'Trading moved out of the main pool: its share of volume went from {{main_before}} to {{main_after}}.'),
+  t('POOLS_BRIEF_MOVED_IN', 'autopsy_pools', 'Trading moved into the main pool: its share of volume went from {{main_before}} to {{main_after}}.'),
+  t('POOLS_BRIEF_FADED', 'autopsy_pools', 'Trading fell in every compared pool ({{change}}), not only the main one.'),
+  t('POOLS_BRIEF_HELD', 'autopsy_pools', 'No large shift between pools: the main pool held {{main_after}} of volume across {{pools}} pools.'),
+  t('POOLS_BRIEF_SINGLE', 'autopsy_pools', 'One listed pool, so a change cannot be a move to another pool.'),
   t('POOLS_DEPTH', 'autopsy_pools', 'Across {{pools}} pools the reserve is {{all_reserve}}, {{multiple}} the main pool\'s {{main_reserve}}: a {{probe}} position is {{all_share}} of it against {{main_share}} of the main pool, estimate by reserve.'),
   t('COV_POOLS_TOO_SOON', 'autopsy_pools', 'Fewer than two full hours have passed since {{at}}, so the pools cannot be compared yet.'),
   t('COV_POOLS_NONE', 'autopsy_pools', 'No hourly volume from CoinGecko for the token\'s pools in this window, so the pools cannot be compared.'),

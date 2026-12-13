@@ -3,7 +3,7 @@ import { Link, useLocation, type Location } from 'react-router';
 import {
   Activity, Bookmark, Droplet, FileSearch, Footprints, Layers, ListTree, Scale, Skull, Star,
 } from 'lucide-react';
-import type { ExitLevel, TokenRow, WatchGrade } from '@shared/types';
+import type { Autopsy, ExitLevel, TokenRow, WatchGrade } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { useAutopsy, usePulse, useTokens } from '@/lib/api';
 import { Marked, stateColor } from '@/components/common';
@@ -101,7 +101,7 @@ function useScreenAnchors(location: Location): { hash: string; label: string }[]
       ];
     }
     case 'autopsy': return hasMint ? [
-      { hash: '#status-timeline', label: 'Lifecycle story' }, { hash: '#token-evidence', label: 'Evidence' },
+      { hash: '#status-timeline', label: 'Lifecycle story' }, { hash: '#token-evidence', label: 'Signals' },
       { hash: '#exit-capacity', label: 'Exit Capacity' }, { hash: '#watch-grade', label: 'Watch grade' },
     ] : [];
     case 'research': return [
@@ -112,6 +112,28 @@ function useScreenAnchors(location: Location): { hash: string; label: string }[]
     case 'screener': return [{ hash: '#token-filters', label: 'Filters' }];
     default: return [];
   }
+}
+
+/**
+ * A token's route through Token Autopsy, named by its case. A recorded move reads Move → Why → Evidence → Outcome;
+ * a token with no move reads State → Signals → Trades & pools → History, so no step implies an event the history lacks.
+ * Durability's level and its Settled rule stay in the State Durability card; here only its run is counted.
+ */
+function TokenRoute({ here, data }: { here: (hash: string) => string; data?: Autopsy }) {
+  const moved = !!data?.lastMove;
+  const run = data?.story.since ? `${count(data.story.since.snapshots)} later snapshots · ${data.story.since.hours}h` : undefined;
+  const steps = moved ? [
+    { hash: '#move-verdict', title: 'Move', hint: 'What changed and the rule that recorded it' },
+    { hash: '#token-evidence', title: 'Why', hint: 'Signals behind the state' },
+    { hash: '#trading-structure', title: 'Evidence', hint: 'Trades and pools around the move, to Solscan' },
+    { hash: '#state-durability', title: 'Outcome', hint: run ?? 'What the next snapshots showed' },
+  ] : [
+    { hash: '#move-verdict', title: 'State', hint: data ? `${data.token.state}, no recorded move` : 'The state and its reason' },
+    { hash: '#token-evidence', title: 'Signals', hint: 'Zombie Detector signals that fired' },
+    { hash: '#trading-structure', title: 'Trades & pools', hint: 'Who traded and where, to Solscan' },
+    { hash: '#state-durability', title: 'History', hint: run ?? 'How long the state has held' },
+  ];
+  return steps.map((step, index) => <RailLink key={step.hash} step={index + 1} to={here(step.hash)} title={step.title} hint={step.hint} />);
 }
 
 /**
@@ -130,10 +152,8 @@ export function InsightRail() {
   const anchors = useScreenAnchors(location);
   const onToken = location.pathname.startsWith('/autopsy/');
   const here = (hash: string) => `${location.pathname}${location.search}${hash}`;
-  // On a token the three steps open its own sections; elsewhere they open the snapshot read on Market Pulse.
-  const steps = onToken
-    ? { what: here('#move-verdict'), why: here('#trading-structure'), position: here('#state-durability') }
-    : { what: '/pulse#transitions', why: '/pulse#the-read-why', position: '/pulse#outcomes' };
+  // Off a token the three steps open the snapshot read on Market Pulse; on a token TokenRoute opens its own sections.
+  const steps = { what: '/pulse#transitions', why: '/pulse#the-read-why', position: '/pulse#outcomes' };
   const insight = pulse.data?.insight;
   const probe = usd(methodology.positionProbeUsd);
   // On a token the rail reads the same Autopsy query the screen already loaded, so it adds no request.
@@ -145,12 +165,11 @@ export function InsightRail() {
       <nav aria-label="Key insights" className="flex flex-col gap-3 pb-3">
         <div className="grid gap-0.5">
           <p className={group}>{onToken ? 'This token over time' : 'The question'}</p>
-          <RailLink step={1} to={steps.what} title={onToken ? 'What changed' : 'Which tokens moved'} hint={onToken ? 'The move and its reason' : 'Moves between states'} badge={onToken ? undefined : pulse.data?.brief?.moved} />
-          <RailLink step={2} to={steps.why} title={onToken ? 'Why' : 'Why it moved'} hint={onToken ? 'Who traded around it, to Solscan' : 'Signals and metrics before and at the move'} />
-          {onToken && <RailLink step={3} to={here('#pool-migration')} title="Where" hint="Faded, or moved to another pool" />}
-          <RailLink step={onToken ? 4 : 3} to={onToken ? here('#state-durability') : steps.position} title={onToken ? 'Did it hold' : 'Did the calls hold'} hint={onToken ? 'State Durability since the move' : 'Confirmation, controls, forward test'} badge={onToken || !pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`}>
-            {onToken && tokenView.data && <DurabilityChip level={tokenView.data.durability.level} />}
-          </RailLink>
+          {onToken ? <TokenRoute here={here} data={tokenView.data} /> : <>
+            <RailLink step={1} to={steps.what} title="Which tokens moved" hint="Moves between states" badge={pulse.data?.brief?.moved} />
+            <RailLink step={2} to={steps.why} title="Why it moved" hint="Signals and metrics before and at the move" />
+            <RailLink step={3} to={steps.position} title="Did the calls hold" hint="Confirmation, controls, forward test" badge={!pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
+          </>}
         </div>
 
         {/* Market-wide insights belong to the overview screens; on a token the rail keeps only its route. */}

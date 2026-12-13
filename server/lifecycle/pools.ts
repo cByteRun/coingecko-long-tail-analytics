@@ -73,6 +73,9 @@ export function poolActivity({ pools, moveAt, now, seed }: {
   const text: string[] = [];
   const lead = say(code, 'autopsy_pools', shared, seed);
   if (lead) text.push(lead);
+  // The one-line brief for the first block; without a comparison it is the coverage line itself.
+  const briefCode = { moved_out: 'POOLS_BRIEF_MOVED_OUT', moved_in: 'POOLS_BRIEF_MOVED_IN', faded: 'POOLS_BRIEF_FADED', held: 'POOLS_BRIEF_HELD', single: 'POOLS_BRIEF_SINGLE' }[verdict as string];
+  const brief = briefCode ? say(briefCode, 'autopsy_pools', shared, seed) : lead;
 
   // Depth across pools: the same probe position against the main pool's reserve and against every listed pool's.
   const mainReserve = main?.reserveUsd ?? null;
@@ -93,7 +96,7 @@ export function poolActivity({ pools, moveAt, now, seed }: {
   return {
     pools: withShares,
     window: { split: splitAt, move: !!moveAt, hours: usable ? length : null, totalBefore: usable ? totalBefore : null, totalAfter: usable ? totalAfter : null },
-    verdict, depth, text,
+    verdict, depth, text, brief: brief || null,
     mainChange: usable && main?.before ? main.after! / main.before - 1 : null,
     totalChange: usable && totalBefore > 0 ? totalAfter / totalBefore - 1 : null,
   };

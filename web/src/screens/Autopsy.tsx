@@ -307,10 +307,10 @@ export function Autopsy() {
           <SectionLabel step="1" title={data.lastMove ? 'The move and what the next snapshot showed' : 'The state and how long it has held'} />
           <MoveVerdict data={data} onShare={() => setTokenShareMint(mint)} />
           {/* 2. Evidence under the finding. Pool Migration opens as a card only when it changes how to read the move. */}
-          <SectionLabel step="2" id="move-evidence" title="Evidence for the move" hint="Who traded · which pool · did it hold" />
+          <SectionLabel step="2" id="move-evidence" title={data.lastMove ? 'Evidence for the move' : 'Evidence for this state'} hint={data.lastMove ? 'Who traded · which pool · did it hold' : 'Trades · pools · how long it has held'} />
           {poolsMatter(data.poolActivity)
-            ? <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><PoolMigration activity={data.poolActivity} /><TradingStructure structure={data.structure} /></div>
-            : <><TradingStructure structure={data.structure} /><PoolStatus activity={data.poolActivity} pool={data.token.pool} /></>}
+            ? <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><PoolMigration activity={data.poolActivity} /><TradingStructure structure={data.structure} signals={data.token.signals} moved={!!data.lastMove} /></div>
+            : <><TradingStructure structure={data.structure} signals={data.token.signals} moved={!!data.lastMove} /><PoolStatus activity={data.poolActivity} pool={data.token.pool} /></>}
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><DurabilityCard durability={data.durability} /><LifecycleStory data={data} moveShown /></div>
           {/* 3. Why the state reads as it does now: its signals, its distance to the cutoffs, and the Golden checks over time. */}
           <SectionLabel step="3" title="The state now" hint="Signals · distance to the next state · Golden checks" />
