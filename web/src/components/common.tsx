@@ -96,6 +96,12 @@ export function DeltaPill({ value, label }: { value: number | null; label?: stri
   );
 }
 
+export const chartTooltipAppearance = {
+  contentStyle: { background: '#0a1912', border: '1px solid #355849', borderRadius: 8, fontSize: 12, color: '#f0f8f4' },
+  labelStyle: { color: '#f0f8f4', fontWeight: 600 },
+  itemStyle: { color: '#d5e7de' },
+};
+
 export function InfoTip({ children }: { children: ReactNode }) {
   return (
     <Tooltip>

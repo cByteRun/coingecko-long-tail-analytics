@@ -14,7 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, stateColor, Marked } from '@/components/common';
+import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, stateColor, Marked, chartTooltipAppearance } from '@/components/common';
 import { tokenLoadTimeoutSeconds, useTokenChart, useTokenMove, useTokens } from '@/lib/api';
 import { age, ago, count, dateTime, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -268,49 +268,56 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: {
   const series = candles.map((candle) => ({ t: candle.t, price: candle.c, reserve: reserves.filter((r) => r.t <= candle.t).at(-1)?.reserve ?? null }));
   if (series.length && reserves.length) series[series.length - 1].reserve = reserves.at(-1)!.reserve;
   return (
-    <aside className="panel flex min-w-0 flex-col gap-3 p-3.5">
-      <div className="flex items-start gap-3">
-        <GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade} size={40} />
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="max-w-full truncate text-[17px] leading-tight font-bold" title={row.name}>{row.name}</span><span className="max-w-full truncate text-[12px] text-muted-foreground" title={row.symbol}>${row.symbol}</span></p>
-          <p className="mt-1 flex items-center gap-2 text-[12.5px]"><StateBadge state={row.state} icon /> <SolanaMark className="h-3 w-4" /> Solana</p>
+    <aside className="panel flex min-w-0 flex-col xl:max-h-[calc(100dvh-70px-var(--ticker-h)-0.75rem)]">
+      <header className="shrink-0 space-y-3 border-b p-3.5">
+        <div className="flex items-start gap-3">
+          <GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade} size={40} />
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="max-w-full truncate text-[17px] leading-tight font-bold" title={row.name}>{row.name}</span><span className="max-w-full truncate text-[12px] text-muted-foreground" title={row.symbol}>${row.symbol}</span></p>
+            <p className="mt-1 flex items-center gap-2 text-[12.5px]"><StateBadge state={row.state} icon /> <SolanaMark className="h-3 w-4" /> Solana</p>
+          </div>
+          <button type="button" onClick={() => toggleWatch(row.mint)} aria-pressed={watch.has(row.mint)} aria-label={watch.has(row.mint) ? 'Remove from Watchlist' : 'Add to Watchlist'} className="shrink-0 cursor-pointer rounded hover:text-primary"><Star className={cn('size-5', watch.has(row.mint) && 'fill-primary text-primary')} /></button>
+          <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>
         </div>
-        <button type="button" onClick={() => toggleWatch(row.mint)} aria-pressed={watch.has(row.mint)} aria-label={watch.has(row.mint) ? 'Remove from Watchlist' : 'Add to Watchlist'} className="shrink-0 cursor-pointer rounded hover:text-primary"><Star className={cn('size-5', watch.has(row.mint) && 'fill-primary text-primary')} /></button>
-        <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>
-      </div>
-      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="text-[22px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
-      {read && <LifecycleReadCard compact read={read} title={`The read on $${row.symbol.toUpperCase()}`} />}
-      {row.lens && <WatchCard row={row} />}
-      {!historical && <div className="rounded-lg border p-3">
-        <p className="flex items-center gap-2 text-[15px] font-semibold"><Activity className="size-4 text-primary" /> Price &amp; Liquidity (48h)</p>
-        <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px]"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Price</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Liquidity (snapshots)</span></p>
-        {series.length < 2 ? (chart.isLoading
-          ? <LoadingPanel compact className="mt-2 min-h-[140px]" title="Loading pool candles…" detail="Reading price and reserve history." />
-          : <Empty className="mt-2 h-[140px]">No candles for this pool yet.</Empty>) : (
-          <ResponsiveContainer width="100%" height={150}>
-            <AreaChart data={series} margin={{ top: 8, left: 0, right: 0, bottom: 0 }}>
-              <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#27e38a" stopOpacity={0.45} /><stop offset="1" stopColor="#27e38a" stopOpacity={0} /></linearGradient></defs>
-              <XAxis dataKey="t" tickFormatter={(t) => `${Math.round((t - Date.now()) / 3600000)}h`} tick={{ fill: '#93a89d', fontSize: 10.5 }} axisLine={false} tickLine={false} minTickGap={30} />
-              <YAxis yAxisId="p" hide domain={['auto', 'auto']} />
-              <YAxis yAxisId="r" hide domain={['auto', 'auto']} />
-              <ChartTooltip contentStyle={{ background: '#0a1912', border: '1px solid #173326', fontSize: 12 }} labelFormatter={(t) => time(t as number)} formatter={(value, name) => [name === 'price' ? price(value as number) : usd(value as number), name]} />
-              <Area isAnimationActive={false} yAxisId="p" dataKey="price" stroke="#27e38a" fill="url(#pg)" strokeWidth={2} />
-              <Line isAnimationActive={false} yAxisId="r" dataKey="reserve" stroke="#9b7bf0" dot={false} strokeWidth={2} connectNulls />
-            </AreaChart>
-          </ResponsiveContainer>
-        )}
-      </div>}
-      <div className="grid grid-cols-2 gap-2">
-        {[['Liquidity', usd(m.reserveUsd), ''], ['Trades 24h', count(m.trades.h24), ''], ['Volume 24h', usd(m.volume.h24), ''], ['Unique Wallets', count(m.wallets.h24), '']].map(([label, value, kind]) => (
-          <div key={label} className="min-w-0 rounded-lg border p-2.5"><p className="text-[12px] text-foreground/80">{label}</p>
-            <p className="mt-0.5 flex flex-col gap-1.5 text-[16px] leading-tight font-bold num">
-              <span className={cn('[overflow-wrap:anywhere]', value.length > 10 && 'text-[13px]')}>{value}</span>
-            </p></div>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2 [&>*]:flex-1">
-        <Button asChild className="px-2 text-[13px]"><Link to={observationPath}>{historical && !row.briefMove ? 'Open live Autopsy' : 'Open Autopsy'} <ArrowRight /></Link></Button>
-        {!historical && <Button className="px-2 text-[13px]" variant="outline" onClick={() => setShareMint(row.mint)}><Share2 /> Share Token Card</Button>}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
+          <Button asChild className="h-auto min-h-9 min-w-0 whitespace-normal px-2 text-center text-[13px]">
+            <Link to={observationPath}>{historical && !row.briefMove ? 'Open live Autopsy' : 'Open Autopsy'} <ArrowRight /></Link>
+          </Button>
+          {!historical && <Button className="h-auto min-h-9 min-w-0 whitespace-normal px-2 text-center text-[13px]"
+            variant="outline" onClick={() => setShareMint(row.mint)}><Share2 /> Share Token Card</Button>}
+        </div>
+      </header>
+      <div className="flex min-h-0 flex-col gap-3 p-3.5 xl:overflow-y-auto">
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="text-[22px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
+        {read && <LifecycleReadCard compact read={read} title={`The read on $${row.symbol.toUpperCase()}`} />}
+        {row.lens && <WatchCard row={row} />}
+        {!historical && <div className="rounded-lg border p-3">
+          <p className="flex items-center gap-2 text-[15px] font-semibold"><Activity className="size-4 text-primary" /> Price &amp; Liquidity (48h)</p>
+          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px]"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Price</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Liquidity (snapshots)</span></p>
+          {series.length < 2 ? (chart.isLoading
+            ? <LoadingPanel compact className="mt-2 min-h-[140px]" title="Loading pool candles…" detail="Reading price and reserve history." />
+            : <Empty className="mt-2 h-[140px]">No candles for this pool yet.</Empty>) : (
+            <ResponsiveContainer width="100%" height={150}>
+              <AreaChart data={series} margin={{ top: 8, left: 0, right: 0, bottom: 0 }}>
+                <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#27e38a" stopOpacity={0.45} /><stop offset="1" stopColor="#27e38a" stopOpacity={0} /></linearGradient></defs>
+                <XAxis dataKey="t" tickFormatter={(t) => `${Math.round((t - Date.now()) / 3600000)}h`} tick={{ fill: '#93a89d', fontSize: 10.5 }} axisLine={false} tickLine={false} minTickGap={30} />
+                <YAxis yAxisId="p" hide domain={['auto', 'auto']} />
+                <YAxis yAxisId="r" hide domain={['auto', 'auto']} />
+                <ChartTooltip {...chartTooltipAppearance} labelFormatter={(t) => time(t as number)} formatter={(value, name) => [name === 'price' ? price(value as number) : usd(value as number), name]} />
+                <Area isAnimationActive={false} yAxisId="p" dataKey="price" stroke="#27e38a" fill="url(#pg)" strokeWidth={2} />
+                <Line isAnimationActive={false} yAxisId="r" dataKey="reserve" stroke="#9b7bf0" dot={false} strokeWidth={2} connectNulls />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
+        </div>}
+        <div className="grid grid-cols-2 gap-2">
+          {[['Liquidity', usd(m.reserveUsd), ''], ['Trades 24h', count(m.trades.h24), ''], ['Volume 24h', usd(m.volume.h24), ''], ['Unique Wallets', count(m.wallets.h24), '']].map(([label, value, kind]) => (
+            <div key={label} className="min-w-0 rounded-lg border p-2.5"><p className="text-[12px] text-foreground/80">{label}</p>
+              <p className="mt-0.5 flex flex-col gap-1.5 text-[16px] leading-tight font-bold num">
+                <span className={cn('[overflow-wrap:anywhere]', value.length > 10 && 'text-[13px]')}>{value}</span>
+              </p></div>
+          ))}
+        </div>
       </div>
       {!historical && <TokenShareDialog mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} open={shareMint === row.mint} onOpenChange={(open) => setShareMint(open ? row.mint : undefined)} />}
     </aside>
@@ -607,7 +614,7 @@ export function Screener() {
             </Card>
             <Attribution asOf={data.meta.asOf} />
           </div>
-          {active && <div ref={panel} className={cn('min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[70px] xl:max-h-[calc(100dvh-82px)] xl:overflow-y-auto')}>
+          {active && <div ref={panel} className="min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[70px]">
             <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} snapshot={snapshot} snapshotId={data?.snapshotId} />
           </div>}
         </div>

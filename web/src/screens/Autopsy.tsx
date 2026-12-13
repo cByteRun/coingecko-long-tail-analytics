@@ -8,7 +8,7 @@ import type { Autopsy as AutopsyData, Signal, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Attribution, Empty, Finding, InfoTip, PageHeader, StateBadge, stateColor, stateIcon, Marked } from '@/components/common';
+import { Attribution, Empty, Finding, InfoTip, PageHeader, StateBadge, stateColor, stateIcon, Marked, chartTooltipAppearance } from '@/components/common';
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -17,7 +17,6 @@ import { ShareDialog, TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
 import { useResearch } from '@/lib/api';
 
-const tooltipStyle = { background: '#0a1912', border: '1px solid #173326', borderRadius: 8, fontSize: 12 };
 const signalIcon: Record<Signal['key'], typeof Repeat> = { repetition: Repeat, cycling: Activity, concentration: Users, turnover: Droplet, noExpansion: BarChart3 };
 const signalTone = ['border-alive/40 bg-alive/10', 'border-zombie/40 bg-zombie/10', 'border-alive/40 bg-alive/10', 'border-declining/40 bg-declining/10', 'border-dormant/40 bg-dormant/10'];
 
@@ -202,7 +201,7 @@ function VolumeLiquidity({ data }: { data: AutopsyData }) {
               <XAxis dataKey="t" tickFormatter={(t) => day(t)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={40} />
               <YAxis yAxisId="v" tickFormatter={(v) => usd(v, 1)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} width={50} tickCount={4} />
               <YAxis yAxisId="l" orientation="right" tickFormatter={(v) => usd(v, 1)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} width={50} domain={['auto', 'auto']} tickCount={4} />
-              <ChartTooltip contentStyle={tooltipStyle} labelFormatter={(t) => dateTime(t as number)} formatter={(value, name) => [usd(value as number), name]} />
+              <ChartTooltip {...chartTooltipAppearance} labelFormatter={(t) => dateTime(t as number)} formatter={(value, name) => [usd(value as number), name]} />
               <Bar isAnimationActive={false} yAxisId="v" dataKey="volume" fill="#1fb86e" radius={[1, 1, 0, 0]} />
               <Line isAnimationActive={false} yAxisId="l" dataKey="liquidity" stroke="#9b7bf0" strokeWidth={2.2} dot={false} connectNulls />
             </ComposedChart>
@@ -255,7 +254,7 @@ function Repeating({ data }: { data: AutopsyData }) {
               <BarChart data={series} margin={{ top: 6, right: 0, left: 0, bottom: 0 }}>
                 <XAxis dataKey="t" tickFormatter={(t) => time(t)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={40} />
                 <YAxis tickFormatter={(v) => usd(v, 0)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} width={50} scale="sqrt" />
-                <ChartTooltip contentStyle={tooltipStyle} labelFormatter={(t) => dateTime(t as number)} formatter={(value) => [usd(value as number), 'Trade size']} />
+                <ChartTooltip {...chartTooltipAppearance} labelFormatter={(t) => dateTime(t as number)} formatter={(value) => [usd(value as number), 'Trade size']} />
                 {size != null && <ReferenceLine y={size} stroke="#eef5f1" strokeDasharray="3 3" />}
                 <Bar isAnimationActive={false} dataKey="usd">{series.map((row, index) => <Cell key={index} fill={row.repeat ? '#2ee38b' : '#1a5a3a'} />)}</Bar>
               </BarChart>
