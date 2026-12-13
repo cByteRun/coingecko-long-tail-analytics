@@ -32,6 +32,7 @@ const asOf = format(slot.time(autopsy.meta.asOf)!);
 const reserve = format(slot.usd(autopsy.exit.reserveUsd)!);
 const png = Buffer.from(share.png, 'base64');
 const golden = autopsy.watch?.grade === 'Golden';
+const grade = autopsy.watch?.grade;
 const walletCount = slot.count(autopsy.token.metrics.wallets.h24);
 const holderShare = slot.pct(autopsy.exit.shareOfReserve);
 
@@ -40,13 +41,16 @@ const checks: [string, boolean, string][] = [
   ['Same state in Screener, Autopsy and post', row.state === autopsy.token.state && post.includes(`: ${row.state}`), row.state],
   ['Screener reason is the stored state reason', autopsy.narrative.why.includes(row.why), row.why],
   ['Card uses the signal count that decided the state', autopsy.snapshotScore === row.score && (row.state !== 'Zombie' || post.includes(`${row.score} of 5`)), `snapshot ${row.score}, trade sample ${autopsy.token.score}`],
+  ['Post carries the Autopsy watch grade', !grade || post.includes(`· ${grade}.`), grade ?? 'No watch grade'],
   ['Post explains the shared finding', golden
     ? post.includes('Golden') && post.includes(`${row.score} `) && post.includes('Exit High')
       && !!walletCount && post.includes(format(walletCount)) && post.includes('buyers') && post.includes('sellers')
-    : row.state === 'Zombie' ? post.includes('Zombie signals') : post.includes(row.reason.replace(/\.$/, '').slice(1)), golden ? 'Golden checks' : row.reason],
+    : grade === 'Clean' ? post.includes(`${row.score} Zombie signals`) && /Golden (gaps?|checks missed)/.test(post)
+      : grade === 'Revival' ? post.includes('6h volume rate') || post.includes('Golden checks missed')
+        : row.state === 'Zombie' ? post.includes('Zombie signals') : post.includes(row.reason.replace(/\.$/, '').slice(1)), grade ? `${grade} evidence` : row.reason],
   ['Same reserve or holder share in Autopsy and post', autopsy.exit.reserveUsd == null || post.includes(reserve)
-    || (golden && (holderShare ? post.includes(format(holderShare)) : autopsy.exit.level === 'Unknown')), reserve],
-  ['Same Exit level in Autopsy and post', post.includes(`Exit Capacity ${autopsy.exit.level}`) || (golden && post.includes(`Holder ${autopsy.exit.level}`)), autopsy.exit.level],
+    || (!!grade && (holderShare ? post.includes(format(holderShare)) : autopsy.exit.level === 'Unknown')), reserve],
+  ['Same Exit level in Autopsy and post', post.includes(`Exit Capacity ${autopsy.exit.level}`) || (!!grade && post.includes(`Holder ${autopsy.exit.level}`)), autopsy.exit.level],
   ['Exit text is an estimate by reserve', autopsy.exit.level === 'Unknown' || (/estimate by reserve/i.test(autopsy.exit.text) && /estimate by reserve/i.test(post)), ''],
   ['Zombie evidence and heuristic count', row.state !== 'Zombie' || (/heuristic signals/i.test(post) && /signals/i.test(autopsy.narrative.why)), ''],
   ['X draft keeps every server line', share.post.every((line) => draft.includes(line)), ''],

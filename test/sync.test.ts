@@ -146,8 +146,8 @@ describe('market read', () => {
   });
 });
 
-it('keeps all Golden evidence and room for a source link in a compact X draft', async () => {
-  // Illustrative Golden case exercising a long non-ASCII ticker and large wallet counts.
+it.each(['Golden', 'Clean'] as const)('keeps %s evidence and room for a source link in a compact X draft', async (grade) => {
+  // Illustrative grades exercising a long non-ASCII ticker and large wallet counts.
   const sample = cases.find((item) => row(item).state === 'Alive')!;
   const reference = row(sample);
   const token = {
@@ -155,18 +155,19 @@ it('keeps all Golden evidence and room for a source link in a compact X draft', 
     metrics: {
       ...reference.metrics, reserveUsd: m.positionProbeUsd / m.exit.high,
       wallets: { ...reference.metrics.wallets, h24: 105000 },
-      buyers24h: 75000, sellers24h: 32000,
+      buyers24h: grade === 'Golden' ? 75000 : 15000, sellers24h: 32000,
     },
   };
   const asOf = sample.snapshot.asOf;
   const watch = tokenLens(token, [token], new Date(asOf));
-  expect(watch.grade).toBe('Golden');
+  expect(watch.grade).toBe(grade);
   const exit = exitEstimate({ top: [{ value: m.positionProbeUsd, percentage: null, label: null }], top10Percent: null,
     marketCapUsd: null, fdvUsd: null }, token.metrics.reserveUsd, asOf);
   const share = await tokenShare({ token, exit, watch, snapshotScore: token.score, lastMove: null, meta: { asOf } } as Autopsy);
   const text = share.post.join('\n');
-  expect(text).toMatch(/Alive.*Golden/);
-  expect(text).toMatch(/0 (?:Zombie )?signals.*Exit High.*105,000 wallets.*buyers.*sellers/);
+  expect(text).toContain(`Alive · ${grade}.`);
+  if (grade === 'Golden') expect(text).toMatch(/0 (?:Zombie )?signals.*Exit High.*105,000 wallets.*buyers.*sellers/);
+  else expect(text).toMatch(/0 Zombie signals.*Golden gap(?:s: buyer balance|: 15,000 buyers vs 32,000 sellers)/);
   expect(text).toMatch(/Holder.*estimate by reserve/i);
   expect(fitsPost(share.post)).toBe(true);
   expect(Buffer.from(share.png, 'base64').subarray(1, 4).toString()).toBe('PNG');

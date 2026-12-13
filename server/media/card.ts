@@ -6,7 +6,7 @@ import satori from 'satori';
 import { methodology } from '../../shared/methodology.ts';
 import { fitPost, fitsPost } from '../../shared/share.ts';
 import type { Autopsy, LineKind, ResearchReport, State, SurvivalStudy, WatchGrade } from '../../shared/types.ts';
-import { constants, strongestHits } from '../copy/narratives.ts';
+import { constants, rates, strongestHits } from '../copy/narratives.ts';
 import { say, slot, type Slots } from '../copy/render.ts';
 
 type Node = { type: string; props: Record<string, unknown> };
@@ -42,6 +42,7 @@ const stateHue: Record<State, string> = {
   Alive: '#14f195', Declining: '#f5b82e', Zombie: '#ff5d6c', Dormant: '#9b7bf0', Reviving: '#38bdf8', Unknown: '#8e90a0',
 };
 const ink = { text: '#f3f5f9', soft: '#c3c7d4', muted: '#8d93a5', line: '#2a2d3d', panel: 'rgba(22,24,36,0.82)' };
+const gradeHue: Record<WatchGrade, string> = { Golden: '#f5c84c', Clean: stateHue.Alive, Revival: stateHue.Reviving };
 const mark = { background: 'linear-gradient(180deg, transparent 58%, rgba(20,241,149,0.34) 58%, rgba(20,241,149,0.34) 94%, transparent 94%)', color: '#ffffff', fontWeight: 800 };
 
 /**
@@ -74,11 +75,17 @@ const pill = (state: State, size = 22) => h('div', {
   color: stateHue[state], border: `2px solid ${stateHue[state]}88`, background: `${stateHue[state]}1f`,
 }, h('div', { width: 10, height: 10, borderRadius: 10, background: stateHue[state] }), state);
 
+const gradePill = (grade: WatchGrade, size = 19) => h('div', {
+  alignItems: 'center', gap: 8, padding: '5px 12px', borderRadius: 8, fontSize: size, fontWeight: 800,
+  color: gradeHue[grade], border: `1px solid ${gradeHue[grade]}99`, background: `${gradeHue[grade]}24`, flexShrink: 0,
+}, h('div', { width: size * 0.42, height: size * 0.42, background: gradeHue[grade], transform: 'rotate(45deg)' }), grade);
+
 /** A chevron drawn as a shape: the bundled Latin font has no arrow glyph. */
 const chevron = () => h('div', { width: 14, height: 14, borderTop: `3px solid ${ink.muted}`, borderRight: `3px solid ${ink.muted}`, transform: 'rotate(45deg)', margin: '0 6px' });
 
 type Column =
   | { title: string; lines: (string | { text: string; kind: LineKind })[]; maxLines?: number }
+  | { title: string; checks: { text: string; met: boolean }[]; grade: WatchGrade }
   | { title: string; pairs: { label: string; before: string; after: string }[] }
   | { title: string; meter: { value: number | null; text: string | null; zones: { to: number; label: string; color: string }[] } }
   | { title: string; stack: { label: string; value: number | null; color: string }[] }
@@ -90,6 +97,7 @@ interface CardModel {
   label: string;
   asOf: string | null;
   subject?: { title: string; sub?: string | null };
+  grade?: WatchGrade;
   state?: { from?: State | null; to: State } | null;
   /** Generated finding, with marks. */
   headline: string;
@@ -100,7 +108,15 @@ interface CardModel {
 
 function column(item: Column): Node {
   const body: (Node | null)[] = [];
-  if ('lines' in item) {
+  if ('checks' in item) {
+    item.checks.forEach((check) => {
+      const color = check.met ? gradeHue[item.grade] : '#f5ae74';
+      body.push(h('div', { gap: 10, alignItems: 'flex-start' },
+        h('div', { flexShrink: 0, padding: '2px 5px', borderRadius: 4, minWidth: 43, justifyContent: 'center',
+          color, background: `${color}20`, fontWeight: 800, fontSize: 12 }, check.met ? 'MET' : 'GAP'),
+        rich(check.text, { fontSize: 17, color: ink.soft, lineHeight: 1.25, flex: 1 })));
+    });
+  } else if ('lines' in item) {
     item.lines.slice(0, item.maxLines ?? 3).forEach((line) => {
       // A caveat reads quieter than a finding, as on screen: hollow bullet, muted text.
       const { text, kind } = typeof line === 'string' ? { text: line, kind: 'finding' as LineKind } : line;
@@ -117,16 +133,20 @@ function column(item: Column): Node {
   } else if ('meter' in item) {
     const { value, text, zones } = item.meter;
     const max = Math.max(zones[zones.length - 1].to, (value ?? 0) * 1.15);
-    let from = 0;
+    // The last band has no upper cutoff. Extend it to the end of the plotted scale.
+    const widths = zones.map((zone, index) => {
+      const start = index === 0 ? 0 : zones[index - 1].to;
+      const end = index === zones.length - 1 ? max : zone.to;
+      return `${(end - start) / max * 100}%`;
+    });
     body.push(h('div', { alignItems: 'baseline', gap: 10 },
       h('div', { fontSize: 54, fontWeight: 800, color: ink.text, lineHeight: 1 }, value == null ? '—' : format(value, 'pct')),
       h('div', { fontSize: 16, color: ink.muted }, 'of the pool reserve')));
     body.push(h('div', { width: '100%', height: 14, borderRadius: 8, overflow: 'hidden', position: 'relative', marginTop: 4 },
-      ...zones.map((zone) => { const width = ((Math.min(zone.to, max) - from) / max) * 100; from = zone.to; return h('div', { width: `${width}%`, height: 14, background: zone.color }); }),
+      ...zones.map((zone, index) => h('div', { width: widths[index], height: 14, background: zone.color })),
       value == null ? null : h('div', { position: 'absolute', top: 0, left: `${Math.min(98, (value / max) * 100)}%`, width: 5, height: 14, background: '#ffffff', borderRadius: 3 })));
-    from = 0;
     body.push(h('div', { width: '100%', fontSize: 13, color: ink.muted },
-      ...zones.map((zone) => { const width = ((Math.min(zone.to, max) - from) / max) * 100; from = zone.to; return h('div', { width: `${width}%` }, zone.label); })));
+      ...zones.map((zone, index) => h('div', { width: widths[index] }, zone.label))));
     body.push(rich(text, { fontSize: 17, color: ink.soft, lineHeight: 1.3 }));
   } else if ('stack' in item) {
     body.push(h('div', { width: '100%', height: 22, borderRadius: 8, overflow: 'hidden' },
@@ -144,18 +164,18 @@ function column(item: Column): Node {
     item.tokens.slice(0, 4).forEach((token) => body.push(h('div', { justifyContent: 'space-between', alignItems: 'center' },
       h('div', { fontSize: 19, fontWeight: 700, color: ink.text, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }, token.symbol),
       h('div', { alignItems: 'center', gap: 5, flexShrink: 0 },
-        token.grade === 'Golden' ? h('div', { color: '#f5c84c', background: '#f5c84c20', border: '1px solid #f5c84c70', borderRadius: 10, padding: '3px 6px', fontSize: 12, fontWeight: 800 }, token.grade) : null,
+        token.grade ? gradePill(token.grade, 12) : null,
         pill(token.state, 13)))));
   }
   return h('div', {
     flexDirection: 'column', gap: 12, flex: 1, minWidth: 0, padding: '18px 22px', borderRadius: 18,
-    border: `1px solid ${ink.line}`, background: ink.panel,
-  }, h('div', { fontSize: 14, fontWeight: 700, color: '#7ff5c1', letterSpacing: 2, textTransform: 'uppercase' }, item.title), ...body);
+    border: `1px solid ${'checks' in item ? gradeHue[item.grade] + '66' : ink.line}`, background: ink.panel,
+  }, h('div', { fontSize: 14, fontWeight: 700, color: 'checks' in item ? gradeHue[item.grade] : '#7ff5c1', letterSpacing: 2, textTransform: 'uppercase' }, item.title), ...body);
 }
 
 /** Share card for X: 1200×675 PNG that leads with the finding, then why and what it means, with CoinGecko attribution. */
 async function renderModel(model: CardModel): Promise<Buffer> {
-  const accent = model.state ? stateHue[model.state.to] : '#14f195';
+  const accent = model.grade ? gradeHue[model.grade] : model.state ? stateHue[model.state.to] : '#14f195';
   const time = model.asOf ? `${model.asOf.slice(0, 16).replace('T', ' ')} UTC` : null;
   const tree = h('div', {
     width: 1200, height: 675, position: 'relative', fontFamily: 'Inter', color: ink.text,
@@ -163,7 +183,7 @@ async function renderModel(model: CardModel): Promise<Buffer> {
   },
   h('div', { position: 'absolute', top: -220, right: -160, width: 620, height: 620, borderRadius: 620, background: `radial-gradient(circle, ${accent}30 0%, transparent 65%)` }),
   h('div', { position: 'absolute', bottom: -260, left: -200, width: 640, height: 640, borderRadius: 640, background: 'radial-gradient(circle, rgba(153,69,255,0.22) 0%, transparent 65%)' }),
-  h('div', { position: 'absolute', top: 0, left: 0, width: 1200, height: 6, background: 'linear-gradient(90deg, #9945ff, #14f195)' }),
+  h('div', { position: 'absolute', top: 0, left: 0, width: 1200, height: 6, background: `linear-gradient(90deg, #9945ff, ${model.grade ? accent : '#14f195'})` }),
   h('div', { position: 'absolute', top: 42, left: 52, width: 1096, height: 597, flexDirection: 'column', gap: 18 },
     h('div', { justifyContent: 'space-between', alignItems: 'center' },
       h('div', { alignItems: 'center', gap: 14 },
@@ -176,6 +196,7 @@ async function renderModel(model: CardModel): Promise<Buffer> {
       model.state?.from && model.state.from !== model.state.to ? pill(model.state.from, 20) : null,
       model.state?.from && model.state.from !== model.state.to ? chevron() : null,
       model.state ? pill(model.state.to, 20) : null,
+      model.grade ? gradePill(model.grade) : null,
       model.subject.sub ? h('div', { fontSize: 18, color: ink.muted, marginLeft: 6 }, model.subject.sub) : null) : null,
     rich(model.headline, { fontSize: model.headline.length > 150 ? 30 : 36, fontWeight: 800, lineHeight: 1.2, color: ink.text }),
     rich(model.dek, { fontSize: 20, color: ink.soft, lineHeight: 1.35 }),
@@ -196,13 +217,18 @@ const lowerFirst = (text: string) => text.replace(/^([⁣]?)([A-Z])(?=[a-z])/, (
 const strip = (text: string | null | undefined) => (text ? text.replace(/\.\s*$/, '') : null);
 
 export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, watch }: Autopsy) {
-  const golden = watch?.grade === 'Golden';
-  const ticker = Array.from(token.symbol.trim() || token.mint.slice(0, 8)).slice(0, golden ? 10 : 18).join('');
+  const grade = watch?.grade ?? undefined;
+  const golden = grade === 'Golden';
+  const ticker = Array.from(token.symbol.trim() || token.mint.slice(0, 8)).slice(0, 18).join('');
   const mint = `${token.mint.slice(0, 4)}…${token.mint.slice(-4)}`;
   const seed = `${token.mint}|${meta.asOf}|card`;
   const hits = token.state === 'Unknown' ? [] : strongestHits(token.signals);
   const zombie = token.state === 'Zombie';
   const moved = lastMove && lastMove.to === token.state ? lastMove : null;
+  const { rateRatio, walletShare } = rates(token.metrics);
+  const gaps = watch?.checks.filter((check) => !check.met) ?? [];
+  const gapNames = gaps.map((check) => say(`WATCH_CHECK_${check.key.toUpperCase()}`, 'watch_condition', {}, seed))
+    .filter((name): name is string => !!name).map(lowerFirst);
   const slots: Slots = {
     ...constants,
     ticker: slot.ticker(ticker), state: slot.text(token.state), score: slot.count(token.state === 'Unknown' ? null : snapshotScore),
@@ -210,29 +236,39 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, w
     signal: slot.text(hits[0]?.label.toLowerCase()), as_of: slot.time(meta.asOf),
     from_state: slot.text(moved?.from), moved_at: slot.time(moved?.at),
     reason: slot.text(strip(token.reason)),
+    grade: slot.text(grade), gaps: slot.text(gapNames.join(', ')), missed: slot.count(gaps.length),
+    rate_ratio: slot.x(rateRatio), wallet_share: slot.pct(walletShare),
     wallets_24h: slot.count(token.metrics.wallets.h24),
     buyers: slot.count(token.metrics.buyers24h), sellers: slot.count(token.metrics.sellers24h),
     probe_usd: slot.usd(methodology.positionProbeUsd),
     // Zombie: the strongest fired signal. Other states: the rule reason, which names the metric and window.
     evidence: slot.text(zombie && hits.length ? lowerFirst(strip(hits[0].evidence)!) : strip(token.reason ? lowerFirst(token.reason) : null)),
   };
-  const headline = say(golden ? 'CARD_HEAD_GOLDEN' : zombie ? 'CARD_HEAD_ZOMBIE' : moved ? 'CARD_HEAD_MOVE' : 'CARD_HEAD_STATE', 'card_dek', slots, seed) ?? '';
+  const headline = say(golden ? 'CARD_HEAD_GOLDEN' : grade ? 'CARD_HEAD_WATCH_GRADE'
+    : zombie ? 'CARD_HEAD_ZOMBIE' : moved ? 'CARD_HEAD_MOVE' : 'CARD_HEAD_STATE', 'card_dek', slots, seed) ?? '';
   const zombieNote = snapshotScore >= methodology.zombieScore || zombie ? say('NOTE_ZOMBIE', 'x_post', {}, seed) : null;
   // Zombie posts already count the signals in the first line, so the why line is optional there.
-  const head = say(golden ? 'POST_TOKEN_GOLDEN' : zombie ? 'POST_TOKEN_ZOMBIE' : 'POST_TOKEN_STATE', 'x_post', slots, seed);
-  const why = say(golden ? 'POST_GOLDEN_CHECKS' : 'POST_WHY', 'x_post', slots, seed);
+  const postSlots = grade ? { ...slots, ticker: slot.ticker(Array.from(ticker).slice(0, 10).join('')) } : slots;
+  const head = say(grade ? 'POST_TOKEN_WATCH_GRADE' : zombie ? 'POST_TOKEN_ZOMBIE' : 'POST_TOKEN_STATE', 'x_post', postSlots, seed);
+  const why = say(golden ? 'POST_GOLDEN_CHECKS' : grade === 'Clean' ? 'POST_CLEAN_CHECKS'
+    : grade === 'Revival' ? 'POST_REVIVAL_CHECKS' : 'POST_WHY', 'x_post', slots, seed);
   const stamp = say('SNAPSHOT', 'x_post', slots, seed);
   const fullExit = say('POST_EXIT', 'x_post', slots, seed);
   // Shorter exit lines, in order, until the required lines, the footer and a page link fit one post.
-  const exitLines = golden ? [fullExit, say('POST_GOLDEN_HOLDER', 'x_post', slots, seed), say('POST_GOLDEN_HOLDER_SHORT', 'x_post', slots, seed)]
+  const exitLines = grade ? [fullExit, say('POST_WATCH_HOLDER', 'x_post', slots, seed), say('POST_WATCH_HOLDER_SHORT', 'x_post', slots, seed)]
     : [fullExit, say('POST_EXIT_SHORT', 'x_post', slots, seed), say('POST_EXIT_SHORT', 'x_post', { ...slots, reserve_usd: null }, seed)];
-  const shortGoldenWhy = golden ? say('POST_GOLDEN_CHECKS', 'x_post', { ...slots, buyers: null, sellers: null }, seed) : null;
-  const options = golden ? [why, shortGoldenWhy] : [why];
+  const shortWhy = golden ? say('POST_GOLDEN_CHECKS', 'x_post', { ...slots, buyers: null, sellers: null }, seed)
+    : grade === 'Revival' ? say('POST_REVIVAL_CHECKS', 'x_post', { ...slots, wallet_share: null }, seed)
+      : grade === 'Clean' ? say('POST_WATCH_GAPS_SHORT', 'x_post', slots, seed) : null;
+  const buyerGap = grade === 'Clean' && gaps.length === 1 && gaps[0].key === 'buyers'
+    ? say('POST_CLEAN_BUYER_GAP', 'x_post', slots, seed) : null;
+  const options = [buyerGap, why, shortWhy].filter((line): line is string => !!line);
+  if (!options.length) options.push('');
   const compact = options.flatMap((reason) => exitLines.map((line) => ({ reason, line })))
     .find(({ reason, line }) => fitsPost([head, zombie ? null : reason, line, zombieNote, stamp]));
   const post = fitPost([
     { text: head, required: true },
-    { text: compact?.reason ?? shortGoldenWhy ?? why, required: !zombie },
+    { text: compact?.reason ?? shortWhy ?? why, required: !zombie },
     { text: compact?.line ?? exitLines.at(-1), required: true },
     { text: zombieNote, required: true },
     { text: stamp, required: true },
@@ -240,14 +276,14 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, w
   const whyLines = zombie && hits.length ? hits.slice(0, 3).map((hit) => hit.evidence) : [token.reason].filter((line): line is string => !!line);
   const changes = (moved?.changes ?? []).filter((pair) => pair.before !== pair.after);
   const png = await renderModel({
-    label: 'Token Autopsy', asOf: meta.asOf,
+    label: 'Token Autopsy', asOf: meta.asOf, grade,
     subject: { title: `$${ticker}`, sub: mint },
     state: { from: moved?.from ?? null, to: token.state },
     headline,
     columns: [
-      golden ? { title: 'Why Golden', lines: watch.checks.map((check) => check.text), maxLines: watch.checks.length }
+      grade && watch ? { title: golden ? 'Why Golden' : 'Golden checks', checks: watch.checks, grade }
         : { title: zombie ? 'Why: Zombie signals that fired' : 'Why this state', lines: whyLines },
-      ...(!golden && changes.length ? [{ title: 'What changed at the move', pairs: changes }] : []),
+      ...(!grade && changes.length ? [{ title: 'What changed at the move', pairs: changes }] : []),
       { title: 'Exit Capacity · top holder', meter: { value: exit.shareOfReserve, text: exit.headline, zones: exitZones() } },
     ],
     notices: [zombieNote ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, say('NOTE_EXIT', 'notice', {}, seed), say('NOTE_MARKS', 'notice', {}, seed)],
