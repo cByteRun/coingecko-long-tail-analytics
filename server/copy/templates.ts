@@ -11,7 +11,7 @@ export type Context =
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
   | 'watch_coverage' | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
   | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position' | 'read_tag'
-  | 'card_dek' | 'x_post' | 'notice' | 'feed_summary' | 'research_now' | 'autopsy_source';
+  | 'card_dek' | 'x_post' | 'notice' | 'feed_summary' | 'research_now' | 'autopsy_source' | 'autopsy_pin';
 
 export interface Template {
   code: string;
@@ -137,6 +137,12 @@ export const templates: Template[] = [
   t('SRC_ARCHIVED', 'autopsy_source', 'This is the stored {{at}} snapshot. Trades, pool volume and holders are read only for the newest snapshot, so the sections built on them are empty here.'),
   t('SRC_SCORE_DIFF', 'autopsy_source',
     'The stored state counts {{stored}} of {{total}} Zombie signals; the trade sample read now counts {{sample}}. The state rests on the stored count until the next snapshot.'),
+  // Token Autopsy opened from a finding, docs/METHODOLOGY.md#pinned-findings.
+  t('PIN_LATEST', 'autopsy_pin', 'Opened from a finding about the {{from_state}} → {{to_state}} move at {{moved_at}}, read at the {{at}} snapshot. That is the newest snapshot, and no move was recorded after it.'),
+  t('PIN_HELD', 'autopsy_pin', 'Opened from a finding about the {{from_state}} → {{to_state}} move at {{moved_at}}, read at the {{at}} snapshot. The page shows that snapshot. No move was recorded after it through the {{latest_at}} snapshot.'),
+  t('PIN_NEWER', 'autopsy_pin',
+    'Opened from a finding about the {{from_state}} → {{to_state}} move at {{moved_at}}, read at the {{at}} snapshot. Later moves recorded: {{n}}; the last, {{next_from}} → {{next_to}}, at {{next_at}}. The page shows the {{at}} snapshot.'),
+  t('PIN_MOVE_MISSING', 'autopsy_pin', 'The linked move at {{moved_at}} is not in this token\'s stored history up to the {{at}} snapshot. The page shows that snapshot.'),
   t('COV_STRUCT_NO_MOVE', 'autopsy_structure', 'No recorded move into {{state}}, so the pool measures show the {{at}} snapshot alone, with no Before or At move to compare.'),
   t('COV_POOLS_ARCHIVED', 'autopsy_pools', 'Pool volume is read only for the newest snapshot, so the pools cannot be compared for the {{at}} snapshot. Open the latest observation to compare them.'),
   // The feed's newest snapshot, docs/LIFECYCLE_FEED.md#the-newest-snapshot: what this snapshot added and which earlier moves it read again.
@@ -164,6 +170,8 @@ export const templates: Template[] = [
   t('STRUCT_SINCE', 'autopsy_structure', 'Since the move, {{label}} went from {{at}} to {{now}}.'),
   t('STRUCT_SAMPLE_SPLIT', 'autopsy_structure',
     'In the trade sample, the five busiest wallets made {{top_before}} of volume before the move ({{n_before}} trades) and {{top_after}} after it ({{n_after}} trades); wallets that both bought and sold made {{two_before}} and {{two_after}}.'),
+  t('COV_STRUCT_THIN', 'autopsy_structure',
+    'The trade sample splits at the move into {{n_before}} trades before it and {{n_after}} after it. With fewer than {{min}} trades on one side, the five busiest wallets\' share is not compared: in a small sample it is high by count alone.'),
   t('STRUCT_SAMPLE', 'autopsy_structure', 'In {{n}} sampled trades from {{from}} to {{to}}, the five busiest wallets made {{top}} of volume and wallets that both bought and sold made {{two}}.'),
   t('COV_STRUCT_AFTER', 'autopsy_structure',
     'The trade sample ({{n}} trades, {{from}} to {{to}}) holds fewer than {{min}} trades on one side of the move, so it describes trading now: the five busiest wallets made {{top}} of volume, two-sided wallets {{two}}.'),
@@ -172,7 +180,8 @@ export const templates: Template[] = [
     'One-way repeat wallets, at least {{min}} trades all on one side: {{wallets}} in the {{window}} window, {{share}} of its volume. The role behind them is unknown.'),
   // One-line briefs for the first block of Token Autopsy; the full sentences with windows and dates stay in the card.
   t('STRUCT_BRIEF', 'autopsy_structure', 'In the trade sample read now, the five busiest wallets made {{top}} of volume over {{n}} trades.'),
-  t('STRUCT_BRIEF_SPLIT', 'autopsy_structure', 'Around the move, the five busiest wallets went from {{top_before}} of volume before it to {{top_after}} after it.'),
+  t('STRUCT_BRIEF_SPLIT', 'autopsy_structure', 'Around the move, the five busiest wallets went from {{top_before}} of volume in {{n_before}} trades before it to {{top_after}} in {{n_after}} trades after it.'),
+  t('STRUCT_BRIEF_THIN', 'autopsy_structure', 'The trade sample holds {{n_before}} trades before the move and {{n_after}} after it, under {{min}} on one side, so who traded is not compared around the move.'),
   t('STRUCT_POOL_CHANGED', 'autopsy_structure',
     'The main pool changed between the readings, from {{from_pool}} to {{to_pool}}: part of the move can come from reading a different pool.'),
   // Golden over time, docs/METHODOLOGY.md#golden-over-time. Current rules re-applied to stored observations.

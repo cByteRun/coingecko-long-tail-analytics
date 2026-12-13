@@ -92,7 +92,7 @@ export const methodology = {
    * of its earlier value. The trade sample is split at the move when each side holds `windowMinTrades` trades. A one-way
    * repeat wallet made at least `oneWayTrades` trades, all buys or all sells.
    */
-  structure: { changeMin: 0.25, windowMinTrades: 20, oneWayTrades: 5 },
+  structure: { changeMin: 0.25, windowMinTrades: 20, compareMinTrades: 100, oneWayTrades: 5 },
   /** Pool Migration: pools compared, window bounds in hours, share gain that counts as a move, total drop that counts as fading. */
   /** Does Golden hold Alive: horizon and tolerance in hours, least tokens per group, and the test level. */
   goldenHold: { hours: 12, toleranceHours: 1, minGroup: 10, alpha: 0.05 },

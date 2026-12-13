@@ -274,6 +274,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `GOLD_` | Token Autopsy Golden over time: the run of the four checks and the latest check to change | `GOLD_RUN` |
 | `STRUCT_` | Token Autopsy Trading structure around the move | `STRUCT_AT_MOVE` |
 | `SRC_` | Token Autopsy: where each piece of evidence comes from, the snapshot or a read when the page opened | `SRC_LIVE` |
+| `PIN_` | Token Autopsy opened from a finding: the move it names, its snapshot and the moves recorded after it | `PIN_NEWER` |
 | `DUR_` | Token Autopsy State Durability: the level, the last move's outcome and its move type's base rate | `DUR_SETTLED` |
 | `STORY_` | Token Autopsy Lifecycle Story: how long the state has held since the last move and what the reserve did since | `STORY_SINCE` |
 | `CONF_` | Move confirmation: moves read against each token's next snapshot | `CONF_SUMMARY` |
@@ -304,11 +305,12 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `golden_hold` | Market Pulse Did the calls hold: Does Golden hold Alive; Token Autopsy Golden over time footnote | `goldenHold.text`, `goldenHold.groups` |
 | `autopsy_pools` | Token Autopsy Pool Migration: verdict, shares per pool before and after the move, depth across pools, or `COV_POOLS_ARCHIVED` on a stored snapshot; the one-line brief (`POOLS_BRIEF_*`) in the first block's Which pool line | `poolActivity.text`, `poolActivity.pools`, `poolActivity.brief` |
 | `autopsy_golden` | Token Autopsy Tokens to watch panel, Golden over time: the run of the four checks and the latest change, with a strip per check | `goldenHistory.text`, `goldenHistory.points` |
-| `autopsy_structure` | Token Autopsy Trading Structure: pool measures Before / At move / Now (Now only without a recorded move) and the trade sample split at the move, with Solscan examples; the one-line brief (`STRUCT_BRIEF` for the sample read now, `STRUCT_BRIEF_SPLIT` around the move) in the first block's Who traded line; the coverage note `COV_STRUCT_NO_MOVE` | `structure.note`, `structure.text`, `structure.rows`, `structure.sample`, `structure.brief` |
+| `autopsy_structure` | Token Autopsy Trading Structure: pool measures Before / At move / Now (Now only without a recorded move) and the trade sample split at the move, with Solscan examples; the one-line brief (`STRUCT_BRIEF` for the sample read now, `STRUCT_BRIEF_SPLIT` around the move) in the first block's Who traded line; the coverage notes `COV_STRUCT_NO_MOVE` and `COV_STRUCT_THIN` (`STRUCT_BRIEF_THIN`); the first block's line when trading evidence is material to the move | `structure.material`, `structure.materialSource`, `structure.note`, `structure.text`, `structure.rows`, `structure.sample`, `structure.brief` |
 | `autopsy_durability` | Token Autopsy State Durability, next to Exit Capacity: the level with its run, the last move and what the next snapshot showed, and how often that move type held across the stored history (`COV_DUR_BASE_THIN` below `confirmMin` read again). Token Screener rows show the same level as a chip (`durability`) | `durability.text`, `durability.level` |
 | `autopsy_story` | Token Autopsy Lifecycle Story, right column: snapshots and hours since the last move (or the whole history without a move) and the reserve change since. The block also draws the state per snapshot, reserve, 24h volume, 24h wallets, Zombie signals and the fixed position against the reserve on one time axis, and the server-formatted Before, At move and Now values (`story.compare`) | `story.text`, `story.points`, `story.compare` |
 | `exit_trend` | Autopsy Exit Capacity, Exit over time: the holder estimate (or the $1K reference position without one) against the main pool reserve at the observation before the last move, or the first recorded one, and against the reserve now, with both levels | `exit.trend` |
 | `autopsy_watch` | Lifecycle Story, Conditions for a different state: the distance to the rules that would change the state, not a forecast | `summary[2].text` |
+| `autopsy_pin` | Token Autopsy pinned-finding bar above the sources bar, shown when the page is opened with `?snapshot=&move=`. See [Pinned findings](#pinned-findings) | `pin.text`, `pin.move`, `pin.newer`, `pin.current` |
 | `autopsy_source` | Token Autopsy sources bar under the token strip: what is stored at the snapshot (`SRC_SNAPSHOT`), what was read from CoinGecko when the page opened (`SRC_LIVE`) or that a stored snapshot has no such reads (`SRC_ARCHIVED`), and when the stored and trade-sample signal counts differ (`SRC_SCORE_DIFF`). See [Two sources on one page](#two-sources-on-one-page) | `sources.text`, `sources.readAt`, `sources.trades` |
 | `pulse_headline`, `pulse_body`, `pulse_point`, `pulse_matters` | Market Pulse Daily Brief headline and body, Why It Matters. The headline counts tokens in view that moved between classified states in the brief window (`MKT_MOVES_*`), and falls back to the Zombie count (`MKT_PULSE_*`) when none moved. The body opens with how many states of the Track Record snapshot held (`MKT_PULSE_HELD`) | `narrative` |
 | Stored transition reason | Market Pulse latest transition in the selected universe and brief window | `featuredTransition.reason` |
@@ -366,6 +368,21 @@ STATE_ZOMBIE, score 3
 → 3 of 5 signals fired: 24h volume is 14.2× the pool reserve; 63% of wallets both bought
   and sold in 24h; ….
 ```
+
+## Pinned findings
+
+A finding names a move read at one snapshot. Every link from a finding to Token Autopsy carries both: `?snapshot=<id>&move=<time>` ([path.tsx](../web/src/components/path.tsx) `findingPath`). Links that carry them: Daily Research's current read and its evidence path, the Lifecycle Feed, Market Pulse's featured move and transitions table, the Key insights rail's Latest move and the header's move list. The share dialog keeps both, so the PNG card, the X draft and the unfurling link read the same snapshot as the page.
+
+The server ([autopsy.ts](../server/views/autopsy.ts) `pinOf`) opens the pinned snapshot and says one of four things:
+
+| Case | Code |
+| --- | --- |
+| The pinned snapshot is the newest and nothing was recorded after the move | `PIN_LATEST` |
+| A newer snapshot exists and recorded no move after it | `PIN_HELD` |
+| Moves were recorded after the named one, in the same snapshot window or later; the last one is named | `PIN_NEWER` |
+| The named move is not in the token's stored history up to that snapshot | `PIN_MOVE_MISSING` |
+
+A pinned snapshot other than the newest is a stored snapshot, so it follows [Two sources on one page](#two-sources-on-one-page): nothing is read from CoinGecko on open. The page offers the latest observation one click away. A link without a snapshot, such as a token search, opens the latest observation.
 
 ## Two sources on one page
 
@@ -461,7 +478,9 @@ Token Autopsy explains a move with **who traded, before and after it** ([structu
 
 A measure **changed** at the move (or since it) when it moved by at least `structure.changeMin` of its earlier value and the printed values differ. The text names the two largest changes at the move and the largest since (`STRUCT_AT_MOVE`, `STRUCT_SINCE`), or says that none changed (`STRUCT_STEADY`): the state then moved on volume or reserve, not on who traded.
 
-**2. Trade sample split at the move.** The CoinGecko `pools/{pool}/trades` sample (up to 300 trades, 24h) is split at the move time when each side holds at least `structure.windowMinTrades` trades; otherwise it is read as one window and the text says it describes trading now (`COV_STRUCT_AFTER`). Each window gives its bounds, size, the share of volume made by the five busiest wallets, wallets that both bought and sold and their volume share, and **one-way repeat wallets**: at least `structure.oneWayTrades` trades, all buys or all sells (`STRUCT_ONE_WAY`). Each window links the largest trade of its busiest, a two-sided and a one-way repeat wallet on Solscan; a transaction that fits more than one is shown once. Two-sided trading can be market making, arbitrage or ordinary trading, and one-way repeats can be a split order or several separate decisions: the sample cannot tell, so no role is named.
+**2. Trade sample split at the move.** The CoinGecko `pools/{pool}/trades` sample (up to 300 trades, 24h) is split at the move time when each side holds at least `structure.windowMinTrades` trades; otherwise it is read as one window and the text says it describes trading now (`COV_STRUCT_AFTER`). The two sides are **compared** only when each holds at least `structure.compareMinTrades` trades. Below that the sample is read as one window, the side sizes are printed, and the text says who traded is not compared around the move (`COV_STRUCT_THIN`, `STRUCT_BRIEF_THIN`): in a small side the busiest wallets' share is high by count alone. A compared split always prints both sample sizes (`STRUCT_BRIEF_SPLIT`).
+
+**Material to the move.** `structure.material` is the line the first block of Token Autopsy shows under Who traded, and is set only when trading evidence changes how to read the move: the main pool changed between stored readings (`STRUCT_POOL_CHANGED`), a pool measure changed at the move (`STRUCT_AT_MOVE`), or the busiest wallets' share moved by `structure.changeMin` or more between two compared sides. Otherwise the first block leaves who traded to the Trading Structure card. Each window gives its bounds, size, the share of volume made by the five busiest wallets, wallets that both bought and sold and their volume share, and **one-way repeat wallets**: at least `structure.oneWayTrades` trades, all buys or all sells (`STRUCT_ONE_WAY`). Each window links the largest trade of its busiest, a two-sided and a one-way repeat wallet on Solscan; a transaction that fits more than one is shown once. Two-sided trading can be market making, arbitrage or ordinary trading, and one-way repeats can be a split order or several separate decisions: the sample cannot tell, so no role is named.
 
 **On screen.** The card leads with the first generated line as its finding; the other lines open on request. Under it, two panels. Who made the volume draws the three volume shares of the trade sample on a 0–100% bar, with the window before the move as a hollow dot when the sample splits, and a tick at the concentration cutoff (`signals.concentration`) on the five-busiest-wallets bar. Measures behind the state draws the Zombie Detector readings the pool measures stand for (Volume ÷ reserve 24h for turnover, Trades per wallet 24h for repetition, Wallets of the last 6h ÷ 24h for no expansion, and the cycling share of wallets from the signal itself) against their cutoffs: the tick is the cutoff, a full bar twice it, and fired or not fired is the signal's own `hit` from the API, never recomputed in the browser. Before → At move prints beside each reading when a move is recorded. The remaining pool measures are compact readings below. Without a recorded move only Now is drawn.
 
@@ -547,6 +566,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Golden over time | `watch.historyPoints` | 48 snapshots | About half a day at the 15-minute interval: enough to see a run start or end | No |
 | Trading structure | `structure.changeMin` | 25% | A quarter of the earlier value is a change worth naming, above snapshot noise in these ratios | No |
 | Trading structure | `structure.windowMinTrades`, `structure.oneWayTrades` | 20 trades, 5 trades | Fewer than 20 trades cannot show concentration; five trades on one side is a repeat, not chance | No |
+| Trading structure | `structure.compareMinTrades` | 100 trades a side | The five busiest wallets' share has a floor near 5 of n trades: at 22 trades it can read above 20% by count alone, at 100 near 5%, below the `structure.changeMin` change that is named | No |
 | State Durability | `durability.settledSnapshots`, `durability.settledHours` | 6, 12h | Half a day across six readings: longer than the 2.2h noise seen in persistence, shorter than the 24h reserve window | No |
 | State Durability | `durability.churnMoves`, `durability.churnHours` | 3, 24h | Three moves in a day means the state did not hold through one market day | No |
 | Lifecycle Feed | `feed.hours`, `feed.limit`, `feed.scan` | 24h, 60 moves, 5000 moves | One market day; enough moves to read without paging; covers a day of recorded moves (about 3,900 on 2026-12-13) | No |

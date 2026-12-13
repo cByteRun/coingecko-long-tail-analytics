@@ -4,7 +4,7 @@ import type { ResearchNow } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Finding, Marked, TokenAvatar, stateColor } from '@/components/common';
 import { OutcomeBar, OutcomeChip } from '@/components/feed';
-import { EvidencePath } from '@/components/path';
+import { EvidencePath, findingPath } from '@/components/path';
 import { count, time } from '@/lib/format';
 
 const leadLabel: Record<ResearchNow['lead'], string> = {
@@ -46,7 +46,7 @@ export function CurrentRead({ now }: { now: ResearchNow }) {
           <ol className="grid gap-1.5">
             {evidence.map((move) => (
               <li key={`${move.mint}|${move.at}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-lg border bg-background/45 px-2.5 py-2">
-                <Link to={`/autopsy/${move.mint}#move-verdict`} className="flex min-w-0 items-center gap-2 hover:text-primary">
+                <Link to={findingPath(move.mint, now.snapshotId, move.at, '#move-verdict')} className="flex min-w-0 items-center gap-2 hover:text-primary">
                   <TokenAvatar image={move.image} mint={move.mint} symbol={move.symbol} size={22} />
                   <span className="min-w-0">
                     <span className="flex items-center gap-1 text-[12.5px] font-semibold"><span className="truncate">{move.symbol}</span>
@@ -57,7 +57,7 @@ export function CurrentRead({ now }: { now: ResearchNow }) {
                   </span>
                 </Link>
                 <OutcomeChip check={move.check} at={move.checkedAt} />
-                <EvidencePath mint={move.mint} className="col-span-2" />
+                <EvidencePath mint={move.mint} snapshot={now.snapshotId} move={move.at} className="col-span-2" />
               </li>
             ))}
           </ol>

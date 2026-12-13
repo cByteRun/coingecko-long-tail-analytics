@@ -1,4 +1,4 @@
-import { EvidencePath } from '@/components/path';
+import { EvidencePath, findingPath } from '@/components/path';
 import { GoldenHoldCard } from '@/components/golden';
 import { outcomeLabel } from '@/components/verdict';
 import { LoadingPanel } from '@/components/loading';
@@ -102,7 +102,7 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
               <p className="text-[15px] font-semibold">{outcomeLabel[latest.durability.move?.check ?? 'pending']}</p></div>}
           </div>
           <div className="mt-3 border-t pt-3">
-            <Button asChild size="sm"><Link to={`/autopsy/${move.mint}#move-verdict`}><Search /> Inspect transition</Link></Button>
+            <Button asChild size="sm"><Link to={findingPath(move.mint, data.meta.snapshotId, move.at, '#move-verdict')}><Search /> Inspect transition</Link></Button>
           </div>
         </section>}
 
@@ -345,10 +345,10 @@ function Transitions({ data, snapshot }: { data: Pulse; snapshot?: string }) {
           <TableBody>
             {data.transitions.map((move) => (
               <TableRow key={move.mint + move.at} className="cursor-pointer">
-                <TableCell className="pl-4"><Link to={`/autopsy/${move.mint}`} className="flex items-center gap-2.5"><TokenAvatar image={move.image} mint={move.mint} symbol={move.symbol} size={28} />
+                <TableCell className="pl-4"><Link to={findingPath(move.mint, data.meta.snapshotId, move.at)} className="flex items-center gap-2.5"><TokenAvatar image={move.image} mint={move.mint} symbol={move.symbol} size={28} />
                   <span className="leading-tight"><span className="block font-semibold">{move.symbol.toUpperCase()}</span><span className="block max-w-[90px] truncate text-[11.5px] text-muted-foreground">{move.name}</span></span></Link></TableCell>
                 <TableCell><span className="inline-flex items-center gap-1.5"><StateBadge state={move.from} /><ArrowRight className="size-3.5" /><StateBadge state={move.to} /></span><InfoTip><Marked text={move.detail} /></InfoTip>
-                  <EvidencePath mint={move.mint} className="mt-1" /></TableCell>
+                  <EvidencePath mint={move.mint} snapshot={data.meta.snapshotId} move={move.at} className="mt-1" /></TableCell>
                 <TableCell className="hidden text-right num 2xl:table-cell">{usd(move.marketCapUsd)}</TableCell>
                 <TableCell className="text-right num">{usd(move.volume24h)}</TableCell>
                 <TableCell className="pr-4 text-right num">{age(move.poolCreatedAt).split(' ')[0]}</TableCell>

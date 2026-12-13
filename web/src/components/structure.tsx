@@ -52,7 +52,7 @@ function ShareMeter({ label, wallets, now, before, color, signal }: {
 }
 
 /** Who made the volume in the CoinGecko trade sample: shares of volume, before and after the move when it splits. */
-function WhoTraded({ windows, concentration, readAt }: { windows: StructureWindow[]; concentration?: Signal; readAt?: string | null }) {
+function WhoTraded({ windows, concentration, readAt, sides }: { windows: StructureWindow[]; concentration?: Signal; readAt?: string | null; sides?: { before: number; after: number } }) {
   const now = windows.at(-1)!;
   const before = windows.length > 1 ? windows[0] : null;
   return (
@@ -64,6 +64,9 @@ function WhoTraded({ windows, concentration, readAt }: { windows: StructureWindo
             ? <>Trade sample split at the move: {count(before.trades)} trades before, {count(now.trades)} after</>
             : <>{count(now.trades)} sampled trades · {count(now.wallets)} wallets · {usd(now.volumeUsd)} · {time(now.from)}–{time(now.to)} UTC</>}
         </p>
+        {!before && sides && sides.before > 0 && (
+          <p className="mt-1 text-[11px] text-muted-foreground num">At the move: {count(sides.before)} trades before, {count(sides.after)} after. Sides are compared from {count(methodology.structure.compareMinTrades)} trades each.</p>
+        )}
       </header>
       <ShareMeter label="Five busiest wallets" now={now.top5Share} before={before?.top5Share} color={tone.top5} signal={concentration} />
       <ShareMeter label="Two-sided wallets" wallets={now.twoSidedWallets} now={now.twoSidedShare} before={before?.twoSidedShare} color={tone.twoSided} />
@@ -145,7 +148,7 @@ export function TradingStructure({ structure, signals = [], sample, sources, mov
   return (
     <Card id="trading-structure" className="scroll-mt-16">
       <CardHeader className="flex-col items-start gap-0">
-        <CardTitle><Network className="size-5 text-primary" /> Trading Structure <InfoTip>Pool measures from the CoinGecko snapshots before the last move, at it and now, and the CoinGecko trade sample split at the move when it reaches back far enough ({methodology.structure.windowMinTrades} trades each side). It describes observed trading: two-sided and repeated one-way trades have several possible causes, and no role is named. A change of {pct(methodology.structure.changeMin, 0)} or more is highlighted. A tick marks each Zombie Detector cutoff.</InfoTip></CardTitle>
+        <CardTitle><Network className="size-5 text-primary" /> Trading Structure <InfoTip>Pool measures from the CoinGecko snapshots before the last move, at it and now, and the CoinGecko trade sample split at the move and compared when each side holds {methodology.structure.compareMinTrades} trades or more. It describes observed trading: two-sided and repeated one-way trades have several possible causes, and no role is named. A change of {pct(methodology.structure.changeMin, 0)} or more is highlighted. A tick marks each Zombie Detector cutoff.</InfoTip></CardTitle>
         <CardDescription>{hasMove ? 'Who made the volume around the move, and how the measures behind the state moved.' : 'Who makes the volume now, and where the measures behind the state sit against their cutoffs.'}</CardDescription>
       </CardHeader>
       <CardContent className="mt-2 grid gap-3">
@@ -158,7 +161,7 @@ export function TradingStructure({ structure, signals = [], sample, sources, mov
           </details>
         )}
         <div className={cn('grid gap-3', windows.length > 0 && gauges.length > 0 && 'lg:grid-cols-2')}>
-          {windows.length > 0 && <WhoTraded windows={windows} concentration={sample?.find((signal) => signal.key === 'concentration')} readAt={sources?.readAt} />}
+          {windows.length > 0 && <WhoTraded windows={windows} concentration={sample?.find((signal) => signal.key === 'concentration')} readAt={sources?.readAt} sides={structure.sample.sides} />}
           {gauges.length > 0 && (
             <section className="grid content-start gap-3 rounded-xl border bg-background/45 p-3.5">
               <header>

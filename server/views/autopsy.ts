@@ -1,7 +1,7 @@
 import { stateGlossary, tokenRead } from '../copy/read.ts';
 import { eq } from 'drizzle-orm';
 import { methodology } from '../../shared/methodology.ts';
-import type { Autopsy, Candle, EvidenceItem, LiquidityEvent, Metrics, State, TokenRow, Trade } from '../../shared/types.ts';
+import type { Autopsy, AutopsyPin, Transition, Candle, EvidenceItem, LiquidityEvent, Metrics, State, TokenRow, Trade } from '../../shared/types.ts';
 import { cg, num, solana, sourceMode } from '../coingecko.ts';
 import { db } from '../db/client.ts';
 import { tokens } from '../db/schema.ts';
@@ -139,8 +139,41 @@ function watch({ state, metrics, code: rule }: TokenRow, signals: Autopsy['token
   return say(code, 'autopsy_watch', slots, seed) ?? '';
 }
 
-export async function autopsy(mint: string, snapshotId?: number): Promise<Autopsy> {
+/**
+ * A finding pinned to its snapshot and move, docs/METHODOLOGY.md#pinned-findings. Links from Daily Research, the
+ * Lifecycle Feed and Market Pulse carry the snapshot the finding was read at and the move it names, so the page opens
+ * on that reading even after newer snapshots. This says which move the link named and what was recorded after it.
+ */
+export function pinOf({ moveAt, snapshot, latest, moves, later, seed }: {
+  moveAt: string | null;
+  snapshot: { id: number; asOf: Date } | null; latest: { id: number; asOf: Date } | null;
+  /** Moves up to the pinned snapshot, newest first; `later`: moves after it, newest first. */
+  moves: Transition[]; later: Transition[]; seed: string;
+}): AutopsyPin | null {
+  if (!snapshot || !moveAt) return null;
+  const at = Date.parse(moveAt);
+  const move = moves.find((row) => Date.parse(row.at) === at) ?? null;
+  const newer = [...later, ...moves.filter((row) => Date.parse(row.at) > at)];
+  const last = newer[0];
+  const isLatest = latest?.id === snapshot.id;
+  const slots = { at: slot.time(snapshot.asOf), latest_at: slot.time(latest?.asOf), moved_at: slot.time(moveAt) };
+  const text = [
+    !move ? say('PIN_MOVE_MISSING', 'autopsy_pin', slots, seed)
+      : last ? say('PIN_NEWER', 'autopsy_pin', {
+        ...slots, from_state: slot.text(move.from), to_state: slot.text(move.to), n: slot.count(newer.length),
+        next_from: slot.text(last.from), next_to: slot.text(last.to), next_at: slot.time(last.at),
+      }, seed)
+      : say(isLatest ? 'PIN_LATEST' : 'PIN_HELD', 'autopsy_pin', { ...slots, from_state: slot.text(move.from), to_state: slot.text(move.to) }, seed),
+  ].filter((line): line is string => !!line);
+  return {
+    snapshotId: snapshot.id, snapshotAt: snapshot.asOf.toISOString(), latestId: latest?.id ?? null, latestAt: latest?.asOf.toISOString() ?? null,
+    move, newer, current: !newer.length, text,
+  };
+}
+
+export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: string): Promise<Autopsy> {
   let snapshot = await latestSnapshot();
+  const latest = snapshot;
   const latestId = snapshot?.id;
   if (snapshotId !== undefined && snapshotId !== latestId) {
     [snapshot] = await snapshotHistory(snapshotId);
@@ -149,7 +182,8 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
   let rows = snapshot ? await rowsOf(snapshot.id, snapshot.asOf) : [];
   let observed = rows.find((row) => row.mint === mint);
   if (!observed) {
-    if (snapshotId !== undefined) throw new NotFound('Token is not in that snapshot.');
+    // A pinned link to a move keeps working when the token left the snapshot's rows: open its latest observation.
+    if (snapshotId !== undefined && !pinnedMove) throw new NotFound('Token is not in that snapshot.');
     snapshot = await latestTokenSnapshot(mint);
     rows = snapshot ? await rowsOf(snapshot.id, snapshot.asOf) : [];
     observed = rows.find((row) => row.mint === mint);
@@ -162,7 +196,7 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
   const database = await db();
   const [stored] = await database.select().from(tokens).where(eq(tokens.mint, mint));
   const archived = !!observed && snapshot?.id !== latestId;
-  const [trades, candles, allHistory, moves, tokenInfo, topHolders, poolInputs] = await Promise.all([
+  const [trades, candles, allHistory, moves, tokenInfo, topHolders, poolInputs, later] = await Promise.all([
     archived ? [] : optionalEvidence(tradesOf(token.pool), []),
     archived ? [] : optionalEvidence(candlesOf(token.pool), []),
     tokenHistory(mint),
@@ -171,6 +205,7 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
     !archived && sourceMode() === 'pro'
       ? optionalEvidence(cg(`${solana}/tokens/${mint}/top_holders`, { holders: 10 }, 3600000), null) : null,
     archived ? [] : optionalEvidence(poolSet(mint, token.pool), [] as PoolInput[]),
+    pinnedMove && archived ? recentTransitions(20, new Date(until.getTime() + 1), mint) : [] as Transition[],
   ]);
   const history = allHistory.filter((row) => row.asOf <= until);
   const attributes = tokenInfo?.data?.attributes;
@@ -300,6 +335,7 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
     }),
     poolActivity: poolActivity({ pools: poolInputs, moveAt: atRow ? moveAt : null, now: archived ? until.getTime() : Date.now(), seed, archived }),
     sources,
+    pin: pinOf({ moveAt: pinnedMove ?? null, snapshot: snapshot ?? null, latest: latest ?? null, moves, later, seed }),
     sample: trades.length ? { signals, score } : null,
     goldenHistory: goldenHistory(history.map((row) => ({ asOf: row.asOf, state: row.state as State, score: row.score, metrics: row.metrics as Metrics })), seed),
     watch: watchLens,

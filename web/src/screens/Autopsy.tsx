@@ -2,7 +2,7 @@ import { LoadingPanel } from '@/components/loading';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { Activity, ArrowUpRight, BarChart3, Copy, Droplet, Repeat, Sparkles, Star, Users } from 'lucide-react';
+import { Pin, Activity, ArrowUpRight, BarChart3, Copy, Droplet, Repeat, Sparkles, Star, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { Autopsy as AutopsyData, Signal } from '@shared/types';
 import { methodology } from '@shared/methodology';
@@ -252,6 +252,24 @@ function ExitGauge({ data }: { data: AutopsyData }) {
  * The two sources on this page, said once at the top: what is stored at the snapshot and decides the state, and what
  * was read from CoinGecko when the page opened. Every line comes from the API; each block below carries its own tag.
  */
+/**
+ * The finding this page was opened from: its snapshot and move, and whether a move was recorded after it. Generated
+ * on the server; the buttons open the newest observation and keep the pinned reading one click away.
+ */
+function PinBar({ pin, mint }: { pin: NonNullable<AutopsyData['pin']>; mint: string }) {
+  // A newer snapshot exists: the latest observation is one click away. On the newest snapshot the page already is it.
+  const older = pin.latestId != null && pin.latestId !== pin.snapshotId;
+  return (
+    <section aria-label="Pinned finding" className={cn('panel flex flex-wrap items-center gap-3 px-4 py-2.5', !pin.current && 'border-declining/45')}>
+      <Pin className={cn('size-4 shrink-0', pin.current ? 'text-primary' : 'text-declining')} />
+      <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-foreground/85">
+        {pin.text.map((line) => <Marked key={line} text={line} />)}
+      </p>
+      {older && <Button variant="outline" size="sm" asChild><Link to={`/autopsy/${mint}`}>Open latest observation</Link></Button>}
+    </section>
+  );
+}
+
 function SourcesBar({ data }: { data: AutopsyData }) {
   const { sources } = data;
   const [stored, second, diff] = sources.text;
@@ -297,12 +315,13 @@ export function Autopsy() {
   const { mint } = useParams();
   const [params] = useSearchParams();
   const snapshot = params.get('snapshot') || undefined;
+  const pinnedMove = params.get('move') || undefined;
   const { hash } = useLocation();
   const watching = useWatchlist().includes(mint ?? '');
   const [watchError, setWatchError] = useState(false);
   const tokens = useTokens();
   const [tokenShareMint, setTokenShareMint] = useState<string>();
-  const { data, error, isLoading, isFetching, refetch } = useAutopsy(mint, snapshot);
+  const { data, error, isLoading, isFetching, refetch } = useAutopsy(mint, snapshot, pinnedMove);
   if (!mint) {
     const pick = [...(tokens.data?.tokens ?? [])].filter((row) => row.trendingRank != null).sort((a, b) => b.score - a.score || (b.metrics.volume.h24 ?? 0) - (a.metrics.volume.h24 ?? 0))[0];
     if (pick) return <Navigate to={`/autopsy/${pick.mint}${hash}`} replace />;
@@ -315,7 +334,7 @@ export function Autopsy() {
       <PageHeader art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace a token’s lifecycle state to the trading signals and reserve of its main pool."
         jump={data ? { to: '#move-evidence', label: 'See the evidence' } : undefined}>
         <Button variant="outline" disabled={!data && !watching} aria-pressed={watching} onClick={() => setWatchError(!toggleWatch(mint))}><Star /> {watching ? 'Remove from Watchlist' : 'Add to Watchlist'}</Button>
-        {snapshot && <Button variant="outline" asChild><Link to={`/autopsy/${mint}`}>Open latest observation</Link></Button>}
+        {snapshot && !data?.pin && data?.meta.snapshotId !== undefined && <Button variant="outline" asChild><Link to={`/autopsy/${mint}`}>Open latest observation</Link></Button>}
       </PageHeader>
       {watchError && <p role="status">Could not update the Watchlist in this browser.</p>}
       {error && !data && !isFetching && <Empty className="h-[200px]"><div className="space-y-3"><p>{error instanceof TypeError ? 'The token API could not be reached.' : error.message}</p><Button variant="outline" onClick={() => void refetch()}>Retry Token Autopsy</Button></div></Empty>}
@@ -323,6 +342,7 @@ export function Autopsy() {
       {data && (
         <>
           <TokenStrip data={data} />
+          {data.pin && <PinBar pin={data.pin} mint={data.token.mint} />}
           <SourcesBar data={data} />
           {/* 1. The finding: the move, the rule's metric, and what the next snapshot showed; Share sits with it. */}
           <SectionLabel step="1" title={data.lastMove ? 'The move and what the next snapshot showed' : 'The state and how long it has held'} />
@@ -345,7 +365,7 @@ export function Autopsy() {
           <Attribution asOf={data.meta.asOf} />
         </>
       )}
-      <TokenShareDialog mint={mint} symbol={data?.token.symbol} snapshotId={data?.meta.snapshotId} open={tokenShareMint === mint} onOpenChange={(open) => setTokenShareMint(open ? mint : undefined)} />
+      <TokenShareDialog mint={mint} symbol={data?.token.symbol} snapshotId={data?.meta.snapshotId} move={data?.pin?.move?.at} open={tokenShareMint === mint} onOpenChange={(open) => setTokenShareMint(open ? mint : undefined)} />
     </div>
   );
 }

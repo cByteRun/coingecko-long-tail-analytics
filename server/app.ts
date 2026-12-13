@@ -80,7 +80,7 @@ app.get('/api/tokens/:mint/icon', async (c) => {
 app.get('/api/tokens/:mint/share', async (c) => {
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
-  return c.json(await tokenShare(await autopsy(mint.parse(c.req.param('mint')), selected.data)));
+  return c.json(await tokenShare(await autopsy(mint.parse(c.req.param('mint')), selected.data, moveParam(c.req.query('move')))));
 });
 app.get('/api/tokens/:mint/read', async (c) => {
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
@@ -91,8 +91,10 @@ app.get('/api/tokens/:mint/read', async (c) => {
 app.get('/api/tokens/:mint', async (c) => {
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
-  return c.json(await autopsy(mint.parse(c.req.param('mint')), selected.data));
+  return c.json(await autopsy(mint.parse(c.req.param('mint')), selected.data, moveParam(c.req.query('move'))));
 });
+/** The move a finding names: an ISO time, ignored when it does not parse. */
+const moveParam = (value: string | undefined) => (value && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : undefined);
 const survivalFilters = (q: Record<string, string | undefined>) => ({
   launchpad: q.launchpad || undefined, dex: q.dex || undefined, sector: q.sector || undefined,
   days: q.days ? Number(q.days) : undefined, age: q.age || undefined,
@@ -125,11 +127,13 @@ app.get('/api/share/token/:mint', async (c) => {
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
   const { view, card } = await shareCard(id, selected.data);
   const at = view.meta.snapshotId ? `?snapshot=${view.meta.snapshotId}` : '';
+  const pinned = moveParam(c.req.query('move'));
+  const target = `/autopsy/${id}${at}${at && pinned ? `&move=${encodeURIComponent(pinned)}` : ''}`;
   c.header('content-security-policy', unfurlCsp);
   c.header('cache-control', 'public, max-age=600');
   return c.html(unfurlHtml({
     title: `$${(view.token.symbol || id.slice(0, 6)).toUpperCase()} · ${view.token.state} · Token Pulse`,
-    description: [card.headline, view.durability.text[0]].filter(Boolean).join(' '), image: `/api/share/token/${id}/card.png${at}`, target: `/autopsy/${id}${at}`, origin: publicOrigin(c),
+    description: [card.headline, view.durability.text[0]].filter(Boolean).join(' '), image: `/api/share/token/${id}/card.png${at}`, target, origin: publicOrigin(c),
   }));
 });
 app.get('/api/share/token/:mint/card.png', async (c) => {

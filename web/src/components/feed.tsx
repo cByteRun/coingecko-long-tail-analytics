@@ -1,4 +1,4 @@
-import { EvidencePath } from '@/components/path';
+import { EvidencePath, findingPath } from '@/components/path';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Activity } from 'lucide-react';
@@ -87,7 +87,7 @@ export function LifecycleFeed() {
         <ol className="grid gap-2">
           {items.map((item) => (
             <li key={`${item.mint}|${item.at}`} className="grid gap-1.5 rounded-lg border bg-background/50 px-3 py-2.5 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto] sm:items-start sm:gap-3">
-              <Link to={`/autopsy/${item.mint}#state-durability`} className="flex min-w-0 items-center gap-2 hover:text-primary">
+              <Link to={findingPath(item.mint, data?.meta.snapshotId, item.at, '#state-durability')} className="flex min-w-0 items-center gap-2 hover:text-primary">
                 <TokenAvatar image={item.image} mint={item.mint} symbol={item.symbol} size={26} />
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{item.symbol}</span>
@@ -96,7 +96,7 @@ export function LifecycleFeed() {
                   </span>
                 </span>
               </Link>
-              <EvidencePath mint={item.mint} className="sm:col-start-1 sm:row-start-2" />
+              <EvidencePath mint={item.mint} snapshot={data?.meta.snapshotId} move={item.at} className="sm:col-start-1 sm:row-start-2" />
               <div className="min-w-0 text-[12.5px] leading-snug text-foreground/85">
                 <Marked text={item.reason} />
                 {item.changes && item.changes.length > 0 && (

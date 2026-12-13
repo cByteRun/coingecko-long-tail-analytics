@@ -79,9 +79,14 @@ export const useTokens = (snapshot?: string, movedSince?: string, then?: string)
     }
   },
 });
-export const useAutopsy = (mint: string | undefined, snapshot?: string) => useQuery({
-  queryKey: ['autopsy', mint, snapshot], enabled: !!mint, refetchInterval: snapshot ? false : 120000,
-  queryFn: ({ signal }) => get<Autopsy>(`/api/tokens/${mint}${snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : ''}`, signal),
+export const useAutopsy = (mint: string | undefined, snapshot?: string, move?: string) => useQuery({
+  queryKey: ['autopsy', mint, snapshot, move], enabled: !!mint, refetchInterval: snapshot ? false : 120000,
+  queryFn: ({ signal }) => {
+    const query = new URLSearchParams();
+    if (snapshot) query.set('snapshot', snapshot);
+    if (snapshot && move) query.set('move', move);
+    return get<Autopsy>(`/api/tokens/${mint}${query.size ? `?${query}` : ''}`, signal);
+  },
   retry: (failureCount, error) => failureCount < 2 && (!(error instanceof ApiError) || error.status >= 500 || error.status === 429),
 });
 export const survivalQuery = (params: Record<string, string>) =>

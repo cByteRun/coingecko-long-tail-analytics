@@ -51,6 +51,15 @@ export function MoveVerdict({ data, onShare }: { data: Autopsy; onShare: () => v
   const [headline, reserve] = story.text;
   const { sources } = data;
   const sample = sources.trades ? `${sources.trades.count} trades, ${dateTime(sources.trades.from)}–${dateTime(sources.trades.to).split(', ')[1]} UTC` : undefined;
+  // With a move, the reserve line leads only when the reserve is the rule's metric; who traded only when the server
+  // marks it material; pools only when a share shifted or every pool faded. Without a move, state and reserve lead.
+  const showReserve = !lastMove || ruled?.label === 'Pool reserve';
+  const pools = poolsMatter(poolActivity) && !poolActivity.window.archived;
+  const further = ([
+    ['#trading-structure', 'Trading Structure', !!lastMove && !structure.material],
+    ['#pool-migration', 'Pool Migration', !pools],
+    ['#status-timeline', 'Reserve over time', !showReserve],
+  ] as const).filter(([, , shown]) => shown);
   const row = (entry: typeof story.compare[number], strong = false) => (
     <tr key={entry.label} className={cn('border-t border-border/40', strong && 'text-[13px]')}>
       <td className={cn('py-1', strong ? 'font-semibold' : 'text-foreground/85')}>{entry.label}</td>
@@ -100,10 +109,20 @@ export function MoveVerdict({ data, onShare }: { data: Autopsy; onShare: () => v
             <p className="mt-1 text-[18px] font-bold">{outcomeLabel[check]}</p>
           </Link>
         )}
-        <Evidence icon={TrendingDown} label="Reserve since" text={reserve} to="#status-timeline" source={<SourceTag kind="snapshot" at={sources.snapshotAt} />} />
-        <Evidence icon={Network} label={lastMove ? 'Who traded' : 'Trading evidence'} text={structure.brief ?? structure.lead} to="#trading-structure" source={sources.archived ? undefined : <SourceTag kind="live" at={sources.readAt} detail={sample} />} />
-        <Evidence icon={GitFork} label="Which pool" text={poolActivity.brief ?? poolActivity.text[0]} to="#pool-migration" tone={poolsMatter(poolActivity) ? 'flag' : undefined}
-          source={poolActivity.window.archived ? undefined : <SourceTag kind="live" at={sources.readAt} detail={poolActivity.window.hours != null ? `${poolActivity.window.hours}h each side` : undefined} />} />
+        {/* Only evidence that changes how to read the move or state stays here; the rest is one click below. */}
+        {showReserve && <Evidence icon={TrendingDown} label="Reserve since" text={reserve} to="#status-timeline" source={<SourceTag kind="snapshot" at={sources.snapshotAt} />} />}
+        <Evidence icon={Network} label={!lastMove ? 'Trading evidence' : structure.materialSource === 'snapshot' ? 'Trading at the move' : 'Who traded'}
+          text={lastMove ? structure.material : structure.brief ?? structure.lead} to="#trading-structure"
+          source={lastMove && structure.materialSource === 'snapshot' ? <SourceTag kind="snapshot" at={sources.snapshotAt} />
+            : sources.archived ? undefined : <SourceTag kind="live" at={sources.readAt} detail={sample} />} />
+        {pools && <Evidence icon={GitFork} label="Which pool" text={poolActivity.brief ?? poolActivity.text[0]} to="#pool-migration" tone="flag"
+          source={<SourceTag kind="live" at={sources.readAt} detail={poolActivity.window.hours != null ? `${poolActivity.window.hours}h each side` : undefined} />} />}
+        {further.length > 0 && (
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11.5px] text-muted-foreground">
+            More evidence below:
+            {further.map(([hash, label]) => <Link key={hash} to={hash} className="font-medium text-primary hover:underline">{label}</Link>)}
+          </p>
+        )}
         {goldenHistory.text[1] && data.watch?.grade && <Evidence icon={Star} label="Golden checks" text={goldenHistory.text[1]} to="#watch-grade" />}
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
           <Button size="sm" onClick={onShare}><Sparkles /> Share this finding</Button>

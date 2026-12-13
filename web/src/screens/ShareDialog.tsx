@@ -48,8 +48,12 @@ type LiveCardSource = { api: string; path: string; link?: string; title: string;
 type ShareDialogProps = { open: boolean; onOpenChange: (open: boolean) => void } &
   ({ reportId: string; live?: never } | { reportId?: never; live: LiveCardSource });
 
-export function TokenShareDialog({ mint, symbol, snapshotId, open, onOpenChange }: { mint: string; symbol?: string; snapshotId?: number; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const query = snapshotId == null ? '' : `?snapshot=${snapshotId}`;
+export function TokenShareDialog({ mint, symbol, snapshotId, move, open, onOpenChange }: { mint: string; symbol?: string; snapshotId?: number; move?: string | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+  // The pinned snapshot, and the move the page was opened on, so the card, the X draft and the link read one finding.
+  const params = new URLSearchParams();
+  if (snapshotId != null) params.set('snapshot', String(snapshotId));
+  if (snapshotId != null && move) params.set('move', move);
+  const query = params.size ? `?${params}` : '';
   return <ShareDialog open={open} onOpenChange={onOpenChange} live={{
     api: `/api/tokens/${mint}/share${query}`,
     path: `/autopsy/${mint}${query}`,

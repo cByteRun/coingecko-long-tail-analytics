@@ -1,3 +1,4 @@
+import { findingPath } from '@/components/path';
 import { useMemo, type ReactNode } from 'react';
 import { Link, useLocation, type Location } from 'react-router';
 import {
@@ -176,7 +177,7 @@ export function InsightRail() {
         {latest && !onToken && (
           <div className="grid gap-0.5 border-t pt-2.5">
             <p className={group}>Latest move</p>
-            <Link to={`/autopsy/${latest.move.mint}#state-durability`} className="rail-item mx-1 grid gap-1 rounded-lg border px-2.5 py-2 text-[11.5px] leading-snug hover:border-primary/45"
+            <Link to={findingPath(latest.move.mint, pulse.data?.meta.snapshotId, latest.move.at, '#state-durability')} className="rail-item mx-1 grid gap-1 rounded-lg border px-2.5 py-2 text-[11.5px] leading-snug hover:border-primary/45"
               style={{ borderColor: `color-mix(in srgb, ${durabilityTone[latest.durability.level]} 35%, transparent)` }}>
               <span className="flex items-center gap-1 font-semibold">
                 <span className="truncate">{latest.move.symbol}</span>

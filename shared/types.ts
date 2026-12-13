@@ -487,7 +487,13 @@ export interface PoolActivity {
 /** Trading structure around the last move: pool measures Before / At move / Now, and the trade sample split at the move. */
 export interface StructureRead {
   rows: { key: string; label: string; before: string | null; at: string | null; now: string; changed: boolean; since: boolean }[];
-  sample: { coverage: 'split' | 'after' | 'sample' | 'none'; moveAt: string | null; windows: StructureWindow[] };
+  sample: { coverage: 'split' | 'thin' | 'after' | 'sample' | 'none';
+    /** Trades on each side of the move, also when too few to compare. */ sides?: { before: number; after: number }; moveAt: string | null; windows: StructureWindow[];
+    /** Split, and each side holds at least `structure.compareMinTrades` trades: the two sides are compared. */ comparable: boolean };
+  /** The line for the first block when trading evidence changes how to read the move; null when it does not. */
+  material: string | null;
+  /** Where `material` comes from: stored pool readings, or the trade sample read on open. */
+  materialSource: 'snapshot' | 'trades' | null;
   /** The sentence on who traded: the trade sample's composition, or why it is missing. */
   lead: string | null;
   /** Server note on what the measures cover, e.g. no recorded move. */
@@ -527,8 +533,23 @@ export interface AutopsySources {
   text: string[];
 }
 
+/** A finding pinned to the snapshot it was read at and the move it names. */
+export interface AutopsyPin {
+  snapshotId: number; snapshotAt: string;
+  latestId: number | null; latestAt: string | null;
+  /** The named move, or null when it is not in the stored history up to the pinned snapshot. */
+  move: Transition | null;
+  /** Moves recorded after the named one, newest first: later in the same snapshot window or in newer snapshots. */
+  newer: Transition[];
+  /** True when nothing was recorded after the named move. */
+  current: boolean;
+  text: string[];
+}
+
 export interface Autopsy {
   meta: Meta;
+  /** Set when the page was opened from a finding with `?snapshot=&move=`. */
+  pin: AutopsyPin | null;
   sources: AutopsySources;
   /** Zombie signals recounted on the trade sample read now; null without a sample. `token.signals` are the stored ones. */
   sample: { signals: Signal[]; score: number } | null;

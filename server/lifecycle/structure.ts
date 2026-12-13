@@ -113,14 +113,26 @@ export function tradingStructure({ before, at, now, moveAt, trades, pools, seed,
   const earlier = move == null ? [] : trades.filter((trade) => Date.parse(trade.at) < move);
   const later = move == null ? trades : trades.filter((trade) => Date.parse(trade.at) >= move);
   const split = move != null && earlier.length >= m.structure.windowMinTrades && later.length >= m.structure.windowMinTrades;
-  const windows = (split
+  // Shown split from `windowMinTrades`, compared only from `compareMinTrades` a side: the busiest wallets' share of a
+  // small sample is high by count alone, so a change between a large and a small side is not a change in who traded.
+  const comparable = split && Math.min(earlier.length, later.length) >= m.structure.compareMinTrades;
+  // A split too thin to compare is read as one window, so no bar shows the small side's share as a change.
+  const windows = (comparable
     ? [windowStats('Before move', earlier), windowStats('After move', later)]
     : [windowStats('Sample', trades)]).filter((w): w is StructureWindow => !!w);
-  const coverage: StructureRead['sample']['coverage'] = !trades.length ? 'none' : split ? 'split' : move == null ? 'sample' : 'after';
+  const coverage: StructureRead['sample']['coverage'] = !trades.length ? 'none' : comparable ? 'split' : split ? 'thin' : move == null ? 'sample' : 'after';
   let brief: string | null = null;
-  if (split) {
+  let shifted = false;
+  if (split && !comparable) {
+    const counts = { n_before: slot.count(earlier.length), n_after: slot.count(later.length), min: slot.count(m.structure.compareMinTrades) };
+    brief = say('STRUCT_BRIEF_THIN', 'autopsy_structure', counts, seed) || null;
+    composition = text.length;
+    const line = say('COV_STRUCT_THIN', 'autopsy_structure', counts, seed);
+    if (line) text.push(line);
+  } else if (split) {
     const [b, a] = windows;
-    brief = say('STRUCT_BRIEF_SPLIT', 'autopsy_structure', { top_before: slot.pct(b.top5Share), top_after: slot.pct(a.top5Share) }, seed) || null;
+    shifted = !!b.top5Share && a.top5Share != null && Math.abs(a.top5Share / b.top5Share - 1) >= m.structure.changeMin;
+    brief = say('STRUCT_BRIEF_SPLIT', 'autopsy_structure', { top_before: slot.pct(b.top5Share), top_after: slot.pct(a.top5Share), n_before: slot.count(b.trades), n_after: slot.count(a.trades) }, seed) || null;
     composition = text.length;
     const line = say('STRUCT_SAMPLE_SPLIT', 'autopsy_structure', {
       top_before: slot.pct(b.top5Share), top_after: slot.pct(a.top5Share), two_before: slot.pct(b.twoSidedShare), two_after: slot.pct(a.twoSidedShare),
@@ -150,7 +162,11 @@ export function tradingStructure({ before, at, now, moveAt, trades, pools, seed,
   }
   return {
     rows: rows.map(({ key, label, before: b, at: a, now: n, changed, since: s }) => ({ key, label, before: b, at: a, now: n, changed, since: s })),
-    sample: { coverage, moveAt, windows },
+    sample: { coverage, moveAt, windows, comparable, ...(move != null ? { sides: { before: earlier.length, after: later.length } } : {}) },
+    // The line for the first block when trading evidence changes how to read the move: the main pool changed, a pool
+    // measure changed at the move, or the busiest wallets' share shifted between two comparable samples. Else null.
+    material: poolChanged ? text[0] ?? null : shifted ? brief : atMove.length ? text[0] ?? null : null,
+    materialSource: poolChanged || (!shifted && atMove.length) ? 'snapshot' : shifted ? 'trades' : null,
     lead: composition >= 0 && composition < text.length ? text[composition] : null,
     note: !moveAt && state ? say('COV_STRUCT_NO_MOVE', 'autopsy_structure', { state: slot.text(state), at: slot.time(asOf) }, seed) : null,
     brief: brief ?? (composition >= 0 && composition < text.length ? text[composition] : null),

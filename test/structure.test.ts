@@ -53,9 +53,15 @@ describe('trade sample', () => {
   const after = Array.from({ length: 30 }, (_, i) => trade(100 + i, i < 24 ? 'C' : `D${i}`, 'buy', 100));
   const moveAt = new Date(t0 + 60 * 60000).toISOString();
 
-  it('splits at the move when both sides hold windowMinTrades trades', () => {
+  it('splits at the move and compares when both sides hold compareMinTrades trades', () => {
+    // The synthetic sample is small: lower the comparison floor to its size for this test only.
+    const floor = m.structure.compareMinTrades;
+    (m.structure as { compareMinTrades: number }).compareMinTrades = m.structure.windowMinTrades;
     const result = tradingStructure({ before: metrics(), at: metrics(), now: metrics(), moveAt, trades: [...after, ...before], seed: 's' });
+    (m.structure as { compareMinTrades: number }).compareMinTrades = floor;
     expect(result.sample.coverage).toBe('split');
+    expect(result.sample.comparable).toBe(true);
+    expect(plain([result.brief ?? ''])).toMatch(/in \d+ trades before it to .* in \d+ trades after it/);
     const [b, a] = result.sample.windows;
     expect([b.label, a.label]).toEqual(['Before move', 'After move']);
     expect(b.twoSidedWallets).toBe(2);
@@ -66,6 +72,16 @@ describe('trade sample', () => {
     expect(a.examples.map((e) => e.kind)).toEqual(['Busiest wallet']);
     expect(plain(result.text)).toMatch(/One-way repeat wallets, at least 5 trades all on one side: 1 in the after move window/);
     expect(plain(result.text)).not.toMatch(/split order|market mak|arbitrage|manipulat/i);
+  });
+
+  it('does not compare the busiest wallets when one side is under compareMinTrades', () => {
+    const result = tradingStructure({ before: metrics(), at: metrics(), now: metrics(), moveAt, trades: [...after, ...before], seed: 's' });
+    expect(result.sample.coverage).toBe('thin');
+    expect(result.sample.comparable).toBe(false);
+    expect(result.sample.windows.map((w) => w.label)).toEqual(['Sample']);
+    expect(result.sample.sides).toEqual({ before: before.length, after: after.length });
+    expect(plain([result.brief ?? ''])).toMatch(/so who traded is not compared around the move/);
+    expect(result.material).toBeNull();
   });
 
   it('reads one window and says so when the sample starts after the move', () => {

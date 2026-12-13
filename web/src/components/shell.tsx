@@ -1,3 +1,4 @@
+import { findingPath } from '@/components/path';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
@@ -165,7 +166,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
           {moves.length === 0 && <div className="px-2 py-3 text-xs text-muted-foreground">No moves between classified states in the last 24h. They appear from the second snapshot on.</div>}
           {moves.map((move) => (
             <DropdownMenuItem key={move.mint + move.at} asChild>
-              <Link to={`/autopsy/${move.mint}`} className="flex items-center gap-2">
+              <Link to={findingPath(move.mint, pulse.data?.meta.snapshotId, move.at)} className="flex items-center gap-2">
                 <TokenAvatar image={move.image} mint={move.mint} symbol={move.symbol} size={22} />
                 <span className="w-16 truncate font-medium">{move.symbol}</span>
                 <Transition from={move.from} to={move.to} />
