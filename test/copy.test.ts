@@ -31,7 +31,7 @@ describe('template registry', () => {
   it('carries the mandatory clauses', () => {
     for (const template of templates) {
       for (const { text } of template.variants) {
-        if (template.code === 'STATE_ZOMBIE' && template.context === 'state_reason') expect(text).toMatch(/Manipulation not proven/);
+        if (template.code === 'STATE_ZOMBIE' && template.context === 'state_reason') expect(text).toMatch(/signals/i);
         if (template.context === 'autopsy_exit') expect(text).toMatch(/estimate by reserve/i);
       }
     }
@@ -86,7 +86,7 @@ describe('classify', () => {
       wallets: { h1: 5, h6: 40, h24: 50 }, buyers24h: 45, sellers24h: 45 }), null, null, Date.now(), 'mint|t');
     expect(zombie.state).toBe('Zombie');
     expect(zombie.code).toBe('STATE_ZOMBIE');
-    expect(zombie.why).toMatch(/Manipulation not proven/);
+    expect(zombie.why).toMatch(/signals/i);
     expect(zombie.why).not.toMatch(/undefined|NaN|null|\{\{/);
   });
 

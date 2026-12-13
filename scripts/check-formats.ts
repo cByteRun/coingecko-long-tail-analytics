@@ -39,7 +39,7 @@ const checks: [string, boolean, string][] = [
   ['Same reserve in Autopsy and post', autopsy.exit.reserveUsd == null || post.includes(reserve), reserve],
   ['Same Exit level in Autopsy and post', post.includes(`Exit Capacity ${autopsy.exit.level}`), autopsy.exit.level],
   ['Exit text is an estimate by reserve', autopsy.exit.level === 'Unknown' || (/estimate by reserve/i.test(autopsy.exit.text) && /estimate by reserve/i.test(post)), ''],
-  ['Zombie notice where needed', row.state !== 'Zombie' || (/manipulation not proven/i.test(post) && /manipulation not proven/i.test(autopsy.narrative.why)), ''],
+  ['Zombie evidence and heuristic count', row.state !== 'Zombie' || (/heuristic signals/i.test(post) && /signals/i.test(autopsy.narrative.why)), ''],
   ['X draft keeps every server line', share.post.every((line) => draft.includes(line)), ''],
   ['X draft credits CoinGecko with the snapshot time', draft.includes('Powered by CoinGecko API') && draft.includes(`Snapshot ${asOf}`), asOf],
   ['X draft fits one post with the page link', xLength(draft) <= xLimit && draft.includes('https://tokenpulse.example'), `${xLength(draft)} of ${xLimit}`],

@@ -1,7 +1,7 @@
 import { LoadingPanel } from '@/components/loading';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
-import { useEffect, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
+import { useState } from 'react';
+import { Link, Navigate, useLocation, useParams } from 'react-router';
 import { Activity, ArrowUpRight, BarChart3, Copy, Droplet, FileText, Repeat, Sparkles, Star, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { Autopsy as AutopsyData, Signal, State } from '@shared/types';
@@ -250,7 +250,7 @@ function ExitGauge({ data }: { data: AutopsyData }) {
   const { level, reserveUsd, holderValueUsd, holderBasis, headline, text } = data.exit;
   const positionScale = data.read.visual.exit;
   return (
-    <Card className="h-full">
+    <Card id="exit-capacity" className="h-full scroll-mt-16">
       <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>Holder estimate and Token Screener reference position against the same pool reserve.</CardDescription></CardHeader>
       <CardContent className="mt-1">
         {positionScale && <ExitPositionScale exit={positionScale} reserve={reserveUsd} holderUsd={holderValueUsd} />}
@@ -303,6 +303,7 @@ function Summary({ data }: { data: AutopsyData }) {
 
 export function Autopsy() {
   const { mint } = useParams();
+  const { hash } = useLocation();
   const watching = useWatchlist().includes(mint ?? '');
   const [watchError, setWatchError] = useState(false);
   const tokens = useTokens();
@@ -310,10 +311,9 @@ export function Autopsy() {
   const [marketShare, setMarketShare] = useState(false);
   const [tokenShareMint, setTokenShareMint] = useState<string>();
   const { data, error, isLoading, isFetching, refetch } = useAutopsy(mint);
-  useEffect(() => { if (mint) window.scrollTo({ top: 0 }); }, [mint]);
   if (!mint) {
     const pick = [...(tokens.data?.tokens ?? [])].filter((row) => row.trendingRank != null).sort((a, b) => b.score - a.score || (b.metrics.volume.h24 ?? 0) - (a.metrics.volume.h24 ?? 0))[0];
-    if (pick) return <Navigate to={`/autopsy/${pick.mint}`} replace />;
+    if (pick) return <Navigate to={`/autopsy/${pick.mint}${hash}`} replace />;
     if (tokens.isFetching) return <LoadingPanel className="mt-10" title="Finding a token to inspect…" detail="Checking the latest snapshot for trending tokens with Zombie signals." />;
     if (tokens.error) return <Empty className="mt-10 h-[300px]"><div className="space-y-3"><p>{tokens.error.message}</p><Button variant="outline" onClick={() => void tokens.refetch()}>Retry loading tokens</Button></div></Empty>;
     return <Empty className="mt-10 h-[300px]">No trending tokens in the snapshot yet.</Empty>;
@@ -323,6 +323,7 @@ export function Autopsy() {
       <PageHeader art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace a token’s lifecycle state to the trading signals and reserve of its main pool."
         jump={data ? { to: '#token-evidence', label: 'See the evidence' } : undefined}>
         <Button variant="outline" disabled={!data && !watching} aria-pressed={watching} onClick={() => setWatchError(!toggleWatch(mint))}><Star /> {watching ? 'Remove from Watchlist' : 'Add to Watchlist'}</Button>
+        {data && <Button variant="outline" asChild><Link to="#exit-capacity"><Droplet /> Compare positions</Link></Button>}
         <Button disabled={!data} onClick={() => setTokenShareMint(mint)}><Sparkles /> Create Token Share Card</Button>
         {research.data?.report
           ? <Button variant="outline" onClick={() => setMarketShare(true)}>Market Share Card</Button>

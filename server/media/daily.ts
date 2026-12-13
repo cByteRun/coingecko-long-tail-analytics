@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { desc, eq, sql } from 'drizzle-orm';
 import { methodology as m } from '../../shared/methodology.ts';
 import type { LifecycleRead, ResearchReport, ResearchSummary, ResearchUpdate, TokenRow } from '../../shared/types.ts';
-import { constants } from '../copy/narratives.ts';
+import { cleanArchivedEvidence, constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { db } from '../db/client.ts';
 import { reports } from '../db/schema.ts';
@@ -229,6 +229,16 @@ export async function readReport(id?: string, until?: Date): Promise<ResearchRep
 
 /** Correct the original report wording while keeping its snapshot, counts and public link. */
 export function correctArchivedCopy(report: ResearchReport): ResearchReport {
+  report = {
+    ...report,
+    dek: cleanArchivedEvidence(report.dek),
+    post: cleanArchivedEvidence(report.post),
+    whatHappened: cleanArchivedEvidence(report.whatHappened),
+    whyItMatters: cleanArchivedEvidence(report.whyItMatters),
+    bottomLine: cleanArchivedEvidence(report.bottomLine),
+    watch: report.watch.map((row) => ({ ...row, why: cleanArchivedEvidence(row.why) })),
+    read: report.read && { ...report.read, notices: report.read.notices.map(cleanArchivedEvidence).filter(Boolean) },
+  };
   if (!/still trade organically across/i.test(report.dek)) return report;
   const summary = report.dek.split(/\s+(?=[\d.]+% still trade organically across)/i)[0];
   const counts = /^(\d[\d,]*) of (\d[\d,]*) trending Solana tokens/.exec(summary);

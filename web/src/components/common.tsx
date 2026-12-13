@@ -187,7 +187,7 @@ export function Attribution({ asOf, className }: { asOf: string | null; classNam
   return (
     <p className={cn('text-[11.5px] text-muted-foreground', className)}>
       Data: <a className="underline-offset-2 hover:underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a> onchain · Solana
-      {asOf && <> · snapshot {new Date(asOf).toISOString().slice(0, 16).replace('T', ' ')} UTC</>} · Methodology {methodology.version}, heuristic: manipulation not proven.
+      {asOf && <> · snapshot {new Date(asOf).toISOString().slice(0, 16).replace('T', ' ')} UTC</>} · Methodology {methodology.version}
     </p>
   );
 }

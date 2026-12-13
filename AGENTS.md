@@ -26,7 +26,7 @@ Judges score the accuracy of the analysis first. Each published sentence must tr
 - **No static analytical copy.** Verdicts, reasons, outlooks, risk text, report titles, takeaways, card text and X drafts are assembled on the server from rule codes and snapshot values. React renders strings from the API and draws no conclusion of its own. Titles, metric definitions, empty, loading and error states remain interface copy.
 - **Pipeline.** Collect → Classify (signals, state, rule code) → Phrase (templates and checks) → Keep and serve. Text tied to an observation, transition or report is stored with it. Other text is rendered on request from the stored snapshot with a seed of subject and snapshot time, so a screen, its PNG card and its X draft read the same values.
 - **Templates.** Add wording only to [server/copy/templates.ts](server/copy/templates.ts), following the [wording rules](docs/METHODOLOGY.md#wording-rules). A clause with an empty slot is skipped. Use no external language model.
-- **Wording.** Count signals, never state intent, give no probability or forecast and give no trading advice. Keep the required notices: "Manipulation not proven" for Zombie, "estimate by reserve" for Exit Capacity, the classified sample for cohorts, and CoinGecko attribution with the snapshot time in posts.
+- **Wording.** Count signals, never state intent, give no probability or forecast and give no trading advice. Keep the required notices: "estimate by reserve" for Exit Capacity, the classified sample for cohorts, and CoinGecko attribution with the snapshot time in posts.
 - **Parameters live in [shared/methodology.ts](shared/methodology.ts).** Do not write a numeric cutoff anywhere else, including React.
 
 ### Keeping Methodology current

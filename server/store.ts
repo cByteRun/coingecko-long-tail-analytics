@@ -1,7 +1,7 @@
 import { desc, eq, sql } from 'drizzle-orm';
 import { methodology } from '../shared/methodology.ts';
 import type { Meta, Metrics, Sector, Signal, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
-import { legacyCode, stateReason, stateShort, transitionDetail } from './copy/narratives.ts';
+import { cleanArchivedEvidence, legacyCode, stateReason, stateShort, transitionDetail } from './copy/narratives.ts';
 import { format, slot, type Slot } from './copy/render.ts';
 import { poolAge, zombieSignals } from './detectors/zombie.ts';
 import { sourceMode } from './coingecko.ts';
@@ -72,7 +72,7 @@ export async function rowsOf(snapshotId: number, until?: Date): Promise<TokenRow
       sector: t.sector as Sector, poolCreatedAt: t.poolCreatedAt?.toISOString() ?? null, firstSeenAt: t.firstSeenAt.toISOString(),
       sources: t.sources as Source[], trendingRank: s.trendingRank, metrics: s.metrics as Metrics, state: s.state as State,
       previousState: change?.from_state ?? null, changedAt: change ? new Date(change.as_of).toISOString() : null,
-      score: s.score, signals: s.signals as Signal[], code: 'STATE_ALIVE', why: s.why, reason: '',
+      score: s.score, signals: s.signals as Signal[], code: 'STATE_ALIVE', why: cleanArchivedEvidence(s.why), reason: '',
     };
     row.code = (s.code as StateCode | null) ?? legacyCode(row);
     // Rows stored before codes were persisted get their reason from the templates too.
@@ -120,8 +120,8 @@ export async function recentTransitions(limit: number, since?: Date, mint?: stri
     order by tr.as_of desc limit ${limit}`);
   return result.rows.map((row) => ({
     mint: row.mint, symbol: row.symbol, name: row.name, image: row.image, from: row.from_state, to: row.to_state,
-    at: new Date(row.as_of).toISOString(), reason: row.reason,
-    detail: transitionDetail(row.from_state, row.to_state, new Date(row.as_of).toISOString(), row.reason,
+    at: new Date(row.as_of).toISOString(), reason: cleanArchivedEvidence(row.reason),
+    detail: transitionDetail(row.from_state, row.to_state, new Date(row.as_of).toISOString(), cleanArchivedEvidence(row.reason),
       row.before_at && row.before_metrics && row.before_score != null
         ? { at: new Date(row.before_at).toISOString(), metrics: row.before_metrics, score: row.before_score } : null,
       row.metrics && row.score != null ? { metrics: row.metrics, score: row.score } : null),

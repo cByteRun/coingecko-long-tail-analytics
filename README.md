@@ -101,6 +101,8 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`. The deployment bu
 
 ## 🎬 Three-minute demo
 
+The Market Pulse hero links to the recorded transitions in the selected snapshot. **Inspect the signals** and **Compare position sizes** open the evidence and reserve comparison for the selected token in live Autopsy. **Create Token Share Card** offers PNG and X from that live read.
+
 1. **0:00–0:35 · Finding.** In Market Pulse, read how many **CoinGecko Trending** Solana tokens are classified Zombie and click **Inspect … Tokens**. Switch to **All Observed** to see all six states across the latest snapshot. Daily Research covers the CoinGecko trending subset.
 2. **0:35–1:05 · Segment.** In Token Screener, compare **Why flagged**, **Anomaly Score** and **Exit Capacity**. Select a token and click **Open Autopsy**.
 3. **1:05–2:15 · Evidence.** In Token Autopsy, compare the signal explanations, wallet concentration and holder position against the pool reserve. Open a transaction from **Evidence Log** when one is available.

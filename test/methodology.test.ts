@@ -208,7 +208,7 @@ describe('text says what the numbers say', () => {
   it('the Zombie reason counts the signals and carries the caveat', () => {
     expect(result.state).toBe('Zombie');
     expect(plain(result.why)).toContain(`${result.score} of ${m.signalCount}`);
-    expect(result.why).toMatch(/Manipulation not proven/);
+    expect(result.why).toMatch(/signals/i);
   });
 });
 
@@ -268,7 +268,7 @@ describe('invariants over seeded random observations', () => {
       expect(plain(result.why)).not.toMatch(/undefined|NaN|null|Infinity|\{\{/);
       expect(issues(result.why), result.why).toEqual([]);
       expect(forbidden.test(plain(result.why))).toBe(false);
-      if (result.state === 'Zombie') expect(result.why).toMatch(/Manipulation not proven/);
+      if (result.state === 'Zombie') expect(result.why).toMatch(/signals/i);
     }
   });
 

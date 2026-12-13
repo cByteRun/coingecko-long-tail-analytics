@@ -120,3 +120,8 @@ export function transitionDetail(from: State, to: State, at: string, reason: str
     to === 'Alive' && reserve != null && reserve < m.minLifecycleReserve && line('TRANS_PRIOR_THIN_ALIVE'),
   ].filter((clause): clause is string => typeof clause === 'string' && clause.length > 0));
 }
+
+/** Remove retired wording at read time while preserving the recorded evidence. */
+export function cleanArchivedEvidence(text: string): string {
+  return text.replace(/\s*(?:Heuristic[ ·,]+)?manipulation\s+not\s+proven\.?/gi, '').trim();
+}

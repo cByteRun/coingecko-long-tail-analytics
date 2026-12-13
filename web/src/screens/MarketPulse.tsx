@@ -1,7 +1,7 @@
 import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket } from 'lucide-react';
+import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket, Activity, Search, Droplet } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import type { Pulse, PulseScope, SegmentRate, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
@@ -46,10 +46,21 @@ const briefLabel: Partial<Record<State, string>> = {
 
 /** Market Pulse hero: today's finding, the lifecycle moves of the last 24h and the next step. Every sentence comes from the API. */
 function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => void; snapshot?: string }) {
-  const { zombies, share, previousShare } = data.insight;
+  const { share, previousShare } = data.insight;
   const { headline, highlight, body } = data.narrative;
   const order: State[] = ['Zombie', 'Reviving', 'Declining', 'Dormant', 'Alive'];
   const moves = order.map((state) => data.brief?.into.find((item) => item.state === state) ?? { state, count: 0 });
+  const move = data.transitions.find((transition) => transition.to === 'Zombie') ?? data.transitions[0];
+  const view = new URLSearchParams();
+  if (snapshot) view.set('snapshot', snapshot);
+  if (data.scope === 'all') view.set('scope', 'all');
+  const transitionPath = `/pulse${view.size ? `?${view}` : ''}#transitions`;
+  const autopsyPath = move ? `/autopsy/${move.mint}` : '/autopsy';
+  const actions = [
+    { icon: Activity, label: 'See what changed', to: transitionPath, detail: 'Compare recorded states' },
+    { icon: Search, label: 'Inspect the signals', to: `${autopsyPath}#token-evidence`, detail: move ? `$${move.symbol.toUpperCase()} · ${move.from} → ${move.to}` : 'Open Token Autopsy' },
+    { icon: Droplet, label: 'Compare position sizes', to: `${autopsyPath}#exit-capacity`, detail: 'Holder and reference vs. reserve' },
+  ];
   return (
     <section aria-labelledby="daily-brief" className="brief-hero signal-enter grid gap-6 p-4 sm:p-6 min-[1300px]:grid-cols-[minmax(0,1fr)_minmax(380px,470px)]">
       <InsightArt from="CoinGecko snapshot" to="Daily brief" className="insight-art-hero" />
@@ -62,11 +73,18 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
         </p>
         <h1 id="daily-brief" className="brief-title mt-3"><Emphasis text={headline} highlight={highlight} /></h1>
         <p className="mt-3 max-w-[78ch] text-[14.5px] leading-relaxed text-foreground/85"><Marked text={body} /></p>
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
-          <Button asChild size="lg" className="text-[15px]"><Link to={screenerPath(data.scope, 'Zombie', snapshot)}>Inspect {count(zombies)} Zombie tokens <ArrowRight /></Link></Button>
-          {data.research && <Button asChild size="lg" variant="outline"><Link to={`/research/${data.research.id}`}><FileText /> Read Daily Research</Link></Button>}
-          {data.research && <Button size="lg" variant="ghost" onClick={onShare}><Share2 /> Share the brief</Button>}
-        </div>
+        <nav aria-label="Research workflow" className="mt-auto grid gap-2 pt-5 sm:grid-cols-3">
+          {actions.map(({ icon: Icon, label, detail, to }, index) => (
+            <Link key={label} to={to} className={cn('group flex min-w-0 flex-col gap-1.5 rounded-lg border px-3 py-2.5 transition-colors hover:border-primary/60 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary', index === 0 ? 'border-primary/35 bg-primary/10' : 'bg-background/55')}>
+              <span className="flex items-center gap-1.5 text-[12.5px] font-semibold"><Icon className="size-4 shrink-0 text-primary" />{label}<ArrowRight className="ml-auto size-3 shrink-0 text-muted-foreground group-hover:text-primary" /></span>
+              <span className="text-[11px] leading-snug text-muted-foreground">{detail}</span>
+            </Link>
+          ))}
+        </nav>
+        {data.research && <div className="mt-2 flex flex-wrap gap-x-3">
+          <Button asChild size="sm" variant="ghost"><Link to={`/research/${data.research.id}`}><FileText /> Read Daily Research</Link></Button>
+          <Button size="sm" variant="ghost" onClick={onShare}><Share2 /> Share the brief</Button>
+        </div>}
       </div>
       <div className="relative flex min-w-0 flex-col gap-3 rounded-xl border bg-background/55 p-4 backdrop-blur-sm">
         <div className="flex items-baseline justify-between gap-2">

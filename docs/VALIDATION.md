@@ -157,7 +157,7 @@ On v0.4, BEAT passed 15 of 15 checks on the 2026-12-12 21:33 UTC snapshot. FAUCA
 | Decision score | The card uses the score stored at the snapshot, not the Autopsy recount |
 | Reason in post | A Zombie post gives its signal count. Any other post gives the rule reason |
 | Same reserve and Exit level | Autopsy and post print the same reserve and level |
-| Required notices | Exit says estimate by reserve. A Zombie says manipulation not proven on screen and in the post |
+| Required notices | Exit says estimate by reserve. Zombie evidence names the fired signals and the post labels the count as heuristic |
 | Post intact | The share dialog keeps every server line. The draft carries the CoinGecko footer and the snapshot time and fits 280 characters with the link |
 | Stands alone | The post opens with ticker, network and state. The PNG renders |
 
@@ -250,7 +250,7 @@ Every generated clause passes `check()` in [render.ts](../server/copy/render.ts)
 | Traceable numbers | Every number is a formatted slot value, apart from windows, survival days and top-N groups | Each clause, tests | Active |
 | No empty values | No `undefined`, `NaN`, `null` or `{{` | Each clause, tests | Active |
 | No forbidden wording | No probability, forecast, advice or intent word | Each clause, tests | Active |
-| Required notices | Zombie reasons say "Manipulation not proven". Exit text says "estimate by reserve". Posts carry CoinGecko attribution and the snapshot time | Tests, format check | Active |
+| Required notices | Zombie reasons give the fired signal count and supporting evidence. Exit text says "estimate by reserve". Posts carry CoinGecko attribution and the snapshot time | Tests, format check | Active |
 | Stable wording | Same code, slots and seed give the same sentence | Tests, frozen cases | Active |
 | Length limit | A post fits 280 characters with the footer and a link, required lines first | `fitPost`, format check | Active for X posts. Screen elements are not measured |
 | Card and screen agree | A card, its X draft and its screens show the same state, reason, values and time | [sync.test.ts](../test/sync.test.ts) on frozen cases, format check on the running API | Active in `pnpm test` without a network |
@@ -296,6 +296,7 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 
 | Date | Version | Entry | Scoreboard before → after |
 | --- | --- | --- | --- |
+| 2026-12-13 | v0.8 | Replaced the standalone Zombie disclaimer with signal counts and observations. Archived evidence displays the original measurements with the retired wording removed. RAGEPROMPT passed 15 of 15 format checks on the 09:11 UTC snapshot. Frozen case results matched. | 0 → 0 blind labels |
 | 2026-12-13 | v0.8 | Added rule, documentation and cross-surface tests (Discrepancies 20 to 22). The documentation test found the At a glance version still at v0.3 and the Version history out of order; both corrected. `pnpm test` 178 of 178. Agent work, no labels | 0 → 0 blind labels |
 | 2026-12-13 | v0.8 | With 7D selected on the 22:37 UTC snapshot, Market Pulse compared against the retained 15:58 UTC snapshot. Trending Alive share rose by 9.3 pp over about seven hours. All six deltas were present in the API. Frozen case states are unchanged | 0 → 0 blind labels |
 | 2026-12-13 | v0.7 | Selected a retained Market Pulse snapshot and opened its 11 Zombie results in Screener. The 30-day comparison reported insufficient history. Verified Watchlist add and remove and selection of two saved share drafts in Chrome. Frozen case states are unchanged | 0 → 0 blind labels |

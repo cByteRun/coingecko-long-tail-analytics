@@ -207,20 +207,26 @@ function Sidebar() {
   const drafts = useSavedDrafts();
   return (
     <aside className="sticky top-[60px] hidden h-[calc(100vh-60px)] w-[220px] shrink-0 flex-col overflow-y-auto border-r bg-background/90 px-2.5 py-4 lg:flex">
-      <nav aria-label="Workspace navigation" className="flex flex-col gap-0.5">
-        <p className={group}>Today</p>
-        <SideLink to="/pulse" icon={BarChart3}>Market Pulse</SideLink>
-        <SideLink to="/pulse#transitions" icon={Bell} badge={data?.brief?.moved}>State Transitions</SideLink>
-        <SideLink to="/research" icon={FileText}>Daily Research</SideLink>
-        <p className={cn(group, 'pt-5')}>Investigate</p>
-        <SideLink to="/screener" icon={Search}>Token Screener</SideLink>
-        <SideLink to="/autopsy" icon={Compass}>Token Autopsy</SideLink>
-        <SideLink to="/survival" icon={Boxes}>Survival Study</SideLink>
-        <SideLink to="/survival#launchpads" icon={Rocket}>Launchpads</SideLink>
-        <p className={cn(group, 'pt-5')}>Your desk</p>
-        <SideLink to="/screener?watch=1" icon={Star} badge={watchlist.length}>Watchlist</SideLink>
-        <SideLink to="/wallet" icon={Wallet}>Wallet Check</SideLink>
-        <SideLink to="/saved" icon={Bookmark} badge={drafts.length}>Saved drafts</SideLink>
+      <nav aria-label="Workspace navigation" className="flex flex-1 flex-col gap-4 pb-4">
+        <div className="grid gap-1.5">
+          <p className={group}>Find changes</p>
+          <SideLink to="/pulse" icon={BarChart3}>Market Pulse</SideLink>
+          <SideLink to="/pulse#transitions" icon={Bell} badge={data?.brief?.moved}>State Transitions</SideLink>
+          <SideLink to="/screener" icon={Search}>Token Screener</SideLink>
+        </div>
+        <div className="grid gap-1.5 border-t pt-3">
+          <p className={group}>Check the evidence</p>
+          <SideLink to="/autopsy" icon={Compass}>Token Autopsy</SideLink>
+          <SideLink to="/wallet" icon={Wallet}>Wallet Check</SideLink>
+          <SideLink to="/survival" icon={Boxes}>Survival Study</SideLink>
+          <SideLink to="/survival#launchpads" icon={Rocket}>Launchpads</SideLink>
+        </div>
+        <div className="grid gap-1.5 border-t pt-3">
+          <p className={group}>Follow and share</p>
+          <SideLink to="/research" icon={FileText}>Daily Research</SideLink>
+          <SideLink to="/screener?watch=1" icon={Star} badge={watchlist.length}>Watchlist</SideLink>
+          <SideLink to="/saved" icon={Bookmark} badge={drafts.length}>Saved drafts</SideLink>
+        </div>
       </nav>
       <div className="side-card mt-auto text-[11.5px] leading-snug">
         <p className="flex items-center gap-1.5 font-semibold text-foreground"><SolanaMark className="h-3 w-4" /> Data & method</p>
@@ -230,7 +236,7 @@ function Sidebar() {
           <dt>Snapshots</dt><dd className="text-right text-foreground/90 num">{count(data?.meta.snapshots)}</dd>
           <dt>Methodology</dt><dd className="text-right text-foreground/90">{data?.meta.methodology ?? '—'}</dd>
         </dl>
-        <p className="mt-2 border-t pt-2 text-muted-foreground">Zombie counts heuristic signals. Manipulation not proven.</p>
+        <p className="mt-2 border-t pt-2 text-muted-foreground">Anomaly Score counts the heuristic signals that fired.</p>
         <MarkLegend className="mt-2 flex-col items-start border-t pt-2 text-[11px]" />
       </div>
     </aside>

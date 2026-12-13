@@ -260,7 +260,7 @@ Cards draw marked snapshot values highlighted, as on screen, and carry `NOTE_MAR
 2. **Typed slots.** Values enter text through `slot.usd`, `pct`, `pp`, `points`, `change`, `count`, `x`, `num`, `text`, `ticker` or `time`, and one formatter prints them. Parameters such as `{{zombie_score}}` are slots as well.
 3. **Fullest variant first.** Among variants whose slots are all filled, the one using the most slots wins. A weighted FNV-1a hash of code, context and seed breaks ties. No qualifying variant means no clause.
 4. **Checked before use.** A clause with an empty value, a number that is not a slot value or a forbidden word is dropped and logged. Literal digits are allowed only in windows (`24h`), survival days (`D30`) and top-N groups (`Top-5`).
-5. **Required notices.** Zombie reasons say "Manipulation not proven". Exit text says "estimate by reserve". Cohort text names its classified sample. Posts carry the snapshot time and end with the CoinGecko footer.
+5. **Required notices.** Zombie reasons give the fired signal count and supporting evidence. Exit text says "estimate by reserve". Cohort text names its classified sample. Posts carry the snapshot time and end with the CoinGecko footer.
 6. **Never written.** Probabilities, forecasts, trading advice, and words of intent such as scam, rug, wash trading or manipulated. The pattern is `forbidden` in [render.ts](../server/copy/render.ts).
 7. **No language model.** Plain TypeScript interpolation.
 8. **The server names the kind of a line.** A screen draws a generated line as a finding, a change, a risk or a caveat. Where the kind depends on the rule, the API sends it with the text; React does not infer it from the wording.
@@ -272,7 +272,7 @@ Illustrative output, synthetic values:
 ```text
 STATE_ZOMBIE, score 3
 → 3 of 5 signals fired: 24h volume is 14.2× the pool reserve; 63% of wallets both bought
-  and sold in 24h; …. Manipulation not proven.
+  and sold in 24h; ….
 ```
 
 ## The lifecycle read

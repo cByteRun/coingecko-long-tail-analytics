@@ -19,7 +19,7 @@ describe('frozen real cases', () => {
         for (const text of [c.expected.why, c.expected.exit.headline, c.expected.exit.text]) {
           expect(check(text, []).filter((problem) => problem !== 'number not traced to a slot')).toEqual([]);
         }
-        if (c.expected.state === 'Zombie') expect(c.expected.why).toMatch(/Manipulation not proven/);
+        if (c.expected.state === 'Zombie') expect(c.expected.why).toMatch(/signals/i);
         if (c.expected.exit.level !== 'Unknown') expect(c.expected.exit.text).toMatch(/estimate by reserve/i);
       });
 

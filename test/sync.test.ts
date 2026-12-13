@@ -97,7 +97,7 @@ describe('one finding on every surface (frozen real cases)', () => {
         expect(fitsPost(share.post)).toBe(true);
         expect(xLength([...post, xFooter].join('\n'))).toBeLessThanOrEqual(xLimit);
         expect(post.some((line) => line.includes(format({ kind: 'time', value: c.snapshot.asOf })))).toBe(true);
-        if (token.state === 'Zombie' || token.score >= m.zombieScore) expect(post).toContain('Manipulation not proven.');
+        if (token.state === 'Zombie' || token.score >= m.zombieScore) expect(post).toContain('Heuristic signals.');
       });
 
       it('the PNG renders', () => {
@@ -111,7 +111,7 @@ describe('one finding on every surface (frozen real cases)', () => {
             expect(check(plain(line), []).filter((problem) => problem !== 'number not traced to a slot'), line).toEqual([]);
             expect(plain(line)).not.toMatch(/undefined|NaN|null|\{\{/);
           }
-          if (token.state === 'Zombie') expect(read.notices.join(' ')).toMatch(/Manipulation not proven/);
+          if (token.state === 'Zombie') expect(read.notices.join(' ')).toMatch(/heuristic signals/i);
           if (read.visual.exit!.level !== 'Unknown') expect(read.notices.join(' ')).toMatch(/Estimate by reserve/);
         }
       });
