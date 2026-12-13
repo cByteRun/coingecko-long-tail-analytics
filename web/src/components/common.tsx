@@ -192,7 +192,6 @@ export function Attribution({ asOf, className }: { asOf: string | null; classNam
   );
 }
 
-/** Generated headline with its key figure emphasized. Text comes from the API. */
 /**
  * Generated text with its snapshot values marked. The server marks every value it took from the snapshot;
  * methodology parameters stay plain. A value that differs from the previous render (another snapshot,
@@ -201,19 +200,19 @@ export function Attribution({ asOf, className }: { asOf: string | null; classNam
 export function Marked({ text, emphasis }: { text: string | null | undefined; emphasis?: string }) {
   const parts = text ? segments(text) : [];
   const values = parts.filter((part) => part.marked).map((part) => part.text);
-  const previous = useRef<{ text: string; values: string[] } | null>(null);
+  const shape = JSON.stringify(parts.map((part) => part.marked ? null : part.text));
+  const previous = useRef<{ text: string; shape: string; values: string[] } | null>(null);
   const [changed, setChanged] = useState<Map<number, string>>(new Map());
-  const key = values.join('\u0000');
   useEffect(() => {
     const before = previous.current;
-    if (before && text && before.text !== text && before.values.length === values.length) {
+    if (before && text && before.text !== text && before.shape === shape) {
       const next = new Map<number, string>();
       values.forEach((value, index) => { if (value !== before.values[index]) next.set(index, before.values[index]); });
       setChanged(next);
     } else if (before && before.text !== text) setChanged(new Map());
-    previous.current = text ? { text, values } : null;
+    previous.current = text ? { text, shape, values } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, key]);
+  }, [text, shape]);
   if (!text) return null;
   if (!isMarked(text)) return <>{text}</>;
   const strong = emphasis ? plain(emphasis) : '';
@@ -256,8 +255,8 @@ export function LifecycleReadCard({ read, title = 'The read', question, classNam
           <p className="text-[15px] leading-snug font-medium text-foreground"><Marked text={read.what} /></p>
           {read.plain && (
             <div className="mt-3 rounded-lg border px-3 py-2 text-[12.5px] leading-snug" style={{ borderColor: `color-mix(in srgb, ${tone} 40%, transparent)`, background: `color-mix(in srgb, ${tone} 8%, transparent)` }}>
-              <p className="font-semibold" style={{ color: tone }}>{read.plain.state} in plain words: {read.plain.tag}</p>
-              <p className="mt-0.5 text-foreground/80">{read.plain.text}</p>
+              <p className="font-semibold" style={{ color: tone }}>{read.plain.state} in plain words: <Marked text={read.plain.tag} /></p>
+              <p className="mt-0.5 text-foreground/80"><Marked text={read.plain.text} /></p>
             </div>
           )}
         </li>
@@ -265,7 +264,7 @@ export function LifecycleReadCard({ read, title = 'The read', question, classNam
           <span className="read-step-n">2</span>
           <p className="read-step-title">Why</p>
           <ul className="flex flex-col gap-1.5 text-[13.5px] leading-snug text-foreground/90">
-            {read.why.map((line) => <li key={line} className="flex gap-2"><span aria-hidden="true" className="mt-[7px] size-1.5 shrink-0 rounded-full bg-primary" /><span><Marked text={line} /></span></li>)}
+            {read.why.map((line, index) => <li key={index} className="flex gap-2"><span aria-hidden="true" className="mt-[7px] size-1.5 shrink-0 rounded-full bg-primary" /><span><Marked text={line} /></span></li>)}
           </ul>
           {read.pairs.length > 0 && (
             <table className="mt-3 w-full text-[12.5px]">
@@ -342,7 +341,7 @@ export function Findings({ lines, kinds, className, size = 'sm' }: { lines: stri
   if (!lines.length) return null;
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      {lines.map((text, index) => <Finding key={text} kind={kinds?.[index] ?? (index ? 'caveat' : 'finding')} size={size} delay={index * 90}>{text}</Finding>)}
+      {lines.map((text, index) => <Finding key={index} kind={kinds?.[index] ?? (index ? 'caveat' : 'finding')} size={size} delay={index * 90}>{text}</Finding>)}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { LoadingPanel } from '@/components/loading';
 import { toggleWatch as updateWatch, useWatchlist } from '@/lib/saved';
 import { Link, useSearchParams } from 'react-router';
@@ -210,7 +210,7 @@ function SidePanel({ row, onClose, watch, toggleWatch, historical }: { row: Toke
     [Scale, 'Buyer / seller ratio', m.buyers24h && m.sellers24h ? `${(m.buyers24h / m.sellers24h).toFixed(1)}×` : '—', (m.buyers24h ?? 0) >= (m.sellers24h ?? 0)],
   ];
   return (
-    <aside className="panel flex min-w-0 flex-col gap-3 self-start p-3.5 xl:sticky xl:top-[70px]">
+    <aside className="panel flex min-w-0 flex-col gap-3 p-3.5">
       <div className="flex items-start gap-3">
         <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={40} />
         <div className="min-w-0 flex-1">
@@ -267,25 +267,34 @@ function SidePanel({ row, onClose, watch, toggleWatch, historical }: { row: Toke
   );
 }
 
-function TokenGrid({ rows, selected, onSelect, watch, onWatch }: {
-  rows: TokenRow[]; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void;
+function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch }: {
+  rows: TokenRow[]; columns: 4 | 8; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void;
 }) {
-  return <div className="grid gap-3 p-4 md:grid-cols-2 min-[1750px]:grid-cols-3">
+  return <div className="grid gap-3 p-4" style={{
+    gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, max(${columns === 8 ? 7.5 : 9}rem, calc((100% + .75rem) / ${columns} - .75rem))), 1fr))`,
+  }}>
     {rows.map((row) => {
       const { metrics } = row;
       const watching = watch.has(row.mint);
       const symbol = row.symbol.toUpperCase();
-      return <article key={row.mint} className={cn('signal-enter signal-card flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3.5', selected === row.mint && 'border-primary/60')}>
+      return <article key={row.mint} className={cn('signal-enter signal-card flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl border bg-card p-2.5 hover:border-primary/50', selected === row.mint && 'border-primary ring-1 ring-primary/40')}
+        onClick={(event) => {
+          if (!(event.target as Element).closest('button, a') && !window.getSelection()?.toString()) onSelect(row.mint);
+        }}>
         <div className="flex items-center gap-2.5">
           <TokenAvatar image={row.image} mint={row.mint} symbol={symbol} size={32} />
-          <div className="min-w-0 flex-1"><h3 className="truncate font-semibold">{symbol}</h3><p className="truncate text-xs text-muted-foreground">{row.name}</p></div>
-          <Button variant="ghost" size="icon" aria-pressed={watching} aria-label={`${watching ? 'Remove' : 'Watch'} ${symbol}`} onClick={() => onWatch(row.mint)}><Star className={cn(watching && 'fill-primary text-primary')} /></Button>
+          <div className="min-w-0 flex-1">
+            <h3><button type="button" className="block max-w-full cursor-pointer truncate text-left font-semibold hover:text-primary" title={symbol}
+              aria-label={`Inspect ${symbol}`} aria-pressed={selected === row.mint} onClick={() => onSelect(row.mint)}>{symbol}</button></h3>
+            <p className="truncate text-xs text-muted-foreground" title={row.name}>{row.name}</p>
+          </div>
+          <Button variant="ghost" size="icon" className="size-7 shrink-0" aria-pressed={watching} aria-label={`${watching ? 'Remove' : 'Watch'} ${symbol}`} onClick={() => onWatch(row.mint)}><Star className={cn(watching && 'fill-primary text-primary')} /></Button>
         </div>
         <div className="flex-1 rounded-lg border bg-primary/5 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><StateBadge state={row.state} icon /><ScoreCell score={row.score} /></div>
-          <p className="mt-2 text-sm leading-relaxed">{row.why || row.reason}</p>
+          <p className="mt-2 break-words text-xs leading-relaxed"><Marked text={columns === 8 ? row.reason || row.why : row.why || row.reason} /></p>
         </div>
-        <dl className="grid grid-cols-3 gap-2 text-xs">
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] gap-2 text-xs">
           {[["Pool reserve", usd(metrics.reserveUsd)], ["24h volume", usd(metrics.volume.h24)], ["24h wallets", count(metrics.wallets.h24)]].map(([label, value]) => (
             <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold num">{value}</dd></div>
           ))}
@@ -294,7 +303,6 @@ function TokenGrid({ rows, selected, onSelect, watch, onWatch }: {
           <span className="text-xs text-muted-foreground">{row.launchpad} · {dexLabel(row.dex)}</span>
           <div className="flex gap-1.5">
             <Button variant="ghost" size="sm" asChild><Link to={`/autopsy/${row.mint}`} aria-label={`Open Autopsy for ${symbol}`}>Autopsy</Link></Button>
-            <Button variant="outline" size="sm" className="hidden xl:inline-flex" onClick={() => onSelect(row.mint)} aria-label={`Inspect ${symbol}`}>Inspect <ArrowRight /></Button>
           </div>
         </div>
       </article>;
@@ -313,6 +321,7 @@ export function Screener() {
   const absent = watching && data?.meta.asOf ? [...watch].filter((mint) => !data.tokens.some((row) => row.mint === mint)) : [];
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null | false>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const [saved, setSaved] = useState<string[]>(() => {
     try {
       const items: unknown = JSON.parse(localStorage.getItem('token-pulse-views') ?? '[]');
@@ -321,22 +330,31 @@ export function Screener() {
   });
   const [queryNotice, setQueryNotice] = useState('');
   const grid = params.get('layout') === 'grid';
+  const columns = params.get('columns') === '8' ? 8 : 4;
   const rows = useFiltered(data, params, watch);
-  const perPage = 10;
+  const perPage = grid ? 16 : 10;
   const pages = Math.max(1, Math.ceil(rows.length / perPage));
   const current = Math.min(page, pages);
   const visible = rows.slice((current - 1) * perPage, current * perPage);
-  const active = selected === false ? undefined : rows.find((row) => row.mint === selected) ?? visible[0];
+  const active = selected === false ? undefined : rows.find((row) => row.mint === selected) ?? (grid ? undefined : visible[0]);
+  const inspect = (mint: string) => {
+    setSelected(mint);
+    if (!window.matchMedia('(min-width: 80rem)').matches) {
+      requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }));
+    }
+  };
   const now = data?.meta.asOf ? Date.parse(data.meta.asOf) : Date.now();
   const update = (next: URLSearchParams) => {
     if (snapshot) next.set('snapshot', snapshot);
     if (grid) next.set('layout', 'grid');
+    if (params.has('columns')) next.set('columns', String(columns));
     setParams(next); setPage(1); setQueryNotice('');
   };
   const applySmart = (apply: Record<string, string>) => update(new URLSearchParams({ ...apply, ...(watching ? { watch: '1' } : {}) }));
   const toggleWatch = (mint: string) => setWatchError(!updateWatch(mint));
   const query = new URLSearchParams(params);
   query.delete('layout');
+  query.delete('columns');
   query.delete('snapshot');
   query.sort();
   const key = query.toString();
@@ -394,7 +412,7 @@ export function Screener() {
         </Empty>
       )}
       {data?.meta.asOf && (!watching || watch.size > 0) && (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-3', active && (grid ? 'xl:grid-cols-[300px_minmax(0,1fr)]' : 'xl:grid-cols-[minmax(0,1fr)_320px]'))}>
           <div className="flex min-w-0 flex-col gap-3">
             <section className="panel-glow relative flex items-center gap-4 overflow-hidden px-5 py-4">
               <Search className="relative z-10 size-9 shrink-0 text-primary" />
@@ -429,16 +447,25 @@ export function Screener() {
                     if (!value) return;
                     const next = new URLSearchParams(params);
                     if (value === 'grid') next.set('layout', 'grid'); else next.delete('layout');
-                    setParams(next);
+                    setParams(next); setPage(1);
                   }}>
                     <ToggleGroupItem value="table" aria-label="Table view"><List /></ToggleGroupItem>
                     <ToggleGroupItem value="grid" aria-label="Grid view"><Grid2x2 /></ToggleGroupItem>
                   </ToggleGroup>
+                  {grid && <ToggleGroup type="single" value={String(columns)} aria-label="Grid columns" onValueChange={(value) => {
+                    if (!value) return;
+                    const next = new URLSearchParams(params);
+                    next.set('columns', value);
+                    setParams(next);
+                  }}>
+                    <ToggleGroupItem value="4" aria-label="4 columns">4 ×</ToggleGroupItem>
+                    <ToggleGroupItem value="8" aria-label="8 columns">8 ×</ToggleGroupItem>
+                  </ToggleGroup>}
                   <Button variant="outline" size="sm" onClick={exportCsv}><Download /> Export CSV</Button>
                 </div>
               </CardHeader>
               {rows.length === 0 ? <CardContent><Empty className="h-[200px]">No tokens match these filters in the current snapshot.</Empty></CardContent> : grid ? (
-                <TokenGrid rows={visible} selected={active?.mint} onSelect={setSelected} watch={watch} onWatch={toggleWatch} />
+                <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} />
               ) : (
                 <Table className="text-[11.5px]">
                   <TableHeader><TableRow>
@@ -446,7 +473,7 @@ export function Screener() {
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
-                      <TableRow key={row.mint} onClick={() => setSelected(row.mint)} data-state={active?.mint === row.mint ? 'selected' : undefined}
+                      <TableRow key={row.mint} onClick={() => inspect(row.mint)} data-state={active?.mint === row.mint ? 'selected' : undefined}
                         className={cn('cursor-pointer', active?.mint === row.mint && 'outline outline-1 -outline-offset-1 outline-primary/70')}>
                         <TableCell className="pl-4 num">{(current - 1) * perPage + index + 1}</TableCell>
                         <TableCell><span className="flex items-center gap-2"><TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[80px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[80px] truncate text-[11px] text-muted-foreground">{row.name}</span></span></span></TableCell>
@@ -482,7 +509,9 @@ export function Screener() {
             </Card>
             <Attribution asOf={data.meta.asOf} />
           </div>
-          {active && <SidePanel row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} historical={!!snapshot} />}
+          {active && <div ref={panel} className={cn('min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[70px] xl:max-h-[calc(100dvh-82px)] xl:overflow-y-auto', grid && 'xl:order-first')}>
+            <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} historical={!!snapshot} />
+          </div>}
         </div>
       )}
     </div>

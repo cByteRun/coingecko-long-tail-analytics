@@ -109,10 +109,10 @@ function Summary({ data, address, onReset }: { data: WalletCheck; address: strin
           <button type="button" onClick={onReset} className="text-[12px] font-normal text-foreground/70 underline underline-offset-2 hover:text-primary cursor-pointer">Check another</button>
         </p>
         {headline && <h2 className="mt-1.5 text-[28px] leading-[1.15] font-bold tracking-tight"><Emphasis text={headline} highlight={highlight} /></h2>}
-        <p className="mt-2 max-w-[760px] text-[14px] leading-snug text-foreground/85">{body}</p>
+        <p className="mt-2 max-w-[760px] text-[14px] leading-snug text-foreground/85"><Marked text={body} /></p>
       </div>
       <ul className="space-y-1.5 self-center border-t pt-4 text-[13px] text-foreground/90 2xl:border-t-0 2xl:border-l 2xl:pt-0 2xl:pl-6">
-        {points.map((text) => <li key={text} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />{text}</li>)}
+        {points.map((text, index) => <li key={index} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" /><Marked text={text} /></li>)}
       </ul>
     </section>
   );
@@ -214,7 +214,7 @@ function Holdings({ data }: { data: WalletCheck }) {
                 <TableCell className="text-right num">{holding.score ?? '—'}</TableCell>
                 <TableCell className="min-w-[220px] max-w-[300px] whitespace-normal">
                   <span className={cn('inline-flex rounded-md border px-2 py-[2px] text-[11.5px] font-medium', exitTone[holding.exit])}>{holding.exit}</span>
-                  <p className="mt-1 text-[12px] leading-snug text-foreground/80">{holding.exitText}</p>
+                  <p className="mt-1 text-[12px] leading-snug text-foreground/80"><Marked text={holding.exitText} /></p>
                 </TableCell>
                 <TableCell className="pr-4 text-[12px] text-muted-foreground capitalize">{holding.source === 'none' ? 'No pool' : holding.source}</TableCell>
               </TableRow>
@@ -232,7 +232,7 @@ function Notes({ data }: { data: WalletCheck }) {
     <Card>
       <CardHeader><CardTitle className="text-[16px]"><Info className="size-4 text-primary" /> How to read this</CardTitle></CardHeader>
       <CardContent className="mt-2 grid gap-3 md:grid-cols-3">
-        {data.narrative.notes.map(({ label, text }) => <p key={label} className="text-[13px] leading-snug"><b>{label}</b> {text}</p>)}
+        {data.narrative.notes.map(({ label, text }) => <p key={label} className="text-[13px] leading-snug"><b>{label}</b> <Marked text={text} /></p>)}
       </CardContent>
     </Card>
   );

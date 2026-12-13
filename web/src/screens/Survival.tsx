@@ -29,7 +29,7 @@ function Insight({ data, onShare }: { data: SurvivalStudy; onShare: () => void }
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4 self-stretch border-t pt-4 2xl:flex-nowrap 2xl:border-t-0 2xl:border-l 2xl:pt-0 2xl:pl-6">
         <div className="max-w-[330px]">
           <p className="flex items-center gap-2 text-[14px] font-semibold"><Info className="size-4" /> Key Takeaways</p>
-          <div className="mt-2.5 flex flex-col gap-2">{data.takeaways.map(({ text, kind }, index) => <Finding key={text} kind={kind} size="sm" delay={index * 90}>{text}</Finding>)}</div>
+          <div className="mt-2.5 flex flex-col gap-2">{data.takeaways.map(({ text, kind }, index) => <Finding key={index} kind={kind} size="sm" delay={index * 90}>{text}</Finding>)}</div>
         </div>
         <div className="flex flex-col items-center gap-2.5">
           <Button size="lg" onClick={onShare}>Share Study <Share2 /></Button>
@@ -301,7 +301,7 @@ function Methodology({ data }: { data: SurvivalStudy }) {
   return (
     <Card className="h-full">
       <CardHeader><CardTitle><Boxes className="size-5 text-primary" /> Methodology &amp; Limits <InfoTip>Thresholds are heuristics until calibrated on validation/labels.csv.</InfoTip></CardTitle></CardHeader>
-      <CardContent className="mt-3 flex flex-col gap-2">{items.map((text, index) => <Finding key={text} kind="caveat" size="sm" label="Limit" delay={index * 60}>{text}</Finding>)}</CardContent>
+      <CardContent className="mt-3 flex flex-col gap-2">{items.map((text, index) => <Finding key={index} kind="caveat" size="sm" label="Limit" delay={index * 60}>{text}</Finding>)}</CardContent>
     </Card>
   );
 }

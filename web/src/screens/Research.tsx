@@ -7,7 +7,7 @@ import type { ResearchReport, ResearchSummary, ResearchUpdate } from '@shared/ty
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ShareDialog } from './ShareDialog';
-import { Attribution, Empty, Finding, Findings, PageHeader, StateBadge, TokenAvatar, Marked, LifecycleReadCard } from '@/components/common';
+import { Attribution, Emphasis, Empty, Finding, Findings, PageHeader, StateBadge, TokenAvatar, Marked, LifecycleReadCard } from '@/components/common';
 import { PulseLogo } from '@/components/shell';
 import { useResearch } from '@/lib/api';
 import { methodology } from '@shared/methodology';
@@ -18,8 +18,7 @@ const value = (kpi: ResearchReport['kpis'][number]) => (kpi.format === 'usd' ? u
 const change = (kpi: ResearchReport['kpis'][number]) => (kpi.change == null ? '—' : kpi.changeFormat === 'pp' ? pp(kpi.change) : signedPct(kpi.change));
 
 function Title({ report, className }: { report: ResearchSummary; className?: string }) {
-  const [before, after] = report.title.split(report.highlight);
-  return <h2 className={className}>{before}<span className="text-primary">{report.highlight}</span>{after}</h2>;
+  return <h2 className={className}><Emphasis text={report.title} highlight={report.highlight} /></h2>;
 }
 
 function Article({ report }: { report: ResearchReport }) {
