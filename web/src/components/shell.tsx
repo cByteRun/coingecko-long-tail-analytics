@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import {
-  BarChart3, Bell, Bookmark, Boxes, Compass, FileText, Menu, Search, Star, Wallet,
+  Activity, BarChart3, Bell, Bookmark, Boxes, Compass, FileText, Menu, Search, Star, Wallet,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -34,7 +34,7 @@ function ConnectWallet() {
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" disabled={busy} aria-label="Connect wallet"><Wallet /><span className="hidden 2xl:inline">Connect wallet</span></Button>
+          <Button variant="outline" size="sm" disabled={busy} aria-label="Connect wallet"><Wallet /><span className="hidden min-[1800px]:inline">Connect wallet</span></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {wallets.map((wallet) => (
@@ -45,12 +45,13 @@ function ConnectWallet() {
     );
   }
   const label = wallets[0] ? `Connect ${wallets[0].name}` : 'Check a wallet';
-  return <Button variant="outline" size="sm" disabled={busy} aria-label={label} onClick={() => open(wallets[0])}><Wallet /><span className="hidden 2xl:inline">{label}</span></Button>;
+  return <Button variant="outline" size="sm" disabled={busy} aria-label={label} onClick={() => open(wallets[0])}><Wallet /><span className="hidden min-[1800px]:inline">{label}</span></Button>;
 }
 
 /** Screens of the product. They sit in the header; the left rail holds the insights, not the screens. */
 const screens = [
   { label: 'Market Pulse', to: '/pulse', icon: BarChart3 },
+  { label: 'Lifecycle Feed', to: '/feed', icon: Activity },
   { label: 'Token Screener', to: '/screener', icon: Search },
   { label: 'Token Autopsy', to: '/autopsy', icon: Compass },
   { label: 'Wallet Check', to: '/wallet', icon: Wallet },
@@ -125,10 +126,10 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
       </div>
       <button type="button" onClick={onSearch}
         aria-label="Search tokens"
-        className="flex h-9 shrink-0 items-center gap-2 rounded-lg border bg-card/60 px-2 text-left text-[13px] text-muted-foreground hover:border-primary/40 2xl:w-[220px] 2xl:px-3 cursor-pointer">
+        className="flex h-9 shrink-0 items-center gap-2 rounded-lg border bg-card/60 px-2 text-left text-[13px] text-muted-foreground hover:border-primary/40 min-[1800px]:w-[220px] min-[1800px]:px-3 cursor-pointer">
         <Search className="size-4 text-foreground/80" />
-        <span className="hidden 2xl:inline">Search token or mint</span>
-        <kbd className="ml-auto hidden 2xl:inline rounded border bg-background px-1.5 py-0.5 font-mono text-[10.5px]">⌘ K</kbd>
+        <span className="hidden min-[1800px]:inline">Search token or mint</span>
+        <kbd className="ml-auto hidden min-[1800px]:inline rounded border bg-background px-1.5 py-0.5 font-mono text-[10.5px]">⌘ K</kbd>
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -139,6 +140,8 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-[360px]">
           <DropdownMenuLabel>Latest lifecycle moves</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild><Link to="/feed" className="font-medium text-primary"><Activity />Open Lifecycle Feed</Link></DropdownMenuItem>
           <DropdownMenuSeparator />
           {moves.length === 0 && <div className="px-2 py-3 text-xs text-muted-foreground">No moves between classified states in the last 24h. They appear from the second snapshot on.</div>}
           {moves.map((move) => (
@@ -165,7 +168,7 @@ function ScreenTab({ to, icon: Icon, label }: { to: string; icon: typeof BarChar
   return (
     <Link to={to} aria-current={active ? 'page' : undefined}
       className={cn('screen-tab relative flex shrink-0 items-center gap-1.5 px-2.5 text-[13px] text-foreground/75 transition-colors hover:text-foreground', active && 'text-primary hover:text-primary')}>
-      <Icon className="hidden size-4 2xl:block" />{label}
+      <Icon className="hidden size-4 min-[1800px]:block" />{label}
     </Link>
   );
 }

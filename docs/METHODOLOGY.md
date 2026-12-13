@@ -266,7 +266,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `SURV_` | Market Pulse reading of the survival buckets | `SURV_PULSE_DROP` |
 | `UPD_` | Daily Research: what changed after publication | `UPD_ZOMBIE` |
 | `TRACK_` | Market Pulse track record: earlier states read again now | `TRACK_ZOMBIE` |
-| `FEED_` | Daily Research Lifecycle Feed summary | `FEED_SUMMARY` |
+| `FEED_` | Lifecycle Feed summary | `FEED_SUMMARY` |
 | `MARGIN_` | Token Autopsy Margins to the next state: the nearest rule and its room | `MARGIN_NEAREST` |
 | `GHOLD_` | Market Pulse Does Golden hold Alive: Golden against other Alive tokens on whether Alive held | `GHOLD_RESULT` |
 | `POOLS_` | Token Autopsy Pool Migration: volume of the token's pools before and after the move, and depth across pools | `POOLS_MOVED_OUT` |
@@ -296,7 +296,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `state_short` | Screener "Why" column | `reason` |
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
 | `exit_basis`, `exit_headline`, `exit_comparison`, `autopsy_exit` | Exit Capacity card above the shared scale, three-step read and Risk line. The reserve comparison explains how the reference and estimated holder grades differ or agree, with explicit fallback for missing inputs. | `exit.holderBasis`, `exit.headline`, `exit.text` |
-| `feed_summary` | Daily Research Lifecycle Feed, line above the moves: how many moved in the window and how many held, went back, moved on or are pending | `text` |
+| `feed_summary` | Lifecycle Feed screen, line above the moves: how many moved in the window and how many held, went back, moved on or are pending | `text` |
 | `autopsy_margins` | Token Autopsy State Durability card, Margins to the next state | `margins.text`, `margins.rows` |
 | `golden_hold` | Market Pulse Did the calls hold: Does Golden hold Alive; Token Autopsy Golden over time footnote | `goldenHold.text`, `goldenHold.groups` |
 | `autopsy_pools` | Token Autopsy Pool Migration: verdict, shares per pool before and after the move, depth across pools; the one-line brief (`POOLS_BRIEF_*`) in the first block's Which pool line | `poolActivity.text`, `poolActivity.pools`, `poolActivity.brief` |
@@ -375,7 +375,7 @@ A recorded move between two classified states is read against the token's next s
 
 ## Lifecycle Feed
 
-Daily Research opens with the newest moves between classified states ([feed.ts](../server/views/feed.ts), API `GET /api/feed`): up to `feed.limit` moves in the `feed.hours` before the snapshot, newest first, read from at most `feed.scan` recorded moves, each with the reason stored at the move, its before and after metrics, the state now and its outcome at the next snapshot by the [Move confirmation](#move-confirmation) rule. `scope=trending` keeps tokens on the CoinGecko trending list of the latest snapshot; `scope=all` keeps every observed token. The reader's Watchlist filter sends the watched mints with the request (`mints`) and is not stored. The feed draws on the same stored transitions as the State Transition Matrix and the share card, so one move reads the same in all three.
+The Lifecycle Feed screen (`/feed`) lists the newest moves between classified states ([feed.ts](../server/views/feed.ts), API `GET /api/feed`): up to `feed.limit` moves in the `feed.hours` before the snapshot, newest first, read from at most `feed.scan` recorded moves, each with the reason stored at the move, its before and after metrics, the state now and its outcome at the next snapshot by the [Move confirmation](#move-confirmation) rule. `scope=trending` keeps tokens on the CoinGecko trending list of the latest snapshot; `scope=all` keeps every observed token. The reader's Watchlist filter sends the watched mints with the request (`mints`) and is not stored. The feed draws on the same stored transitions as the State Transition Matrix and the share card, so one move reads the same in all three.
 
 ## Margins to the next state
 

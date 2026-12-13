@@ -19,14 +19,15 @@ const outcome = {
 
 type Filter = 'trending' | 'all' | 'watch';
 
-/** Daily Research Lifecycle Feed: what moved, why, and what the next snapshot showed. Every sentence comes from the API. */
+/** Lifecycle Feed (its own screen, /feed): what moved, why, and what the next snapshot showed. Every sentence comes from the API. */
 export function LifecycleFeed() {
   const [filter, setFilter] = useState<Filter>('trending');
   const watch = useWatchlist();
   const { data: loaded, error, isLoading } = useFeed(filter === 'trending' ? 'trending' : 'all', filter === 'watch' ? watch : undefined);
   const data = filter === 'watch' && !watch.length ? undefined : loaded;
   const items = data?.items ?? [];
-  const now = data?.meta.asOf ? Date.parse(data.meta.asOf) : Date.now();
+  // Ages read against the clock, like the shell's snapshot age, so both say the same.
+  const now = Date.now();
   return (
     <Card id="lifecycle-feed" className="min-w-0 scroll-mt-20 p-4 sm:p-5">
       <CardHeader className="flex-col items-start gap-2 p-0 sm:flex-row sm:items-center sm:justify-between">

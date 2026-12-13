@@ -9,6 +9,7 @@ import { Screener } from '@/screens/Screener';
 import { Autopsy } from '@/screens/Autopsy';
 import { Survival } from '@/screens/Survival';
 import { Research } from '@/screens/Research';
+import { Feed } from '@/screens/Feed';
 import { Saved } from '@/screens/Saved';
 import { Wallet } from '@/screens/Wallet';
 import './styles/globals.css';
@@ -24,6 +25,7 @@ const router = createBrowserRouter([
       { path: 'screener', element: <Screener /> },
       { path: 'autopsy/:mint?', element: <Autopsy /> },
       { path: 'survival', element: <Survival /> },
+      { path: 'feed', element: <Feed /> },
       { path: 'research/:id?', element: <Research /> },
       { path: 'saved', element: <Saved /> },
       { path: 'wallet', element: <Wallet /> },

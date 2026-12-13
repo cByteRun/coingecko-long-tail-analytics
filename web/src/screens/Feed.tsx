@@ -1,0 +1,25 @@
+import { Link } from 'react-router';
+import { FileText, LayoutGrid } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Attribution, PageHeader } from '@/components/common';
+import { LifecycleFeed } from '@/components/feed';
+import { useFeed } from '@/lib/api';
+
+/**
+ * Lifecycle Feed as its own screen: every move between classified states in the last day, newest first, with the
+ * reason recorded at the move and what the token's next snapshot showed. It follows the newest snapshot, like the shell.
+ */
+export function Feed() {
+  const { data } = useFeed('trending');
+  return (
+    <div className="flex flex-col gap-3">
+      <PageHeader art={{ from: 'Snapshots', to: 'Moves' }} title="Lifecycle Feed" description="Every move between lifecycle states in the last day: the reason it was recorded and whether the next snapshot held it."
+        jump={{ to: '#lifecycle-feed', label: 'See the moves' }}>
+        <Button variant="outline" asChild><Link to="/pulse#transitions"><LayoutGrid /> State Transition Matrix</Link></Button>
+        <Button variant="outline" asChild><Link to="/research"><FileText /> Daily Research</Link></Button>
+      </PageHeader>
+      <LifecycleFeed />
+      {data?.meta.asOf && <Attribution asOf={data.meta.asOf} />}
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link, useLocation, type Location } from 'react-router';
 import {
-  Activity, Bookmark, Droplet, FileSearch, Footprints, Layers, ListTree, Scale, Skull, Star,
+  Activity, ArrowLeftRight, Bookmark, Droplet, FileSearch, Footprints, Layers, ListTree, Scale, Skull, Star,
 } from 'lucide-react';
 import type { Autopsy, ExitLevel, TokenRow, WatchGrade } from '@shared/types';
 import { methodology } from '@shared/methodology';
@@ -205,6 +205,7 @@ export function InsightRail() {
             ))}
           </RailLink>
           <RailLink to="/pulse#why-it-matters" icon={FileSearch} title="Evidence" hint="Why it matters, with sources" />
+          <RailLink to="/feed" icon={ArrowLeftRight} title="Lifecycle Feed" hint="Every move today, and did it hold" />
           <RailLink to="/research#edition-evidence" icon={Layers} title="Daily insight" hint="Today's edition and its evidence" />
         </div>}
 

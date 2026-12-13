@@ -1,7 +1,7 @@
 import { LoadingPanel } from '@/components/loading';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { ArrowRight, BarChart3, Bookmark, Droplet, FileText, Layers, RefreshCw, Share2, Skull, Star, Users } from 'lucide-react';
+import { Activity, ArrowRight, BarChart3, Bookmark, Droplet, FileText, Layers, RefreshCw, Share2, Skull, Star, Users } from 'lucide-react';
 import { Bar, ComposedChart, Line, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { ResearchReport, ResearchSummary, ResearchUpdate, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,6 @@ import { methodology } from '@shared/methodology';
 import { ago, count, dateTime, day, pct, pp, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { WatchTable } from '@/components/watch';
-import { LifecycleFeed } from '@/components/feed';
 
 const value = (kpi: ResearchReport['kpis'][number]) => (kpi.format === 'usd' ? usd(kpi.value, 2) : kpi.format === 'pct' ? pct(kpi.value) : count(kpi.value));
 const change = (kpi: ResearchReport['kpis'][number]) => (kpi.change == null ? '—' : kpi.changeFormat === 'pp' ? pp(kpi.change) : signedPct(kpi.change));
@@ -27,8 +26,9 @@ function Article({ report }: { report: ResearchReport }) {
   return (
     <Card id="edition-evidence" className="min-w-0 scroll-mt-20 border-primary/25 p-4 sm:p-5">
       <p className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-        <FileText className="size-4 text-primary" /> Research brief <span>· {dateTime(report.asOf)} UTC</span>
+        <FileText className="size-4 text-primary" /> Research brief <span>· published {dateTime(report.asOf)} UTC</span>
       </p>
+      <EditionFreshness report={report} />
       <Title report={report} className="mt-2 text-2xl leading-tight font-bold tracking-tight sm:text-[30px]" />
       <section className="mt-4" aria-label="Edition evidence">
         <h3 className="text-sm font-semibold">Evidence at publication</h3>
@@ -138,6 +138,28 @@ function UpdateSpotlight({ token }: { token: NonNullable<ResearchUpdate['spotlig
 }
 
 /** What changed after publication. The report above stays as published; this panel follows the newest snapshot. */
+/**
+ * An edition is fixed at its snapshot and a new one is written every `reportEditionHours`, while the app shell reads
+ * the newest snapshot. This line says which is which, so an edition older than the shell's snapshot reads as intended.
+ */
+function EditionFreshness({ report }: { report: ResearchReport }) {
+  const latest = report.update?.asOf;
+  const later = report.update?.snapshots ?? 0;
+  const next = Date.parse(report.asOf) + methodology.reportEditionHours * 3600000;
+  const current = !latest || later === 0;
+  const newer = report.update?.newer;
+  return (
+    <div className={cn('mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-1.5 text-[12px]', current ? 'border-alive/35 bg-alive/[0.05]' : 'border-ring/40 bg-ring/5')}>
+      <span className="flex items-center gap-1.5 font-semibold"><span className={cn('size-2 rounded-full', current ? 'bg-alive' : 'bg-ring')} />{current ? 'Edition of the latest snapshot' : 'Published edition'}</span>
+      {latest && !current && <span className="text-foreground/85 num">Latest snapshot {dateTime(latest)} UTC, {count(later)} {later === 1 ? 'snapshot' : 'snapshots'} after this edition</span>}
+      {newer
+        ? <Link to={`/research/${newer.id}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline num">Newer edition {dateTime(newer.asOf)} UTC <ArrowRight className="size-3" /></Link>
+        : <span className="text-muted-foreground num">A new edition is written every {methodology.reportEditionHours}h; the next from {dateTime(next)} UTC</span>}
+      {!current && <a href="#live-update" className="ml-auto inline-flex items-center gap-1 font-medium text-primary hover:underline">Since publication <ArrowRight className="size-3" /></a>}
+    </div>
+  );
+}
+
 function LiveUpdate({ update }: { update: ResearchUpdate }) {
   const moves: { label: string; tone: string; tokens: (ResearchUpdate['entered'][number] & { now?: State })[] }[] = [
     { label: 'New in the Zombie view', tokens: update.entered, tone: 'text-zombie' },
@@ -225,6 +247,7 @@ export function Research() {
     <div className="flex flex-col gap-3">
       <PageHeader art={{ from: 'Snapshots', to: 'Edition' }} title="Daily Research" description="Read a finding from a dated Solana snapshot and share its evidence."
         jump={data?.report ? { to: '#library', label: 'Browse past briefs' } : undefined}>
+        <Button variant="outline" asChild><Link to="/feed"><Activity /> Lifecycle Feed</Link></Button>
         <Button variant="outline" asChild><Link to="/saved"><Bookmark /> Saved drafts</Link></Button>
         <Button disabled={!data?.report} onClick={() => setShareOpen(true)}><Share2 /> Share brief</Button>
       </PageHeader>
@@ -234,7 +257,6 @@ export function Research() {
       {data?.report && (
         <div className="grid min-w-0 gap-3">
           <Article report={data.report} />
-          <LifecycleFeed />
           <TokensToWatch report={data.report} />
           <Library items={data.library} current={data.report.id} />
           <Attribution asOf={data.report.asOf} />

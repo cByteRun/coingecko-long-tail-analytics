@@ -1,6 +1,6 @@
 # Token Pulse architecture
 
-Token Pulse collects Solana pool observations, stores explainable lifecycle states, and serves five research screens and evidence-backed share cards. [Product concept](CONCEPT.md) · [Local setup](../README.md#setup)
+Token Pulse collects Solana pool observations, stores explainable lifecycle states, and serves seven research screens and evidence-backed share cards. [Product concept](CONCEPT.md) · [Local setup](../README.md#setup)
 
 ## Stack
 
@@ -55,7 +55,8 @@ Every component answers one part of the product question, **which Solana tokens 
 | Survival Study | Active at an age | [Survival.tsx](../web/src/screens/Survival.tsx) `ActiveAtAge` | Lead | B · 2 | What share of observed launches is still active at a chosen age? | `ages` | Usefulness, accuracy | One answer with `k of n` and coverage per age |
 | Survival Study | Launchpad Comparison | `LaunchpadComparison` | Evidence | B · 3 | Where does activity last longer after launch, at the same age? | `launchpadAges`, `launchpads` | Originality, accuracy | Platforms compared on one denominator, each opening its tokens |
 | Survival Study | Survival curve, cohort flow, breakdown, week, methodology | `Curve`, `Flow`, `Breakdown`, `Week`, `Methodology` | Context | B · 3 | The cohort by age, path and sector | `curves`, `flow`, `breakdown`, `week`, `limits` | Explains the data | Detail behind the lead result |
-| Daily Research | Edition and Lifecycle Feed | [Research.tsx](../web/src/screens/Research.tsx), [feed.tsx](../web/src/components/feed.tsx) | Lead | A · 1 | The day's moves as a published edition, each with its evidence path | report, `/api/feed` | Shareability, usefulness | A reason to return daily |
+| Daily Research | Edition and its freshness | [Research.tsx](../web/src/screens/Research.tsx) | Lead | A · 1 | The day's finding as a published edition; the line under its title says whether newer snapshots exist and when the next edition is written | report, `report.update` | Shareability, usefulness | A reason to return daily |
+| Lifecycle Feed | Moves of the last day | [Feed.tsx](../web/src/screens/Feed.tsx), [feed.tsx](../web/src/components/feed.tsx) | Lead | A · 1 | Every move with its reason, its evidence path and what the next snapshot showed, on the newest snapshot | `/api/feed` | Usefulness | What changed since the last visit, in one list |
 | Wallet Check | Changed State and coverage | [Wallet.tsx](../web/src/screens/Wallet.tsx) | Lead | A · 1 | Which of my holdings changed state, and how much of my value is covered | `/api/wallet` | Usefulness, Solana integration | Route A from a holder's own tokens |
 | App shell | Key insights rail | [insights.tsx](../web/src/components/insights.tsx) | Context | A · all | Where am I on the route? On a token with a recorded move: Move → Why → Evidence → Outcome; without one: State → Signals → Trades & pools → History | pulse, autopsy query | Design | The route without repeating the page; market insights only on overview screens |
 | App shell | Market ticker | [ticker.tsx](../web/src/components/ticker.tsx) | Context | — | The snapshot's live market backdrop | pulse | Design | Left out of Token Autopsy, where it would compete with the evidence |
@@ -119,7 +120,7 @@ token-pulse/
 │   ├── lifecycle/margins.ts        [implemented]  Margins to the next state: each rule's value, cutoff and room
 │   ├── views/survival.ts           [implemented]  Survival Study: active at an age per cohort and per launchpad, curves, flow
 │   ├── lifecycle/retention.ts      [implemented]  Does Golden hold Alive: one reading per token, Golden against other Alive, Fisher exact test
-│   ├── views/feed.ts               [implemented]  Daily Research Lifecycle Feed: newest moves, reasons and outcomes
+│   ├── views/feed.ts               [implemented]  Lifecycle Feed (/feed): newest moves, reasons and outcomes
 │   ├── views/confirm.ts            [implemented]  move confirmation tally and generated lines for Market Pulse and Token Screener
 │   ├── controls.ts                 [implemented]  controls C1: scores recorded pools responses of pre-registered deep markets
 │   ├── forward.ts                  [implemented]  forward test: fade rule, Fisher test, matrix summary, reads validation/forward/
@@ -132,6 +133,7 @@ token-pulse/
 ├── web/
 │   ├── public/                     [implemented]  brand asset and bundled fonts
 │   └── src/                        [implemented]  screen routes, UI, API query layer and read-only Wallet Standard connection (lib/wallet.ts)
+│       ├── screens/                [implemented]  Market Pulse, Lifecycle Feed (Feed.tsx), Token Screener, Token Autopsy, Wallet Check, Survival Study, Daily Research, Saved drafts
 │       └── components/             [implemented]  app shell: screen tabs (shell.tsx), Key insights rail with the Latest move and its State Durability (insights.tsx), Trading Structure (structure.tsx), Pool Migration (migration.tsx), Golden over time and Does Golden hold Alive (golden.tsx), the evidence path of a move (path.tsx), Token Autopsy's first block, the move, its reason and outcome with one line per piece of evidence (verdict.tsx), snapshot ticker (ticker.tsx), Autopsy Lifecycle Story (story.tsx)
 ├── test/copy.test.ts               [implemented]  generated-text checks and classifier reasons
 ├── test/cases.test.ts              [implemented]  replays every frozen case
@@ -187,7 +189,7 @@ Short paths in the table are relative to `/onchain/networks/solana`. Keyless mod
 | --- | --- |
 | `GET /api/pulse?compare=7&scope=trending` | Snapshot finding, six-state distribution and segments. `scope=all` includes all observed mints. `snapshot` selects a retained snapshot ID. The response includes recent snapshot choices. Survival, cohort flow and recent transitions use full snapshot coverage |
 | `GET /api/tokens` | Latest saved token list, market context and each row’s three-step read, reference-position interpretation and State Durability level. `then` (a snapshot ID) with `thenScope` adds each row's state at that earlier snapshot for tokens in that Market Pulse view then, so a State Transition Matrix cell opens exactly the tokens it counts. `snapshot` selects a retained snapshot ID and returns 404 when unavailable. `movedSince` adds each token’s latest classified transition from the same window used by the Market Pulse brief. The Screener matches the recorded destination state and preserves snapshot coverage |
-| `GET /api/feed?scope=trending` | Daily Research Lifecycle Feed: the newest moves between classified states in the last day with reason, metric pairs, state now and the next snapshot's outcome. `scope=all` covers every observed token; `mints` (comma-separated, at most 200) narrows it to the reader's Watchlist and is not stored |
+| `GET /api/feed?scope=trending` | Lifecycle Feed screen (`/feed`): the newest moves between classified states in the last day with reason, metric pairs, state now and the next snapshot's outcome. `scope=all` covers every observed token; `mints` (comma-separated, at most 200) narrows it to the reader's Watchlist and is not stored |
 | `GET /api/tokens/{mint}/chart?pool={pool}` | Hourly candles and saved reserves for Screener |
 | `GET /api/tokens/{mint}` | Main-pool state, wallet concentration, trade patterns, reserve changes, Exit Capacity and evidence links. `snapshot` opens a retained observation. Without it, the API uses the last stored observation if the mint has left the current snapshot. Archived observations omit live holder estimates and trade samples |
 | `GET /api/survival` | Retention and cohort comparisons. Supports `launchpad`, `dex`, `sector`, `days` and `age` |
