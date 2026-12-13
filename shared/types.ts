@@ -328,11 +328,14 @@ export interface LiveShareCard {
   png: string;
 }
 
+/** How a generated line reads on screen: a finding, a change since an earlier read, a risk or a limit of the data. */
+export type LineKind = 'finding' | 'change' | 'risk' | 'caveat';
+
 export interface SurvivalStudy {
   meta: Meta;
   insight: { aliveShare: number | null; zombieShare: number | null; dormantShare: number | null; launches: number; days: number; bestSector: string | null; bestRatio: number | null };
   narrative: Narrative;
-  takeaways: string[];
+  takeaways: { text: string; kind: LineKind }[];
   /** Generated methodology and coverage limits for this study. */
   limits: string[];
   curves: { key: string; label: string; n: number; points: { day: string; share: number | null }[] }[];

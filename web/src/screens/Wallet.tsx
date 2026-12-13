@@ -258,7 +258,7 @@ export function Wallet() {
   const data = check.data;
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Wallet Check" description="Lifecycle states and Exit Capacity for the tokens a Solana wallet holds. Read-only, from CoinGecko onchain data." />
+      <PageHeader art={{ from: 'Holdings', to: 'Exit capacity' }} title="Wallet Check" description="Lifecycle states and Exit Capacity for the tokens a Solana wallet holds. Read-only, from CoinGecko onchain data." />
       {!data && <Start onAddress={run} pending={check.isPending} error={check.error?.message ?? null} />}
       {check.isPending && <LoadingPanel title="Checking wallet holdings…" detail="Reading holdings and pool reserves from CoinGecko. Tokens outside the snapshot are checked live." />}
       {data && address && (

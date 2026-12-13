@@ -6,6 +6,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { usePulse, useTokens } from '@/lib/api';
 import { ago, count, pct, time } from '@/lib/format';
@@ -83,6 +84,21 @@ function Brand() {
   );
 }
 
+/** The ecosystem every screen covers. Other networks are out of the MVP scope, so this is a label, not a picker. */
+function Ecosystem() {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className="ecosystem-pill hidden h-9 shrink-0 items-center gap-2 rounded-lg px-2.5 text-[12.5px] md:flex">
+          <SolanaMark className="h-3.5 w-4.5" />
+          <span className="leading-none"><b className="block font-semibold">Solana</b><span className="block text-[10px] text-muted-foreground">ecosystem · mainnet</span></span>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-[260px]">Every screen covers Solana mainnet pools and tokens read from CoinGecko onchain data. Other networks are out of scope.</TooltipContent>
+    </Tooltip>
+  );
+}
+
 /** Header strip with the figures of the latest trending snapshot; each opens the view behind it. */
 function PulseStrip() {
   const { data } = usePulse('7');
@@ -104,6 +120,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
   return (
     <header className="sticky top-0 z-40 flex h-[60px] items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md sm:gap-3 sm:px-4">
       <Brand />
+      <Ecosystem />
       <nav aria-label="Main navigation" className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto scrollbar-thin sm:flex lg:hidden">
         {topNav.map((item) => <TopLink key={item.to} {...item} />)}
       </nav>

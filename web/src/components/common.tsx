@@ -1,8 +1,8 @@
-import { ArrowRight, ArrowUp, ArrowDown, Info, Skull, TrendingUp, Moon, Activity, RefreshCw, HelpCircle } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowRight, ArrowUp, ArrowDown, Info, Skull, TrendingUp, Moon, Activity, RefreshCw, HelpCircle, Sparkles, AlertTriangle, ShieldQuestion } from 'lucide-react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { methodology } from '@shared/methodology';
-import type { State } from '@shared/types';
+import type { LineKind, State } from '@shared/types';
 import { coingeckoImage, iconTimeoutMs } from '@shared/icons';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -128,16 +128,39 @@ export function Empty({ children, className }: { children: ReactNode; className?
   return <div className={cn('grid place-items-center rounded-lg border border-dashed border-border/80 px-4 py-6 text-center text-[12.5px] text-muted-foreground', className)}>{children}</div>;
 }
 
-export function PageHeader({ title, description, children, jump }: {
+const artGlyphs = ['$', '%', '×', '#', '24h', '0.0', '↑', '↓', 'Σ', '$', '%', '×'];
+
+/**
+ * Decorative background: raw market glyphs drift into a prism and leave as a glowing finding card.
+ * It shows what the product does (numbers in, conclusions out) and carries no data.
+ */
+export function InsightArt({ from = 'Market data', to = 'Finding', className }: { from?: string; to?: string; className?: string }) {
+  return (
+    <div className={cn('insight-art', className)} aria-hidden="true">
+      <div className="ia-stream">
+        {artGlyphs.map((glyph, index) => (
+          <i key={index} style={{ '--i': index, '--y': `${12 + ((index * 37) % 76)}%` } as CSSProperties}>{glyph}</i>
+        ))}
+      </div>
+      <span className="ia-from">{from}</span>
+      <span className="ia-prism" />
+      <div className="ia-card">
+        <span className="ia-label"><Sparkles className="size-3" />{to}</span>
+        <b /><b /><b />
+      </div>
+    </div>
+  );
+}
+
+export function PageHeader({ title, description, children, jump, art }: {
   title: string; description: string; children?: ReactNode; jump?: { to: string; label: string };
+  /** Labels of the background illustration: what goes in and what comes out on this screen. */
+  art?: { from: string; to: string };
 }) {
   const { search } = useLocation();
   return (
     <header className="screen-header flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-      <div className="snapshot-art" aria-hidden="true">
-        <span className="snapshot-frame snapshot-frame-before"><i /><i /><i /></span>
-        <span className="snapshot-frame snapshot-frame-after"><i /><i /><i /></span>
-      </div>
+      <InsightArt from={art?.from} to={art?.to} />
       <div className="relative min-w-0 flex-1 basis-[285px]">
         <h1 className="screen-title">{title}</h1>
         <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-muted-foreground">{description}</p>
@@ -173,4 +196,39 @@ export function Emphasis({ text, highlight }: { text: string; highlight: string 
   const index = highlight ? text.indexOf(highlight) : -1;
   if (index < 0) return <>{text}</>;
   return <>{text.slice(0, index)}<span className="text-primary">{highlight}</span>{text.slice(index + highlight.length)}</>;
+}
+
+/**
+ * Visual language for generated conclusions, kept apart from raw numbers:
+ * finding = what the data means, change = what moved since an earlier read, risk = a position or exit warning,
+ * caveat = a limit of the data. The text itself always comes from the API.
+ */
+export type FindingKind = LineKind;
+const findingMeta: Record<FindingKind, { icon: typeof Info; label: string }> = {
+  finding: { icon: Sparkles, label: 'Finding' },
+  change: { icon: RefreshCw, label: 'What changed' },
+  risk: { icon: AlertTriangle, label: 'Risk' },
+  caveat: { icon: ShieldQuestion, label: 'Caveat' },
+};
+
+export function Finding({ kind = 'finding', label, children, className, size = 'md', delay = 0 }: {
+  kind?: FindingKind; label?: ReactNode; children: ReactNode; className?: string; size?: 'sm' | 'md' | 'lg'; delay?: number;
+}) {
+  const { icon: Icon, label: fallback } = findingMeta[kind];
+  return (
+    <div className={cn('finding', `finding-${kind}`, `finding-${size}`, className)} style={delay ? { animationDelay: `${delay}ms, ${delay + 600}ms` } : undefined}>
+      <p className="finding-label"><Icon aria-hidden="true" className="size-3.5" />{label ?? fallback}</p>
+      <div className="finding-text">{children}</div>
+    </div>
+  );
+}
+
+/** Several generated lines: the first is the finding, the rest take the given kinds (caveat by default). */
+export function Findings({ lines, kinds, className, size = 'sm' }: { lines: string[]; kinds?: FindingKind[]; className?: string; size?: 'sm' | 'md' }) {
+  if (!lines.length) return null;
+  return (
+    <div className={cn('flex flex-col gap-2', className)}>
+      {lines.map((text, index) => <Finding key={text} kind={kinds?.[index] ?? (index ? 'caveat' : 'finding')} size={size} delay={index * 90}>{text}</Finding>)}
+    </div>
+  );
 }

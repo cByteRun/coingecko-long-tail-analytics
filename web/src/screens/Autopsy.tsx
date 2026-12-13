@@ -2,13 +2,13 @@ import { LoadingPanel } from '@/components/loading';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
-import { Activity, AlertTriangle, ArrowUpRight, BarChart3, CheckCircle2, Copy, Droplet, FileText, Repeat, Sparkles, Star, Users } from 'lucide-react';
+import { Activity, ArrowUpRight, BarChart3, Copy, Droplet, FileText, Repeat, Sparkles, Star, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { Autopsy as AutopsyData, Signal, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Attribution, Empty, InfoTip, PageHeader, TokenAvatar, stateColor, stateIcon } from '@/components/common';
+import { Attribution, Empty, Finding, InfoTip, PageHeader, TokenAvatar, stateColor, stateIcon } from '@/components/common';
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -133,7 +133,7 @@ function Timeline({ data }: { data: AutopsyData }) {
                 </tbody>
               </table>
             )}
-            {data.lastMove.reason && <p className="mt-2 text-[12px] leading-snug text-foreground/80">{data.lastMove.reason}</p>}
+            {data.lastMove.reason && <Finding kind="change" size="sm" label={`Why it moved to ${data.lastMove.to}`} className="mt-2">{data.lastMove.reason}</Finding>}
           </div>
         )}
       </CardContent>
@@ -276,10 +276,7 @@ function ExitGauge({ data }: { data: AutopsyData }) {
             <dt>A 2× safety buffer</dt><dd className="text-right font-semibold num">{usd(buffer2x)}</dd>
           </dl>
         </div>
-        <div className="mt-2 flex items-start gap-2.5 rounded-lg border border-declining/50 bg-declining/10 px-3 py-2 text-[12.5px]">
-          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-declining" />
-          <p><b>{headline}</b> {text}</p>
-        </div>
+        <Finding kind={level === 'Unknown' ? 'caveat' : level === 'High' ? 'finding' : 'risk'} size="sm" label="Position vs. reserve" className="mt-2"><b>{headline}</b> {text}</Finding>
       </CardContent>
     </Card>
   );
@@ -317,8 +314,8 @@ function Summary({ data }: { data: AutopsyData }) {
     <Card className="h-full">
       <CardHeader><CardTitle className="text-[18px]"><FileText className="size-5 text-primary" /> Analyst Summary – What This Means</CardTitle></CardHeader>
       <CardContent className="mt-3 flex flex-col gap-3.5">
-        {data.summary.map((item) => (
-          <div key={item.title} className="flex gap-3"><CheckCircle2 className="mt-0.5 size-6 shrink-0 fill-primary/20 text-primary" /><p className="text-[14px] leading-snug"><b>{item.title}</b> {item.text}</p></div>
+        {data.summary.map((item, index) => (
+          <Finding key={item.title} kind={index === 1 ? 'risk' : 'finding'} label={item.title.replace(/[:.]$/, '')} delay={index * 90}>{item.text}</Finding>
         ))}
       </CardContent>
     </Card>
@@ -344,7 +341,7 @@ export function Autopsy() {
   }
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader title="Token Autopsy" description="Trace a token’s lifecycle state to the trading signals and reserve of its main pool."
+      <PageHeader art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace a token’s lifecycle state to the trading signals and reserve of its main pool."
         jump={data ? { to: '#token-evidence', label: 'See the evidence' } : undefined}>
         <Button variant="outline" disabled={!data && !watching} aria-pressed={watching} onClick={() => setWatchError(!toggleWatch(mint))}><Star /> {watching ? 'Remove from Watchlist' : 'Add to Watchlist'}</Button>
         <Button disabled={!data} onClick={() => setTokenShareMint(mint)}><Sparkles /> Create Token Share Card</Button>

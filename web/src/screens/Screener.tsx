@@ -18,7 +18,6 @@ import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBa
 import { tokenLoadTimeoutSeconds, useTokenChart, useTokens } from '@/lib/api';
 import { age, ago, count, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { ChainSelect } from './MarketPulse';
 import { TokenShareDialog } from './ShareDialog';
 
 const dexLabel = (id: string) => ({ 'pump-fun': 'Pump.fun', pumpswap: 'PumpSwap', raydium: 'Raydium', 'raydium-clmm': 'Raydium', 'raydium-cp': 'Raydium', 'raydium-launchlab': 'LaunchLab', meteora: 'Meteora', 'meteora-damm-v2': 'Meteora', 'meteora-dbc': 'Meteora DBC', orca: 'Orca' } as Record<string, string>)[id] ?? id;
@@ -355,11 +354,10 @@ export function Screener() {
     const url = URL.createObjectURL(new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv' }));
     Object.assign(document.createElement('a'), { href: url, download: `token-pulse-${data?.meta.asOf?.slice(0, 16) ?? 'tokens'}.csv` }).click();
   };
-  const range = params.get('maxAge') === '24' ? '24h' : params.get('maxAge') === '168' ? '7d' : 'live';
 
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader title={watching ? 'Watchlist' : 'Token Screener'} description={watching ? 'Revisit tokens saved in this browser.' : 'Find tokens by lifecycle state, then see which signals explain why they were flagged.'}
+      <PageHeader art={{ from: 'Signals', to: 'Lifecycle state' }} title={watching ? 'Watchlist' : 'Token Screener'} description={watching ? 'Revisit tokens saved in this browser.' : 'Find tokens by lifecycle state, then see which signals explain why they were flagged.'}
         jump={data?.meta.asOf && !watching ? { to: '#token-filters', label: 'Jump to filters' } : undefined}>
         {snapshot && <Button variant="outline" asChild><Link to={`/screener?${new URLSearchParams([...params].filter(([key]) => key !== 'snapshot'))}`}>Return to live snapshot</Link></Button>}
         <Button variant="outline" asChild><Link to={watching ? '/screener' : '/screener?watch=1'}><Star />{watching ? 'Browse tokens' : 'Watchlist'}</Link></Button>
@@ -371,10 +369,6 @@ export function Screener() {
             {saved.map((query) => <DropdownMenuItem key={query} onSelect={() => update(new URLSearchParams(query))}>{Array.from(new URLSearchParams(query), ([key, value]) => `${key}: ${value}`).join(' · ') || 'All observed tokens'}</DropdownMenuItem>)}
           </DropdownMenuContent>
         </DropdownMenu>
-        <ToggleGroup type="single" value={range} onValueChange={(value) => { const next = new URLSearchParams(params); if (value === 'live' || !value) next.delete('maxAge'); else next.set('maxAge', value === '24h' ? '24' : '168'); update(next); }}>
-          <ToggleGroupItem value="live">Live</ToggleGroupItem><ToggleGroupItem value="24h">24h</ToggleGroupItem><ToggleGroupItem value="7d">7D</ToggleGroupItem>
-        </ToggleGroup>
-        <ChainSelect />
       </PageHeader>
       {watchError && <p role="status" className="text-sm text-muted-foreground">Could not update the Watchlist in this browser.</p>}
       {watching && watch.size === 0 && <Empty>Use the star in Token Screener or Token Autopsy to add a token.</Empty>}

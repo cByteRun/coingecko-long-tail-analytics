@@ -232,7 +232,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `pulse_segment` | Market Pulse Sector / Launchpad Comparison, line under the bars. It sets the two segments with the most classified tokens (at least `sectorMin.study`) side by side by active rate (Alive, Declining or Reviving) and Zombie rate without ranking them; segments below the minimum are dimmed. | `segmentNote.sector`, `segmentNote.launchpad` |
 | `report_*` | Daily Research | report fields |
 | `report_update` | Daily Research "Since publication" panel; first line on the Market Pulse Daily Research card. Trending Zombie count then and now, tokens that reached or left Zombie (read in both snapshots), tokens to watch that kept their state | `update.text`, `research.updateLine` |
-| `survival_*` | Survival Study insight, takeaways, week, limits | `narrative`, `takeaways`, `week`, `limits` |
+| `survival_*` | Survival Study insight, takeaways, week, limits. Each takeaway is `{ text, kind }`: a `COV_` code reads as a caveat, other codes as a finding (`lineKind` in render.ts) | `narrative`, `takeaways`, `week`, `limits` |
 | `wallet_headline`, `wallet_body`, `wallet_point`, `wallet_note` | Wallet Check summary and How to read this | `narrative` |
 | `wallet_reason`, `wallet_exit` | Wallet Check holdings, Why and Exit Capacity columns | `holdings[].reason`, `holdings[].exitText` |
 | `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
@@ -248,7 +248,8 @@ A token card opens with `CARD_TOKEN` (Zombie: signal count) or `CARD_STATE` (oth
 5. **Required notices.** Zombie reasons say "Manipulation not proven". Exit text says "estimate by reserve". Cohort text names its classified sample. Posts carry the snapshot time and end with the CoinGecko footer.
 6. **Never written.** Probabilities, forecasts, trading advice, and words of intent such as scam, rug, wash trading or manipulated. The pattern is `forbidden` in [render.ts](../server/copy/render.ts).
 7. **No language model.** Plain TypeScript interpolation.
-8. **Interface copy stays in React.** Titles, chart descriptions, metric definitions, empty, loading and error states are not findings.
+8. **The server names the kind of a line.** A screen draws a generated line as a finding, a change, a risk or a caveat. Where the kind depends on the rule, the API sends it with the text; React does not infer it from the wording.
+9. **Interface copy stays in React.** Titles, chart descriptions, metric definitions, empty, loading and error states are not findings.
 
 Illustrative output, synthetic values:
 

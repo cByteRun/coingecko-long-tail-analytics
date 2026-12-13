@@ -14,7 +14,7 @@ export function Saved() {
   const previousReport = localStorage.getItem('saved-report');
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader title="Saved drafts" description="Choose a card to download its PNG or open its post on X. Drafts are stored in this browser." />
+      <PageHeader art={{ from: 'Your evidence', to: 'Ready to share' }} title="Saved drafts" description="Choose a card to download its PNG or open its post on X. Drafts are stored in this browser." />
       {previousReport && <Link to={`/research/${encodeURIComponent(previousReport)}`} className="text-sm text-primary hover:underline">Open your previously bookmarked research brief</Link>}
       {!draft ? <Empty>Save a draft from Daily Research or a share card to see it here.</Empty> : (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">

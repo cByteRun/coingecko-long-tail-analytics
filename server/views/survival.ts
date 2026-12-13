@@ -1,7 +1,7 @@
 import { methodology as m } from '../../shared/methodology.ts';
 import type { State, SurvivalStudy, TokenRow } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
-import { format, join, say, slot, type Slots } from '../copy/render.ts';
+import { format, join, lineKind, say, slot, type Slots } from '../copy/render.ts';
 import { latestSnapshot, meta, rowsOf, snapshotNear } from '../store.ts';
 import { dexName } from '../universe/pools.ts';
 import { ageDays, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
@@ -112,13 +112,16 @@ export async function survival(filter: CohortFilter): Promise<SurvivalStudy> {
       meme_rate: slot.pct(meme.aliveRate), meme_n: slot.count(meme.classified),
     }, seed) : null,
   ]);
-  const takeaways = [
-    allDelta == null ? say('COV_FIRST_WEEK', 'survival_takeaway', base, seed) : say('COH_ALIVE_WOW', 'survival_takeaway', base, seed),
-    best ? say('COH_SECTOR_LEADS', 'survival_takeaway', { ...base, ...bestSlots }, seed)
-      : say(meme ? 'COV_ONLY_MEME' : 'COV_FEW_SECTORS', 'survival_takeaway', base, seed),
-    !meme ? say('COV_MEME_SMALL', 'survival_takeaway', base, seed)
-      : say(!best ? 'COH_MEME_ONLY' : (meme.aliveRate ?? 0) < (best.aliveRate ?? 0) ? 'COH_MEME_TRAILS' : 'COH_MEME_LEADS', 'survival_takeaway', { ...base, ...memeSlots }, seed),
-  ].filter((text): text is string => !!text);
+  // Each takeaway carries its kind: a COV_ code reports missing data, so the screen draws it as a caveat.
+  const memeCode = !meme ? 'COV_MEME_SMALL' : !best ? 'COH_MEME_ONLY' : (meme.aliveRate ?? 0) < (best.aliveRate ?? 0) ? 'COH_MEME_TRAILS' : 'COH_MEME_LEADS';
+  const takeaways = ([
+    [allDelta == null ? 'COV_FIRST_WEEK' : 'COH_ALIVE_WOW', base],
+    [best ? 'COH_SECTOR_LEADS' : meme ? 'COV_ONLY_MEME' : 'COV_FEW_SECTORS', best ? { ...base, ...bestSlots } : base],
+    [memeCode, meme ? { ...base, ...memeSlots } : base],
+  ] as const).flatMap(([code, slots]): SurvivalStudy['takeaways'] => {
+    const text = say(code, 'survival_takeaway', slots, seed);
+    return text ? [{ text, kind: lineKind(code) }] : [];
+  });
   const headline = allDelta == null
     ? say('COV_FIRST_WEEK', 'survival_week', base, seed)
     : join([say(allDelta >= 0 ? 'COH_WEEK_UP' : 'COH_WEEK_DOWN', 'survival_week', { ...base, delta_pp: slot.points(allDelta) }, seed),

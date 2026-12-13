@@ -7,7 +7,7 @@ import type { ResearchReport, ResearchSummary, ResearchUpdate } from '@shared/ty
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ShareDialog } from './ShareDialog';
-import { Attribution, Empty, PageHeader, StateBadge, TokenAvatar } from '@/components/common';
+import { Attribution, Empty, Finding, Findings, PageHeader, StateBadge, TokenAvatar } from '@/components/common';
 import { PulseLogo } from '@/components/shell';
 import { useResearch } from '@/lib/api';
 import { methodology } from '@shared/methodology';
@@ -73,8 +73,8 @@ function Article({ report }: { report: ResearchReport }) {
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><Zap className="size-5 text-primary" /> What happened</h3><p className="mt-1.5 text-[13.5px] leading-relaxed text-foreground/85">{report.whatHappened}</p></section>
-          <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><BarChart3 className="size-5 text-primary" /> Why it matters</h3><p className="mt-1.5 text-[13.5px] leading-relaxed text-foreground/85">{report.whyItMatters}</p></section>
-          <section className="rounded-xl border border-primary/50 bg-primary/8 p-4"><h3 className="flex items-center gap-2 text-[19px] font-semibold"><Target className="size-5 text-primary" /> Bottom line</h3><p className="mt-1.5 text-[17px] leading-snug">{report.bottomLine}</p></section>
+          <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><BarChart3 className="size-5 text-primary" /> Why it matters</h3><Finding className="mt-2">{report.whyItMatters}</Finding></section>
+          <Finding size="lg" label={<><Target className="size-3.5" /> Bottom line</>}>{report.bottomLine}</Finding>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><Search className="size-5 text-primary" /> Evidence</h3>
@@ -136,9 +136,7 @@ function LiveUpdate({ update }: { update: ResearchUpdate }) {
           </div>
         </div>
       )}
-      <div className="mt-3 space-y-1 text-[13px] leading-snug">
-        {update.text.map((text, index) => <p key={text} className={index ? 'text-foreground/80' : 'text-foreground'}>{text}</p>)}
-      </div>
+      <Findings lines={update.text} kinds={['change', 'change', 'finding']} size="md" className="mt-3" />
     </Card>
   );
 }
@@ -168,7 +166,7 @@ export function Research() {
   const { data, error, isLoading } = useResearch(id);
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader title="Daily Research" description="Read a finding from a dated Solana snapshot and share its evidence."
+      <PageHeader art={{ from: 'Snapshots', to: 'Edition' }} title="Daily Research" description="Read a finding from a dated Solana snapshot and share its evidence."
         jump={data?.report ? { to: '#library', label: 'Browse past briefs' } : undefined}>
         <Button variant="outline" asChild><Link to="/saved"><Bookmark /> Saved drafts</Link></Button>
         <Button disabled={!data?.report} onClick={() => setShareOpen(true)}><Share2 /> Share brief</Button>

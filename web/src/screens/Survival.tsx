@@ -1,7 +1,7 @@
 import { LoadingPanel } from '@/components/loading';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Activity, CalendarDays, CheckCircle2, Clock, ExternalLink, FileText, Grid2x2, Info, Layers, Rocket, Share2, Sparkles, Target, TrendingUp, Boxes } from 'lucide-react';
+import { Activity, CalendarDays, Clock, ExternalLink, FileText, Grid2x2, Info, Layers, Rocket, Share2, Sparkles, Target, TrendingUp, Boxes } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import { methodology } from '@shared/methodology';
 import type { State, SurvivalStudy } from '@shared/types';
@@ -9,11 +9,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Attribution, Emphasis, Empty, InfoTip, PageHeader, stateColor } from '@/components/common';
+import { Attribution, Emphasis, Empty, Finding, InfoTip, PageHeader, stateColor } from '@/components/common';
 import { survivalQuery, useSurvival, useTokens } from '@/lib/api';
 import { count, pct } from '@/lib/format';
-import { ChainSelect, DateChip } from './MarketPulse';
+import { DateChip } from './MarketPulse';
 import { ShareDialog } from './ShareDialog';
 
 const curveColors: Record<string, string> = { all: '#27e38a', ai: '#9b7bf0', meme: '#e8d13a' };
@@ -30,7 +29,7 @@ function Insight({ data, onShare }: { data: SurvivalStudy; onShare: () => void }
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4 self-stretch border-t pt-4 2xl:flex-nowrap 2xl:border-t-0 2xl:border-l 2xl:pt-0 2xl:pl-6">
         <div className="max-w-[330px]">
           <p className="flex items-center gap-2 text-[14px] font-semibold"><Info className="size-4" /> Key Takeaways</p>
-          <ul className="mt-2.5 space-y-2 text-[13px] leading-snug text-foreground/90">{data.takeaways.map((text) => <li key={text} className="flex items-start gap-2"><CheckCircle2 className="mt-px size-4 shrink-0 text-primary" />{text}</li>)}</ul>
+          <div className="mt-2.5 flex flex-col gap-2">{data.takeaways.map(({ text, kind }, index) => <Finding key={text} kind={kind} size="sm" delay={index * 90}>{text}</Finding>)}</div>
         </div>
         <div className="flex flex-col items-center gap-2.5">
           <Button size="lg" onClick={onShare}>Share Study <Share2 /></Button>
@@ -282,7 +281,7 @@ function Week({ data }: { data: SurvivalStudy }) {
       <CardContent className="mt-3 grid flex-1 items-center gap-5 md:grid-cols-[minmax(0,1fr)_200px]">
         <div className="flex gap-4">
           <span className="grid size-14 shrink-0 place-items-center rounded-xl border border-primary/40 bg-primary/10"><TrendingUp className="size-7 text-primary" /></span>
-          <div><p className="text-[16px] leading-snug font-semibold">{data.week.headline}</p><p className="mt-1.5 text-[12.5px] leading-relaxed text-foreground/80">{data.week.text}</p></div>
+          <Finding kind="change" label="This week" className="flex-1"><b>{data.week.headline}</b> <span className="text-foreground/80">{data.week.text}</span></Finding>
         </div>
         <div className="flex flex-col gap-2.5 self-stretch border-white/10 md:border-l md:pl-5">
           {data.week.rows.map((row) => (
@@ -302,7 +301,7 @@ function Methodology({ data }: { data: SurvivalStudy }) {
   return (
     <Card className="h-full">
       <CardHeader><CardTitle><Boxes className="size-5 text-primary" /> Methodology &amp; Limits <InfoTip>Thresholds are heuristics until calibrated on validation/labels.csv.</InfoTip></CardTitle></CardHeader>
-      <CardContent className="mt-3 flex flex-col gap-2.5">{items.map((text) => <p key={text} className="flex gap-2.5 text-[12.5px] leading-snug text-foreground/85"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />{text}</p>)}</CardContent>
+      <CardContent className="mt-3 flex flex-col gap-2">{items.map((text, index) => <Finding key={text} kind="caveat" size="sm" label="Limit" delay={index * 60}>{text}</Finding>)}</CardContent>
     </Card>
   );
 }
@@ -323,13 +322,9 @@ export function Survival() {
   };
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader title="Survival Study" description="See how observed launch cohorts are trading at different ages."
+      <PageHeader art={{ from: 'Launch cohort', to: 'Who still trades' }} title="Survival Study" description="See how observed launch cohorts are trading at different ages."
         jump={data?.meta.asOf ? { to: '#launchpads', label: 'Compare launchpads' } : undefined}>
         <DateChip asOf={data?.meta.asOf ?? null} />
-        <ToggleGroup type="single" value={filters.days} onValueChange={(value) => value && setFilters({ ...filters, days: value })}>
-          {[['1', '1D'], ['7', '7D'], ['30', '30D'], ['90', '90D']].map(([value, label]) => <ToggleGroupItem key={value} value={value}>{label}</ToggleGroupItem>)}
-        </ToggleGroup>
-        <ChainSelect />
       </PageHeader>
       {error && <Empty>{(error as Error).message}</Empty>}
       {isLoading && <LoadingPanel title="Loading Survival Study…" detail="Reading launch observations by age, launchpad and sector." />}

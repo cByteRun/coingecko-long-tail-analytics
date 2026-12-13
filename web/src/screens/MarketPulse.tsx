@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Attribution, Emphasis, Empty, InfoTip, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon } from '@/components/common';
+import { Attribution, Emphasis, Empty, Finding, Findings, InfoTip, InsightArt, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon } from '@/components/common';
 import { methodology } from '@shared/methodology';
 import { usePulse } from '@/lib/api';
 import { readLastVisit, writeLastVisit } from '@/lib/saved';
@@ -41,17 +41,6 @@ function SnapshotPicker({ asOf, snapshots, snapshot, onSelect }: { asOf: string 
   );
 }
 
-export function ChainSelect() {
-  return (
-    <Select value="solana">
-      <SelectTrigger className="h-10 w-[130px] bg-card/70"><SelectValue /></SelectTrigger>
-      <SelectContent>
-        <SelectItem value="solana"><SolanaMark /> Solana</SelectItem>
-        <SelectItem value="other" disabled>Other chains — out of scope</SelectItem>
-      </SelectContent>
-    </Select>
-  );
-}
 
 const briefLabel: Partial<Record<State, string>> = {
   Zombie: 'Reached Zombie', Reviving: 'Turned Reviving', Declining: 'Turned Declining', Dormant: 'Went Dormant', Alive: 'Turned Alive',
@@ -65,6 +54,7 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
   const moves = order.map((state) => data.brief?.into.find((item) => item.state === state) ?? { state, count: 0 });
   return (
     <section aria-labelledby="daily-brief" className="brief-hero signal-enter grid gap-6 p-4 sm:p-6 min-[1300px]:grid-cols-[minmax(0,1fr)_minmax(380px,470px)]">
+      <InsightArt from="CoinGecko snapshot" to="Daily brief" className="insight-art-hero" />
       <div className="relative flex min-w-0 flex-col">
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] font-medium">
           <span className="live-dot" aria-hidden="true" />
@@ -74,7 +64,7 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
         </p>
         <h1 id="daily-brief" className="brief-title mt-3"><Emphasis text={headline} highlight={highlight} /></h1>
         <p className="mt-3 max-w-[78ch] text-[14.5px] leading-relaxed text-foreground/85">{body}</p>
-        {data.brief?.text && <p className="mt-2 max-w-[78ch] text-[14.5px] leading-relaxed text-foreground/85">{data.brief.text}</p>}
+        {data.brief?.text && <Finding kind="change" label={data.brief.sinceVisit ? 'Since your last visit' : 'Last 24h'} className="mt-4 max-w-[86ch]">{data.brief.text}</Finding>}
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
           <Button asChild size="lg" className="text-[15px]"><Link to={screenerPath(data.scope, 'Zombie', snapshot)}>Inspect {count(zombies)} Zombie tokens <ArrowRight /></Link></Button>
           {data.research && <Button asChild size="lg" variant="outline"><Link to={`/research/${data.research.id}`}><FileText /> Read Daily Research</Link></Button>}
@@ -194,11 +184,7 @@ function CohortFlow({ data }: { data: Pulse }) {
           </div>
         </div>
       </CardContent>
-      {data.flowNote.length > 0 && (
-        <div className="mx-4 mb-4 space-y-1.5 border-t pt-3 text-[12.5px] leading-snug">
-          {data.flowNote.map((text, index) => <p key={text} className={index ? 'text-muted-foreground' : 'text-foreground/90'}>{text}</p>)}
-        </div>
-      )}
+      <Findings lines={data.flowNote} className="mx-4 mb-4" />
     </Card>
   );
 }
@@ -232,11 +218,7 @@ function SurvivalDistribution({ data }: { data: Pulse }) {
               <span className="mt-2 border-t pt-1.5 text-left text-[10.5px] text-muted-foreground">Tokens</span>
               {rows.map((row) => <span key={row.key} className="mt-2 border-t pt-1.5 text-[12px] num">{count(row.tokens)}</span>)}
             </div>
-            {data.survivalNote.length > 0 && (
-              <div className="mt-3 space-y-1.5 border-t pt-3 text-[12.5px] leading-snug">
-                {data.survivalNote.map((text, index) => <p key={text} className={index ? 'text-muted-foreground' : 'text-foreground/90'}>{text}</p>)}
-              </div>
-            )}
+            <Findings lines={data.survivalNote} className="mt-3" />
           </div>
         )}
       </CardContent>
@@ -294,7 +276,7 @@ function Comparison({ data }: { data: Pulse }) {
         </div>
         <SegmentBars rows={rows} icon={(name) => (tab === 'sector' ? sectorIcon[name] ?? Layers : Rocket)} />
         <div className="mt-auto space-y-1.5 pt-4">
-          {note && <p className="border-t pt-3 text-[12.5px] leading-snug text-foreground/90">{note}</p>}
+          {note && <Finding size="sm">{note}</Finding>}
           {tab === 'sector' && <p className="text-[11.5px] leading-snug text-muted-foreground">CoinGecko sector read for {count(withSector)} of {count(data.insight.total)} tokens in this view; more are read each snapshot.</p>}
         </div>
       </CardContent>
@@ -348,9 +330,7 @@ function ResearchCard({ data, onShare }: { data: Pulse; onShare: () => void }) {
               <div className="h-[56px] w-[100px] shrink-0 rounded-md border bg-[radial-gradient(circle_at_70%_40%,rgba(155,123,240,.6),transparent_60%),linear-gradient(135deg,#0d2a1d,#0a1712)]"><SolanaMark className="m-auto mt-4 h-6 w-8" /></div>
             </div>
             <p className="mt-2 text-[13.5px] leading-snug text-foreground/85">{report.dek}</p>
-            {report.updateLine && (
-              <p className="mt-3 rounded-lg border border-ring/35 bg-ring/10 px-3 py-2 text-[12.5px] leading-snug"><span className="mr-1.5 font-semibold text-ring">Since publication</span>{report.updateLine}</p>
-            )}
+            {report.updateLine && <Finding kind="change" size="sm" label="Since publication" className="mt-3">{report.updateLine}</Finding>}
             <span className="flex-1" />
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild><Link to={`/research/${report.id}`}>Read Full Research <ArrowRight /></Link></Button>
@@ -403,7 +383,7 @@ function TrackRecord({ data }: { data: Pulse }) {
             <span className="text-[12px] text-muted-foreground">classified tokens kept their state</span>
           </div>
         )}
-        {track?.text.map((text, index) => <p key={text} className={cn('text-[12.5px] leading-snug', index ? 'text-muted-foreground' : 'text-foreground/90')}>{text}</p>)}
+        {track && <Findings lines={track.text} kinds={track.then ? ['finding', 'finding', 'caveat'] : ['caveat']} />}
       </CardContent>
     </Card>
   );
@@ -415,10 +395,7 @@ function WhyItMatters({ data }: { data: Pulse }) {
       <h2 id="why-it-matters" className="flex items-center gap-2 text-[16px] font-semibold"><Sparkles className="size-5 text-primary" /> Why It Matters</h2>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         {data.narrative.notes.map(({ label, text }) => (
-          <div key={label} className="flex gap-3 rounded-lg border bg-background/40 px-3 py-3">
-            <CheckCircle2 className="mt-0.5 size-5 shrink-0 fill-primary/20 text-primary" />
-            <p className="text-[13.5px] leading-snug"><b>{label}</b> {text}</p>
-          </div>
+          <Finding key={label} label={label.replace(/:$/, '')}>{text}</Finding>
         ))}
       </div>
     </section>
@@ -451,7 +428,7 @@ export function MarketPulse() {
   };
   return (
     <div className="flex flex-col gap-3.5">
-      {!data?.meta.asOf && <PageHeader title="Market Pulse" description="See what changed across the Solana tokens in your selected snapshot." />}
+      {!data?.meta.asOf && <PageHeader art={{ from: 'CoinGecko snapshot', to: 'Daily brief' }} title="Market Pulse" description="See what changed across the Solana tokens in your selected snapshot." />}
       {data?.meta.asOf && data.insight.total > 0 && <DailyBrief data={data} onShare={() => setShare(true)} snapshot={snapshot} />}
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Market Pulse view">
         <ToggleGroup type="single" value={scope} onValueChange={changeScope} aria-label="Snapshot coverage">
@@ -460,10 +437,6 @@ export function MarketPulse() {
         </ToggleGroup>
         <span className="ml-auto" />
         <SnapshotPicker asOf={data?.meta.asOf ?? null} snapshots={data?.snapshots ?? []} snapshot={snapshot} onSelect={(value) => setOption('snapshot', value, 'latest')} />
-        <ToggleGroup aria-label="Compare snapshot history" type="single" value={compare} onValueChange={(value) => value && setOption('compare', value, '7')}>
-          {[['1', '1D'], ['7', '7D'], ['30', '30D'], ['90', '90D']].map(([value, label]) => <ToggleGroupItem key={value} value={value}>{label}</ToggleGroupItem>)}
-        </ToggleGroup>
-        <ChainSelect />
       </div>
       {error && <Empty>{(error as Error).message}</Empty>}
       {isLoading && <LoadingPanel title="Loading Market Pulse…" detail="Reading the latest CoinGecko snapshot and recorded lifecycle transitions." />}
@@ -478,7 +451,7 @@ export function MarketPulse() {
                   : 'Unique Solana tokens from trending and new pools, available launch samples, and refreshed known pools in the snapshot.'} Percentage points (pp) compare the shares of two observations; each snapshot uses its own token count.</InfoTip>
                 {data.comparison && <span className="text-xs font-normal text-muted-foreground">vs. {dateTime(data.comparison.asOf)} UTC · {count(data.comparison.tokens)} tokens {data.compareLabel ? `(${data.compareLabel})` : ''}</span>}
               </h2>
-              {data.comparison?.summary && <p className="mt-1 text-sm leading-relaxed text-foreground/90">{data.comparison.summary}</p>}
+              {data.comparison?.summary && <Finding kind="change" size="sm" label="Lifecycle mix shift" className="mt-2 inline-block">{data.comparison.summary}</Finding>}
               {data.comparison?.shorter && <p className="mt-0.5 text-xs text-muted-foreground">The {compare}-day baseline is unavailable. Showing the longest available comparison.</p>}
               {!data.comparison && <p className="mt-1 text-xs text-muted-foreground">An earlier snapshot in this coverage is needed to show changes.</p>}
             </div>

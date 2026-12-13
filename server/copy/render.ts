@@ -120,3 +120,6 @@ export function sentence(parts: (string | null | undefined)[]) {
   const body = [first.replace(/\.$/, ''), ...rest.map((part) => (/^[A-Z][a-z]/.test(part) ? part.charAt(0).toLowerCase() + part.slice(1) : part).replace(/\.$/, ''))].join(', ');
   return `${body}.`;
 }
+
+/** Kind of a generated line from its code family: COV_ codes describe missing data and read as caveats. */
+export const lineKind = (code: string): 'finding' | 'caveat' => (code.startsWith('COV_') ? 'caveat' : 'finding');
