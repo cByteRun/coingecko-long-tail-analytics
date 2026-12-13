@@ -2,17 +2,17 @@ import { LoadingPanel } from '@/components/loading';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router';
-import { Activity, ArrowUpRight, BarChart3, Copy, Droplet, FileText, Repeat, Sparkles, Star, Users } from 'lucide-react';
+import { Activity, ArrowUpRight, BarChart3, Copy, Droplet, FileText, Repeat, ArrowRight, Sparkles, Star, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { Autopsy as AutopsyData, Signal, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Attribution, Empty, Finding, InfoTip, PageHeader, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
+import { Attribution, Empty, Finding, InfoTip, PageHeader, StateBadge, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { ExitPositionScale, LifecycleReadCard } from '@/components/read';
+import { ExitPositionScale } from '@/components/read';
 import { ShareDialog, TokenShareDialog } from './ShareDialog';
 import { useResearch } from '@/lib/api';
 
@@ -101,7 +101,7 @@ function WhyPanel({ data }: { data: AutopsyData }) {
 function Timeline({ data }: { data: AutopsyData }) {
   const items = data.timeline.slice(-4);
   return (
-    <Card className="h-full">
+    <Card id="status-timeline" className="h-full scroll-mt-16">
       <CardHeader className="flex-col items-start gap-0"><CardTitle>Status Timeline <InfoTip>Launch time of the pool, the first state Token Pulse recorded and every later transition between snapshots. Below: the metrics the lifecycle rules read, from the observation before the latest move and the one at it.</InfoTip></CardTitle><CardDescription>Lifecycle state transitions for ${data.token.symbol.toUpperCase()}.</CardDescription></CardHeader>
       <CardContent className="mt-4">
         <div className="relative grid" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
@@ -221,7 +221,6 @@ function Repeating({ data }: { data: AutopsyData }) {
 
 function PositionBands({ data }: { data: AutopsyData }) {
   const bands = data.exit.positionBands;
-  const sector = data.token.sector;
   const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
   return (
     <Card>
@@ -247,11 +246,7 @@ function PositionBands({ data }: { data: AutopsyData }) {
           </dl>
         ) : <Empty className="py-4">Main pool reserve is unavailable.</Empty>}
         <p className="mt-3 text-xs text-muted-foreground">Estimate by reserve.</p>
-        {sector !== 'Unclassified' && (
-          <Link to={`/screener?${new URLSearchParams({ sector })}`} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline">
-            Compare {sector} tokens in Screener <ArrowUpRight className="size-3.5" />
-          </Link>
-        )}
+
       </CardContent>
     </Card>
   );
@@ -300,13 +295,64 @@ function EvidenceLog({ data }: { data: AutopsyData }) {
 }
 
 function Summary({ data }: { data: AutopsyData }) {
+  const { token, lastMove, snapshotScore, trades, exit } = data;
+  const signals = data.read.visual.signals;
+  const hasState = token.state !== 'Unknown';
+  const outlook = data.summary[2]?.text;
+  const [peerFilter, peerValue, peerLabel] = token.sector !== 'Unclassified'
+    ? ['sector', token.sector, `Compare ${token.sector} tokens`]
+    : token.launchpad !== 'Direct DEX'
+      ? ['launchpad', token.launchpad, `Compare ${token.launchpad} launches`]
+      : ['state', token.state, `Compare ${token.state} tokens`];
+  const exitTone = { High: 'text-alive', Medium: 'text-declining', Low: 'text-zombie', Unknown: 'text-muted-foreground' }[exit.level];
   return (
-    <Card className="h-full">
-      <CardHeader><CardTitle className="text-[18px]"><FileText className="size-5 text-primary" /> Analyst Summary – What This Means</CardTitle></CardHeader>
-      <CardContent className="mt-3 flex flex-col gap-3.5">
-        {data.summary.map((item, index) => (
-          <Finding key={item.title} kind={index === 1 ? 'risk' : 'finding'} label={item.title.replace(/[:.]$/, '')} delay={index * 90}><Marked text={item.text} /></Finding>
-        ))}
+    <Card aria-labelledby="analyst-summary" className="panel-glow signal-enter border-primary/45 shadow-[0_14px_48px_-30px_var(--primary)]">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-primary/15 pb-3">
+        <div>
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-primary"><FileText className="size-4" /> Analyst Summary</p>
+          <h2 id="analyst-summary" className="mt-1 text-xl font-semibold text-foreground">${token.symbol.toUpperCase()} at a glance</h2>
+        </div>
+        <Button variant="outline" size="sm" asChild>
+          <Link to={`/screener?${new URLSearchParams({ [peerFilter]: peerValue })}`}>
+            <BarChart3 /> {peerLabel} <ArrowRight />
+          </Link>
+        </Button>
+      </CardHeader>
+      <CardContent className="grid gap-3 pt-3 lg:grid-cols-3">
+        <div className="flex flex-col gap-2 rounded-lg border bg-background/55 p-3">
+          <h3 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Activity className="size-4 text-primary" /> Latest state</h3>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {lastMove && <><StateBadge state={lastMove.from} /><ArrowRight className="size-3 text-muted-foreground" /><StateBadge state={lastMove.to} /></>}
+            {!lastMove && <StateBadge state={token.state} />}
+          </div>
+          {lastMove && <p className="text-xs text-muted-foreground">Last recorded move · {dateTime(lastMove.at)} UTC</p>}
+          <p className="whitespace-normal text-xs leading-relaxed"><Marked text={token.reason || token.why} /></p>
+          <Link to="#status-timeline" className="mt-auto inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">View timeline <ArrowRight className="size-3" /></Link>
+        </div>
+        <div className="flex flex-col gap-2 rounded-lg border bg-background/55 p-3">
+          <h3 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><BarChart3 className="size-4 text-primary" /> Zombie signals</h3>
+          {hasState && signals ? (
+            <>
+              <p className="text-2xl font-semibold num">{snapshotScore} <span className="text-xs font-normal text-muted-foreground">of {signals.total} at the snapshot</span></p>
+              <div aria-hidden="true" className="flex gap-1">
+                {signals.items.map(({ key }, index) => <span key={key} className={cn('h-1.5 flex-1 rounded-full', index < snapshotScore ? 'bg-primary' : 'bg-white/10')} />)}
+              </div>
+              {!!trades.count && <p className="text-xs text-muted-foreground">Trade sample · <strong className="text-foreground">{token.score} of {signals.total}</strong> · {count(trades.count)} trades</p>}
+            </>
+          ) : <p className="text-xs text-muted-foreground">Snapshot signal count unavailable.</p>}
+          <Link to="#token-evidence" className="mt-auto inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">Inspect evidence <ArrowRight className="size-3" /></Link>
+        </div>
+        <div className="flex flex-col gap-2 rounded-lg border bg-background/55 p-3">
+          <h3 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Droplet className="size-4 text-primary" /> Holder position vs. reserve</h3>
+          <div className="flex flex-wrap items-baseline gap-2">
+            <strong className="text-2xl num">{pct(exit.shareOfReserve)}</strong>
+            <span className={cn('rounded-full border border-current px-2 py-0.5 text-xs font-semibold', exitTone)}>{exit.level} capacity</span>
+          </div>
+          {exit.shareOfReserve != null && <p className="text-xs text-muted-foreground">{usd(exit.holderValueUsd)} holder estimate · {usd(exit.reserveUsd)} pool reserve</p>}
+          <p className="text-xs text-muted-foreground"><Marked text={exit.holderBasis} /> · Estimate by reserve.</p>
+          <Link to="#exit-capacity" className="mt-auto inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">Compare positions <ArrowRight className="size-3" /></Link>
+        </div>
+        {outlook && <Finding size="sm" label="What to watch" className="lg:col-span-3"><Marked text={outlook} /></Finding>}
       </CardContent>
     </Card>
   );
@@ -357,12 +403,12 @@ export function Autopsy() {
       {data && (
         <>
           <TokenStrip data={data} />
-          <LifecycleReadCard read={data.read} title={`The read on $${data.token.symbol.toUpperCase()}`} question="What happened to this token, why, and what it means for a position." />
+          <Summary data={data} />
           <WhyPanel key={mint} data={data} />
           <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)_minmax(0,1.08fr)]"><Timeline data={data} /><VolumeLiquidity data={data} /><Wallets data={data} /></div>
           <div className="grid gap-3 xl:grid-cols-2"><ExitGauge data={data} /><PositionBands data={data} /></div>
           <Repeating data={data} />
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]"><EvidenceLog data={data} /><Summary data={data} /></div>
+          <EvidenceLog data={data} />
           <Attribution asOf={data.meta.asOf} />
         </>
       )}

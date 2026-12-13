@@ -114,7 +114,7 @@ The level compares sizes. It does not simulate a sale: routing, fees and other p
 
 **Two positions, one rule.** Token Autopsy sizes the top holder. The Token Screener table and tiles (**Position vs. reserve**, `probe` on each row), its preview read and a second marker in Autopsy size a reference position of `positionProbeUsd` (`probeExit` in [exit.ts](../server/exit.ts)). Both use `exitLevel`, the only place the limits are applied. The Autopsy Exit Capacity card displays both positions on aligned reserve scales with the same thresholds and shows the source of the holder estimate. They can differ for one token: a top holder worth less than the reference position reads better, a larger one reads worse. So every label names its position: `READ_TAG_EXIT` "Top holder: Exit …", `READ_TAG_PROBE` "$1K position: Exit …", and the Screener position badge names the reference size and shows its share of reserve.
 
-**Position size by capacity.** Autopsy shows approximate USD boundaries from the current main pool reserve multiplied by the existing High and Medium limits. The API sends these values as `exit.positionBands`. The link opens Token Screener with the same sector filter for comparison across tokens.
+**Position size by capacity.** Autopsy shows approximate USD boundaries from the current main pool reserve multiplied by the existing High and Medium limits. The API sends these values as `exit.positionBands`. Analyst Summary links to Token Screener with the same sector, or uses the same launchpad or lifecycle state when the sector is unavailable.
 
 **Market level.** The read on Market Pulse and Daily Research sizes a reference position of `positionProbeUsd` against every Zombie reserve in the view and counts how many pass `exit.high` and `exit.medium`, with the median Zombie reserve. It describes the pools, not any holder.
 
@@ -230,7 +230,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `state_short` | Screener "Why" column | `reason` |
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
 | `exit_basis`, `exit_headline`, `autopsy_exit` | Exit Capacity card, Risk line | `exit.holderBasis`, `exit.headline`, `exit.text` |
-| `autopsy_watch` | Outlook | `summary[2].text` |
+| `autopsy_watch` | Analyst Summary, What to watch | `summary[2].text` |
 | `pulse_headline`, `pulse_body`, `pulse_point`, `pulse_matters` | Market Pulse Daily Brief headline and body, Why It Matters | `narrative` |
 | `pulse_brief` | Market Pulse Daily Brief, sentence above the lifecycle-move tiles | `brief.text` |
 | `pulse_track` | Market Pulse Track Record. Tokens in the view at the snapshot nearest to 24h earlier (at least `trackMinHours` old) are read again in this snapshot: Zombie outcomes, the count that kept their state and Zombie flags not read again. The text names the earlier snapshot and the real horizon. States are compared as recorded, so a methodology change inside the horizon is not reapplied; `pnpm validate:persistence` reclassifies instead. | `track` |
