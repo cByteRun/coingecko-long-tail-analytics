@@ -425,7 +425,7 @@ export function Autopsy() {
           : <Button variant="outline" disabled>Open on GeckoTerminal <ArrowUpRight /></Button>}
       </PageHeader>
       {watchError && <p role="status">Could not update the Watchlist in this browser.</p>}
-      {error && !isFetching && <Empty className="h-[200px]"><div className="space-y-3"><p>{error.message}</p><Button variant="outline" onClick={() => void refetch()}>Retry Token Autopsy</Button></div></Empty>}
+      {error && !data && !isFetching && <Empty className="h-[200px]"><div className="space-y-3"><p>{error instanceof TypeError ? 'The token API could not be reached.' : error.message}</p><Button variant="outline" onClick={() => void refetch()}>Retry Token Autopsy</Button></div></Empty>}
       {isLoading && <LoadingPanel key={mint} className="min-h-[400px]" title="Loading Token Autopsy…" detail="Reading pool trades, candles and holder data for the evidence and Exit Capacity." />}
       {data && (
         <>

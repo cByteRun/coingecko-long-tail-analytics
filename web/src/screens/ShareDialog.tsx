@@ -107,6 +107,10 @@ export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogP
           <DialogTitle>{live?.title ?? 'Share this research'}</DialogTitle>
           <DialogDescription>The card and the post lead with the finding, then why and what it means for a position. Both read the same CoinGecko snapshot, and the link opens the evidence behind them.</DialogDescription>
         </DialogHeader>
+        <div className="flex flex-wrap gap-2">
+          {text && <Button asChild><a href={intent} target="_blank" rel="noreferrer"><ExternalLink /> Open X draft</a></Button>}
+          {previewUrl && <Button variant="outline" asChild><a href={previewUrl} download={filename}><Download /> Export PNG</a></Button>}
+        </div>
         {previewUrl
           ? <img src={previewUrl} alt="Share card" className="w-full rounded-lg border" />
           : live
@@ -125,14 +129,12 @@ export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogP
           )
           : !live && <ShareStatus error={report.isFetching ? null : report.error} label="post text" retry={() => void report.refetch()} />}
         <div className="flex flex-wrap gap-2">
-          {text && <Button asChild><a href={intent} target="_blank" rel="noreferrer"><ExternalLink /> Open X draft</a></Button>}
           <Button variant="outline" disabled={!text || !previewUrl || saved} onClick={() => {
             if (draftPng) setSaveError(!saveDraft({ id: draftId, path: pathToSource, title: report.data?.title ?? live?.title ?? 'Share card',
               text, png: draftPng, filename, savedAt: new Date().toISOString() }));
           }}><Bookmark /> {saved ? 'Draft saved' : 'Save draft'}</Button>
           <Button variant="outline" disabled={!text} onClick={() => copy(text, 'text')}><Copy /> {copied === 'text' ? 'Copied' : 'Copy text'}</Button>
           <Button variant="outline" onClick={() => copy(link, 'link')}><Copy /> {copied === 'link' ? 'Copied' : 'Copy link'}</Button>
-          {previewUrl && <Button variant="outline" asChild><a href={previewUrl} download={filename}><Download /> Export PNG</a></Button>}
         </div>
         {saveError && <p role="status">Could not save this draft. Browser storage may be unavailable or full.</p>}
       </DialogContent>

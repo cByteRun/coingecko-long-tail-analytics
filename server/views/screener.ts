@@ -1,6 +1,5 @@
 import type { LifecycleRead, ScreenerResponse } from '../../shared/types.ts';
-import { tokenRead } from '../copy/read.ts';
-import { probeExit } from '../exit.ts';
+import { referencePosition, tokenRead } from '../copy/read.ts';
 import { tokenLens, watchable } from '../copy/watch.ts';
 import { latestSnapshot, meta, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
 import { ageDays, day } from './common.ts';
@@ -39,12 +38,16 @@ export async function screener(snapshotId?: number): Promise<ScreenerResponse> {
   }
   return {
     meta: info,
+    snapshotId: snapshot.id,
     // Same rule as the read: a reference position against each main pool reserve.
     // Trending tokens on the watchlist carry the same lens as a Daily Research row, ranked against this snapshot's trending set.
-    tokens: tokens.map((row) => {
-      const { share, level } = probeExit(row.metrics.reserveUsd);
+    tokens: tokens.map(({ transitionTo, ...row }) => {
+      const asOf = snapshot.asOf.toISOString();
+      const { share, level, impact } = referencePosition(row.metrics.reserveUsd, `${row.mint}|${asOf}|read`);
+      const lastMove = row.previousState && transitionTo && row.changedAt
+        ? { from: row.previousState, to: transitionTo, at: row.changedAt } : null;
       const lens = row.trendingRank != null && watchable(row) ? tokenLens(row, trending, snapshot.asOf) : undefined;
-      return { ...row, probe: { share, level }, ...(lens ? { lens } : {}) };
+      return { ...row, probe: { share, level, impact }, read: tokenRead({ token: row, lastMove, asOf }), ...(lens ? { lens } : {}) };
     }),
     context: {
       volume24h,

@@ -372,9 +372,6 @@
     width: max-content;
     animation: ticker-scroll var(--ticker-duration, 60s) linear infinite;
   }
-  .ticker-viewport:hover .ticker-track,
-  .ticker-viewport:focus-within .ticker-track,
-  .ticker-viewport[data-paused] .ticker-track { animation-play-state: paused; }
   .ticker-label {
     @apply flex h-6 shrink-0 items-center gap-1 rounded-md border border-current/30 bg-current/5 px-2 text-[10.5px] font-semibold tracking-[0.06em] uppercase whitespace-nowrap;
   }
@@ -596,6 +593,6 @@
   .screen-jump svg, .signal-card { transition: none; }
   .ticker-track { animation: none; }
   .ticker-viewport { overflow-x: auto; mask-image: none; }
-  .ticker-copy, .ticker-pause { display: none; }
+  .ticker-copy { display: none; }
   .screen-jump:hover svg { transform: none; }
 }

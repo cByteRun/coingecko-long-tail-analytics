@@ -57,12 +57,12 @@ export async function meta(snapshot: SnapshotRef | null): Promise<Meta> {
   };
 }
 
-export async function rowsOf(snapshotId: number, until?: Date): Promise<TokenRow[]> {
+export async function rowsOf(snapshotId: number, until?: Date): Promise<(TokenRow & { transitionTo: State | null })[]> {
   const database = await db();
   const rows = await database.select().from(tokenStates).innerJoin(tokens, eq(tokens.mint, tokenStates.mint))
     .where(eq(tokenStates.snapshotId, snapshotId));
-  const last = await database.execute<{ mint: string; from_state: State; as_of: string }>(sql`
-    select distinct on (mint) mint, from_state, as_of from transitions
+  const last = await database.execute<{ mint: string; from_state: State; to_state: State; as_of: string }>(sql`
+    select distinct on (mint) mint, from_state, to_state, as_of from transitions
     where ${until ? sql`as_of <= ${until}` : sql`true`} order by mint, as_of desc`);
   const changes = new Map(last.rows.map((row) => [row.mint, row]));
   return rows.map(({ token_states: s, tokens: t }) => {
@@ -79,8 +79,16 @@ export async function rowsOf(snapshotId: number, until?: Date): Promise<TokenRow
     if (!s.code) row.signals = zombieSignals(row.metrics, undefined, poolAge(row.poolCreatedAt, s.asOf.getTime()));
     if (!s.code) row.why = stateReason({ ...row, previousState: null }, `${row.mint}|${s.asOf.toISOString()}`) || row.why;
     row.reason = stateShort(row);
-    return row;
+    return { ...row, transitionTo: change?.to_state ?? null };
   });
+}
+
+export async function latestTokenSnapshot(mint: string): Promise<SnapshotRef | null> {
+  const database = await db();
+  const [row] = await database.select({ id: snapshots.id, asOf: snapshots.asOf, source: snapshots.source })
+    .from(tokenStates).innerJoin(snapshots, eq(snapshots.id, tokenStates.snapshotId))
+    .where(eq(tokenStates.mint, mint)).orderBy(desc(tokenStates.asOf)).limit(1);
+  return row ?? null;
 }
 
 /** Before-and-after values of the metrics the lifecycle rules read, for a transition. A pair with a missing side is left out. */

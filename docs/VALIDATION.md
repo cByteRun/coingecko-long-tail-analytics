@@ -142,6 +142,8 @@ Liquid-reference false alarms, v0.1: Zombie 0 of 2, Exit Low 2 of 2 (BOME, ZEC).
 
 ### Format check
 
+On v0.9, PUNCH passed 15 of 15 checks through the running API on the 2026-12-13 13:14 UTC snapshot. The Screener returned all three read steps and a reference-position interpretation for 1,339 of 1,339 rows in that snapshot and 139 of 139 rows in a retained snapshot. Chrome opened the FAUCAT preview and Autopsy share dialog. Agent verification, no blind labels.
+
 On v0.9, SLC passed 15 of 15 checks through the running API on the 2026-12-13 13:00 UTC snapshot. Autopsy showed the $1K reference at High and the live holder estimate of about $514.8K at Low against the same $859.2K reserve. The post retained the holder level and reserve notice, and the PNG rendered.
 
 On v0.8, after the share card and X draft rework, BEAT (Declining) and CONCENTRIC (Zombie) each passed 15 of 15 checks through the running API on the 2026-12-13 08:07 UTC snapshot. The checks compare plain text, without the on-screen value marks.

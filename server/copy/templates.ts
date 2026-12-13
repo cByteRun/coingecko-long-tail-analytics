@@ -355,8 +355,11 @@ export const templates: Template[] = [
   t('COV_READ_POSITION', 'read_position', 'No Zombie pools in this view to size a position against.'),
   // Token read without holder data (Token Screener): a reference position against the reserve.
   t('READ_TOKEN_PROBE', 'read_position',
-    'A {{probe_usd}} position is {{probe_share}} of the {{reserve_usd}} main pool reserve: {{level}} Exit Capacity. Token Autopsy compares an estimated holder position with this reference size. Estimate by reserve, not an execution simulation.'),
-  t('COV_TOKEN_PROBE', 'read_position', 'No main pool reserve to size a position against.'),
+    'A {{probe_usd}} position is {{probe_share}} of the {{reserve_usd}} main pool reserve: {{level}} Exit Capacity.'),
+  t('READ_PROBE_HIGH', 'read_position', 'The High band extends to about {{high_usd}} at this reserve. Estimate by reserve.'),
+  t('READ_PROBE_MEDIUM', 'read_position', 'This position exceeds the High band (about {{high_usd}}). The Medium band extends to about {{medium_usd}}. Estimate by reserve.'),
+  t('READ_PROBE_LOW', 'read_position', 'This position exceeds the Medium band (about {{medium_usd}}). Estimate by reserve.'),
+  t('READ_PROBE_UNKNOWN', 'read_position', 'The main pool reserve is unavailable, so this position cannot be sized against it.'),
   // One short label per step of the read.
   t('READ_TAG_MOVE', 'read_tag', '{{from_state}} → {{state}}'),
   t('READ_TAG_STATE', 'read_tag', '{{state}}, no recorded move'),

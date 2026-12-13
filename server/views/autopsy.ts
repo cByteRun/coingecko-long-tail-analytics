@@ -11,12 +11,27 @@ import { join, say, slot, type Slots } from '../copy/render.ts';
 import { exitEstimate, type HolderInput } from '../exit.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { tokenLens } from '../copy/watch.ts';
-import { latestSnapshot, meta, recentTransitions, rowsOf, tokenHistory } from '../store.ts';
+import { latestSnapshot, latestTokenSnapshot, meta, recentTransitions, rowsOf, tokenHistory } from '../store.ts';
 import { mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
 const usd = (value: number) => '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 
 export class NotFound extends Error {}
+
+// Optional CoinGecko evidence may be queued behind snapshot collection.
+const evidenceWaitMs = 4500;
+
+async function optionalEvidence<T>(task: Promise<T>, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      task.catch(() => fallback),
+      new Promise<T>((resolve) => { timer = setTimeout(() => resolve(fallback), evidenceWaitMs); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** A token outside the cohort is read live and classified without history. */
 export async function liveRow(mint: string): Promise<TokenRow> {
@@ -51,10 +66,11 @@ async function candlesOf(pool: string, aggregate = 4, limit = 42): Promise<Candl
     .sort((a: Candle, b: Candle) => a.t - b.t);
 }
 
-async function liquidityEvents(pool: string, history: { asOf: Date; metrics: Metrics }[]): Promise<LiquidityEvent[]> {
-  if (sourceMode() === 'pro') {
+async function liquidityEvents(pool: string, history: { asOf: Date; metrics: Metrics }[], archived: boolean): Promise<LiquidityEvent[]> {
+  if (!archived && sourceMode() === 'pro') {
     try {
-      const response = await cg(`${solana}/pools/${pool}/liquidity_events`, {}, 30 * 60000);
+      const response = await optionalEvidence(cg(`${solana}/pools/${pool}/liquidity_events`, {}, 30 * 60000), null);
+      if (!response) throw new Error('Liquidity events unavailable.');
       return (response?.data ?? []).slice(0, 12).map(({ attributes: a }: any) => ({
         at: a.block_timestamp, kind: a.kind,
         usd: (num(a.base_token_amount) ?? 0) * (num(a.base_token_price_in_usd) ?? 0) + (num(a.quote_token_amount) ?? 0) * (num(a.quote_token_price_in_usd) ?? 0),
@@ -104,29 +120,40 @@ function watch({ state, metrics, code: rule }: TokenRow, signals: Autopsy['token
 }
 
 export async function autopsy(mint: string): Promise<Autopsy> {
-  const snapshot = await latestSnapshot();
-  const info = await meta(snapshot);
-  const rows = snapshot ? await rowsOf(snapshot.id) : [];
-  const token = rows.find((row) => row.mint === mint) ?? await liveRow(mint);
+  let snapshot = await latestSnapshot();
+  const latestId = snapshot?.id;
+  let rows = snapshot ? await rowsOf(snapshot.id, snapshot.asOf) : [];
+  let observed = rows.find((row) => row.mint === mint);
+  if (!observed) {
+    snapshot = await latestTokenSnapshot(mint);
+    rows = snapshot ? await rowsOf(snapshot.id, snapshot.asOf) : [];
+    observed = rows.find((row) => row.mint === mint);
+  }
+  const token = observed ?? await liveRow(mint);
+  const until = snapshot?.asOf ?? new Date(token.firstSeenAt);
+  const info = { ...await meta(snapshot), asOf: until.toISOString() };
   // Graded on the snapshot row, before the trade sample re-scores signals, so it matches Screener and Daily Research.
   const watchLens = snapshot ? tokenLens({ ...token }, rows.filter((row) => row.trendingRank != null), snapshot.asOf) : null;
   const database = await db();
   const [stored] = await database.select().from(tokens).where(eq(tokens.mint, mint));
-  let details = stored?.info as any;
-  if (!details) {
-    try {
-      const a = (await cg(`${solana}/tokens/${mint}/info`, {}, 6 * 3600000))?.data?.attributes ?? {};
-      details = { categories: a.categories ?? [], description: a.description, holders: a.holders, gtScore: a.gt_score, websites: a.websites ?? [] };
-      if (token.sector === 'Unclassified') token.sector = sectorOf(details.categories, token.launchpad);
-      if (!token.image && a.image_url !== 'missing.png') token.image = a.image_url ?? null;
-    } catch { details = null; }
-  }
-
-  const [trades, candles, history] = await Promise.all([
-    tradesOf(token.pool).catch(() => [] as Trade[]),
-    candlesOf(token.pool).catch(() => [] as Candle[]),
+  const archived = !!observed && snapshot?.id !== latestId;
+  const [trades, candles, allHistory, moves, tokenInfo, topHolders] = await Promise.all([
+    archived ? [] : optionalEvidence(tradesOf(token.pool), []),
+    archived ? [] : optionalEvidence(candlesOf(token.pool), []),
     tokenHistory(mint),
+    recentTransitions(20, undefined, mint, until),
+    stored?.info || archived ? null : optionalEvidence(cg(`${solana}/tokens/${mint}/info`, {}, 6 * 3600000), null),
+    !archived && sourceMode() === 'pro'
+      ? optionalEvidence(cg(`${solana}/tokens/${mint}/top_holders`, { holders: 10 }, 3600000), null) : null,
   ]);
+  const history = allHistory.filter((row) => row.asOf <= until);
+  const attributes = tokenInfo?.data?.attributes;
+  const details = (stored?.info ?? (attributes && {
+    categories: attributes.categories ?? [], description: attributes.description, holders: attributes.holders,
+    gtScore: attributes.gt_score, websites: attributes.websites ?? [],
+  })) as any;
+  if (attributes && !token.image && attributes.image_url !== 'missing.png') token.image = attributes.image_url ?? null;
+  if (details && token.sector === 'Unclassified') token.sector = sectorOf(details.categories ?? [], token.launchpad);
   const signals = zombieSignals(token.metrics, trades, poolAge(token.poolCreatedAt, Date.parse(info.asOf ?? new Date().toISOString())));
   const score = scoreOf(signals);
   const wallets = walletConcentration(trades);
@@ -134,18 +161,13 @@ export async function autopsy(mint: string): Promise<Autopsy> {
 
   // Exit Capacity: holder position against the pool reserve.
   const seed = `${mint}|${info.asOf ?? 'live'}`;
-  const top10 = num(details?.holders?.distribution_percentage?.top_10);
+  const top10 = archived ? null : num(details?.holders?.distribution_percentage?.top_10);
   const holders: HolderInput = { top: null, top10Percent: top10, marketCapUsd: token.metrics.marketCapUsd, fdvUsd: token.metrics.fdvUsd };
-  if (sourceMode() === 'pro') {
-    try {
-      holders.top = ((await cg(`${solana}/tokens/${mint}/top_holders`, { holders: 10 }, 3600000))?.data?.attributes?.holders ?? [])
-        .map((holder: any) => ({ value: num(holder.value), percentage: num(holder.percentage), label: holder.label ?? null }));
-    } catch { /* fall back to the holder distribution */ }
-  }
+  if (topHolders) holders.top = (topHolders.data?.attributes?.holders ?? [])
+    .map((holder: any) => ({ value: num(holder.value), percentage: num(holder.percentage), label: holder.label ?? null }));
   const exit = exitEstimate(holders, reserve, seed);
   const { level } = exit;
 
-  const moves = await recentTransitions(20, undefined, mint);
   const timeline: Autopsy['timeline'] = [];
   if (token.poolCreatedAt) timeline.push({ state: 'Launch', at: token.poolCreatedAt });
   const firstState = history[0];
@@ -153,7 +175,7 @@ export async function autopsy(mint: string): Promise<Autopsy> {
   for (const move of [...moves].reverse()) timeline.push({ state: move.to, at: move.at });
   if (!firstState) timeline.push({ state: token.state, at: info.asOf ?? new Date().toISOString() });
 
-  const liquidity = await liquidityEvents(token.pool, history.map((row) => ({ asOf: row.asOf, metrics: row.metrics as Metrics })));
+  const liquidity = await liquidityEvents(token.pool, history.map((row) => ({ asOf: row.asOf, metrics: row.metrics as Metrics })), archived);
   const transitionEvidence = moves.slice(0, 2).map((move): EvidenceItem => ({
     at: move.at, kind: 'State Transition', detail: move.detail, source: 'Token Pulse', url: null,
   }));

@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, stateColor, Marked } from '@/components/common';
-import { tokenLoadTimeoutSeconds, useTokenChart, useTokenRead, useTokens } from '@/lib/api';
+import { tokenLoadTimeoutSeconds, useTokenChart, useTokenMove, useTokens } from '@/lib/api';
 import { age, ago, count, dateTime, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { plain } from '@shared/marks';
@@ -233,16 +233,18 @@ function PositionSummary({ probe }: { probe: TokenRow['probe'] }) {
         </span>
         <strong className={cn('rounded-full border border-current px-1.5 py-0.5 text-[11px] leading-none', levelTone[level])}>{level}</strong>
       </div>
-      <p className="mt-1 whitespace-normal text-xs leading-snug text-muted-foreground">
-        {probe?.share == null ? 'Reserve unavailable' : <><strong className="num text-foreground">{pct(probe.share)}</strong> of pool reserve</>}
-      </p>
+      {probe?.share != null && <p className="mt-1 whitespace-normal text-xs leading-snug text-muted-foreground">
+        <strong className="num text-foreground">{pct(probe.share)}</strong> of pool reserve
+      </p>}
+      {probe?.impact && <p className="mt-1.5 whitespace-normal text-xs leading-snug"><Marked text={probe.impact} /></p>}
     </div>
   );
 }
 
-function SidePanel({ row, onClose, watch, toggleWatch, snapshot }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; snapshot?: string }) {
+function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; snapshot?: string; snapshotId?: number }) {
   const historical = !!snapshot;
-  const tokenRead = useTokenRead(row.mint, snapshot);
+  const move = useTokenMove(row.mint, row.read?.visual.move?.at ? snapshotId : undefined);
+  const read = row.read && { ...row.read, pairs: move.data?.read.pairs ?? row.read.pairs };
   const [shareMint, setShareMint] = useState<string>();
   const chart = useTokenChart(historical ? undefined : row.mint, row.pool);
   const m = row.metrics;
@@ -262,12 +264,8 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot }: { row: TokenR
         <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>
       </div>
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="text-[22px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
+      {read && <LifecycleReadCard compact read={read} title={`The read on $${row.symbol.toUpperCase()}`} />}
       {row.lens && <WatchCard row={row} />}
-      {tokenRead.data
-        ? <LifecycleReadCard compact read={tokenRead.data.read} title={`The read on $${row.symbol.toUpperCase()}`} />
-        : tokenRead.isLoading
-          ? <LoadingPanel compact className="min-h-[160px]" title="Reading this token…" detail="What happened, why, and what it means for a position." />
-          : <Empty className="h-[120px]">The read is unavailable for this token.</Empty>}
       {!historical && <div className="rounded-lg border p-3">
         <p className="flex items-center gap-2 text-[15px] font-semibold"><Activity className="size-4 text-primary" /> Price &amp; Liquidity (48h)</p>
         <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px]"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Price</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Liquidity (snapshots)</span></p>
@@ -591,7 +589,7 @@ export function Screener() {
             <Attribution asOf={data.meta.asOf} />
           </div>
           {active && <div ref={panel} className={cn('min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[70px] xl:max-h-[calc(100dvh-82px)] xl:overflow-y-auto')}>
-            <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} snapshot={snapshot} />
+            <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} snapshot={snapshot} snapshotId={data?.snapshotId} />
           </div>}
         </div>
       )}

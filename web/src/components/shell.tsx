@@ -108,7 +108,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
     <header className="sticky top-0 z-40 flex h-[60px] items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md sm:gap-3 sm:px-4">
       <Brand />
       <Ecosystem />
-      <nav aria-label="Screens" className="hidden h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto scrollbar-thin sm:flex">
+      <nav aria-label="Screens" className="hidden h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] sm:flex">
         {screens.map((item) => <ScreenTab key={item.to} {...item} />)}
       </nav>
       <div className="mr-auto sm:hidden">

@@ -131,14 +131,14 @@ Short paths in the table are relative to `/onchain/networks/solana`. Keyless mod
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /api/pulse?compare=7&scope=trending` | Snapshot finding, six-state distribution and segments. `scope=all` includes all observed mints. `snapshot` selects a retained snapshot ID. The response includes recent snapshot choices. Survival, cohort flow and recent transitions use full snapshot coverage |
-| `GET /api/tokens` | Latest saved token list and market context. `snapshot` selects a retained snapshot ID and returns 404 when unavailable. The client caps a request at 15 seconds and provides retry |
+| `GET /api/tokens` | Latest saved token list, market context and each row’s three-step read and reference-position interpretation. `snapshot` selects a retained snapshot ID and returns 404 when unavailable. The client caps a request at 15 seconds and provides retry |
 | `GET /api/tokens/{mint}/chart?pool={pool}` | Hourly candles and saved reserves for Screener |
-| `GET /api/tokens/{mint}` | Main-pool state, wallet concentration, trade patterns, reserve changes, Exit Capacity and evidence links |
+| `GET /api/tokens/{mint}` | Main-pool state, wallet concentration, trade patterns, reserve changes, Exit Capacity and evidence links. Uses the last stored observation if the mint has left the current snapshot. Optional CoinGecko evidence has a bounded wait and falls back to available snapshot inputs |
 | `GET /api/survival` | Retention and cohort comparisons. Supports `launchpad`, `dex`, `sector`, `days` and `age` |
 | `GET /api/research`, `GET /api/research/{id}` | Latest report and library, or a saved report, each with `update`: what changed since publication |
 | `GET /api/research/{id}/card.png?v=4` | Versioned PNG. Missing report returns 404 and render failure returns 500 |
 | `GET /api/tokens/{mint}/share`, `GET /api/survival/share` | JSON with `post: string[]` and base64 `png: string`. Survival uses the same filter parameters as the main view |
-| `GET /api/tokens/{mint}/read` | Token read for the Token Screener preview from one snapshot row: what happened, why, and a reference position against the reserve. `?snapshot=` for an earlier snapshot. No CoinGecko call |
+| `GET /api/tokens/{mint}/read` | Detailed read for one snapshot row, including before-and-after metrics for its last move. The Screener preview uses the loaded snapshot ID to add those metrics. No CoinGecko call |
 | `POST /api/wallet` | Body `{"address": "…"}`, an address or an explorer link. Holdings with lifecycle state and Exit Capacity, mixes and generated summary. 400 for an invalid address, 404 for no Solana holdings. The address is not logged, stored or returned |
 | `GET /api/tokens/{mint}/icon` | Token icon: a 302 to an allowed image host, or an SVG monogram when the token has no image. See [Token icons](#token-icons) |
 | `POST /api/research` | Create a report from the latest snapshot, or return the edition already written for it |

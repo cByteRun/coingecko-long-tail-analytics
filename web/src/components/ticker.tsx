@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ArrowRight, ChevronUp, Database, FileText, Pause, Play, Skull, Sparkles, Star } from 'lucide-react';
+import { ArrowRight, ChevronUp, Database, FileText, Skull, Sparkles, Star } from 'lucide-react';
 import type { TokenRow } from '@shared/types';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { usePulse, useTokens } from '@/lib/api';
@@ -57,7 +57,6 @@ export function InsightTicker() {
   const pulse = usePulse('7');
   const tokens = useTokens();
   const watchlist = useWatchlist();
-  const [paused, setPaused] = useState(false);
   const data = pulse.data;
   const asOf = data?.meta.asOf ?? null;
   const watch = useMemo(() => (tokens.data?.tokens ?? [])
@@ -124,7 +123,7 @@ export function InsightTicker() {
         </span>
       </a>
 
-      <div className="ticker-viewport min-w-0 flex-1" data-paused={paused || undefined}>
+      <div className="ticker-viewport min-w-0 flex-1">
         {groups.length
           ? <div className="ticker-track" style={{ ['--ticker-duration' as string]: duration }}>
               {run}
@@ -132,13 +131,6 @@ export function InsightTicker() {
             </div>
           : <p className="px-2 text-[12px] text-muted-foreground">{pulse.isPending || tokens.isPending ? 'Loading the latest snapshot…' : 'Findings appear here once a snapshot is collected.'}</p>}
       </div>
-
-      {groups.length > 0 && (
-        <button type="button" onClick={() => setPaused(!paused)} aria-pressed={paused} aria-label={paused ? 'Play the ticker' : 'Pause the ticker'}
-          className="ticker-pause grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer">
-          {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-        </button>
-      )}
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

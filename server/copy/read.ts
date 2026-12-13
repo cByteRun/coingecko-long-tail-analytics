@@ -29,10 +29,23 @@ function notices(zombie: boolean, exit: boolean, seed: string) {
 
 interface TokenInput {
   token: TokenRow;
-  lastMove: Transition | null;
+  lastMove: (Pick<Transition, 'from' | 'to' | 'at'> & Partial<Pick<Transition, 'changes'>>) | null;
   asOf: string | null;
   /** Holder position from Token Autopsy; without it the read sizes a reference position against the reserve. */
   exit?: Pick<Autopsy['exit'], 'level' | 'shareOfReserve' | 'text' | 'headline'>;
+}
+
+export function referencePosition(reserve: number | null, seed: string) {
+  const probe = probeExit(reserve);
+  const slots: Slots = {
+    ...constants, probe_usd: slot.usd(probe.usd), probe_share: slot.pct(probe.share),
+    reserve_usd: slot.usd(reserve), level: slot.text(probe.level),
+    high_usd: slot.usd(reserve == null ? null : reserve * m.exit.high),
+    medium_usd: slot.usd(reserve == null ? null : reserve * m.exit.medium),
+  };
+  const impact = say(`READ_PROBE_${probe.level.toUpperCase()}`, 'read_position', slots, seed) ?? '';
+  const overview = probe.level === 'Unknown' ? null : say('READ_TOKEN_PROBE', 'read_position', slots, seed);
+  return { ...probe, impact, text: [overview, impact].filter(Boolean).join(' ') };
 }
 
 /**
@@ -52,17 +65,13 @@ export function tokenRead({ token, lastMove, asOf, exit }: TokenInput): Lifecycl
 
   const reserve = token.metrics.reserveUsd;
   // The reference position is the same on every screen; Token Autopsy adds the top holder on top of it.
-  const probe = probeExit(reserve);
+  const probe = referencePosition(reserve, seed);
   const probeShare = probe.share;
   const share = exit ? exit.shareOfReserve : probeShare;
   const level = exit ? exit.level : probe.level;
   const position = exit
     ? exit.text || exit.headline || null
-    : reserve
-      ? say('READ_TOKEN_PROBE', 'read_position', {
-        ...constants, probe_usd: slot.usd(m.positionProbeUsd), probe_share: slot.pct(probeShare), reserve_usd: slot.usd(reserve), level: slot.text(level),
-      }, seed)
-      : say('COV_TOKEN_PROBE', 'read_position', {}, seed);
+    : probe.text;
 
   const glossary = stateGlossary(seed);
   return {
@@ -86,7 +95,8 @@ export function tokenRead({ token, lastMove, asOf, exit }: TokenInput): Lifecycl
         fired, total: m.signalCount, needed: m.zombieScore,
         items: token.signals.map((signal) => ({ key: signal.key, label: signal.label, hit: signal.hit })),
       },
-      exit: { share, level, high: m.exit.high, medium: m.exit.medium, basis: exit ? 'holder' : 'probe', probe },
+      exit: { share, level, high: m.exit.high, medium: m.exit.medium, basis: exit ? 'holder' : 'probe',
+        probe: { usd: probe.usd, share: probe.share, level: probe.level } },
     },
   };
 }

@@ -294,7 +294,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `wallet_headline`, `wallet_body`, `wallet_point`, `wallet_note` | Wallet Check summary and How to read this | `narrative` |
 | `wallet_reason`, `wallet_exit` | Wallet Check holdings, Why and Exit Capacity columns | `holdings[].reason`, `holdings[].exitText` |
 | `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
-| `read_what`, `read_why`, `read_position`, `read_tag` | The read on Market Pulse, Token Autopsy, Daily Research and the Token Screener preview | `read`, `/api/tokens/:mint/read` |
+| `read_what`, `read_why`, `read_position`, `read_tag` | The read on Market Pulse, Token Autopsy, Daily Research and the Token Screener preview | `read`, `tokens[].read`, `/api/tokens/:mint/read` |
+| `read_position` (`READ_PROBE_*`) | Token Screener shows the approximate USD limit of the reference position’s reserve band, or explains missing reserve data. Limits are the pool reserve multiplied by the existing Exit Capacity parameters. The result is an estimate by reserve. | `tokens[].probe.impact`, `tokens[].read.position` |
 | `state_tag`, `state_plain` | State cards, Autopsy state badge, plain-words box of the read | `glossary`, `read.plain` |
 
 Cards and posts follow the three product questions in order: how the token or cohort changed, which signals explain it, and what the pool says about a position.
@@ -335,7 +336,7 @@ Market Pulse, Token Autopsy and Daily Research lead with the same three steps, b
 | --- | --- | --- |
 | What happened | `READ_TOKEN_MOVE` when the last recorded move leads into the current state, else `READ_TOKEN_STATE` | The brief of the window: `BRIEF_MOVES` or `BRIEF_QUIET`, latest classified move per token |
 | Why | Zombie: up to three fired signals, strongest first. Other states: the stored rule reason. Metric pairs before and after the move | `READ_MKT_SIGNAL` (most common fired signal among Zombie tokens, with its count) and `READ_MOVE_LINE` for two moves, into Zombie first, then by 24h volume |
-| What it means for a position | Token Autopsy: `exit.text`, top holder against the main pool reserve. Token Screener preview (`/api/tokens/:mint/read`, no holder call): `READ_TOKEN_PROBE`, a `positionProbeUsd` position against the reserve, or `COV_TOKEN_PROBE` | `READ_MKT_POSITION` (see Exit Capacity, market level) or `COV_READ_POSITION` |
+| What it means for a position | Token Autopsy: `exit.text`, top holder against the main pool reserve. Token Screener: `READ_TOKEN_PROBE` and `READ_PROBE_*` compare a `positionProbeUsd` position against the reserve and explain the band limits or missing data. | `READ_MKT_POSITION` (see Exit Capacity, market level) or `COV_READ_POSITION` |
 | Plain words | `PLAIN_<STATE>` tag and definition of the token's state | `PLAIN_ZOMBIE` when the view has Zombie tokens |
 
 Each step also carries a short label from `read_tag` (`READ_TAG_MOVE`, `READ_TAG_SIGNALS`, `READ_TAG_EXIT`, `READ_TAG_MOVES`, `READ_TAG_TOP_SIGNAL`, `READ_TAG_POOLS`, `COV_TAG_EXIT`), the read lists its required notices (`NOTE_ZOMBIE` when a Zombie or a Zombie score is in it, `NOTE_EXIT` when a position is sized), and `visual` holds the figures the screen draws instead of a sentence: the move with the token avatar, the moved tokens and counts per target state, the five signals with the ones that fired, the most common signal with its count, the position on the `exit.high` / `exit.medium` scale, and one Exit level per Zombie pool. The screen draws these figures and adds no conclusion of its own.

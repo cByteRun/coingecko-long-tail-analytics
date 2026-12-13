@@ -60,7 +60,9 @@ export interface TokenRow {
   /** Generated short reason for table rows. */
   reason: string;
   /** Token Screener only: a `positionProbeUsd` position against the main pool reserve, with its Exit Capacity level. */
-  probe?: { share: number | null; level: ExitLevel };
+  probe?: { share: number | null; level: ExitLevel; impact?: string };
+  /** Three-step read of this exact Screener snapshot. */
+  read?: LifecycleRead;
   /** Token Screener only: the watch lens of a trending token on the watchlist, ranked against the snapshot's trending tokens. */
   lens?: TokenLens;
 }
@@ -221,6 +223,7 @@ export interface Pulse {
 
 export interface ScreenerResponse {
   meta: Meta;
+  snapshotId?: number;
   tokens: TokenRow[];
   context: {
     volume24h: number;

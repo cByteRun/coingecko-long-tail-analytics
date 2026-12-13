@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { Autopsy, Candle, Pulse, PulseScope, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck, LifecycleRead } from '@shared/types';
+import type { Autopsy, Candle, LifecycleRead, Pulse, PulseScope, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck } from '@shared/types';
 
 class ApiError extends Error {
   readonly status: number;
@@ -51,10 +51,10 @@ export const usePulse = (compare: string, scope: PulseScope = 'trending', snapsh
 });
 export const tokenLoadTimeoutSeconds = 15;
 
-/** Light token read from one snapshot row: what happened, why, and a reference position against the reserve. */
-export const useTokenRead = (mint: string, snapshot?: string) => useQuery({
-  queryKey: ['token-read', mint, snapshot], retry: false,
-  queryFn: ({ signal }) => get<{ read: LifecycleRead }>(`/api/tokens/${mint}/read${snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : ''}`, signal),
+/** Optional before/after details for a move already shown in the selected snapshot. */
+export const useTokenMove = (mint: string, snapshotId: number | undefined) => useQuery({
+  queryKey: ['token-move', mint, snapshotId], enabled: snapshotId != null, retry: false,
+  queryFn: ({ signal }) => get<{ read: LifecycleRead }>(`/api/tokens/${mint}/read?snapshot=${snapshotId}`, signal),
 });
 
 export const useTokens = (snapshot?: string) => useQuery({
@@ -76,7 +76,9 @@ export const useTokens = (snapshot?: string) => useQuery({
   },
 });
 export const useAutopsy = (mint: string | undefined) => useQuery({
-  queryKey: ['autopsy', mint], queryFn: ({ signal }) => get<Autopsy>(`/api/tokens/${mint}`, signal), enabled: !!mint, refetchInterval: 120000, retry: 1,
+  queryKey: ['autopsy', mint], enabled: !!mint, refetchInterval: 120000,
+  queryFn: ({ signal }) => get<Autopsy>(`/api/tokens/${mint}`, signal),
+  retry: (failureCount, error) => failureCount < 2 && (!(error instanceof ApiError) || error.status >= 500 || error.status === 429),
 });
 export const survivalQuery = (params: Record<string, string>) =>
   new URLSearchParams(Object.entries(params).filter(([, value]) => value && value !== 'all')).toString();
