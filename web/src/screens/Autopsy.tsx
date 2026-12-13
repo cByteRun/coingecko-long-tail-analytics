@@ -276,6 +276,21 @@ function ExitGauge({ data }: { data: AutopsyData }) {
         <Finding kind={level === 'Unknown' ? 'caveat' : level === 'High' ? 'finding' : 'risk'} size="sm" label="What this means for position size" className="mb-3"><Marked text={text} /></Finding>
         {positionScale && <ExitPositionScale exit={positionScale} reserve={reserveUsd} holderUsd={holderValueUsd} bands={positionBands} />}
         <p className="mt-2 text-xs text-muted-foreground"><Marked text={holderBasis} /></p>
+        {data.exit.trend && (
+          <div className="mt-3 rounded-lg border bg-background/50 px-3 py-2">
+            <p className="flex flex-wrap items-center gap-2 text-[12.5px] font-semibold">Exit over time
+              <span className="font-normal text-muted-foreground">{usd(data.exit.trend.positionUsd)} {data.exit.trend.basis === 'holder' ? 'holder estimate' : 'reference position'}</span></p>
+            <div className="mt-1.5 grid grid-cols-2 gap-2 text-[12px]">
+              {([['Then', data.exit.trend.before, dateTime(data.exit.trend.at) + ' UTC'], ['Now', data.exit.trend.now, data.meta.asOf ? dateTime(data.meta.asOf) + ' UTC' : 'Live']] as const).map(([label, side, at]) => (
+                <div key={label} className="rounded-md border px-2 py-1.5">
+                  <p className="text-muted-foreground">{label} · {at}</p>
+                  <p className="num"><b>{pct(side.share)}</b> of {usd(side.reserveUsd)} · <span className="font-semibold">{side.level}</span></p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[12px] text-foreground/85"><Marked text={data.exit.trend.text} /></p>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

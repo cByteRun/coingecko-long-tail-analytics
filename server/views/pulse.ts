@@ -1,10 +1,11 @@
 import { marketRead, stateGlossary } from '../copy/read.ts';
 import { methodology as m, states as allStates } from '../../shared/methodology.ts';
-import type { Narrative, Pulse, PulseScope, PulseWatch, ResearchSummary, SegmentRate, State, StateCount, SurvivalBucket, TokenRow, WatchGrade } from '../../shared/types.ts';
+import type { Narrative, Pulse, TransitionMatrixRow, PulseScope, PulseWatch, ResearchSummary, SegmentRate, State, StateCount, SurvivalBucket, TokenRow, WatchGrade } from '../../shared/types.ts';
 import { watchable, watchCoverage, watchGrade, watchRow } from '../copy/watch.ts';
 import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { readReport, reportUpdate } from '../media/daily.ts';
+import { forwardResults } from '../forward.ts';
 import { lifecycleMoves, meta, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
 import { isBondingCurve } from '../universe/pools.ts';
 import { ageDays, compareLabel, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
@@ -111,7 +112,7 @@ export async function latestResearch(until?: Date, live = false): Promise<Resear
 function trackRecord(earlier: TokenRow[], now: TokenRow[], then: Date | null, at: Date, seed: string): Pulse['track'] {
   if (!then || !earlier.length) {
     const text = say('COV_TRACK_PENDING', 'pulse_track', { track_hours: slot.count(m.trackMinHours) }, seed);
-    return text ? { then: '', zombie: { n: 0, kept: 0, dormant: 0, active: 0, unread: 0 }, held: 0, classified: 0, text: [text] } : null;
+    return text ? { then: '', zombie: { n: 0, kept: 0, dormant: 0, active: 0, unread: 0 }, held: 0, classified: 0, text: [text], matrix: [] } : null;
   }
   const current = new Map(now.map((row) => [row.mint, row.state]));
   const flagged = earlier.filter((row) => row.state === 'Zombie');
@@ -130,7 +131,60 @@ function trackRecord(earlier: TokenRow[], now: TokenRow[], then: Date | null, at
     held: slot.count(held), classified: slot.count(classified.length || null),
   };
   const text = ['TRACK_ZOMBIE', 'TRACK_HELD', 'TRACK_UNREAD'].map((code) => say(code, 'pulse_track', slots, seed)).filter((line): line is string => !!line);
-  return { then: then.toISOString(), zombie, held, classified: classified.length, text };
+  return { then: then.toISOString(), zombie, held, classified: classified.length, text, matrix: transitionMatrix(earlier, current) };
+}
+
+/** Earlier state (rows, classified states only) against the state now, as recorded. A token missing now counts as not re-read. */
+export function transitionMatrix(earlier: TokenRow[], current: Map<string, State>): TransitionMatrixRow[] {
+  return allStates.filter((state) => state !== 'Unknown').map((state) => {
+    const group = earlier.filter((row) => row.state === state);
+    const to = Object.fromEntries(allStates.map((item) => [item, 0])) as Record<State, number>;
+    let unread = 0;
+    for (const row of group) {
+      const now = current.get(row.mint);
+      if (now) to[now]++;
+      else unread++;
+    }
+    return { state, n: group.length, to, unread };
+  }).filter((row) => row.n > 0);
+}
+
+/** The newest graded forward-test lock and its reading, or the lock waiting for its grade. Only on the newest snapshot. */
+function forwardRead(seed: string): Pulse['forward'] {
+  const { locks, graded } = forwardResults();
+  const pendingLock = locks.find((lock) => lock.due.length);
+  const pending = pendingLock ? { lock: pendingLock.id, snapshotAsOf: pendingLock.snapshotAsOf, due: pendingLock.due } : null;
+  const newest = graded.filter((item) => item.lock === graded[0]?.lock).at(-1);
+  const text: string[] = [];
+  if (newest) {
+    const alive = newest.rows.find((row) => row.state === 'Alive')!;
+    const zombie = newest.rows.find((row) => row.state === 'Zombie')!;
+    for (const test of newest.tests) {
+      const line = say('FWD_RESULT', 'pulse_forward', {
+        id: slot.text(test.id), state: slot.text(test.state), k: slot.count(test.k), n: slot.count(test.n || null),
+        base_k: slot.count(test.baseK), base_n: slot.count(test.baseN || null), then: slot.time(newest.snapshotAsOf), hours: slot.num(newest.hours),
+      }, seed);
+      if (line) text.push(`${line} ${say(test.supported ? 'FWD_SUPPORTED' : 'FWD_NOT_SUPPORTED', 'pulse_forward', {}, seed) ?? ''}`.trim());
+    }
+    const extra = [
+      say('FWD_EXIT', 'pulse_forward', {
+        ...constants, narrowed: slot.count(zombie.exitNarrowed), exit_n: slot.count(zombie.exitRead || null),
+        base_narrowed: slot.count(alive.exitNarrowed), base_exit_n: slot.count(alive.exitRead || null),
+      }, seed),
+      say('FWD_UNREAD', 'pulse_forward', { unread: slot.count(newest.rows.reduce((sum, row) => sum + row.unread, 0) || null) }, seed),
+      say('FWD_DEFINITION', 'pulse_forward', { ...constants }, seed),
+    ];
+    text.push(...extra.filter((line): line is string => !!line));
+  }
+  if (pending) {
+    const lock = locks.find((item) => item.id === pending.lock)!;
+    const due = new Date(Date.parse(pending.snapshotAsOf) + pending.due[0] * 3600000);
+    const line = say('COV_FORWARD_PENDING', 'pulse_forward', { tokens: slot.count(lock.tokens), then: slot.time(pending.snapshotAsOf), due: slot.time(due) }, seed);
+    if (line) text.push(line);
+  }
+  if (!newest && !pending) return null;
+  const empty = { lock: '', snapshotAsOf: '', horizon: 0, hours: 0, gradedAt: '', methodology: '', rules: '', rows: [], tests: [] };
+  return { ...(newest ?? empty), text, pending };
 }
 
 /** Migration rate of the 7-day launchpad cohort and the reasons its migrated pools are Unknown. */
@@ -191,7 +245,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const info = await meta(snapshot ?? null);
   if (!snapshot) {
     return {
-      scope, snapshots, meta: info, featuredTransition: null, watch: null, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
+      scope, snapshots, meta: info, featuredTransition: null, watch: null, forward: null, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
       insight: { zombies: 0, total: 0, share: null, previousShare: null }, compareLabel: null, comparison: null, brief: null, track: null, flowNote: [],
       states: allStates.map((state) => ({ state, count: 0, share: 0, deltaPp: null })),
       flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], survivalNote: [], segmentNote: { sector: '', launchpad: '' }, sectors: [], launchpads: [], transitions: [], research: null, read: null, glossary: stateGlossary(''),
@@ -274,6 +328,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     brief,
     states,
     track: trackRecord(selectScope(trackRows), rows, trackFrom?.asOf ?? null, snapshot.asOf, seed),
+    forward: snapshot.id === history[0]?.id ? forwardRead(seed) : null,
     flowNote: flowNote(recent.length, migrated, 7, seed),
     flow: {
       launched: recent.length, dexPools: migrated.length, windowDays: 7,

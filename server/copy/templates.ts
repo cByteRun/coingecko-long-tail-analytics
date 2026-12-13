@@ -4,9 +4,9 @@
  */
 export type Context =
   | 'signal' | 'state_reason' | 'state_short' | 'transition'
-  | 'autopsy_why' | 'autopsy_exit' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
+  | 'autopsy_why' | 'autopsy_exit' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
-  | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_flow'
+  | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_forward' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
   | 'watch_coverage' | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
@@ -120,6 +120,15 @@ export const templates: Template[] = [
     'Reserve coverage is tighter at holder size than at the Screener reference size.'),
   t('EXIT_COMPARE_LOOSER', 'exit_comparison',
     'The estimated holder position has more room against the reserve than the Screener reference.'),
+  // Exit Capacity over time: one position against the reserve before the last move and now.
+  t('EXIT_TREND_NARROWED', 'exit_trend',
+    'Exit narrowed since {{then}}: the main pool reserve went from {{reserve_before}} to {{reserve_usd}}, so the same {{position_usd}} position went from {{share_before}} of the reserve ({{level_before}}) to {{share}} ({{level}}), estimate by reserve.'),
+  t('EXIT_TREND_WIDENED', 'exit_trend',
+    'Exit widened since {{then}}: the main pool reserve went from {{reserve_before}} to {{reserve_usd}}, so the same {{position_usd}} position went from {{share_before}} of the reserve ({{level_before}}) to {{share}} ({{level}}), estimate by reserve.'),
+  t('EXIT_TREND_SAME', 'exit_trend',
+    'Since {{then}} the main pool reserve went from {{reserve_before}} to {{reserve_usd}}, and the same {{position_usd}} position stayed {{level}}, from {{share_before}} to {{share}} of the reserve, estimate by reserve.'),
+  t('EXIT_TREND_FLAT', 'exit_trend',
+    'Since {{then}} the main pool reserve held near {{reserve_usd}}, so the same {{position_usd}} position stays {{level}} at {{share}} of the reserve, estimate by reserve.'),
   t('EXIT_COMPARE_SAME', 'exit_comparison',
     'Both positions land in the same reserve band at their respective sizes.'),
   t('EXIT_COMPARE_VALUES', 'autopsy_exit',
@@ -271,6 +280,18 @@ export const templates: Template[] = [
     'Of {{n}} tokens classified Zombie at {{then}}, {{hours}}h earlier, and read again in this snapshot, {{kept}} are still Zombie, {{dormant}} recorded no trades in 24h and {{active}} are Alive, Declining or Reviving.'),
   t('TRACK_HELD', 'pulse_track', '{{held}} of {{classified}} tokens classified at {{then}} keep the same state now.'),
   t('TRACK_UNREAD', 'pulse_track', '{{unread}} tokens flagged Zombie then were not read again in this snapshot.'),
+  // Forward test, docs/VALIDATION.md#forward-test: states locked in the repository before their outcome, graded later.
+  t('FWD_RESULT', 'pulse_forward',
+    '{{id}}: {{k}} of {{n}} tokens locked {{state}} at {{then}} had faded {{hours}}h later, against {{base_k}} of {{base_n}} tokens locked Alive.'),
+  t('FWD_SUPPORTED', 'pulse_forward', 'The gap meets the test registered before the lock.'),
+  t('FWD_NOT_SUPPORTED', 'pulse_forward', 'This does not meet the test registered before the lock, and is published as it is.'),
+  t('FWD_DEFINITION', 'pulse_forward',
+    'Faded means no trade in 24h, a reserve under {{min_lifecycle_reserve}}, or at least {{fade_drop}} of the locked reserve gone. A pool that was not read again counts apart.'),
+  t('FWD_EXIT', 'pulse_forward',
+    'A {{probe_usd}} position lost an Exit Capacity level in {{narrowed}} of {{exit_n}} re-read Zombie pools and {{base_narrowed}} of {{base_exit_n}} Alive pools as reserves moved.'),
+  t('FWD_UNREAD', 'pulse_forward', '{{unread}} locked pools were not read again.'),
+  t('COV_FORWARD_PENDING', 'pulse_forward',
+    '{{tokens}} states from the {{then}} snapshot are locked in the repository before their outcome. The next grade is due at {{due}}.'),
   t('COV_TRACK_PENDING', 'pulse_track', 'The track record appears once a snapshot at least {{track_hours}}h older than this one is stored.'),
   t('FLOW_MIGRATED', 'pulse_flow', '{{pools}} of {{launched}} launchpad tokens observed in the last {{days}} days moved to a DEX pool ({{rate}}).'),
   t('FLOW_UNKNOWN', 'pulse_flow',

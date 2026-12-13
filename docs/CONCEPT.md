@@ -1,6 +1,6 @@
 # Token Pulse product concept
 
-Token Pulse is a submission to the Long Tail Analytics, Data & Media track. It turns CoinGecko Solana observations into research about which markets still trade, how that activity changes and whether the main pool reserve is large relative to a holder’s estimated position. [Organizer brief](BRIEF.md#about-this-track)
+Token Pulse is a submission to the Long Tail Analytics, Data & Media track. It answers one question from CoinGecko Solana observations: **which Solana tokens changed state, why, and did yesterday’s signals hold?** Its unit is a token over time: the state recorded at each snapshot, the move between two states with the metrics before and at it, and what became of earlier states. Exit Capacity adds what a move means for a position, now and before the move. [Organizer brief](BRIEF.md#about-this-track)
 
 ## Organizer goals and product opportunities
 
@@ -8,7 +8,7 @@ Token Pulse is a submission to the Long Tail Analytics, Data & Media track. It t
 | --- | --- | --- |
 | Useful insight for a specific user | Lifecycle Screener and Token Autopsy | A token hunter can triage markets quickly and investigate the reason for a flag |
 | Meaningful use of CoinGecko data | Join pool observations over time and add targeted trade and holder evidence | Market conditions become interpretable across snapshots |
-| Original, accurate insight | Explain Zombie signals, distinguish Unknown, compare observed launch cohorts | A reader can inspect evidence and identify coverage limits |
+| Original, accurate insight | Lifecycle states tracked across snapshots, the transition matrix of earlier states, a forward test locked before its outcome, observed launch cohorts | A reader sees whether a call held and what followed it, not only a label |
 | Meaningful Solana integration | Identify tokens by mint, use Solana DEX pools and link addresses and signatures to Solscan | Users can inspect the accounts and transactions behind a finding |
 | Clear design and execution | Finding → segment → evidence → export | Judges can complete the research flow and export a result |
 | Shareability and return visits | Daily Research, state transitions and evidence-backed PNG cards | Writers can share a finding, and users have a reason to revisit on later snapshots |
@@ -30,7 +30,7 @@ CoinGecko analyzed **18.67 million Pump.fun tokens** created between January 14,
 
 The primary user is a **Solana token hunter** who scans new and trending markets. Old tokens can resurface, high turnover can coexist with a thin pool, and repeated trading can make a small circle of wallets appear broad. Checking the reason manually means inspecting trades, wallets and reserve history across tools.
 
-The secondary user is a **crypto analyst or writer** who needs a timely finding with inspectable evidence. The product hypothesis is that an explainable lifecycle view reduces time and tabs needed for triage, while a daily snapshot and export create reasons to return and publish. Regular demand for Token Pulse still needs validation.
+The secondary user is a **crypto analyst or writer** who needs a timely finding with inspectable evidence. The product hypothesis is that an explainable lifecycle view reduces time and tabs needed for triage, while a daily snapshot and export create reasons to return and publish. The research hypothesis, tested forward, is that a Zombie or Declining state says something about what follows: such pools fade more often than Alive ones within 24h to 48h. Regular demand for Token Pulse still needs validation.
 
 ## Workflows and MVP scope
 
@@ -43,9 +43,9 @@ The secondary user is a **crypto analyst or writer** who needs a timely finding 
 | Survival Study | Compare retention and launchpad, DEX and sector outcomes for observed launch cohorts. Export the selected scope |
 | Daily Research | Open an immutable edition (a new one every 6h of snapshots), see what changed since it was published, and prepare its PNG and X draft |
 
-The demo follows **Market Pulse → Token Screener → Token Autopsy → share card**. Wallet Check runs the same analysis from the other end: from what a user holds to the token evidence. Adjacent workflows include checking whether a token revived, comparing launchpads and publishing a daily market finding from Daily Research.
+The demo follows **the day's moves on Market Pulse → the segment in Token Screener → why one token moved in Token Autopsy → whether earlier calls held (Track Record, State Transition Matrix, Forward Test) → share card**. Wallet Check runs the same analysis from the other end: from what a user holds to the token evidence. Adjacent workflows include checking whether a token revived, comparing launchpads and publishing a daily market finding from Daily Research.
 
-GeckoTerminal provides current market context, chart indicators and GT Score. Token Pulse adds a time dimension through stored lifecycle states, transitions and observed cohort retention, alongside evidence for its own rules. The MVP covers Solana only. Wallet connection is read-only, for Wallet Check. Trading, transaction signing, other chains, standalone narrative rotation, messenger alerts and predictive machine learning are outside scope.
+Screeners and point-in-time token checks read a token at the moment it is opened: its volume, who trades it, whether holders could exit. Token Pulse uses those readings as evidence for a state and follows the state across snapshots. GeckoTerminal provides current market context, chart indicators and GT Score. Token Pulse adds a time dimension through stored lifecycle states, transitions and observed cohort retention, alongside evidence for its own rules. The MVP covers Solana only. Wallet connection is read-only, for Wallet Check. Trading, transaction signing, other chains, standalone narrative rotation, messenger alerts and predictive machine learning are outside scope.
 
 ## Lifecycle methodology v0.3
 
@@ -83,6 +83,7 @@ Screener sizes a $1K reference position against each main pool reserve. Autopsy 
 | Is triage faster? | Give 3–5 token hunters the same list of new tokens and compare completion time and opened tabs with and without Screener |
 | Are states accurate? | Manually label 30–50 tokens from trades and wallets. Store labels in `validation/labels.csv` and publish agreement by state in the [validation ledger](VALIDATION.md#scoreboard) |
 | Do states hold up over time? | Reclassify snapshot history and measure persistence or recovery after a horizon, seven days for labels and frozen cases, including Zombie, Dormant and Reviving. Implemented as `pnpm validate:persistence` |
+| Does a state tell what comes next? | Lock a snapshot's states in the repository, then read the same pools after 24h and 48h: do Zombie and Declining pools fade more often than Alive ones? Rules written before the first lock. Implemented as `pnpm forward:lock` and `pnpm forward:grade`, first lock 2026-12-13 14:21 UTC. [Forward test](VALIDATION.md#forward-test) |
 | Is research shared? | Measure saves, reposts and link clicks on Daily Research posts |
 | Do users return? | Measure repeat visits to Market Pulse and Autopsy on a later snapshot |
 

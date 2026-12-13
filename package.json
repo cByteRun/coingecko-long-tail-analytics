@@ -18,6 +18,8 @@
     "validate:replay": "node scripts/replay-cases.ts",
     "validate:formats": "node scripts/check-formats.ts",
     "validate:persistence": "node scripts/persistence.ts",
+    "forward:lock": "node scripts/forward-lock.ts",
+    "forward:grade": "node --env-file-if-exists=.env scripts/forward-grade.ts",
     "validate:snapshot": "node --env-file-if-exists=.env scripts/audit-snapshot.ts",
     "db:generate": "drizzle-kit generate"
   },

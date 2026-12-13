@@ -8,7 +8,7 @@ import { tokens } from '../db/schema.ts';
 import { poolAge, scoreOf, walletConcentration, zombieSignals } from '../detectors/zombie.ts';
 import { constants, nearest, rates, stateShort } from '../copy/narratives.ts';
 import { join, say, slot, type Slots } from '../copy/render.ts';
-import { exitEstimate, type HolderInput } from '../exit.ts';
+import { exitEstimate, exitTrend, type HolderInput } from '../exit.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { tokenLens } from '../copy/watch.ts';
 import { latestSnapshot, latestTokenSnapshot, meta, recentTransitions, rowsOf, snapshotHistory, tokenHistory } from '../store.ts';
@@ -173,6 +173,12 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
     .map((holder: any) => ({ value: num(holder.value), percentage: num(holder.percentage), label: holder.label ?? null }));
   const exit = exitEstimate(holders, reserve, seed);
   const { level } = exit;
+  // Exit over time: the observation before the last move, or the first one recorded, against the reserve now.
+  const lastAt = moves[0] ? Date.parse(moves[0].at) : null;
+  const earlier = (lastAt != null ? [...history].reverse().find((row) => row.asOf.getTime() < lastAt) : history[0]) ?? null;
+  const earlierAt = earlier && earlier.asOf.toISOString() !== info.asOf ? earlier : null;
+  exit.trend = exitTrend(exit.holderValueUsd, earlierAt
+    ? { at: earlierAt.asOf.toISOString(), reserveUsd: (earlierAt.metrics as Metrics).reserveUsd } : null, reserve, seed);
 
   const timeline: Autopsy['timeline'] = [];
   if (token.poolCreatedAt) timeline.push({ state: 'Launch', at: token.poolCreatedAt });

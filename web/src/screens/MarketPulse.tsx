@@ -64,7 +64,7 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
       <div className="relative flex min-w-0 flex-col">
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] font-medium">
           <span className="live-dot" aria-hidden="true" />
-          <span className="text-primary">Which Solana tokens changed state, and which are worth a closer look?</span>
+          <span className="text-primary">Which Solana tokens changed state, why, and did yesterday’s signals hold?</span>
           <span className="text-muted-foreground">{date(data.meta.asOf!)} · {time(data.meta.asOf!)} UTC</span>
           <span className="rounded-full border border-ring/40 bg-ring/10 px-2 py-0.5 text-[11.5px] text-foreground/90">{count(data.insight.total)} {watchScope ? "snapshot watchlist tokens" : data.scope === "trending" ? "CoinGecko trending tokens" : "observed tokens"}</span>
         </p>
@@ -475,6 +475,100 @@ function LifecycleTrackRecord({ data }: { data: Pulse }) {
   );
 }
 
+const matrixColumns: State[] = ['Alive', 'Declining', 'Zombie', 'Reviving', 'Dormant', 'Unknown'];
+
+/** Earlier state against the state now, from `track.matrix`. Counts only: every sentence comes from the API. */
+function TransitionMatrix({ data }: { data: Pulse }) {
+  const track = data.track;
+  const rows = track?.matrix ?? [];
+  return (
+    <Card className="h-full">
+      <CardHeader className="flex-col items-start gap-0">
+        <CardTitle><Layers className="size-5 text-primary" /> State Transition Matrix <InfoTip>Each row is a state recorded at the earlier snapshot; each column is where those tokens are in this snapshot. The diagonal counts states that held. Tokens that were not read again are counted apart, never as a change. States are compared as recorded.</InfoTip></CardTitle>
+        <CardDescription>Where did each state go?{track?.then ? ` ${dateTime(track.then)} UTC → ${data.meta.asOf ? `${dateTime(data.meta.asOf)} UTC` : 'now'}.` : ''}</CardDescription>
+      </CardHeader>
+      <CardContent className="mt-3">
+        {!rows.length ? <Empty className="h-[160px]">An earlier snapshot in this view is needed.</Empty> : (
+          <div className="overflow-x-auto">
+            <Table className="text-[12.5px]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[120px]">Then ↓ · Now →</TableHead>
+                  {matrixColumns.map((state) => <TableHead key={state} className="text-right">{state}</TableHead>)}
+                  <TableHead className="text-right">Not re-read</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => {
+                  const read = row.n - row.unread;
+                  return (
+                    <TableRow key={row.state}>
+                      <TableCell><StateBadge state={row.state} /> <span className="ml-1 text-muted-foreground num">{count(row.n)}</span></TableCell>
+                      {matrixColumns.map((state) => {
+                        const value = row.to[state];
+                        const weight = read ? value / read : 0;
+                        return (
+                          <TableCell key={state} className={cn('text-right num', state === row.state && 'font-bold')}
+                            style={value ? { background: `color-mix(in oklab, ${stateColor[state]} ${Math.round(8 + weight * 42)}%, transparent)` } : undefined}
+                            title={read ? `${count(value)} of ${count(read)} re-read ${row.state} tokens are ${state} now` : undefined}>
+                            {value ? count(value) : '·'}
+                          </TableCell>
+                        );
+                      })}
+                      <TableCell className="text-right text-muted-foreground num">{row.unread ? count(row.unread) : '·'}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Forward test: states locked in the repository before their outcome, graded after the horizon. */
+function ForwardTest({ data }: { data: Pulse }) {
+  const forward = data.forward;
+  const graded = forward && forward.tests.length > 0;
+  return (
+    <Card className="h-full">
+      <CardHeader className="flex-col items-start gap-0">
+        <CardTitle><CheckCircle2 className="size-5 text-primary" /> Forward Test <InfoTip>States of one snapshot are written to the repository with a SHA-256 hash before their outcome exists. After 24h and 48h the same pools are read again from CoinGecko. The hypotheses and the fade rule were written before the first lock, and every result is published whatever it shows. Method and p-values are in the validation ledger.</InfoTip></CardTitle>
+        <CardDescription>Do Zombie and Declining calls fade more often than Alive?{graded ? ` Lock ${dateTime(forward.snapshotAsOf)} UTC, graded after ${forward.hours}h.` : ''}</CardDescription>
+      </CardHeader>
+      <CardContent className="mt-3 flex flex-col gap-3">
+        {!forward && <Empty className="h-[160px]">No lock is recorded yet.</Empty>}
+        {graded && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {forward.tests.map((test) => (
+              <div key={test.id} className="rounded-lg border bg-background/50 px-3 py-2">
+                <div className="flex items-center justify-between gap-2 text-[12px]">
+                  <span className="font-semibold">{test.id} · {test.state} vs {test.against}</span>
+                  <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', test.supported ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground')}>
+                    {test.n ? (test.supported ? 'Supported' : 'Not supported') : 'No sample'}
+                  </span>
+                </div>
+                {[{ label: test.state, k: test.k, n: test.n }, { label: test.against, k: test.baseK, n: test.baseN }].map((bar) => (
+                  <div key={bar.label} className="mt-1.5 flex items-center gap-2 text-[12px]">
+                    <span className="w-[72px] text-muted-foreground">{bar.label}</span>
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                      <span className="block h-full" style={{ width: `${bar.n ? (bar.k / bar.n) * 100 : 0}%`, background: stateColor[bar.label as State] }} />
+                    </span>
+                    <span className="w-[72px] text-right num">{count(bar.k)} of {count(bar.n)}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+        {forward && <Findings lines={forward.text} kinds={forward.text.map((_, index) => (graded && index < forward.tests.length ? 'finding' : 'caveat'))} />}
+      </CardContent>
+    </Card>
+  );
+}
+
 function WhyItMatters({ data }: { data: Pulse }) {
   return (
     <section aria-labelledby="why-it-matters" className="panel px-4 py-4">
@@ -572,6 +666,10 @@ export function MarketPulse() {
             <Transitions data={data} snapshot={snapshot} />
             <LifecycleTrackRecord data={data} />
             <div className="min-[1024px]:col-span-2 min-[1400px]:col-span-1"><ResearchCard data={data} onShare={() => setShare(true)} /></div>
+          </div>
+          <div id="outcomes" className="grid scroll-mt-20 gap-3 min-[1024px]:grid-cols-2">
+            <TransitionMatrix data={data} />
+            <ForwardTest data={data} />
           </div>
           {data.narrative.notes.length > 0 && <WhyItMatters data={data} />}
           <Attribution asOf={data.meta.asOf} />

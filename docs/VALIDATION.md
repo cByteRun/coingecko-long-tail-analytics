@@ -15,6 +15,7 @@ Token Pulse publishes heuristic findings, so it owes the reader four answers. Is
 | Does Methodology describe the code? | Parameters with values, version, code families, contexts, signal rows and labels.csv columns compared with the code | [docs.test.ts](../test/docs.test.ts) | 12 tests in `pnpm test` |
 | Does the text match the data? | Automatic checks on every generated clause | [render.ts](../server/copy/render.ts), [copy.test.ts](../test/copy.test.ts) | Running on every request and in `pnpm test` |
 | Does one finding read the same everywhere? | Screener row, its preview read, the Autopsy read, PNG card and X draft built from each frozen case without a network; the running API compared by the format check | [sync.test.ts](../test/sync.test.ts), [check-formats.ts](../scripts/check-formats.ts) | 8 of 8 cases agree on state, score and both Exit levels in `pnpm test`, v0.8. Running API: 8 of 8 cases pass 15 of 15 checks, v0.3, snapshot 2026-12-12 19:29 UTC |
+| Does a state tell what comes next? | States locked in the repository before their outcome, graded 24h and 48h later by pre-registered rules F1 | [`validation/forward/`](../validation/forward/), [forward.ts](../server/forward.ts), [forward.test.ts](../test/forward.test.ts) | 1 lock of 727 states, 2026-12-13 14:21 UTC, v0.10. 0 graded: the 24h grade is due 2026-12-14 14:21 UTC |
 | Does the state last? | Each token's history reclassified under the current version and compared N hours later. Validation tokens are re-read every snapshot | [persistence.ts](../scripts/persistence.ts), `labels.csv` and case `d7` | 2.2h read, v0.2: 474 of 497 unchanged, Declining 21 of 27. Seven-day read: history covers 3.5h so far |
 
 Rates are written as `k of n`, never as a bare percentage, and always with the methodology version they belong to.
@@ -286,6 +287,46 @@ After one snapshot with the new refresh, 497 of the 1,335 tokens from 17:18 were
 
 Under v0.1 the same pair gave 466 of 497, with Declining 12 of 24: 11 returned to Alive. Of those, 7 were still running 34–50% below their 24h average and had only stepped across the −50% cutoff. v0.2 holds them ([discrepancy 15](#discrepancies)). Of the 5 that still leave Declining, 2 are reserve drops that last one snapshot by construction ([discrepancy 16](#discrepancies)) and 2 are volume recoveries. Reviving had no token at the base. Seven-day reads: 0 of 8 frozen cases and 0 of 0 labels are due, since the history covers 3.5 hours.
 
+## Forward test
+
+Persistence asks whether a state lasts. The forward test asks whether it **tells you something about what comes next**: do pools that Token Pulse calls Zombie or Declining fade more often than pools it calls Alive? The states are locked into the repository before the outcome exists, and the result is published whatever it shows.
+
+### Rules F1
+
+Written on 2026-12-13, before the first lock. A change to these rules is a new rules version; locks made under F1 are graded under F1.
+
+1. **Lock.** `pnpm forward:lock` writes every classified token (state other than Unknown) of the latest snapshot to `validation/forward/locks/<id>.json`, with its state, rule code, score and the metrics the rules read. The snapshot must be at most 60 minutes old. The file's SHA-256 goes into [`validation/forward/ledger.csv`](../validation/forward/ledger.csv). The lock and the ledger line are committed and pushed together; the push time is the public timestamp. A lock is never rewritten.
+2. **Grade.** `pnpm forward:grade` reads every locked pool again from CoinGecko `pools/multi` after each horizon in `forward.horizons` (24h and 48h), within `forward.graceHours` (12h) of it. A missed window is reported and never graded later. The grader checks the lock against its ledger hash first.
+3. **Outcome.** A token has **faded** when its main pool shows no trade in 24h, or its reserve is below `minLifecycleReserve` ($1,000), or it fell by at least `forward.fadeReserveDrop` (50%) of the locked reserve. A pool CoinGecko does not return is **not re-read**: counted apart, never as faded.
+4. **Hypotheses.** Each compares a locked state with locked Alive tokens on the share that faded, by a one-sided Fisher exact test, supported at p below `forward.alpha` (0.05):
+   - **H1.** Zombie fades more often than Alive.
+   - **H2.** Declining fades more often than Alive.
+5. **Described, not tested.** The full matrix of locked state against the state at the grade, classified with the locked observation as the previous one; Dormant tokens that traded again; Reviving tokens that faded; and how often a $1,000 position (`positionProbeUsd`) lost an Exit Capacity level as the reserve moved.
+6. **Reporting.** Every graded horizon is listed below as `k of n` with its real hours, the p-value and the verdict, including results against the hypotheses. Market Pulse shows the newest graded lock in **Track Record**.
+
+Limits: one lock is one market day, and its tokens share that day's conditions. Many locked Alive tokens are young pools that fade within a day too, so H1 and H2 compare rates, not absolute fates. Fading by reserve or silence is not a price outcome and says nothing about the people behind a pool.
+
+### Locks and grades
+
+| Lock (snapshot) | Methodology | Tokens | 24h grade | 48h grade |
+| --- | --- | ---: | --- | --- |
+| 2026-12-13 14:21 UTC, locked 14:27 UTC, SHA-256 `9da258a0…` | v0.10 | 727: Alive 273, Declining 141, Dormant 300, Zombie 13 | Due 2026-12-14 14:21 UTC | Due 2026-12-15 14:21 UTC |
+
+This lock has 13 Zombie tokens, so H1 has little power on it alone. Later locks add samples; each is graded and reported on its own.
+
+### Retrospective read, not a forward test
+
+Before the first lock, the same fade rule was applied to the stored history: the 2026-12-12 15:58 UTC snapshot against each token's first reading at least 20h later, states as recorded. It is in-sample and was run while the rules were being written, so it does not count as evidence for H1 or H2.
+
+| State at 15:58 UTC | Re-read | Faded |
+| --- | ---: | --- |
+| Zombie | 12 | 3 of 12 |
+| Alive | 46 | 3 of 46 |
+| Declining | 18 | 1 of 18 |
+| Reviving | 4 | 0 of 4 |
+
+Zombie against Alive: one-sided Fisher p 0.096, which would not meet the F1 test. Declining against Alive: p 0.74.
+
 ## Text faithfulness
 
 Every generated clause passes `check()` in [render.ts](../server/copy/render.ts) before it reaches the API. A failing clause is dropped and logged. [copy.test.ts](../test/copy.test.ts) applies the same checks to every template variant. [cases.test.ts](../test/cases.test.ts) applies them to the text of every frozen case.
@@ -345,6 +386,7 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 
 | Date | Version | Entry | Scoreboard before → after |
 | --- | --- | --- | --- |
+| 2026-12-13 | v0.10 | Wrote forward-test rules F1, then locked 727 classified states of the 14:21 UTC snapshot at 14:27 UTC (`validation/forward/`). Added the State Transition Matrix and Forward Test to Market Pulse and Exit over time to Autopsy; no state moves. `pnpm test` 240 of 240. Agent work, no labels | 0 → 0 blind labels |
 | 2026-12-13 | v0.10 | Added the rule oracle, boundary and business-invariant tests and `pnpm validate:snapshot` (discrepancies 23 to 27). On the 14:03 UTC snapshot: 1,338 of 1,338 states reproduce, all counters and texts pass, GAS, Punch and CASH 16 of 16 format checks. Frozen case states unchanged; only the version field was rewritten by `validate:replay --write`. Agent work, no labels | 0 → 0 blind labels. History reclassified: 5 of 74,905 observations Alive → Reviving |
 | 2026-12-13 | v0.8 | Replaced the standalone Zombie disclaimer with signal counts and observations. Archived evidence displays the original measurements with the retired wording removed. RAGEPROMPT passed 15 of 15 format checks on the 09:11 UTC snapshot. Frozen case results matched. | 0 → 0 blind labels |
 | 2026-12-13 | v0.8 | Added rule, documentation and cross-surface tests (Discrepancies 20 to 22). The documentation test found the At a glance version still at v0.3 and the Version history out of order; both corrected. `pnpm test` 178 of 178. Agent work, no labels | 0 → 0 blind labels |

@@ -125,6 +125,30 @@ export interface SurvivalBucket {
 /** Generated text block: a headline with the part to emphasize, a body, short points and labeled notes. */
 export type ExitLevel = 'High' | 'Medium' | 'Low' | 'Unknown';
 
+/** One row of a transition matrix: tokens in `state` at the earlier time and where each is now. */
+export interface TransitionMatrixRow {
+  state: State;
+  n: number;
+  to: Record<State, number>;
+  unread: number;
+}
+
+/** A graded forward-test lock: locked state against the outcome read after `hours`. See docs/VALIDATION.md#forward-test. */
+export interface ForwardSummary {
+  lock: string;
+  snapshotAsOf: string;
+  horizon: number;
+  hours: number;
+  gradedAt: string;
+  methodology: string;
+  rules: string;
+  rows: {
+    state: State; locked: number; read: number; unread: number; faded: number;
+    to: Record<State, number>; exitNarrowed: number; exitRead: number;
+  }[];
+  tests: { id: string; state: State; against: State; k: number; n: number; baseK: number; baseN: number; p: number | null; supported: boolean }[];
+}
+
 /** One holding in a Wallet Check, largest first. */
 export interface WalletHolding {
   mint: string;
@@ -203,7 +227,11 @@ export interface Pulse {
     held: number;
     classified: number;
     text: string[];
+    /** State then (rows) against state now, with tokens not re-read counted apart. Stored states, as recorded. */
+    matrix: TransitionMatrixRow[];
   } | null;
+  /** The newest graded forward-test lock, with its pre-registered tests and the generated reading. */
+  forward: (ForwardSummary & { text: string[]; pending: { lock: string; snapshotAsOf: string; due: number[] } | null }) | null;
   states: StateCount[];
   flow: {
     launched: number;
@@ -303,6 +331,16 @@ export interface Autopsy {
     headline: string;
     /** Generated explanation with the estimate-by-reserve clause. */
     text: string;
+    /**
+     * The same position against the reserve before the last move (or at the first recorded observation) and now.
+     * `basis` says whether the position is the holder estimate or the reference position. Null without an earlier reserve.
+     */
+    trend?: {
+      at: string; basis: 'holder' | 'reference'; positionUsd: number;
+      before: { reserveUsd: number; share: number; level: ExitLevel };
+      now: { reserveUsd: number; share: number; level: ExitLevel };
+      text: string;
+    } | null;
   };
   /** Generated paragraph for "Why is $TOKEN …?". */
   narrative: { why: string };

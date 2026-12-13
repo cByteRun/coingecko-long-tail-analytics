@@ -61,3 +61,29 @@ export function exitEstimate(input: HolderInput, reserve: number | null, seed: s
     text: text ?? '',
   };
 }
+
+const levelRank: Record<ExitLevel, number> = { High: 3, Medium: 2, Low: 1, Unknown: 0 };
+
+/**
+ * Exit Capacity over time: the same position (holder estimate, else the reference position) against an earlier main pool
+ * reserve and the current one. Null when either reserve is missing or the earlier observation is the current one.
+ */
+export function exitTrend(holderValueUsd: number | null, before: { at: string; reserveUsd: number | null } | null,
+  reserveNow: number | null, seed: string): Autopsy['exit']['trend'] {
+  if (!before || before.reserveUsd == null || before.reserveUsd <= 0 || reserveNow == null || reserveNow <= 0) return null;
+  const basis = holderValueUsd != null && holderValueUsd > 0 ? 'holder' as const : 'reference' as const;
+  const positionUsd = basis === 'holder' ? holderValueUsd! : methodology.positionProbeUsd;
+  const side = (reserveUsd: number) => ({ reserveUsd, share: positionUsd / reserveUsd, level: exitLevel(positionUsd / reserveUsd) });
+  const then = side(before.reserveUsd);
+  const now = side(reserveNow);
+  const code = levelRank[now.level] < levelRank[then.level] ? 'EXIT_TREND_NARROWED'
+    : levelRank[now.level] > levelRank[then.level] ? 'EXIT_TREND_WIDENED'
+    // A reserve move smaller than `liquidityEvent` is price noise: the text says the reserve held.
+    : Math.abs(now.reserveUsd / then.reserveUsd - 1) < methodology.liquidityEvent ? 'EXIT_TREND_FLAT' : 'EXIT_TREND_SAME';
+  const text = say(code, 'exit_trend', {
+    then: slot.time(before.at), reserve_before: slot.usd(then.reserveUsd), reserve_usd: slot.usd(now.reserveUsd),
+    position_usd: slot.usd(positionUsd), share_before: slot.pct(then.share), level_before: slot.text(then.level),
+    share: slot.pct(now.share), level: slot.text(now.level),
+  }, seed);
+  return text ? { at: before.at, basis, positionUsd, before: then, now, text } : null;
+}

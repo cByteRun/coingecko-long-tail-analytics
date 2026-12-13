@@ -69,6 +69,13 @@ export const methodology = {
   briefVisit: { minHours: 1, maxDays: 7 },
   /** Market Pulse track record: compares with the snapshot nearest to 24h earlier that is at least this many hours old. */
   trackMinHours: 6,
+  /**
+   * Forward test, docs/VALIDATION.md#forward-test. Written before the first lock and read only by the grader, so it moves no state.
+   * A lock is graded at each horizon (hours) on the first run at least that long after its snapshot and within `graceHours` of it.
+   * A token has faded by the grade when its main pool shows no trade in 24h, or its reserve fell by at least `fadeReserveDrop`
+   * of the locked reserve, or below `minLifecycleReserve`. A hypothesis is supported at a one-sided Fisher exact p below `alpha`.
+   */
+  forward: { horizons: [24, 48], graceHours: 12, fadeReserveDrop: 0.5, alpha: 0.05 },
   /** Daily Research: a new immutable edition is written when the latest one is at least this many hours older than the snapshot. */
   reportEditionHours: 6,
   /** Watchlist: Alive tokens with at most this many signals. */

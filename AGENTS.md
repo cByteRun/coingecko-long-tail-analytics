@@ -1,15 +1,18 @@
 # Token Pulse repository instructions
 
-**Token Pulse — Solana Token Lifecycle Research.** A CoinGecko-powered research platform that explains the lifecycle of observed Solana tokens through six states: Alive, Declining, Zombie, Dormant, Reviving and Unknown. Zombie Detector is the signature feature. The project is for the CoinGecko × Superteam Long Tail track. Submission deadline: December 15, 2026, 23:59 UTC.
+**Token Pulse — Solana Token Lifecycle Research.** A CoinGecko-powered research platform that explains the lifecycle of observed Solana tokens through six states: Alive, Declining, Zombie, Dormant, Reviving and Unknown. Its main question: **which Solana tokens changed state, why, and did yesterday’s signals hold?** The unit of analysis is a token over time — its state, its transitions and its history — not a token at one moment. Zombie Detector is the signature feature. The project is for the CoinGecko × Superteam Long Tail track. Submission deadline: December 15, 2026, 23:59 UTC.
 
 ## Hackathon deliverables
 
-- Answer two questions in Token Autopsy: what drives trading, and how large is a holder position relative to the pool reserve?
+- Answer the main question on Market Pulse: the moves between states since the last visit, the reason each was recorded, and what became of earlier states (Track Record and the State Transition Matrix).
+- In Token Autopsy, explain one token's move with the metrics before and at it. Exit Capacity is supporting context: the position against the reserve now and before the move (Exit over time).
+- Show forward that the states mean something: lock a snapshot's states in `validation/forward/` before their outcome and grade them after 24h and 48h by the pre-registered rules. Publish the result whatever it shows.
 - Track lifecycle transitions and publish Daily Research so there is a reason to return.
 - Provide evidence-backed PNG cards and X drafts with CoinGecko attribution.
 - Demo the path from the market finding to a segment, token evidence and a share draft.
 - Map each judging criterion to a runnable screen, route or source file.
 - Track manual validation in the planned `validation/labels.csv` and measure outcomes after seven days. Report their actual status.
+- Do not position the product as a point-in-time check of who trades a token or whether holders can exit. Those readings serve as evidence for a state and its move.
 
 ## Development and product scope
 
@@ -49,6 +52,7 @@ Judges score the accuracy of the analysis first. Each published sentence must tr
 7. A change that moves any case output fails `pnpm test`. When the change is intended, run `pnpm validate:replay --write`, then add the before and after to Discrepancies or the Log.
 8. Review state and text separately: read the evidence before the API output, then check that the text names the reason with its metric and window, or says what is missing. Mark an agent review as such. It never fills `labels.csv` or the Scoreboard.
 9. Run `pnpm validate:formats <mint>` on the demo case and on each new case before a release, and record the result in Format check.
+10. **Forward test.** Lock with `pnpm forward:lock` against a copy of the database within an hour of a snapshot, then commit and push `validation/forward/` at once. Grade with `pnpm forward:grade` inside each window and record every graded horizon in [Locks and grades](docs/VALIDATION.md#locks-and-grades), whatever it shows. Never edit a lock or grade file, and never change the F1 rules for an existing lock.
 
 ## Writing and maintaining the README
 

@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { methodology as m } from '../shared/methodology.ts';
+import type { Metrics, State } from '../shared/types.ts';
+import { faded, fisherGreater, summarize, type Grade, type Lock, type LockToken } from '../server/forward.ts';
+
+/** Forward test rules F1, docs/VALIDATION.md#forward-test. Synthetic inputs. */
+
+const metrics = (reserveUsd: number | null): Metrics => ({
+  priceUsd: 1, pricePath: [], priceChange24h: 0, marketCapUsd: null, fdvUsd: null, reserveUsd,
+  volume: { m5: 0, h1: 0, h6: 0, h24: 0 }, trades: { h1: 0, h6: 0, h24: 100 }, buys24h: 50, sells24h: 50,
+  wallets: { h1: 1, h6: 5, h24: 20 }, buyers24h: 10, sellers24h: 10,
+});
+const token = (mint: string, state: State, reserveUsd = 100000): LockToken => ({
+  mint, pool: `pool-${mint}`, symbol: mint, trending: false, poolCreatedAt: null, state, code: '', score: 0, metrics: metrics(reserveUsd),
+});
+const graded = (mint: string, reserveUsd: number | null, trades24h: number | null, state: State | null = 'Alive') =>
+  ({ mint, reserveUsd, trades24h, volume24h: null, state, code: null });
+
+describe('faded', () => {
+  const locked = token('a', 'Alive', 100000);
+  it('a pool with no trade in 24h has faded', () => expect(faded(locked, graded('a', 100000, 0))).toBe(true));
+  it('a reserve below the classification floor has faded', () => expect(faded(locked, graded('a', m.minLifecycleReserve - 1, 50))).toBe(true));
+  it('a reserve that fell by fadeReserveDrop has faded, one step less has not', () => {
+    expect(faded(locked, graded('a', 100000 * (1 - m.forward.fadeReserveDrop), 50))).toBe(true);
+    expect(faded(locked, graded('a', 100000 * (1 - m.forward.fadeReserveDrop) + 1, 50))).toBe(false);
+  });
+  it('a pool not re-read is neither faded nor kept', () => {
+    expect(faded(locked, undefined)).toBeNull();
+    expect(faded(locked, graded('a', null, null, null))).toBeNull();
+  });
+});
+
+describe('fisherGreater', () => {
+  it('matches the lady tasting tea table', () => expect(fisherGreater(3, 1, 1, 3)).toBeCloseTo(0.2429, 4));
+  it('is 1 when the tested group has no event', () => expect(fisherGreater(0, 10, 5, 5)).toBeCloseTo(1, 10));
+  it('is small for a clear difference', () => expect(fisherGreater(10, 0, 0, 10)).toBeLessThan(0.0001));
+});
+
+describe('summarize', () => {
+  const tokens = [
+    ...Array.from({ length: 10 }, (_, i) => token(`z${i}`, 'Zombie')),
+    ...Array.from({ length: 20 }, (_, i) => token(`a${i}`, 'Alive')),
+    token('gone', 'Declining'),
+  ];
+  const lock: Lock = { id: 'L', snapshotAsOf: '2026-12-13T00:00:00.000Z', lockedAt: '', methodology: m.version, rules: 'F1', tokens };
+  const grade: Grade = {
+    lock: 'L', horizon: 24, gradedAt: '', hours: 24.2, methodology: m.version,
+    tokens: [
+      ...Array.from({ length: 10 }, (_, i) => graded(`z${i}`, i < 8 ? 100 : 100000, 50, i < 8 ? 'Unknown' : 'Zombie')),
+      ...Array.from({ length: 20 }, (_, i) => graded(`a${i}`, i < 2 ? 100 : 100000, 50)),
+    ],
+  };
+  const summary = summarize(lock, grade);
+  const row = (state: State) => summary.rows.find((item) => item.state === state)!;
+
+  it('counts fade by locked state and keeps pools not re-read apart', () => {
+    expect(row('Zombie')).toMatchObject({ locked: 10, read: 10, faded: 8 });
+    expect(row('Alive')).toMatchObject({ locked: 20, read: 20, faded: 2 });
+    expect(row('Declining')).toMatchObject({ locked: 1, read: 0, unread: 1, faded: 0 });
+  });
+  it('fills the matrix with the graded state', () => expect(row('Zombie').to).toMatchObject({ Unknown: 8, Zombie: 2 }));
+  it('tests H1 against Alive and leaves an empty group untested', () => {
+    const [h1, h2] = summary.tests;
+    expect(h1).toMatchObject({ id: 'H1', k: 8, n: 10, baseK: 2, baseN: 20, supported: true });
+    expect(h2).toMatchObject({ id: 'H2', n: 0, p: null, supported: false });
+  });
+  it('counts a $1K position that lost an Exit level', () => expect(row('Zombie').exitNarrowed).toBe(8));
+});
+
+describe('exitTrend', async () => {
+  const { exitTrend } = await import('../server/exit.ts');
+  const at = '2026-12-13T00:00:00.000Z';
+  it('names a narrowed exit when the same position loses a level as the reserve falls', () => {
+    const trend = exitTrend(5000, { at, reserveUsd: 100000 }, 10000, 's')!;
+    expect(trend).toMatchObject({ basis: 'holder', before: { level: 'High' }, now: { level: 'Low' } });
+    expect(trend.text).toMatch(/^Exit narrowed/);
+    expect(trend.text).toContain('estimate by reserve');
+  });
+  it('falls back to the reference position without a holder estimate', () => {
+    expect(exitTrend(null, { at, reserveUsd: 100000 }, 100000, 's')).toMatchObject({ basis: 'reference', positionUsd: m.positionProbeUsd });
+  });
+  it('reads a reserve move under liquidityEvent as a reserve that held', () => {
+    expect(exitTrend(null, { at, reserveUsd: 100000 }, 100000 * (1 + m.liquidityEvent / 2), 's')!.text).toMatch(/held near/);
+  });
+  it('is null without an earlier reserve', () => expect(exitTrend(5000, { at, reserveUsd: null }, 1000, 's')).toBeNull());
+});

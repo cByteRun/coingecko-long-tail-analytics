@@ -118,6 +118,8 @@ The level compares sizes. It does not simulate a sale: routing, fees and other p
 
 **Exit Capacity scale.** Under the two position markers, Autopsy shows approximate USD boundaries from the current main pool reserve multiplied by the existing High and Medium limits. The API sends these values as `exit.positionBands`. Analyst Summary links to Token Screener with the same sector, or uses the same launchpad or lifecycle state when the sector is unavailable.
 
+**Exit over time.** Token Autopsy holds the same position (the holder estimate, or the reference position when there is none) against the main pool reserve at the observation before the last recorded move, or at the first recorded observation, and against the reserve now (`exitTrend` in [exit.ts](../server/exit.ts), API `exit.trend`). When the level falls the text says the exit narrowed, when it rises that it widened; a reserve move under `liquidityEvent` reads as a reserve that held. The position value is held fixed, so the change comes from the reserve alone; a holder who sold or bought in between is not seen. The [forward test](VALIDATION.md#forward-test) counts the same change for the reference position across every locked pool.
+
 **Market level.** The read on Market Pulse and Daily Research sizes a reference position of `positionProbeUsd` against every Zombie reserve in the view and counts how many pass `exit.high` and `exit.medium`, with the median Zombie reserve. It describes the pools, not any holder.
 
 Blind spots. Only the main pool's reserve counts, so a token that trades across many pools and exchanges reads lower than its real depth. An unlabeled exchange or custody wallet counts as a holder. Autopsy reads top holders at request time with a one-hour cache, while the reserve comes from the snapshot. The [validation ledger](VALIDATION.md#discrepancies) lists the cases where this showed.
@@ -260,6 +262,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `SURV_` | Market Pulse reading of the survival buckets | `SURV_PULSE_DROP` |
 | `UPD_` | Daily Research: what changed after publication | `UPD_ZOMBIE` |
 | `TRACK_` | Market Pulse track record: earlier states read again now | `TRACK_ZOMBIE` |
+| `FWD_` | Forward test: locked states graded after their horizon, the pre-registered verdict and the fade rule | `FWD_RESULT` |
 | `FLOW_` | Market Pulse cohort flow: migration rate and Unknown reasons | `FLOW_UNKNOWN` |
 | `BRIEF_` | Market Pulse daily brief: lifecycle moves in the 24h before the snapshot | `BRIEF_MOVES` |
 | `COV_` | Missing data | `COV_FIRST_WEEK` |
@@ -278,11 +281,13 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `state_short` | Screener "Why" column | `reason` |
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
 | `exit_basis`, `exit_headline`, `exit_comparison`, `autopsy_exit` | Exit Capacity card above the shared scale, three-step read and Risk line. The reserve comparison explains how the reference and estimated holder grades differ or agree, with explicit fallback for missing inputs. | `exit.holderBasis`, `exit.headline`, `exit.text` |
+| `exit_trend` | Autopsy Exit Capacity, Exit over time: the holder estimate (or the $1K reference position without one) against the main pool reserve at the observation before the last move, or the first recorded one, and against the reserve now, with both levels | `exit.trend` |
 | `autopsy_watch` | Analyst Summary, What to watch | `summary[2].text` |
 | `pulse_headline`, `pulse_body`, `pulse_point`, `pulse_matters` | Market Pulse Daily Brief headline and body, Why It Matters | `narrative` |
 | Stored transition reason | Market Pulse latest transition in the selected universe and brief window | `featuredTransition.reason` |
 | `pulse_brief` | Market Pulse Daily Brief, sentence above the lifecycle-move tiles | `brief.text` |
-| `pulse_track` | Market Pulse Track Record. Tokens in the view at the snapshot nearest to 24h earlier (at least `trackMinHours` old) are read again in this snapshot: Zombie outcomes, the count that kept their state and Zombie flags not read again. The text names the earlier snapshot and the real horizon. States are compared as recorded, so a methodology change inside the horizon is not reapplied; `pnpm validate:persistence` reclassifies instead. | `track` |
+| `pulse_track` | Market Pulse Track Record. Tokens in the view at the snapshot nearest to 24h earlier (at least `trackMinHours` old) are read again in this snapshot: Zombie outcomes, the count that kept their state and Zombie flags not read again. The text names the earlier snapshot and the real horizon. The transition matrix (`track.matrix`) counts each earlier classified state against the state now, with tokens not read again apart. States are compared as recorded, so a methodology change inside the horizon is not reapplied; `pnpm validate:persistence` reclassifies instead. | `track` |
+| `pulse_forward` | Market Pulse Track Record, Forward test panel, on the newest snapshot only. The newest graded lock in `validation/forward/`: each pre-registered hypothesis as `k of n` against locked Alive with its verdict, the $1K Exit level change, pools not re-read and the fade rule; or the lock waiting for its grade with the due time. No p-value is printed on screen; the [validation ledger](VALIDATION.md#forward-test) has it. | `forward` |
 | `watch_coverage`, `watch_reason` | Market Pulse Tokens to watch, graded from the selected snapshot’s CoinGecko trending tokens on every tab. Each grade shows its count and highest trending-ranked example with the saved-input watch rule. Watch Grade Track Record reapplies the current watch rules to both snapshots, matches the earlier candidates by mint and counts those that kept or changed grades, fell outside the current watchlist, or were missing or Unknown. | `watch.coverage`, `watch.grades`, `watch.track` |
 | `pulse_flow` | Market Pulse Token Cohort Flow, lines under the diagram: migration rate of the 7-day launchpad cohort and the rule codes behind its Unknown pools | `flowNote` |
 | `transition` (pairs) | Token Autopsy Status Timeline, "What changed at the last move": reserve, 24h volume, trades, wallets and Zombie signals before and at the move, formatted by the slot formatter | `lastMove.changes` |
@@ -380,6 +385,8 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Daily Brief | `briefVisit.minHours`, `briefVisit.maxDays` | 1h, 7 days | A reload is not a visit; an older visit falls back to the last 24h | No |
 | Daily Research | `reportEditionHours` | 6h | Four editions a day keep the published finding within a quarter day of the market while each link stays stable | No |
 | Track record | `trackMinHours` | 6h | Shortest horizon worth showing while no day-old snapshot exists; the text prints the real horizon | No |
+| Forward test | `forward.horizons`, `forward.graceHours` | 24h and 48h, within 12h | One market day and the next; a grade run later than the window could pick its moment. Read only by the grader, so no state moves | By definition |
+| Forward test | `forward.fadeReserveDrop`, `forward.alpha` | 50%, 0.05 | Half the locked reserve gone is a fade no reading noise explains; the usual one-sided test level, fixed before the first lock | No |
 | Watchlist | `watchScore` | ≤ 1 | Alive with at most one signal | No |
 | Watchlist | `watch.rows` | 4 | One screen of rows with full text | By definition |
 | Golden | `watch.goldenScore` | 0 signals | Golden means no Zombie signal at all; one signal is still Clean | No |

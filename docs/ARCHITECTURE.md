@@ -24,7 +24,7 @@ Token Pulse collects Solana pool observations, stores explainable lifecycle stat
 | Autopsy and survival | Calculate wallet concentration, exit estimates, retention and cohort flows | Check individual evidence and compare launch outcomes |
 | Wallet Check | Read a wallet's holdings, match each token to the snapshot or a live read, compare each position with its pool | A holder sees which tokens still trade and which positions are larger than their pool |
 | Media | Save daily reports and render token, cohort and market cards | Share a finding with supporting numbers and attribution |
-| Validation | Frozen cases, format check, persistence read from snapshot history, planned manual labels | Measure where the rules agree with evidence and whether states persist |
+| Validation | Frozen cases, format check, persistence read from snapshot history, forward test locked before its outcome, planned manual labels | Measure where the rules agree with evidence and whether states persist |
 
 ## File map
 
@@ -54,6 +54,8 @@ token-pulse/
 │   ├── replay-cases.ts             [implemented]  replays cases, accepts intended changes with --write
 │   ├── check-formats.ts            [implemented]  compares one token across Screener, Autopsy, Pulse, X draft and PNG
 │   ├── persistence.ts              [implemented]  state persistence over a horizon, fills seven-day reads
+│   ├── forward-lock.ts             [implemented]  forward test: lock a snapshot's states with a SHA-256 ledger line
+│   ├── forward-grade.ts            [implemented]  forward test: re-read locked pools after 24h and 48h and write the grade
 │   ├── invariants.ts               [implemented]  rule oracle from Methodology, row, counter and text checks
 │   └── audit-snapshot.ts           [implemented]  snapshot audit: states, counters, text and extreme tokens (`pnpm validate:snapshot`)
 ├── shared/
@@ -72,8 +74,9 @@ token-pulse/
 │   ├── universe/pools.ts           [implemented]  pool normalization and labels
 │   ├── copy/                       [implemented]  template registry, slot formatter, checks, narratives and the lifecycle read (read.ts)
 │   ├── detectors/zombie.ts         [implemented]  signal calculations
-│   ├── exit.ts                     [implemented]  Exit Capacity: exitLevel (the only use of the limits), the reference position and the holder estimate
+│   ├── exit.ts                     [implemented]  Exit Capacity: exitLevel (the only use of the limits), the reference position, the holder estimate and Exit over time
 │   ├── tracked.ts                  [implemented]  validation mints the snapshot re-reads every time
+│   ├── forward.ts                  [implemented]  forward test: fade rule, Fisher test, matrix summary, reads validation/forward/
 │   ├── wallet.ts                   [implemented]  Wallet Check: holdings, states, position against pool reserve, summary
 │   ├── icons.ts                    [implemented]  token icons from CoinGecko or onchain metadata, host allowlist, monogram
 │   ├── security.ts                 [implemented]  origin check, rate limits, response headers and page CSP
@@ -94,6 +97,7 @@ token-pulse/
 ├── test/watch.test.ts              [implemented]  tokens to watch: Golden conditions, edition ranks, seeded invariants, wording, Screener and Autopsy lens
 ├── test/docs.test.ts               [implemented]  Methodology and the validation ledger match the code: parameters, version, codes, contexts, columns
 ├── test/sync.test.ts               [implemented]  Screener row, reads, PNG card and X draft agree on each frozen case; frozen inputs locked
+├── validation/forward/             [implemented]  forward-test locks, grades and the SHA-256 ledger (bundled with the API by vercel.json)
 ├── validation/cases.lock.json      [implemented]  SHA-256 of each frozen case's inputs
 ├── validation/labels.csv           [implemented]  hand-label ledger, header only, 0 labels
 └── validation/cases/               [implemented]  8 frozen real cases with inputs, evidence links and expected output
