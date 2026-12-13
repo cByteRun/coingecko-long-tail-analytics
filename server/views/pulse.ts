@@ -1,3 +1,4 @@
+import { marketRead, stateGlossary } from '../copy/read.ts';
 import { methodology as m, states as allStates } from '../../shared/methodology.ts';
 import type { Narrative, Pulse, PulseScope, ResearchSummary, SegmentRate, State, StateCount, SurvivalBucket, TokenRow } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
@@ -157,7 +158,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
       scope, snapshots, meta: info, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
       insight: { zombies: 0, total: 0, share: null, previousShare: null }, compareLabel: null, comparison: null, brief: null, track: null, flowNote: [],
       states: allStates.map((state) => ({ state, count: 0, share: 0, deltaPp: null })),
-      flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], survivalNote: [], segmentNote: { sector: '', launchpad: '' }, sectors: [], launchpads: [], transitions: [], research: null,
+      flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], survivalNote: [], segmentNote: { sector: '', launchpad: '' }, sectors: [], launchpads: [], transitions: [], research: null, read: null, glossary: stateGlossary(''),
     };
   }
   const now = snapshot.asOf.getTime();
@@ -216,8 +217,11 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     into: allStates.filter((state) => state !== 'Unknown').map((state) => ({ state, count: into(state) })),
     text: say(scoped.length ? 'BRIEF_MOVES' : 'BRIEF_QUIET', 'pulse_brief', briefSlots, snapshot.asOf.toISOString()) ?? '',
   } : null;
+  const windowMoves = (await recentTransitions(400, since, undefined, snapshot.asOf, true)).filter((move) => inView.has(move.mint));
   return {
     scope, snapshots, meta: info,
+    read: selected.length ? marketRead(selected, windowMoves, brief?.text ?? '', seed) : null,
+    glossary: stateGlossary(seed),
     narrative: selected.length ? narrative(selected, scope, yesterday ? yesterday.Zombie.share : null, moves.classified, snapshot.asOf.toISOString())
       : { headline: '', highlight: '', body: '', points: [], notes: [] },
     insight: {

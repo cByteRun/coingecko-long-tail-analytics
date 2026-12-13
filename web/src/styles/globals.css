@@ -209,6 +209,55 @@
     animation: snap-changed 2.4s ease-out 1;
     cursor: help;
   }
+  .read-card {
+    position: relative;
+    padding: 18px 20px 20px;
+    border: 1px solid transparent;
+    border-radius: 18px;
+    background:
+      linear-gradient(160deg, color-mix(in oklab, var(--card) 92%, #14f195 8%), var(--card) 55%, color-mix(in oklab, var(--card) 90%, #9945ff 10%)) padding-box,
+      linear-gradient(120deg, #14f19570, #ffffff14 40%, #9945ff70) border-box;
+    box-shadow: 0 24px 60px -40px #14f19580;
+  }
+  .read-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: #7ff5c1;
+  }
+  .read-step {
+    position: relative;
+    padding: 14px 14px 14px 52px;
+    border-radius: 14px;
+    border: 1px solid #ffffff10;
+    background: #ffffff05;
+  }
+  .read-step-n {
+    position: absolute;
+    left: 14px;
+    top: 13px;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #04110b;
+    background: linear-gradient(135deg, #14f195, #9945ff);
+  }
+  .read-step-title {
+    margin-bottom: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
   .snap-mark-static { animation: none; cursor: default; }
   .ecosystem-pill {
     border: 1px solid transparent;

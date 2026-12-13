@@ -8,7 +8,7 @@ import { templates, type Context } from './templates.ts';
 export const parameterSlots = new Set([
   'signals_total', 'zombie_score', 'min_trades', 'min_lifecycle_reserve', 'min_wallets', 'expansion_age', 'revival_rate',
   'decline_hold', 'wallet_min_reserve', 'exit_high', 'exit_medium', 'zombie_share_high', 'watch_score', 'curve_min', 'd1_min',
-  'version', 'sector_min', 'segment_min', 'track_hours', 'day_hours',
+  'version', 'sector_min', 'segment_min', 'track_hours', 'day_hours', 'probe_usd',
 ]);
 
 /** A typed value for a template slot. `null` means the input is missing and the clause that needs it is dropped. */
@@ -115,10 +115,12 @@ export function say(code: string, context: Context, slots: Slots, seed: string):
   let pick = hash(`${code}|${context}|${seed}`) % total;
   const variant = pool.find((candidate) => (pick -= candidate.weight ?? 1) < 0) ?? pool[0];
   const used = placeholders(variant.text).map((name) => plain(format(slots[name]!)));
-  // Snapshot values are marked for the screen; parameters and text that already carries marks are inserted as is.
+  // Snapshot values are marked for the screen. Parameters, text that already carries marks and whole passages
+  // (a stored reason inserted as a text slot) go in as is: a passage is not one value.
+  const passage = (name: string) => slots[name]!.kind === 'text' && plain(format(slots[name]!)).trim().split(/\s+/).length > 4;
   const fill = (name: string) => {
     const value = format(slots[name]!);
-    return parameterSlots.has(name) || value.includes(markOpen) ? value : `${markOpen}${value}${markClose}`;
+    return parameterSlots.has(name) || value.includes(markOpen) || passage(name) ? value : `${markOpen}${value}${markClose}`;
   };
   const text = upperFirst(variant.text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => fill(name)));
   const problems = check(plain(text), used);

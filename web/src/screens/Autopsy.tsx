@@ -8,7 +8,7 @@ import type { Autopsy as AutopsyData, Signal, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Attribution, Empty, Finding, InfoTip, PageHeader, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
+import { Attribution, Empty, Finding, InfoTip, PageHeader, TokenAvatar, stateColor, stateIcon, Marked, LifecycleReadCard } from '@/components/common';
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -16,9 +16,6 @@ import { ShareDialog, TokenShareDialog } from './ShareDialog';
 import { useResearch } from '@/lib/api';
 
 const tooltipStyle = { background: '#0a1912', border: '1px solid #173326', borderRadius: 8, fontSize: 12 };
-const stateLine: Record<State, string> = {
-  Zombie: 'Low & fading momentum', Declining: 'Losing momentum', Dormant: 'Mostly inactive', Reviving: 'Renewed activity', Alive: 'Active & healthy', Unknown: 'Not enough data',
-};
 const signalIcon: Record<Signal['key'], typeof Repeat> = { repetition: Repeat, cycling: Activity, concentration: Users, turnover: Droplet, noExpansion: BarChart3 };
 const signalTone = ['border-alive/40 bg-alive/10', 'border-zombie/40 bg-zombie/10', 'border-alive/40 bg-alive/10', 'border-declining/40 bg-declining/10', 'border-dormant/40 bg-dormant/10'];
 
@@ -50,7 +47,7 @@ function TokenStrip({ data }: { data: AutopsyData }) {
       </div>
       <div className="flex shrink-0 items-center gap-2.5 rounded-lg border px-3 py-2" style={{ borderColor: `color-mix(in srgb, ${stateColor[token.state]} 50%, transparent)`, background: `color-mix(in srgb, ${stateColor[token.state]} 10%, transparent)` }}>
         <Icon className="size-5" style={{ color: stateColor[token.state] }} />
-        <span><span className="block text-[15px] font-semibold">{token.state}</span><span className="block text-[12px] text-foreground/80">{stateLine[token.state]}</span></span>
+        <span><span className="block text-[15px] font-semibold">{token.state}</span><span className="block text-[12px] text-foreground/80" title={data.glossary[token.state].text}>{data.glossary[token.state].tag}</span></span>
       </div>
       <div className="grid min-w-0 basis-full grid-cols-2 gap-x-4 gap-y-3 border-white/10 sm:grid-cols-5 2xl:flex-1 2xl:border-l 2xl:pl-5">
         <Metric label="Price" value={price(token.metrics.priceUsd)} change={data.priceChange7d} suffix="(7D)" />
@@ -359,6 +356,7 @@ export function Autopsy() {
       {data && (
         <>
           <TokenStrip data={data} />
+          <LifecycleReadCard read={data.read} title={`The read on $${data.token.symbol.toUpperCase()}`} question="What happened to this token, why, and what it means for a position." />
           <WhyPanel key={mint} data={data} />
           <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)_minmax(0,1.08fr)]"><Timeline data={data} /><VolumeLiquidity data={data} /><Wallets data={data} /></div>
           <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.95fr)_minmax(0,0.95fr)_minmax(0,1.06fr)]"><Repeating data={data} /><LiquidityEvents data={data} /><ExitGauge data={data} /></div>

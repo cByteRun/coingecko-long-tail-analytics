@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { CoinGeckoError } from './coingecko.ts';
 import { researchCard, researchPost, survivalShare, tokenShare } from './media/card.ts';
-import { createReport, listReports, readReport, reportUpdate } from './media/daily.ts';
+import { createReport, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
 import { takeSnapshot } from './snapshot.ts';
 import { autopsy, NotFound, tokenChart } from './views/autopsy.ts';
 import { pulse } from './views/pulse.ts';
@@ -75,7 +75,11 @@ app.get('/api/survival/share', async (c) => {
   return c.json(await survivalShare(await survival(filters), scope));
 });
 /** A report as published plus what changed since, read from the newer snapshots. */
-const withUpdate = async (report: ResearchReport | null) => (report ? { ...report, share: researchPost(report), update: await reportUpdate(report) ?? undefined } : null);
+const withUpdate = async (stored: ResearchReport | null) => {
+  if (!stored) return null;
+  const report = await withRead(stored);
+  return { ...report, share: researchPost(report), update: await reportUpdate(report) ?? undefined };
+};
 app.get('/api/research', async (c) => c.json({ report: await withUpdate(await readReport()), library: await listReports() }));
 app.get('/api/research/:id', async (c) => {
   const report = await withUpdate(await readReport(uuid.parse(c.req.param('id'))));

@@ -1,3 +1,4 @@
+import { stateGlossary, tokenRead } from '../copy/read.ts';
 import { eq } from 'drizzle-orm';
 import { methodology } from '../../shared/methodology.ts';
 import type { Autopsy, Candle, EvidenceItem, LiquidityEvent, Metrics, State, TokenRow, Trade } from '../../shared/types.ts';
@@ -200,6 +201,8 @@ export async function autopsy(mint: string): Promise<Autopsy> {
     holdersChange: null,
     timeline,
     lastMove: moves[0] ?? null,
+    read: tokenRead({ token, exit, lastMove: moves[0] ?? null, meta: info }),
+    glossary: stateGlossary(seed),
     candles,
     reserveHistory: history.filter((row) => (row.metrics as Metrics).reserveUsd != null)
       .map((row) => ({ t: row.asOf.getTime(), reserve: (row.metrics as Metrics).reserveUsd! })),

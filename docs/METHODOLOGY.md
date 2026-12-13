@@ -112,6 +112,8 @@ The question is how large a holder position is next to the main pool reserve.
 
 The level compares sizes. It does not simulate a sale: routing, fees and other pools change a real outcome, and every Exit text says it is an estimate by reserve.
 
+**Market level.** The read on Market Pulse and Daily Research sizes a reference position of `positionProbeUsd` against every Zombie reserve in the view and counts how many pass `exit.high` and `exit.medium`, with the median Zombie reserve. It describes the pools, not any holder.
+
 Blind spots. Only the main pool's reserve counts, so a token that trades across many pools and exchanges reads lower than its real depth. An unlabeled exchange or custody wallet counts as a holder. Autopsy reads top holders at request time with a one-hour cache, while the reserve comes from the snapshot. The [validation ledger](VALIDATION.md#discrepancies) lists the cases where this showed.
 
 ## Wallet Check
@@ -212,6 +214,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `WALLET_` | Wallet Check summary, points and notes | `WALLET_HEADLINE_RISK` |
 | `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION`, `SNAPSHOT` | Study limits, required notices, card lines, data credit and snapshot time | `NOTE_ZOMBIE` |
 | `POST_` | X draft lines: the move or state, why, the position against the reserve, tokens to watch | `POST_WHY` |
+| `PLAIN_`, `READ_` | States in plain words; the three steps of the lifecycle read | `PLAIN_ZOMBIE`, `READ_MKT_POSITION` |
 
 ### Where each text appears
 
@@ -237,6 +240,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `wallet_headline`, `wallet_body`, `wallet_point`, `wallet_note` | Wallet Check summary and How to read this | `narrative` |
 | `wallet_reason`, `wallet_exit` | Wallet Check holdings, Why and Exit Capacity columns | `holdings[].reason`, `holdings[].exitText` |
 | `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
+| `read_what`, `read_why`, `read_position` | The read on Market Pulse, Token Autopsy and Daily Research | `read` |
+| `state_tag`, `state_plain` | State cards, Autopsy state badge, plain-words box of the read | `glossary`, `read.plain` |
 
 Cards and posts follow the three product questions in order: how the token or cohort changed, which signals explain it, and what the pool says about a position.
 
@@ -257,7 +262,7 @@ Cards draw marked snapshot values highlighted, as on screen, and carry `NOTE_MAR
 6. **Never written.** Probabilities, forecasts, trading advice, and words of intent such as scam, rug, wash trading or manipulated. The pattern is `forbidden` in [render.ts](../server/copy/render.ts).
 7. **No language model.** Plain TypeScript interpolation.
 8. **The server names the kind of a line.** A screen draws a generated line as a finding, a change, a risk or a caveat. Where the kind depends on the rule, the API sends it with the text; React does not infer it from the wording.
-9. **Snapshot values are marked.** `say()` wraps every slot value taken from a snapshot in two invisible marks (`shared/marks.ts`). Methodology parameters (`parameterSlots` in render.ts, checked against `constants` by `pnpm test`) stay plain. Screens underline marked values; a value that differs from the previous read on the same screen (another snapshot, edition or a live refresh) gets an amber marker with the earlier value in its tooltip. PNG cards, X drafts, `check()` and frozen-case replays use the plain text. Text stored before marks existed shows without them.
+9. **Snapshot values are marked.** `say()` wraps every slot value taken from a snapshot in two invisible marks (`shared/marks.ts`). Methodology parameters (`parameterSlots` in render.ts, checked against `constants` by `pnpm test`) stay plain. Screens underline marked values; a value that differs from the previous read on the same screen (another snapshot, edition or a live refresh) gets an amber marker with the earlier value in its tooltip. PNG cards, X drafts, `check()` and frozen-case replays use the plain text. A text slot of more than four words is a passage, such as a stored reason, and is not marked as one value. Text stored before marks existed shows without them.
 10. **Interface copy stays in React.** Titles, chart descriptions, metric definitions, empty, loading and error states are not findings.
 
 Illustrative output, synthetic values:
@@ -267,6 +272,19 @@ STATE_ZOMBIE, score 3
 → 3 of 5 signals fired: 24h volume is 14.2× the pool reserve; 63% of wallets both bought
   and sold in 24h; …. Manipulation not proven.
 ```
+
+## The lifecycle read
+
+Market Pulse, Token Autopsy and Daily Research lead with the same three steps, built in [read.ts](../server/copy/read.ts). Cards and X drafts follow the same order.
+
+| Step | Token (`tokenRead`) | Market and edition (`marketRead`) |
+| --- | --- | --- |
+| What happened | `READ_TOKEN_MOVE` when the last recorded move leads into the current state, else `READ_TOKEN_STATE` | The brief of the window: `BRIEF_MOVES` or `BRIEF_QUIET`, latest classified move per token |
+| Why | Zombie: up to three fired signals, strongest first. Other states: the stored rule reason. Metric pairs before and after the move | `READ_MKT_SIGNAL` (most common fired signal among Zombie tokens, with its count) and `READ_MOVE_LINE` for two moves, into Zombie first, then by 24h volume |
+| What it means for a position | `exit.text`: top holder against the main pool reserve | `READ_MKT_POSITION` (see Exit Capacity, market level) or `COV_READ_POSITION` |
+| Plain words | `PLAIN_<STATE>` tag and definition of the token's state | `PLAIN_ZOMBIE` when the view has Zombie tokens |
+
+`PLAIN_<STATE>` in contexts `state_tag` and `state_plain` also label the state cards on Market Pulse and the state badge in Token Autopsy, served as `glossary`. Each definition names its rule with methodology parameters, so it changes with them. Editions written before the read existed get it rendered on request from their own snapshot.
 
 ## Parameters
 
@@ -290,6 +308,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Declining | `declineRate`, `declineAgeHours` | 0.5×, 12h | Recent rate halves, in two consecutive readings. Young pools fade from their launch peak | No |
 | Declining | `declineHoldRate` | 0.75× | Stay Declining until the 6h rate is back within 25% of the 24h average | Checked on 2.2h persistence |
 | Exit Capacity | `exit.high`, `exit.medium` | 10%, 35% | Share of reserve a position may take | No |
+| Exit Capacity | `positionProbeUsd` | $1,000 | A small retail position, to say how thin Zombie reserves are in one figure | No |
 | Exit Capacity | `poolAccountLabel` | LP, pool, liquidity, AMM, bonding curve, vault | Labels CoinGecko gives accounts that hold a reserve | Checked on 7 cases |
 | Autopsy | `repeatMin`, `repeatBand` | 3 trades, ±5% | Smallest visible pattern | No |
 | Autopsy | `liquidityEvent` | 10% | Smaller reserve moves are price noise | No |

@@ -7,7 +7,7 @@ import type { ResearchReport, ResearchSummary, ResearchUpdate } from '@shared/ty
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ShareDialog } from './ShareDialog';
-import { Attribution, Empty, Finding, Findings, PageHeader, StateBadge, TokenAvatar, Marked } from '@/components/common';
+import { Attribution, Empty, Finding, Findings, PageHeader, StateBadge, TokenAvatar, Marked, LifecycleReadCard } from '@/components/common';
 import { PulseLogo } from '@/components/shell';
 import { useResearch } from '@/lib/api';
 import { methodology } from '@shared/methodology';
@@ -174,6 +174,7 @@ export function Research() {
       {error && <Empty>{(error as Error).message}</Empty>}
       {isLoading && <LoadingPanel title="Loading Daily Research…" detail="Reading the saved brief, snapshot evidence and report library." />}
       {data && !data.report && <Empty className="h-[300px]">The first report is written right after the first snapshot.</Empty>}
+      {data?.report?.read && <LifecycleReadCard read={data.report.read} title="The read on this edition" question="What moved across trending Solana tokens, why, and what it means for a position." />}
       {data?.report && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 xl:grid-cols-[minmax(0,1fr)_410px]">
           <div className="flex min-w-0 flex-col gap-3">

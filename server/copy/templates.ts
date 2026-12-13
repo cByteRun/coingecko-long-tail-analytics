@@ -9,7 +9,7 @@ export type Context =
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
-  | 'report_update'
+  | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position'
   | 'card_dek' | 'x_post' | 'notice';
 
 export interface Template {
@@ -264,6 +264,30 @@ export const templates: Template[] = [
     'Each position is compared with its main pool reserve: High up to {{exit_high}}, Medium up to {{exit_medium}}, Low above. An estimate by reserve, not an execution simulation.'),
   t('WALLET_NOTE_STATE', 'wallet_note',
     'States come from the same rules as Token Screener. Values are CoinGecko prices at {{read_at}}. Not trading advice.'),
+
+  // Lifecycle states in plain words: a short tag for badges and a definition that names the rule.
+  t('PLAIN_ALIVE', 'state_tag', 'Trading, no Zombie pattern'),
+  t('PLAIN_DECLINING', 'state_tag', 'Activity fading'),
+  t('PLAIN_ZOMBIE', 'state_tag', 'Activity outruns liquidity'),
+  t('PLAIN_DORMANT', 'state_tag', 'No trades in 24h'),
+  t('PLAIN_REVIVING', 'state_tag', 'Activity returning'),
+  t('PLAIN_UNKNOWN', 'state_tag', 'Too little data to judge'),
+  t('PLAIN_ALIVE', 'state_plain', 'The pool trades on a reserve of at least {{min_lifecycle_reserve}} and fewer than {{zombie_score}} of {{signals_total}} Zombie signals fire.'),
+  t('PLAIN_DECLINING', 'state_plain', 'The pool still trades, but the volume of the last 6h or the reserve is falling against the earlier read.'),
+  t('PLAIN_ZOMBIE', 'state_plain',
+    'Trades keep printing, but they look recycled: at least {{zombie_score}} of {{signals_total}} signals such as repeated trade sizes, wallets trading both ways or 24h volume far above the reserve. Manipulation not proven.'),
+  t('PLAIN_DORMANT', 'state_plain', 'The pool recorded no trades in the last 24h.'),
+  t('PLAIN_REVIVING', 'state_plain', 'After a quieter read, the volume of the last 6h runs at least {{revival_rate}} the earlier pace with recent wallets.'),
+  t('PLAIN_UNKNOWN', 'state_plain', 'The reserve is below {{min_lifecycle_reserve}} or there are fewer than {{min_trades}} trades in 24h, so no state is claimed.'),
+
+  // Lifecycle read: what happened, why, and what it means for a position.
+  t('READ_TOKEN_MOVE', 'read_what', '{{ticker}} moved from {{from_state}} to {{state}} at {{moved_at}}.'),
+  t('READ_TOKEN_STATE', 'read_what', '{{ticker}} reads {{state}} in the {{as_of}} snapshot, with no recorded move into it.'),
+  t('READ_MKT_SIGNAL', 'read_why', 'Among {{zombies}} Zombie tokens, the most common signal is “{{signal}}”: {{n}} of {{zombies}}.'),
+  t('READ_MOVE_LINE', 'read_why', '{{ticker}}: {{from_state}} → {{state}}. {{reason}}', '{{ticker}}: {{from_state}} → {{state}}.'),
+  t('READ_MKT_POSITION', 'read_position',
+    'In Zombie pools, a {{probe_usd}} position is above the {{exit_high}} High limit in {{n_thin}} of {{zombies}} and above {{exit_medium}} in {{n_low}}. The median Zombie reserve is {{median_reserve}}. Estimate by reserve, not an execution simulation.'),
+  t('COV_READ_POSITION', 'read_position', 'No Zombie pools in this view to size a position against.'),
 
   // Cards and X drafts.
   t('CARD_TOKEN', 'card_dek', '{{ticker}} (Solana): {{state}}, {{score}} of {{signals_total}} Zombie signals.', '{{ticker}} (Solana): {{state}}.'),

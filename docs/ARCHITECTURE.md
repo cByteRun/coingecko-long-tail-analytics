@@ -68,7 +68,7 @@ token-pulse/
 │   ├── store.ts                    [implemented]  database queries
 │   ├── db/                         [implemented]  database clients and schema
 │   ├── universe/pools.ts           [implemented]  pool normalization and labels
-│   ├── copy/                       [implemented]  template registry, slot formatter, checks and narratives
+│   ├── copy/                       [implemented]  template registry, slot formatter, checks, narratives and the lifecycle read (read.ts)
 │   ├── detectors/zombie.ts         [implemented]  signal calculations
 │   ├── exit.ts                     [implemented]  Exit Capacity estimate from holder data and reserve
 │   ├── tracked.ts                  [implemented]  validation mints the snapshot re-reads every time

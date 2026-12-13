@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Attribution, Emphasis, MarkLegend, Empty, Finding, Findings, InfoTip, InsightArt, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
+import { Attribution, Emphasis, MarkLegend, Empty, Finding, Findings, InfoTip, InsightArt, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon, Marked, LifecycleReadCard } from '@/components/common';
 import { methodology } from '@shared/methodology';
 import { usePulse } from '@/lib/api';
 import { readLastVisit, writeLastVisit } from '@/lib/saved';
@@ -18,9 +18,6 @@ import { cn } from '@/lib/utils';
 import { age, count, date, dateTime, pct, pp, time, usd } from '@/lib/format';
 import { ShareDialog } from './ShareDialog';
 
-const cardText: Record<string, string> = {
-  Alive: 'Active', Declining: 'Losing momentum', Zombie: 'Detector threshold reached', Dormant: 'No trades in 24h', Reviving: 'Renewed activity', Unknown: 'Insufficient evidence',
-};
 
 export function DateChip({ asOf }: { asOf: string | null }) {
   return <span className="flex h-10 items-center gap-2 rounded-lg border bg-card/70 px-3 text-[13px]"><CalendarDays className="size-4" />
@@ -58,13 +55,12 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
       <div className="relative flex min-w-0 flex-col">
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] font-medium">
           <span className="live-dot" aria-hidden="true" />
-          <span className="text-primary">Market Pulse · Daily Brief</span>
+          <span className="text-primary">Which Solana tokens changed state, and why?</span>
           <span className="text-muted-foreground">{date(data.meta.asOf!)} · {time(data.meta.asOf!)} UTC</span>
           <span className="rounded-full border border-ring/40 bg-ring/10 px-2 py-0.5 text-[11.5px] text-foreground/90">{data.scope === 'trending' ? `${count(data.insight.total)} CoinGecko trending tokens` : `All ${count(data.insight.total)} observed tokens`}</span>
         </p>
         <h1 id="daily-brief" className="brief-title mt-3"><Emphasis text={headline} highlight={highlight} /></h1>
         <p className="mt-3 max-w-[78ch] text-[14.5px] leading-relaxed text-foreground/85"><Marked text={body} /></p>
-        {data.brief?.text && <Finding kind="change" label={data.brief.sinceVisit ? 'Since your last visit' : 'Last 24h'} className="mt-4 max-w-[86ch]"><Marked text={data.brief.text} /></Finding>}
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
           <Button asChild size="lg" className="text-[15px]"><Link to={screenerPath(data.scope, 'Zombie', snapshot)}>Inspect {count(zombies)} Zombie tokens <ArrowRight /></Link></Button>
           {data.research && <Button asChild size="lg" variant="outline"><Link to={`/research/${data.research.id}`}><FileText /> Read Daily Research</Link></Button>}
@@ -119,7 +115,7 @@ function StateCards({ data, snapshot }: { data: Pulse; snapshot?: string }) {
             style={{ borderColor: state === 'Zombie' ? 'color-mix(in srgb, var(--zombie) 35%, transparent)' : undefined }}>
             <div className="flex items-center gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}><Icon className="size-[18px]" /></span>
-              <span className="min-w-0"><span className="block text-[15px] leading-tight font-semibold">{state}</span><span className="block truncate text-[12px] text-muted-foreground">{cardText[state]}</span></span>
+              <span className="min-w-0"><span className="block text-[15px] leading-tight font-semibold">{state}</span><span className="block truncate text-[12px] text-muted-foreground" title={data.glossary[state].text}>{data.glossary[state].tag}</span></span>
             </div>
             <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3">
               <span className="text-[30px] leading-none font-bold num">{value}</span>
@@ -430,6 +426,7 @@ export function MarketPulse() {
     <div className={cn('flex flex-col gap-3.5 transition-opacity', isPlaceholderData && 'pointer-events-none opacity-60')} aria-busy={isPlaceholderData}>
       {!data?.meta.asOf && <PageHeader art={{ from: 'CoinGecko snapshot', to: 'Daily brief' }} title="Market Pulse" description="See what changed across the Solana tokens in your selected snapshot." />}
       {data?.meta.asOf && data.insight.total > 0 && <DailyBrief data={data} onShare={() => setShare(true)} snapshot={snapshot} />}
+      {data?.read && <LifecycleReadCard read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Market Pulse view">
         <ToggleGroup type="single" value={scope} onValueChange={changeScope} aria-label="Snapshot coverage">
           <ToggleGroupItem value="trending">CoinGecko Trending</ToggleGroupItem>

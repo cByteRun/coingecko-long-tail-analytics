@@ -1,12 +1,13 @@
+import { marketRead } from '../copy/read.ts';
 import { randomUUID } from 'node:crypto';
 import { desc, eq, sql } from 'drizzle-orm';
 import { methodology as m } from '../../shared/methodology.ts';
-import type { ResearchReport, ResearchSummary, ResearchUpdate, TokenRow } from '../../shared/types.ts';
+import type { LifecycleRead, ResearchReport, ResearchSummary, ResearchUpdate, TokenRow } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { db } from '../db/client.ts';
 import { reports } from '../db/schema.ts';
-import { latestSnapshot, rowsOf, snapshotAt, snapshotNear, trendingSeries } from '../store.ts';
+import { latestSnapshot, lifecycleMoves, recentTransitions, rowsOf, snapshotAt, snapshotNear, trendingSeries } from '../store.ts';
 import { ageDays, day, launchCohort, segmentRates, share } from '../views/common.ts';
 
 const sum = (rows: TokenRow[], pick: (row: TokenRow) => number | null) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
@@ -122,12 +123,38 @@ export async function buildReport(): Promise<ResearchReport | null> {
     post: '',
     url: `/research/${id}`,
   };
+  report.read = await editionRead(today.trending, snapshot.asOf);
   report.post = join([
     say('MKT_ZOMBIE_COUNT', 'report_dek', slots, seed) + '.',
     say('NOTE_ZOMBIE', 'x_post', {}, seed),
     say('ATTRIBUTION', 'x_post', slots, seed),
   ]);
   return report;
+}
+
+/** Market read of an edition: moves of its trending tokens in the 24h before its snapshot. */
+async function editionRead(trending: TokenRow[], asOf: Date): Promise<LifecycleRead> {
+  const seed = asOf.toISOString();
+  const now = asOf.getTime();
+  const mints = new Set(trending.map((row) => row.mint));
+  // Counts use the latest classified move per token, as the Market Pulse brief does.
+  const counted = (await lifecycleMoves(new Date(now - day), asOf)).filter((move) => mints.has(move.mint));
+  const moves = (await recentTransitions(400, new Date(now - day), undefined, asOf, true)).filter((move) => mints.has(move.mint));
+  const into = (state: string) => counted.filter((move) => move.to === state).length;
+  const what = say(counted.length ? 'BRIEF_MOVES' : 'BRIEF_QUIET', 'pulse_brief', {
+    since: slot.time(new Date(now - day)), moved: slot.count(counted.length),
+    zombie_in: slot.count(into('Zombie')), reviving_in: slot.count(into('Reviving')), dormant_in: slot.count(into('Dormant')),
+  }, seed) ?? '';
+  return marketRead(trending, moves, what, seed);
+}
+
+/** Editions stored before the market read existed get it rendered on request from their own snapshot. */
+export async function withRead(report: ResearchReport): Promise<ResearchReport> {
+  if (report.read) return report;
+  const snapshot = await snapshotAt(new Date(report.asOf));
+  if (!snapshot) return report;
+  const trending = (await rowsOf(snapshot.id)).filter((row) => row.trendingRank != null);
+  return trending.length ? { ...report, read: await editionRead(trending, snapshot.asOf) } : report;
 }
 
 export async function createReport() {

@@ -1,8 +1,9 @@
 <div align="center">
   <img src="web/public/token-pulse.svg" width="64" height="64" alt="">
   <h1>Token Pulse</h1>
-  <p><strong>Solana Token Lifecycle Intelligence</strong></p>
-  <p>Is this market alive, and can its pool absorb a large sale?</p>
+  <p><strong>Solana Token Lifecycle Research</strong></p>
+  <p>Which Solana tokens changed state, and why?</p>
+  <p><sub>Token Pulse tracks lifecycle changes across observed Solana tokens, links each finding to CoinGecko pool and trade evidence, and turns it into a shareable research brief.</sub></p>
   <p>
     <a href="docs/BRIEF.md#about-this-track"><img alt="Long Tail hackathon" src="https://img.shields.io/badge/Hackathon-Long%20Tail-27e38a?style=flat-square&amp;labelColor=08150f"></a>
     <a href="#how-coingecko-api-is-used"><img alt="CoinGecko Onchain API" src="https://img.shields.io/badge/Data-CoinGecko%20Onchain%20API-27e38a?style=flat-square&amp;labelColor=08150f"></a>
@@ -93,6 +94,7 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`. The deployment bu
 | Design and demo | The finding comes first, with evidence and export within the same workflow | Run the [three-minute demo](#demo) and view the screenshots |
 | Originality | Lifecycle changes, launchpad survival and wallet-level activity in a single workflow | Compare states in [Market Pulse](http://localhost:5173/pulse) and cohorts in [Launchpad Comparison](http://localhost:5173/survival#launchpads) |
 | Accuracy | Inspectable heuristics, explicit missing data and a documented validation plan | Compare Autopsy evidence with the [detector](server/detectors/zombie.ts) and [thresholds](shared/methodology.ts). Run `pnpm test` to replay 8 frozen real cases and `pnpm validate:formats <mint>` to compare one finding across every format. The [validation ledger](docs/VALIDATION.md) records 0 hand labels, the agent review of the cases and the discrepancies they exposed, among them a fix that removed 120 of 170 Zombie calls on pools under a day old and a Declining rule that no longer flickers at its cutoff |
+| Explains what the data means | Market Pulse, Token Autopsy and Daily Research open with **The read**: what happened, why (signals and metric pairs) and what it means for a position (Exit Capacity), with each state in plain words | Open [Market Pulse](http://localhost:5173/) and any Token Autopsy |
 | Shareability | 1200 × 675 PNG and X draft for a token, a filtered cohort or the daily report. Each leads with the finding, then why (fired signals, the move and its metric pairs) and what it means for a position (Exit Capacity bar), with snapshot values highlighted and CoinGecko attribution | Use **Create Token Share Card**, **Share Study** or the Daily Research share controls |
 
 <a id="demo"></a>

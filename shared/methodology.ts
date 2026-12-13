@@ -44,6 +44,8 @@ export const methodology = {
   revivalAgeHours: 24,
   /** Exit capacity: share of the pool reserve a holder position may take. */
   exit: { high: 0.1, medium: 0.35 },
+  /** Reference position for market-level Exit Capacity: how large a fixed-size position is against each Zombie reserve. */
+  positionProbeUsd: 1000,
   /** Top-holder labels that mark a liquidity account (the pool's own reserve), skipped when picking the largest position. */
   poolAccountLabel: /\b(lp|pool|liquidity|amm|bonding curve|vault)\b/i,
   /** Repeating trade size: the most common rounded size needs this many trades; trades within this band repeat it. */

@@ -166,6 +166,9 @@ export type PulseScope = 'trending' | 'all';
 
 export interface Pulse {
   scope: PulseScope;
+  /** What moved in the brief window, why, and what the Zombie reserves mean for a position. */
+  read: LifecycleRead | null;
+  glossary: StateGlossary;
   snapshots: { id: number; asOf: string }[];
   meta: Meta;
   narrative: Narrative;
@@ -247,6 +250,8 @@ export interface Autopsy {
   meta: Meta;
   /** The token's latest recorded state change with its metric pairs. */
   lastMove: Transition | null;
+  read: LifecycleRead;
+  glossary: StateGlossary;
   /** Token with signals and score recounted on the trade sample. */
   token: TokenRow;
   /** Score stored at the snapshot, the one that decided the state. */
@@ -320,6 +325,8 @@ export interface ResearchReport extends ResearchSummary {
   watch: { mint: string; symbol: string; name: string; image: string | null; state: State; change: number | null; why: string }[];
   bottomLine: string;
   post: string;
+  /** Market read stored with the edition; editions written before it have none. */
+  read?: LifecycleRead;
   /** X draft lines built on the server from the stored edition; the share dialog adds the footer and link. */
   share?: string[];
   url: string;
@@ -329,6 +336,21 @@ export interface LiveShareCard {
   post: string[];
   png: string;
 }
+
+/** What happened, why, and what it means for a position: the read every main screen and card leads with. */
+export interface LifecycleRead {
+  what: string;
+  why: string[];
+  /** Metric pairs before and after the move, formatted on the server. */
+  pairs: { label: string; before: string; after: string }[];
+  position: string | null;
+  positionKind: LineKind;
+  /** The state the read is about, in plain words. */
+  plain: { state: State; tag: string; text: string } | null;
+}
+
+/** Plain-language tag and definition per lifecycle state. */
+export type StateGlossary = Record<State, { tag: string; text: string }>;
 
 /** How a generated line reads on screen: a finding, a change since an earlier read, a risk or a limit of the data. */
 export type LineKind = 'finding' | 'change' | 'risk' | 'caveat';
