@@ -93,6 +93,39 @@ function TokensToWatch({ report }: { report: ResearchReport }) {
   );
 }
 
+function UpdateSpotlight({ token }: { token: NonNullable<ResearchUpdate['spotlight']> }) {
+  const autopsy = `/autopsy/${token.mint}`;
+  return (
+    <div className="mt-3 grid gap-3 rounded-lg border border-primary/25 bg-background/65 p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-primary">Token in focus</p>
+        <Link to={autopsy} className="mt-1.5 flex items-center gap-2 hover:text-primary">
+          <TokenAvatar image={token.image} mint={token.mint} symbol={token.symbol} size={30} />
+          <span className="min-w-0"><strong className="block truncate text-sm">{token.symbol}</strong><span className="block truncate text-xs text-muted-foreground">{token.name}</span></span>
+        </Link>
+        <div aria-label="Publication state to latest state" className="mt-2 flex flex-wrap items-center gap-1.5">
+          <StateBadge state={token.before} /><ArrowRight className="size-3.5 text-muted-foreground" /><StateBadge state={token.now} />
+        </div>
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs font-semibold">Why this state now</p>
+        <p className="mt-1 text-xs leading-relaxed text-foreground/85"><Marked text={token.reason} /></p>
+        <Link to={`${autopsy}#token-evidence`} className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">Inspect signals <ArrowRight className="size-3" /></Link>
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs font-semibold">{usd(token.reference.usd)} reference position</p>
+        {token.reference.share == null ? <p className="mt-1 text-xs text-muted-foreground">Main pool reserve unavailable.</p> : (
+          <>
+            <p className="mt-0.5 flex flex-wrap items-baseline gap-1.5 text-xs text-muted-foreground"><strong className="text-base num text-foreground">{pct(token.reference.share)}</strong> of reserve <span className="rounded border px-1">Exit {token.reference.level}</span></p>
+            <p className="text-[11px] text-muted-foreground">{usd(token.reserveUsd)} main pool reserve · Estimate by reserve.</p>
+          </>
+        )}
+        <Link to={`${autopsy}#exit-capacity`} className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">Compare with holder position <ArrowRight className="size-3" /></Link>
+      </div>
+    </div>
+  );
+}
+
 /** What changed after publication. The report above stays as published; this panel follows the newest snapshot. */
 function LiveUpdate({ update }: { update: ResearchUpdate }) {
   const moves: { label: string; tone: string; tokens: (ResearchUpdate['entered'][number] & { now?: State })[] }[] = [
@@ -110,11 +143,10 @@ function LiveUpdate({ update }: { update: ResearchUpdate }) {
         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-lg border bg-background/55 p-2.5">
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Skull className="size-3.5 text-zombie" /> Trending Zombie count</p>
-            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-base font-semibold num">
-              <span>{count(update.zombies.before)}<small className="font-normal text-muted-foreground"> / {count(update.zombies.beforeN)}</small></span>
-              <ArrowRight className="size-3.5 text-muted-foreground" />
-              <span className="text-zombie">{count(update.zombies.after)}<small className="font-normal text-muted-foreground"> / {count(update.zombies.afterN)}</small></span>
-            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <div><p className="text-[10px] text-muted-foreground">Published</p><p className="text-sm font-semibold num">{count(update.zombies.before)} <small className="font-normal text-muted-foreground">of {count(update.zombies.beforeN)}</small></p></div>
+              <div><p className="text-[10px] text-muted-foreground">Latest</p><p className="text-sm font-semibold num text-zombie">{count(update.zombies.after)} <small className="font-normal text-muted-foreground">of {count(update.zombies.afterN)}</small></p></div>
+            </div>
           </div>
           {moves.map(({ label, tokens, tone }) => (
             <div key={label} className="rounded-lg border bg-background/55 p-2.5">
@@ -149,6 +181,7 @@ function LiveUpdate({ update }: { update: ResearchUpdate }) {
           </div>}
         </div>
       ) : update.text[0] && <p className="mt-2 text-xs text-muted-foreground"><Marked text={update.text[0]} /></p>}
+      {update.spotlight && <UpdateSpotlight token={update.spotlight} />}
       {update.newer && <Link to={`/research/${update.newer.id}`} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">Open newer edition <ArrowRight className="size-3" /></Link>}
     </section>
   );

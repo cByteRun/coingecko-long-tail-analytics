@@ -317,6 +317,14 @@ export interface ResearchUpdate {
   /** Current state of each token to watch, null when it was not read again. */
   watch: Record<string, State | null>;
   watchStability?: { kept: number; observed: number };
+  /** One state change between classified observations, with evidence from the latest observation. */
+  spotlight?: {
+    mint: string; symbol: string; name: string; image: string | null;
+    before: State; now: State;
+    reason: string;
+    reserveUsd: number | null;
+    reference: { usd: number; share: number | null; level: ExitLevel };
+  };
   /** Newer edition of the research, when there is one. */
   newer: { id: string; asOf: string } | null;
   text: string[];

@@ -1,3 +1,4 @@
+import { probeExit } from '../exit.ts';
 import { marketRead } from '../copy/read.ts';
 import { randomUUID } from 'node:crypto';
 import { desc, eq, sql } from 'drizzle-orm';
@@ -194,12 +195,21 @@ export async function reportUpdate(report: ResearchReport): Promise<ResearchUpda
   const [before, after] = await Promise.all([rowsOf(then.id), rowsOf(latest.id, latest.asOf)]);
   const beforeTrending = before.filter((row) => row.trendingRank != null);
   const afterTrending = after.filter((row) => row.trendingRank != null);
-  const stateThen = new Map(before.map((row) => [row.mint, row.state]));
+  const byMintThen = new Map(before.map((row) => [row.mint, row]));
+  const byMintNow = new Map(after.map((row) => [row.mint, row]));
   const stateNow = new Map(after.map((row) => [row.mint, row.state]));
   const zombieThen = beforeTrending.filter((row) => row.state === 'Zombie');
-  const entered = afterTrending.filter((row) => row.state === 'Zombie' && stateThen.get(row.mint) !== 'Zombie');
+  const entered = afterTrending.filter((row) => row.state === 'Zombie' && byMintThen.get(row.mint)?.state !== 'Zombie');
   const left = zombieThen.filter((row) => stateNow.has(row.mint) && stateNow.get(row.mint) !== 'Zombie')
     .map((row) => ({ ...tokenRef(row), now: stateNow.get(row.mint)! }));
+  const candidate = [...entered, ...left.map((row) => byMintNow.get(row.mint)!)].find((row) => {
+    const previous = byMintThen.get(row.mint);
+    return previous && previous.state !== 'Unknown' && row.state !== 'Unknown' && previous.state !== row.state;
+  });
+  const spotlight = candidate ? {
+    ...tokenRef(candidate), before: byMintThen.get(candidate.mint)!.state, now: candidate.state,
+    reason: candidate.why, reserveUsd: candidate.metrics.reserveUsd, reference: probeExit(candidate.metrics.reserveUsd),
+  } : undefined;
   const watch = Object.fromEntries(report.watch.map((row) => [row.mint, stateNow.get(row.mint) ?? null]));
   const reread = report.watch.filter((row) => watch[row.mint] != null);
   const kept = reread.filter((row) => watch[row.mint] === row.state).length;
@@ -212,7 +222,7 @@ export async function reportUpdate(report: ResearchReport): Promise<ResearchUpda
     kept: slot.count(kept), n: slot.count(reread.length || null),
   };
   return {
-    asOf: latest.asOf.toISOString(), snapshots: then.later, zombies, entered: entered.map(tokenRef), left, watch, watchStability: { kept, observed: reread.length }, ...base,
+    asOf: latest.asOf.toISOString(), snapshots: then.later, zombies, entered: entered.map(tokenRef), left, watch, watchStability: { kept, observed: reread.length }, spotlight, ...base,
     text: ['UPD_ZOMBIE', 'UPD_MOVES', 'UPD_WATCH'].map((code) => say(code, 'report_update', slots, seed)).filter((line): line is string => !!line),
   };
 }
