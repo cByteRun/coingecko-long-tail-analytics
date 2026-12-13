@@ -128,7 +128,7 @@ Screenshots from locally running Token Pulse with saved CoinGecko snapshots.
 | Screen | Route | What it does |
 | --- | --- | --- |
 | Market Pulse | `/pulse` | Opens the latest snapshot by default. Choose a retained date and a comparison horizon to review historical states |
-| Token Screener | `/screener` | Filters observed tokens and exports the selected universe as CSV. **Tokens to watch** keeps trending tokens on the watchlist, graded Golden, Revival or Clean with the reason and standout ranks |
+| Token Screener | `/screener` | Filter presets surface recorded transitions, Zombie evidence and Low Exit Capacity for the reference position. **Snapshot watchlist** shows Golden, Revival and Clean grades for the loaded snapshot. Open a dated snapshot from Daily Research to screen its selection or export the filtered rows as CSV |
 | Token Autopsy | `/autopsy/{mint}` | Explains the state using trades, wallet concentration and exit capacity |
 | Wallet Check | `/wallet` | Reads a wallet's Solana holdings, gives each token its lifecycle state and compares each position with its main pool reserve. The address goes in a POST body and never in the page URL |
 | Survival Study | `/survival` | Compares observed cohorts by launchpad, DEX, sector and age |

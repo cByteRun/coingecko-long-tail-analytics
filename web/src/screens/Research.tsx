@@ -86,7 +86,12 @@ function Article({ report }: { report: ResearchReport }) {
 function TokensToWatch({ report }: { report: ResearchReport }) {
   return (
       <Card id="tokens-to-watch" className="min-w-0 scroll-mt-20 p-4 sm:p-5">
-        <h3 className="flex items-center gap-2 text-[19px] font-semibold"><Layers className="size-5 text-primary" /> Tokens to watch</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-[19px] font-semibold"><Layers className="size-5 text-primary" /> Tokens to watch</h3>
+          {report.snapshotId != null && <Button variant="outline" size="sm" asChild>
+            <Link to={'/screener?' + new URLSearchParams({ snapshot: String(report.snapshotId), trending: 'watch', sort: 'grade' })}>Screen all watchlist matches <ArrowRight /></Link>
+          </Button>}
+        </div>
         {report.watchCoverage?.text && <p className="mt-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-[13px] leading-relaxed"><Marked text={report.watchCoverage.text} /></p>}
         {report.watch.length === 0 ? <Empty className="mt-2">No Reviving or clean Alive tokens in this snapshot.</Empty> : <WatchTable watch={report.watch} now={report.update?.snapshots ? report.update.watch : null} />}
       </Card>

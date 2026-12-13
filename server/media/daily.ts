@@ -240,13 +240,14 @@ export async function readReport(id?: string, until?: Date): Promise<ResearchRep
  * their order and the snapshot stay as published; a token missing from that snapshot keeps no lens.
  */
 async function withLens(report: ResearchReport): Promise<ResearchReport> {
-  if (report.watchCoverage && report.watch.every((row) => row.lens)) return report;
   const snapshot = await snapshotAt(new Date(report.asOf));
   if (!snapshot || snapshot.asOf.toISOString() !== report.asOf) return report;
+  if (report.watchCoverage && report.watch.every((row) => row.lens)) return { ...report, snapshotId: snapshot.id };
   const trending = (await rowsOf(snapshot.id)).filter((row) => row.trendingRank != null);
   const byMint = new Map(trending.map((row) => [row.mint, row]));
   return {
     ...report,
+    snapshotId: snapshot.id,
     watchCoverage: report.watchCoverage ?? watchCoverage(trending, snapshot.asOf),
     watch: report.watch.map((row) => {
       const token = byMint.get(row.mint);

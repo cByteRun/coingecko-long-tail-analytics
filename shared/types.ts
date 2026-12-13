@@ -365,6 +365,8 @@ export interface WatchRow {
 }
 
 export interface ResearchReport extends ResearchSummary {
+  /** Present when the source snapshot can be opened in Token Screener. */
+  snapshotId?: number;
   update?: ResearchUpdate;
   readMinutes: number;
   kpis: { label: string; value: number | null; format: 'usd' | 'count' | 'pct'; change: number | null; changeFormat: 'pct' | 'pp' }[];

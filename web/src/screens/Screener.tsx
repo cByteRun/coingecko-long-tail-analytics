@@ -3,8 +3,8 @@ import { LoadingPanel } from '@/components/loading';
 import { toggleWatch as updateWatch, useWatchlist } from '@/lib/saved';
 import { Link, useSearchParams } from 'react-router';
 import {
-  AlertTriangle, ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Grid2x2, List,
-  Search, Share2, SlidersHorizontal, Sparkles, Star, X, Activity, RefreshCw, Skull, Check, Droplet,
+  ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Grid2x2, List,
+  Search, Share2, SlidersHorizontal, Sparkles, Star, X, Activity, Skull, Check, Droplet, Layers, Rocket, Clock, Database,
 } from 'lucide-react';
 import { Area, AreaChart, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { ScreenerResponse, State, TokenRow } from '@shared/types';
@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, stateColor, Marked } from '@/components/common';
 import { tokenLoadTimeoutSeconds, useTokenChart, useTokenRead, useTokens } from '@/lib/api';
-import { age, ago, count, pct, price, signedPct, time, usd } from '@/lib/format';
+import { age, ago, count, dateTime, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { plain } from '@shared/marks';
 import { methodology } from '@shared/methodology';
@@ -33,30 +33,39 @@ const initial = (state: State) => state[0];
 
 const gradeRank = { Golden: 3, Revival: 2, Clean: 1 } as const;
 
-const smart: { key: string; label: string; icon: typeof Skull; tone: string; apply: Record<string, string> }[] = [
-  { key: 'watch', label: 'Tokens to watch', icon: Sparkles, tone: 'border-[#f5c84c]/50 bg-[#f5c84c]/10', apply: { trending: 'watch', sort: 'grade' } },
-  { key: 'zombie', label: 'Zombie candidates', icon: Skull, tone: 'border-zombie/50 bg-zombie/10', apply: { state: 'Zombie' } },
-  { key: 'reviving', label: 'Reviving tokens', icon: RefreshCw, tone: 'border-alive/50 bg-alive/10', apply: { state: 'Reviving' } },
-  { key: 'traps', label: 'Low-liquidity traps', icon: AlertTriangle, tone: 'border-declining/50 bg-declining/10', apply: { trap: '1' } },
-  { key: 'changes', label: 'Recent state changes', icon: ArrowLeftRight, tone: 'border-dormant/50 bg-dormant/10', apply: { sort: 'changed' } },
+const presets: { label: string; cue: string; detail: string; icon: typeof Skull; apply: Record<string, string> }[] = [
+  { label: 'State transitions', cue: 'What changed', detail: 'Review recorded lifecycle transitions', icon: ArrowLeftRight, apply: { changed: '1', sort: 'changed' } },
+  { label: 'Zombie signals', cue: 'Why it was flagged', detail: 'Read the evidence behind Zombie states', icon: Skull, apply: { state: 'Zombie', sort: 'score' } },
+  { label: 'Low Exit Capacity', cue: 'What it means for a position', detail: 'Screen a ' + usd(methodology.positionProbeUsd) + ' reference position', icon: Droplet, apply: { exit: 'Low', sort: 'liquidity' } },
+  { label: 'Snapshot watchlist', cue: 'What to revisit', detail: 'Review Golden, Revival and Clean grades', icon: Sparkles, apply: { trending: 'watch', sort: 'grade' } },
+];
+
+const coverage = [
+  { value: 'any', label: 'All observed tokens', icon: Database },
+  { value: '1', label: 'CoinGecko trending', icon: Activity },
+  { value: 'watch', label: 'Snapshot watchlist', icon: Sparkles },
 ];
 
 function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams, watch: Set<string>) {
   return useMemo(() => {
     if (!data) return [];
     const now = data.meta.asOf ? Date.parse(data.meta.asOf) : Date.now();
+    const coverage = params.get('trending');
+    const exit = params.get('exit');
     const states = params.get('state')?.split(',').filter(Boolean) ?? [];
     const minLiq = Number(params.get('minLiq') ?? 0);
     const maxAge = Number(params.get('maxAge') ?? 0);
     const q = params.get('q')?.toLowerCase();
     let rows = data.tokens.filter((row) =>
       (!states.length || states.includes(row.state))
-      && (!params.get('trending') || (params.get('trending') === 'watch' ? !!row.lens : row.trendingRank != null))
+      && (!coverage || (coverage === 'watch' ? !!row.lens : row.trendingRank != null))
       && (!params.get('sector') || row.sector === params.get('sector'))
       && (!params.get('launchpad') || row.launchpad === params.get('launchpad'))
       && (!params.get('dex') || dexLabel(row.dex) === params.get('dex'))
       && (!minLiq || (row.metrics.reserveUsd ?? 0) >= minLiq)
       && (!maxAge || (row.poolCreatedAt && now - Date.parse(row.poolCreatedAt) <= maxAge * 3600000))
+      && (!params.get('changed') || row.changedAt != null)
+      && (!exit || row.probe?.level === exit)
       && (!params.get('trap') || ((row.metrics.reserveUsd ?? 0) < 20000 && (row.metrics.volume.h24 ?? 0) > 5 * (row.metrics.reserveUsd ?? Infinity)))
       && (!params.get('watch') || watch.has(row.mint))
       && (!q || row.symbol.toLowerCase().includes(q) || row.name.toLowerCase().includes(q)));
@@ -80,17 +89,28 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
   const [open, setOpen] = useState(true);
   const chips: [string, string][] = [['chain', 'Chain: Solana']];
   if (params.get('state')) chips.push(['state', `Status: ${params.get('state')!.split(',').join(' + ')}`]);
-  if (params.get('trending')) chips.push(['trending', params.get('trending') === 'watch' ? 'Coverage: Token Pulse tokens to watch' : 'Coverage: CoinGecko trending tokens']);
+  if (params.get('trending')) chips.push(['trending', params.get('trending') === 'watch' ? 'Coverage: Snapshot watchlist' : 'Coverage: CoinGecko trending tokens']);
   if (params.get('maxAge')) chips.push(['maxAge', `Age: ≤ ${Number(params.get('maxAge')) >= 48 ? Number(params.get('maxAge')) / 24 + 'd' : params.get('maxAge') + 'h'}`]);
   if (params.get('minLiq')) chips.push(['minLiq', `Min Liquidity: ≥ ${usd(Number(params.get('minLiq')))}`]);
   if (params.get('sector')) chips.push(['sector', `Sector: ${params.get('sector')}`]);
   if (params.get('launchpad')) chips.push(['launchpad', `Launchpad: ${params.get('launchpad')}`]);
   if (params.get('dex')) chips.push(['dex', `DEX: ${params.get('dex')}`]);
+  if (params.get('changed')) chips.push(['changed', 'Recorded transitions']);
+  if (params.get('exit')) chips.push(['exit', 'Exit Capacity: ' + params.get('exit')]);
   if (params.get('trap')) chips.push(['trap', 'Low-liquidity traps']);
-  if (params.get('watch')) chips.push(['watch', 'Watchlist']);
+  if (params.get('watch')) chips.push(['watch', 'Personal watchlist']);
   const remove = (key: string) => { const next = new URLSearchParams(params); next.delete(key); setParams(next); };
   const set = (key: string, value: string) => { const next = new URLSearchParams(params); if (value === 'any') next.delete(key); else next.set(key, value); setParams(next); };
   const options = (pick: (row: TokenRow) => string) => [...new Set(data.tokens.map(pick))].sort();
+  const fields = [
+    { key: 'state', label: 'Lifecycle state', icon: Activity, values: ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown', 'Zombie,Reviving'] },
+    { key: 'sector', label: 'Sector', icon: Layers, values: options((row) => row.sector) },
+    { key: 'launchpad', label: 'Launchpad', icon: Rocket, values: options((row) => row.launchpad) },
+    { key: 'dex', label: 'Pool DEX', icon: ArrowLeftRight, values: options((row) => dexLabel(row.dex)) },
+    { key: 'minLiq', label: 'Min liquidity', icon: Droplet, values: ['1000', '10000', '50000', '100000'] },
+    { key: 'maxAge', label: 'Max age (hours)', icon: Clock, values: ['1', '24', '48', '168', '720'] },
+    { key: 'exit', label: 'Exit Capacity', icon: BarChart3, values: ['High', 'Medium', 'Low', 'Unknown'] },
+  ];
   return (
     <Card id="token-filters" className="scroll-mt-16 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -111,24 +131,30 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
         </div>
       </div>
       {open && (
-        <div className="mt-3 grid grid-cols-2 gap-2 border-t pt-3 md:grid-cols-4 xl:grid-cols-7">
-          {([
-            ['state', 'Status', ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown', 'Zombie,Reviving']],
-            ['sector', 'Sector', options((row) => row.sector)],
-            ['launchpad', 'Launchpad', options((row) => row.launchpad)],
-            ['dex', 'DEX', options((row) => dexLabel(row.dex))],
-            ['minLiq', 'Min liquidity', ['1000', '10000', '50000', '100000']],
-            ['maxAge', 'Max age (hours)', ['1', '24', '48', '168', '720']],
-            ['trending', 'Snapshot coverage', ['1', 'watch']],
-          ] as [string, string, string[]][]).map(([key, label, values]) => (
-            <Select key={key} value={params.get(key) ?? 'any'} onValueChange={(value) => set(key, value)}>
-              <SelectTrigger className="h-9 w-full text-[13px]"><SelectValue placeholder={label} /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="any">{key === 'trending' ? 'All observed tokens' : `${label}: any`}</SelectItem>
-                {values.map((value) => <SelectItem key={value} value={value}>{key === 'minLiq' ? `≥ ${usd(Number(value))}` : key === 'trending' ? (value === 'watch' ? 'Token Pulse tokens to watch' : 'CoinGecko trending tokens only') : value}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          ))}
+        <div className="mt-3 space-y-3 border-t pt-3">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Snapshot coverage">
+            {coverage.map(({ value, label, icon: Icon }) => {
+              const current = (params.get('trending') ?? 'any') === value;
+              return <Button key={value} size="sm" variant="outline" aria-pressed={current}
+                className={cn(current && 'border-primary/55 bg-primary/10 text-primary')}
+                onClick={() => set('trending', value)}><Icon />{label}{current && <Check />}</Button>;
+            })}
+            {data.meta.asOf && <span className="text-xs text-muted-foreground">{dateTime(data.meta.asOf)} UTC</span>}
+          </div>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            {fields.map(({ key, label, icon: Icon, values }) => (
+              <div key={key} className="min-w-0">
+                <span className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground"><Icon className="size-3.5 text-primary" />{label}</span>
+                <Select value={params.get(key) ?? 'any'} onValueChange={(value) => set(key, value)}>
+                  <SelectTrigger aria-label={label} className={cn('h-9 w-full text-[13px]', params.has(key) && 'border-primary/55 bg-primary/5')}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="any">Any</SelectItem>
+                    {values.filter(Boolean).map((value) => <SelectItem key={value} value={value}>{key === 'minLiq' ? '≥ ' + usd(Number(value)) : value.replaceAll(',', ' + ')}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </Card>
@@ -384,7 +410,7 @@ export function Screener() {
     if (params.has('columns')) next.set('columns', String(columns));
     setParams(next); setPage(1); setQueryNotice('');
   };
-  const applySmart = (apply: Record<string, string>) => update(new URLSearchParams({ ...apply, ...(watching ? { watch: '1' } : {}) }));
+  const applyPreset = (apply: Record<string, string>) => update(new URLSearchParams({ ...apply, ...(watching ? { watch: '1' } : {}) }));
   const toggleWatch = (mint: string) => setWatchError(!updateWatch(mint));
   const query = new URLSearchParams(params);
   query.delete('layout');
@@ -431,7 +457,7 @@ export function Screener() {
           <Button variant="outline" size="sm" onClick={() => toggleWatch(mint)}>Remove</Button>
         </div>)}
       </Card>}
-      {!data && isFetching && <LoadingPanel title="Loading tokens from the latest saved snapshot…" detail="Preparing lifecycle states, pool metrics and filters." wait={`Up to ${tokenLoadTimeoutSeconds}s`} />}
+      {!data && isFetching && <LoadingPanel title={snapshot ? 'Loading tokens from the selected snapshot…' : 'Loading tokens from the latest saved snapshot…'} detail="Preparing lifecycle states, pool metrics and filters." wait={`Up to ${tokenLoadTimeoutSeconds}s`} />}
       {error && (!isFetching || data) && (
         <div className="panel flex flex-wrap items-center gap-3 p-4">
           <p role="status" className="flex-1 text-sm">{data ? 'Showing the last loaded snapshot. Refresh failed.' : 'Could not load tokens.'} {error.message}</p>
@@ -459,14 +485,23 @@ export function Screener() {
                 <path d="M0 58 C 60 56, 90 48, 120 36 S 170 18, 200 4" fill="none" stroke="#27e38a" strokeOpacity=".7" strokeWidth="1.6" />
               </svg>
             </section>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="mr-1.5 flex items-center gap-2 text-[15px] font-semibold"><Sparkles className="size-4 text-primary" /> Smart Queries</span>
-              {smart.map((query) => (
-                <button key={query.key} type="button" onClick={() => applySmart(query.apply)} className={cn('flex h-9 items-center gap-2 rounded-lg border px-3 text-[13px] whitespace-nowrap transition hover:brightness-125 cursor-pointer', query.tone)}>
-                  <query.icon className="size-4" />{query.label}
-                </button>
-              ))}
-            </div>
+            <section className="rounded-xl border bg-card p-3" aria-label="Filter presets">
+              <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Filter presets</h2>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {presets.map(({ label, cue, detail, icon: Icon, apply }) => {
+                  const filterKeys = [...params.keys()].filter((key) => !['snapshot', 'layout', 'columns', 'watch'].includes(key));
+                  const current = filterKeys.length === Object.keys(apply).length
+                    && Object.entries(apply).every(([key, value]) => params.get(key) === value);
+                  return <button key={label} type="button" aria-pressed={current} onClick={() => applyPreset(apply)}
+                    className={cn('flex cursor-pointer items-start gap-3 rounded-lg border bg-background/55 p-3 text-left hover:border-primary/55', current && 'border-primary/55 bg-primary/10')}>
+                    <Icon className="mt-0.5 size-5 shrink-0 text-primary" />
+                    <span className="min-w-0 flex-1"><span className="block text-xs text-muted-foreground">{cue}</span>
+                      <span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-muted-foreground">{detail}</span></span>
+                    {current && <Check className="size-4 shrink-0 text-primary" />}
+                  </button>;
+                })}
+              </div>
+            </section>
             <FilterChips params={params} setParams={update} data={data} onSave={saveQuery} querySaved={saved.includes(key)} />
             {queryNotice && <p role="status" className="px-1 text-xs text-muted-foreground">{queryNotice}</p>}
             <div className="grid gap-3 lg:grid-cols-2"><Distribution rows={rows} /><MarketContext data={data} rows={rows} /></div>
