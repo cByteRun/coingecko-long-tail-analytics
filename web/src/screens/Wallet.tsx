@@ -1,3 +1,4 @@
+import { EvidencePath } from '@/components/path';
 import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -203,8 +204,7 @@ function Mixes({ data }: { data: WalletCheck }) {
                   {/* The evidence path: the move and its durability, the trades around it, then the token on Solscan. */}
                   <span className="flex flex-wrap gap-x-2 pl-0.5 text-[11px] text-muted-foreground">
                     {holding.durability && <DurabilityChip level={holding.durability} />}
-                    <Link to={`/autopsy/${holding.mint}#state-durability`} className="hover:text-primary">Durability</Link>·
-                    <Link to={`/autopsy/${holding.mint}#trading-structure`} className="hover:text-primary">Trading Structure</Link>·
+                    <EvidencePath mint={holding.mint} />
                     <a href={`https://solscan.io/token/${holding.mint}`} target="_blank" rel="noreferrer" className="inline-flex items-center hover:text-primary">Solscan<ArrowUpRight className="size-3" /></a>
                   </span>
                 </li>

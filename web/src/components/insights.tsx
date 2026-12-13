@@ -132,7 +132,7 @@ export function InsightRail() {
   const here = (hash: string) => `${location.pathname}${location.search}${hash}`;
   // On a token the three steps open its own sections; elsewhere they open the snapshot read on Market Pulse.
   const steps = onToken
-    ? { what: here('#status-timeline'), why: here('#token-evidence'), position: here('#exit-capacity') }
+    ? { what: here('#move-verdict'), why: here('#trading-structure'), position: here('#state-durability') }
     : { what: '/pulse#transitions', why: '/pulse#the-read-why', position: '/pulse#outcomes' };
   const insight = pulse.data?.insight;
   const probe = usd(methodology.positionProbeUsd);
@@ -145,9 +145,10 @@ export function InsightRail() {
       <nav aria-label="Key insights" className="flex flex-col gap-3 pb-3">
         <div className="grid gap-0.5">
           <p className={group}>{onToken ? 'This token over time' : 'The question'}</p>
-          <RailLink step={1} to={steps.what} title={onToken ? 'What moved' : 'Which tokens moved'} hint={onToken ? 'Its states across snapshots' : 'Moves between states'} badge={onToken ? undefined : pulse.data?.brief?.moved} />
-          <RailLink step={2} to={steps.why} title="Why it moved" hint="Signals and metrics before and at the move" />
-          <RailLink step={3} to={onToken ? here('#state-durability') : steps.position} title={onToken ? 'Did it hold' : 'Did the calls hold'} hint={onToken ? 'State Durability since the move' : 'Confirmation, controls, forward test'} badge={onToken || !pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`}>
+          <RailLink step={1} to={steps.what} title={onToken ? 'What changed' : 'Which tokens moved'} hint={onToken ? 'The move and its reason' : 'Moves between states'} badge={onToken ? undefined : pulse.data?.brief?.moved} />
+          <RailLink step={2} to={steps.why} title={onToken ? 'Why' : 'Why it moved'} hint={onToken ? 'Who traded around it, to Solscan' : 'Signals and metrics before and at the move'} />
+          {onToken && <RailLink step={3} to={here('#pool-migration')} title="Where" hint="Faded, or moved to another pool" />}
+          <RailLink step={onToken ? 4 : 3} to={onToken ? here('#state-durability') : steps.position} title={onToken ? 'Did it hold' : 'Did the calls hold'} hint={onToken ? 'State Durability since the move' : 'Confirmation, controls, forward test'} badge={onToken || !pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`}>
             {onToken && tokenView.data && <DurabilityChip level={tokenView.data.durability.level} />}
           </RailLink>
         </div>

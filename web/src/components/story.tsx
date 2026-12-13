@@ -78,7 +78,7 @@ function Ribbon({ points, domain, moves }: { points: Point[]; domain: [number, n
  * Token Autopsy's main block: the token over time. Every number and sentence comes from `story`, `lastMove`,
  * `exit.trend` and `summary` on the API. The Exit bands use the methodology limits.
  */
-export function LifecycleStory({ data }: { data: Autopsy }) {
+export function LifecycleStory({ data, moveShown = false }: { data: Autopsy; /** The move and its table are shown above, in the verdict. */ moveShown?: boolean }) {
   const { story, lastMove, token } = data;
   const points = story.points;
   const domain: [number, number] = points.length ? [points[0].t, points.at(-1)!.t] : [0, 1];
@@ -148,7 +148,7 @@ export function LifecycleStory({ data }: { data: Autopsy }) {
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-3">
-          {lastMove ? (
+          {moveShown ? null : lastMove ? (
             <div className="rounded-lg border bg-background/55 p-3">
               <p className="text-[12.5px] font-semibold">The last move <span className="font-normal text-muted-foreground">· {dateTime(lastMove.at)} UTC</span></p>
               <table className="mt-2 w-full text-[12px]">

@@ -173,6 +173,20 @@ export async function tokenHistory(mint: string) {
     .from(tokenStates).where(eq(tokenStates.mint, mint)).orderBy(tokenStates.asOf);
 }
 
+/** Compact rows for Golden retention: state, score and the four Golden inputs of every stored observation. */
+export async function holdRows(until: Date) {
+  const database = await db();
+  const result = await database.execute<{ mint: string; as_of: string; state: string; score: number; reserve: number | null; wallets24: number | null; buyers: number | null; sellers: number | null }>(sql`
+    select mint, as_of, state, score, (metrics->>'reserveUsd')::float8 as reserve, (metrics->'wallets'->>'h24')::float8 as wallets24,
+      (metrics->>'buyers24h')::float8 as buyers, (metrics->>'sellers24h')::float8 as sellers
+    from token_states where as_of <= ${until}`);
+  return result.rows.map((row) => ({
+    mint: row.mint, t: new Date(row.as_of).getTime(), state: row.state as State, score: Number(row.score),
+    reserve: row.reserve == null ? null : Number(row.reserve), wallets24: row.wallets24 == null ? null : Number(row.wallets24),
+    buyers: row.buyers == null ? null : Number(row.buyers), sellers: row.sellers == null ? null : Number(row.sellers),
+  }));
+}
+
 /** Sum of a metric over trending tokens for every snapshot in a window. */
 export async function trendingSeries(since: Date) {
   const database = await db();

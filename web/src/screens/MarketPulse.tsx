@@ -1,7 +1,10 @@
+import { EvidencePath } from '@/components/path';
+import { GoldenHoldCard } from '@/components/golden';
+import { DurabilityChip } from '@/components/durability';
 import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket, Search, Droplet } from 'lucide-react';
+import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket, Search } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import type { Pulse, PulseScope, SegmentRate, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
@@ -54,7 +57,9 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
   const watchScope = data.scope === 'watch';
   const order: State[] = watchScope ? ['Alive', 'Reviving'] : ['Zombie', 'Reviving', 'Declining', 'Dormant', 'Alive'];
   const moves = order.map((state) => data.brief?.into.find((item) => item.state === state) ?? { state, count: 0 });
-  const move = data.featuredTransition;
+  // The newest move a later snapshot has read again, so the finding and its outcome sit together; else the newest move.
+  const latest = data.latestMove ?? null;
+  const move = latest?.move ?? data.featuredTransition;
   const view = new URLSearchParams();
   if (snapshot) view.set('snapshot', snapshot);
   if (data.scope !== 'trending') view.set('scope', data.scope);
@@ -71,9 +76,9 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
         </p>
         <h1 id="daily-brief" className="brief-title mt-3">{watchScope ? 'Snapshot Watchlist' : <Emphasis text={headline} highlight={highlight} />}</h1>
         <p className="mt-3 max-w-[78ch] text-[14.5px] leading-relaxed text-foreground/85">{watchScope ? 'Review lifecycle moves among the tokens on this snapshot’s watchlist.' : <Marked text={body} />}</p>
-        {move && <section aria-label="Featured transition" className="mt-4 rounded-xl border border-primary/30 bg-background/65 p-3.5">
+        {move && <section aria-label="Inspected transition" className="mt-4 rounded-xl border border-primary/30 bg-background/65 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <h2 className="font-semibold text-primary">Latest transition in this view</h2>
+            <h2 className="font-semibold text-primary">{latest ? 'A move and what became of it' : 'Latest transition in this view'}</h2>
             <time dateTime={move.at} className="text-muted-foreground">{dateTime(move.at)} UTC</time>
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -84,17 +89,15 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
             <div className="inline-flex flex-wrap items-center gap-1.5">
               <StateBadge state={move.from} icon /><ArrowRight className="size-3.5 text-muted-foreground" aria-hidden="true" /><StateBadge state={move.to} icon />
             </div>
+            {latest && <DurabilityChip level={latest.durability.level} />}
           </div>
-          {move.reason && <p className="mt-2.5 text-[13px] leading-relaxed text-foreground/85"><Marked text={move.reason} /></p>}
-          <div className="mt-3 grid gap-2 border-t pt-3 sm:grid-cols-2">
-            <Link to={'/autopsy/' + move.mint + '#token-evidence'} className="group rounded-lg border px-3 py-2 hover:border-primary/60 hover:bg-primary/10">
-              <span className="flex items-center gap-1.5 text-xs font-semibold"><Search className="size-3.5 shrink-0 text-primary" /> Inspect live signals <ArrowRight className="ml-auto size-3 shrink-0" /></span>
-              <span className="mt-1 block text-xs text-muted-foreground">See the metrics behind the latest state</span>
-            </Link>
-            <Link to={'/autopsy/' + move.mint + '#exit-capacity'} className="group rounded-lg border px-3 py-2 hover:border-primary/60 hover:bg-primary/10">
-              <span className="flex items-center gap-1.5 text-xs font-semibold"><Droplet className="size-3.5 shrink-0 text-primary" /> Compare live position sizes <ArrowRight className="ml-auto size-3 shrink-0" /></span>
-              <span className="mt-1 block text-xs text-muted-foreground">Largest holder vs. {usd(methodology.positionProbeUsd)} reference, both against the same pool reserve</span>
-            </Link>
+          <div className={cn('mt-2.5 grid gap-2', latest && 'sm:grid-cols-2')}>
+            {move.reason && <div className="text-[12.5px] leading-relaxed text-foreground/85"><p className="text-[10.5px] font-semibold tracking-[.08em] text-muted-foreground uppercase">Why it was recorded</p><Marked text={move.reason} /></div>}
+            {latest && <div className="text-[12.5px] leading-relaxed text-foreground/85"><p className="text-[10.5px] font-semibold tracking-[.08em] text-muted-foreground uppercase">What became of it</p><Marked text={latest.durability.text[1] ?? latest.durability.text[0]} /></div>}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+            <Button asChild size="sm"><Link to={`/autopsy/${move.mint}#move-verdict`}><Search /> Inspect transition</Link></Button>
+            <EvidencePath mint={move.mint} />
           </div>
         </section>}
         {data.research && <div className="mt-2 flex flex-wrap gap-x-3">
@@ -350,7 +353,8 @@ function Transitions({ data, snapshot }: { data: Pulse; snapshot?: string }) {
               <TableRow key={move.mint + move.at} className="cursor-pointer">
                 <TableCell className="pl-4"><Link to={`/autopsy/${move.mint}`} className="flex items-center gap-2.5"><TokenAvatar image={move.image} mint={move.mint} symbol={move.symbol} size={28} />
                   <span className="leading-tight"><span className="block font-semibold">{move.symbol.toUpperCase()}</span><span className="block max-w-[90px] truncate text-[11.5px] text-muted-foreground">{move.name}</span></span></Link></TableCell>
-                <TableCell><span className="inline-flex items-center gap-1.5"><StateBadge state={move.from} /><ArrowRight className="size-3.5" /><StateBadge state={move.to} /></span><InfoTip><Marked text={move.detail} /></InfoTip></TableCell>
+                <TableCell><span className="inline-flex items-center gap-1.5"><StateBadge state={move.from} /><ArrowRight className="size-3.5" /><StateBadge state={move.to} /></span><InfoTip><Marked text={move.detail} /></InfoTip>
+                  <EvidencePath mint={move.mint} className="mt-1" /></TableCell>
                 <TableCell className="hidden text-right num 2xl:table-cell">{usd(move.marketCapUsd)}</TableCell>
                 <TableCell className="text-right num">{usd(move.volume24h)}</TableCell>
                 <TableCell className="pr-4 text-right num">{age(move.poolCreatedAt).split(' ')[0]}</TableCell>
@@ -645,12 +649,13 @@ export function MarketPulse() {
           <section id="outcomes" aria-labelledby="outcomes-title" className="scroll-mt-20">
             <h2 id="outcomes-title" className="mb-0.5 flex items-center gap-2 px-1 text-[15px] font-semibold">Did yesterday’s calls hold?
               <InfoTip>Four checks on the states, each with its own rule in the validation ledger: whether a move survives the next snapshot, whether healthy markets stay quiet, where an earlier snapshot’s states went, and states locked before their outcome.</InfoTip></h2>
-            <p className="mb-2 px-1 text-[12.5px] text-muted-foreground">Move held · controls stay quiet · states a day later · locked before the outcome</p>
+            <p className="mb-2 px-1 text-[12.5px] text-muted-foreground">Move held · controls stay quiet · states a day later · locked before the outcome · does Golden hold</p>
             <div className="grid gap-3 min-[1024px]:grid-cols-2">
               <MoveConfirmCard confirm={data.confirm} />
               <ControlsCard controls={data.controls} />
               <TransitionMatrix data={data} />
               <ForwardTest data={data} />
+              {data.goldenHold && <GoldenHoldCard hold={data.goldenHold} />}
             </div>
           </section>
           {data.read && <LifecycleReadCard id="the-read" read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}

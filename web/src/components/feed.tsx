@@ -1,3 +1,4 @@
+import { EvidencePath } from '@/components/path';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Activity } from 'lucide-react';
@@ -57,6 +58,7 @@ export function LifecycleFeed() {
                   </span>
                 </span>
               </Link>
+              <EvidencePath mint={item.mint} className="sm:col-start-1 sm:row-start-2" />
               <div className="min-w-0 text-[12.5px] leading-snug text-foreground/85">
                 <Marked text={item.reason} />
                 {item.changes && item.changes.length > 0 && (

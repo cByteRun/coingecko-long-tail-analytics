@@ -264,6 +264,9 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `UPD_` | Daily Research: what changed after publication | `UPD_ZOMBIE` |
 | `TRACK_` | Market Pulse track record: earlier states read again now | `TRACK_ZOMBIE` |
 | `FEED_` | Daily Research Lifecycle Feed summary | `FEED_SUMMARY` |
+| `MARGIN_` | Token Autopsy Margins to the next state: the nearest rule and its room | `MARGIN_NEAREST` |
+| `GHOLD_` | Market Pulse Does Golden hold Alive: Golden against other Alive tokens on whether Alive held | `GHOLD_RESULT` |
+| `POOLS_` | Token Autopsy Pool Migration: volume of the token's pools before and after the move, and depth across pools | `POOLS_MOVED_OUT` |
 | `GOLD_` | Token Autopsy Golden over time: the run of the four checks and the latest check to change | `GOLD_RUN` |
 | `STRUCT_` | Token Autopsy Trading structure around the move | `STRUCT_AT_MOVE` |
 | `DUR_` | Token Autopsy State Durability: the level, the last move's outcome and its move type's base rate | `DUR_SETTLED` |
@@ -291,6 +294,9 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
 | `exit_basis`, `exit_headline`, `exit_comparison`, `autopsy_exit` | Exit Capacity card above the shared scale, three-step read and Risk line. The reserve comparison explains how the reference and estimated holder grades differ or agree, with explicit fallback for missing inputs. | `exit.holderBasis`, `exit.headline`, `exit.text` |
 | `feed_summary` | Daily Research Lifecycle Feed, line above the moves: how many moved in the window and how many held, went back, moved on or are pending | `text` |
+| `autopsy_margins` | Token Autopsy State Durability card, Margins to the next state | `margins.text`, `margins.rows` |
+| `golden_hold` | Market Pulse Did the calls hold: Does Golden hold Alive; Token Autopsy Golden over time footnote | `goldenHold.text`, `goldenHold.groups` |
+| `autopsy_pools` | Token Autopsy Pool Migration: verdict, shares per pool before and after the move, depth across pools | `poolActivity.text`, `poolActivity.pools` |
 | `autopsy_golden` | Token Autopsy Tokens to watch panel, Golden over time: the run of the four checks and the latest change, with a strip per check | `goldenHistory.text`, `goldenHistory.points` |
 | `autopsy_structure` | Token Autopsy Trading Structure: pool measures Before / At move / Now and the trade sample split at the move, with Solscan examples | `structure.text`, `structure.rows`, `structure.sample` |
 | `autopsy_durability` | Token Autopsy State Durability, next to Exit Capacity: the level with its run, the last move and what the next snapshot showed, and how often that move type held across the stored history (`COV_DUR_BASE_THIN` below `confirmMin` read again). Token Screener rows show the same level as a chip (`durability`) | `durability.text`, `durability.level` |
@@ -365,6 +371,46 @@ A recorded move between two classified states is read against the token's next s
 ## Lifecycle Feed
 
 Daily Research opens with the newest moves between classified states ([feed.ts](../server/views/feed.ts), API `GET /api/feed`): up to `feed.limit` moves in the `feed.hours` before the snapshot, newest first, read from at most `feed.scan` recorded moves, each with the reason stored at the move, its before and after metrics, the state now and its outcome at the next snapshot by the [Move confirmation](#move-confirmation) rule. `scope=trending` keeps tokens on the CoinGecko trending list of the latest snapshot; `scope=all` keeps every observed token. The reader's Watchlist filter sends the watched mints with the request (`mints`) and is not stored. The feed draws on the same stored transitions as the State Transition Matrix and the share card, so one move reads the same in all three.
+
+## Margins to the next state
+
+A state is a reading on one side of a cutoff. Token Autopsy shows how far the reading sits from each rule that would move it at the next snapshot ([margins.ts](../server/lifecycle/margins.ts), API `margins`), with the same parameters as the classifier. Room is the distance from the cutoff as a share of the cutoff; negative room is past it.
+
+| State | Rules measured | Nearest |
+| --- | --- | --- |
+| Alive | 6h ÷ 24h volume rate against `declineRate`; reserve against its `reserveWindowHours` high against `reserveDrop`; Zombie signals against `zombieScore`; trades against `minTrades24h`; reserve against `minLifecycleReserve` | Least room (`MARGIN_NEAREST`) |
+| Reviving | 6h ÷ earlier 18h rate against `revivalRate`; wallets of the last 6h ÷ 24h against `revivalWallets`; Zombie signals; trades | Thinner of the two entry conditions (`MARGIN_REVIVING`) |
+| Declining | 6h ÷ 24h rate against `declineHoldRate`, the rate needed to leave; reserve drop; Zombie signals; trades | The recovery rate (`MARGIN_RECOVER`) |
+
+In any measured state, a token one signal short of `zombieScore` gets its own line (`MARGIN_ZOMBIE_ONE`). Other states have no single cutoff to measure (`COV_MARGIN_STATE`). Reviving needs a weak previous state, so it reads Alive or Declining at the next snapshot unless the token weakens again: its margins describe how clear the entry was. A small margin is not a forecast; the Volume decay and reserve rules also need a confirming reading, which this view does not model.
+
+## Does Golden hold Alive
+
+Golden is meant to mark the strongest Alive tokens. Market Pulse tests whether they keep Alive longer ([retention.ts](../server/lifecycle/retention.ts), API `goldenHold` in `/api/pulse`). One reading per token, so a token read many times does not weigh more: its first Golden reading in Alive, else its first Alive reading, that has a later reading `goldenHold.hours` on within `goldenHold.toleranceHours`. The tokens split into Golden and other Alive, and into the same pair at Exit High only, since pool depth is one of the Golden checks. Each group gives `k of n` still Alive at the later reading. With at least `goldenHold.minGroup` tokens in each group, a one-sided Fisher exact test asks whether Golden held more often, on the Exit High pair when it is large enough, else on all Alive (`GHOLD_SUPPORTED`, `GHOLD_NOT_SUPPORTED`). Below that, the counts are shown and no difference is claimed (`COV_GHOLD_THIN`).
+
+This is exploratory: the current rules are re-applied to stored history, and the test was set after the data existed. Taking a token's first Golden reading may favour tokens that later stayed strong; the forward test is where a registered comparison belongs.
+
+## Pool Migration
+
+A token can trade in several pools. When the main pool goes quiet, trading may have stopped or moved to another pool of the same token, and the two call for different readings of the state. Token Autopsy answers it ([pools.ts](../server/lifecycle/pools.ts), API `poolActivity`).
+
+1. **Pools.** The main pool and the largest other pools that traded in 24h, up to `pools.compare`, from CoinGecko `tokens/{mint}/pools`.
+2. **Volume.** Hourly volume of each pool from CoinGecko `pools/{pool}/ohlcv/hour` (48 candles). An hour with no candle counts as no volume.
+3. **Windows.** The split is the hour of the last move into the current state; without one it is `pools.windowMaxHours` ago. The window after starts at the next full hour, so the hour that holds the move is left out, and it ends at the last finished hour. The window before has the same length, at most `pools.windowMaxHours`. Under `pools.windowMinHours` the pools are not compared (`COV_POOLS_TOO_SOON`).
+4. **Reading.** Each pool's share of the token's volume in both windows, and the volume change of the main pool next to that of all compared pools. States read the main pool, so a shift into or out of it moves the state more than the token's trading moved. Checked in order:
+
+| Verdict | Condition | Text |
+| --- | --- | --- |
+| One pool | Only one listed pool | `POOLS_SINGLE` |
+| Moved out | The main pool's share fell by at least `pools.shiftMin` | `POOLS_MOVED_OUT` |
+| Moved in | The main pool's share rose by at least `pools.shiftMin` | `POOLS_MOVED_IN` |
+| Faded | Total volume across the pools fell by at least `pools.fadeMin` | `POOLS_FADED` |
+| Held | Neither | `POOLS_HELD` |
+| No data | No hourly volume in either window | `COV_POOLS_NONE` |
+
+5. **Depth.** The same `positionProbeUsd` position against the main pool's reserve and against the sum of the compared pools' reserves (`POOLS_DEPTH`, estimate by reserve), named when the other pools add at least a quarter to the main reserve (`pools.depthMin`). Exit Capacity stays on the main pool; this is supporting context, since a holder may route a sale through more than one pool.
+
+The verdict names volume shares, not a reason: a shift can follow a new pool, an incentive or one large trader. The classifier does not read it.
 
 ## Golden over time
 
@@ -463,6 +509,11 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Daily Brief | `briefVisit.minHours`, `briefVisit.maxDays` | 1h, 7 days | A reload is not a visit; an older visit falls back to the last 24h | No |
 | Daily Research | `reportEditionHours` | 6h | Four editions a day keep the published finding within a quarter day of the market while each link stays stable | No |
 | Track record | `trackMinHours` | 6h | Shortest horizon worth showing while no day-old snapshot exists; the text prints the real horizon | No |
+| Golden retention | `goldenHold.hours`, `goldenHold.toleranceHours` | 12h, 1h | Half a day leaves enough tokens read twice in the first two days of history; an hour absorbs a late snapshot | No |
+| Golden retention | `goldenHold.minGroup`, `goldenHold.alpha` | 10 tokens, 0.05 | Fewer than ten tokens cannot separate rates; the level matches the forward test | No |
+| Pool Migration | `pools.compare`, `pools.windowMaxHours`, `pools.windowMinHours` | 3 pools, 24h, 2h | Three pools cover nearly all volume of a long-tail token; 24h matches the other windows, and two hours is the least that is more than one candle | No |
+| Pool Migration | `pools.depthMin` | 1.25× | Below a quarter more reserve the two shares read nearly alike | No |
+| Pool Migration | `pools.shiftMin`, `pools.fadeMin` | 20 percentage points, 50% | A fifth of the token's volume moving into or out of the main pool is visible on any chart; a halving matches `declineRate` | No |
 | Golden over time | `watch.historyPoints` | 48 snapshots | About half a day at the 15-minute interval: enough to see a run start or end | No |
 | Trading structure | `structure.changeMin` | 25% | A quarter of the earlier value is a change worth naming, above snapshot noise in these ratios | No |
 | Trading structure | `structure.windowMinTrades`, `structure.oneWayTrades` | 20 trades, 5 trades | Fewer than 20 trades cannot show concentration; five trades on one side is a repeat, not chance | No |

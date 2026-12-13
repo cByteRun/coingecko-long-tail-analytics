@@ -1,6 +1,6 @@
 import { marketRead, stateGlossary } from '../copy/read.ts';
 import { methodology as m, states as allStates } from '../../shared/methodology.ts';
-import type { Narrative, Pulse, TransitionMatrixRow, PulseScope, PulseWatch, ResearchSummary, SegmentRate, State, StateCount, SurvivalBucket, TokenRow, WatchGrade } from '../../shared/types.ts';
+import type { GoldenHold, Narrative, Pulse, TransitionMatrixRow, PulseScope, PulseWatch, ResearchSummary, SegmentRate, State, StateCount, SurvivalBucket, TokenRow, WatchGrade } from '../../shared/types.ts';
 import { watchable, watchCoverage, watchGrade, watchRow } from '../copy/watch.ts';
 import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
@@ -8,8 +8,9 @@ import { readReport, reportUpdate } from '../media/daily.ts';
 import { forwardResults } from '../forward.ts';
 import { confirmation } from './confirm.ts';
 import { latestControls } from '../controls.ts';
-import { lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear, tokenHistory } from '../store.ts';
+import { lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear, tokenHistory, holdRows } from '../store.ts';
 import { stateDurability } from '../lifecycle/durability.ts';
+import { goldenHold } from '../lifecycle/retention.ts';
 import { tally } from '../lifecycle/confirm.ts';
 import { isBondingCurve } from '../universe/pools.ts';
 import { ageDays, compareLabel, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
@@ -376,6 +377,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     scope, snapshots, meta: info,
     featuredTransition: windowMoves[0] ?? null,
     latestMove,
+    goldenHold: await goldenHoldOf(snapshot.id, snapshot.asOf),
     watch,
     read: scope !== 'watch' && selected.length ? marketRead(selected, windowMoves, scoped, brief?.text ?? '', seed) : null,
     glossary: stateGlossary(seed),
@@ -410,3 +412,14 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
 }
 
 export const aliveShareOf = (rows: TokenRow[]) => share(rows.filter((row) => isAlive(row.state)).length, rows.length);
+
+/** Golden retention reads every stored observation, so it is kept per snapshot. */
+const holdCache = new Map<number, GoldenHold>();
+async function goldenHoldOf(id: number, asOf: Date): Promise<GoldenHold> {
+  const cached = holdCache.get(id);
+  if (cached) return cached;
+  const result = goldenHold(await holdRows(asOf), `golden-hold|${asOf.toISOString()}`);
+  holdCache.clear();
+  holdCache.set(id, result);
+  return result;
+}

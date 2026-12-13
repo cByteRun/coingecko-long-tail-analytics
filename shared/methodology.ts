@@ -91,6 +91,10 @@ export const methodology = {
    * repeat wallet made at least `oneWayTrades` trades, all buys or all sells.
    */
   structure: { changeMin: 0.25, windowMinTrades: 20, oneWayTrades: 5 },
+  /** Pool Migration: pools compared, window bounds in hours, share gain that counts as a move, total drop that counts as fading. */
+  /** Does Golden hold Alive: horizon and tolerance in hours, least tokens per group, and the test level. */
+  goldenHold: { hours: 12, toleranceHours: 1, minGroup: 10, alpha: 0.05 },
+  pools: { compare: 3, windowMaxHours: 24, windowMinHours: 2, shiftMin: 0.2, fadeMin: 0.5, depthMin: 1.25 },
   /**
    * Lifecycle Feed on Daily Research: moves in the last `hours` before the snapshot, newest first, at most `limit` after
    * the scope filter, read from at most `scan` recorded moves.

@@ -17,6 +17,8 @@ import { LifecycleStory } from '@/components/story';
 import { DurabilityCard } from '@/components/durability';
 import { TradingStructure } from '@/components/structure';
 import { GoldenTimeline } from '@/components/golden';
+import { PoolMigration } from '@/components/migration';
+import { MoveVerdict, SectionLabel } from '@/components/verdict';
 import { ShareDialog, TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
 import { useResearch } from '@/lib/api';
@@ -294,7 +296,7 @@ export function Autopsy() {
   return (
     <div className="flex flex-col gap-3">
       <PageHeader art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace a token’s lifecycle state to the trading signals and reserve of its main pool."
-        jump={data ? { to: '#token-evidence', label: 'See the evidence' } : undefined}>
+        jump={data ? { to: '#move-evidence', label: 'See the evidence' } : undefined}>
         <Button variant="outline" disabled={!data && !watching} aria-pressed={watching} onClick={() => setWatchError(!toggleWatch(mint))}><Star /> {watching ? 'Remove from Watchlist' : 'Add to Watchlist'}</Button>
         {data && <Button variant="outline" asChild>
           <Link to="#exit-capacity" onClick={(event) => {
@@ -320,14 +322,24 @@ export function Autopsy() {
       {data && (
         <>
           <TokenStrip data={data} />
-          <LifecycleStory data={data} />
+          {/* 1. The finding: the move, why it was recorded and what became of it, with one line per piece of evidence. */}
+          <SectionLabel step="1" title={data.lastMove ? 'The move and what became of it' : 'The state and how long it has held'} />
+          <MoveVerdict data={data} />
+          {/* 2. Evidence under the finding, in reading order; a pool shift that changes how to read the move comes first. */}
+          <SectionLabel step="2" id="move-evidence" title="Evidence for the move" hint="Who traded · which pool · did it hold" />
+          {data.poolActivity.verdict === 'moved_out' || data.poolActivity.verdict === 'moved_in'
+            ? <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><PoolMigration activity={data.poolActivity} /><TradingStructure structure={data.structure} /></div>
+            : <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"><TradingStructure structure={data.structure} /><PoolMigration activity={data.poolActivity} /></div>}
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><DurabilityCard durability={data.durability} margins={data.margins} /><LifecycleStory data={data} moveShown /></div>
+          {/* 3. Why the state reads as it does now: its signals, and the Golden checks over time. */}
+          <SectionLabel step="3" title="The state now" hint="Signals behind it · Golden checks over time" />
           <WhyPanel key={mint} data={data} />
-          <TradingStructure structure={data.structure} />
-          <div className="grid gap-3 xl:grid-cols-2"><Wallets data={data} /><Repeating data={data} /></div>
-          <div className="grid gap-3 xl:grid-cols-2"><ExitGauge data={data} /><DurabilityCard durability={data.durability} /></div>
-          <VolumeLiquidity data={data} />
-          <EvidenceLog data={data} />
           <WatchPanel data={data} />
+          {/* 4. Supporting context, on request: position against the reserve, wallets, full metrics and the evidence log. */}
+          <SectionLabel step="4" id="supporting-context" title="Supporting context" hint="Exit Capacity · wallets · full metrics" />
+          <div className="grid gap-3 xl:grid-cols-2"><ExitGauge data={data} /><Wallets data={data} /></div>
+          <div className="grid gap-3 xl:grid-cols-2"><Repeating data={data} /><VolumeLiquidity data={data} /></div>
+          <EvidenceLog data={data} />
           <Attribution asOf={data.meta.asOf} />
         </>
       )}

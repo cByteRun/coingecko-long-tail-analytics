@@ -13,11 +13,13 @@ import { lifecycleStory } from './story.ts';
 import { stateDurability } from '../lifecycle/durability.ts';
 import { tradingStructure } from '../lifecycle/structure.ts';
 import { goldenHistory } from '../lifecycle/golden.ts';
+import { poolActivity, type PoolInput } from '../lifecycle/pools.ts';
+import { stateMargins } from '../lifecycle/margins.ts';
 import { tally } from '../lifecycle/confirm.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { tokenLens } from '../copy/watch.ts';
 import { latestSnapshot, latestTokenSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHistory, tokenHistory } from '../store.ts';
-import { mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
+import { dexName, mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
 const usd = (value: number) => '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 
@@ -69,6 +71,18 @@ async function candlesOf(pool: string, aggregate = 4, limit = 42): Promise<Candl
   return (response?.data?.attributes?.ohlcv_list ?? [])
     .map(([t, o, h, l, c, v]: number[]) => ({ t: t * 1000, o, h, l, c, v }))
     .sort((a: Candle, b: Candle) => a.t - b.t);
+}
+
+/** The main pool and the largest other pools that traded in 24h, each with 48 hourly candles. */
+async function poolSet(mint: string, main: string): Promise<PoolInput[]> {
+  const list = normalizeList(await cg(`${solana}/tokens/${mint}/pools`, { include: 'base_token,dex', page: 1 }, 10 * 60000))
+    .filter((pool) => pool.mint === mint && (pool.pool === main || (pool.metrics.trades.h24 ?? 0) > 0))
+    .sort((a, b) => Number(b.pool === main) - Number(a.pool === main) || (b.metrics.reserveUsd ?? 0) - (a.metrics.reserveUsd ?? 0))
+    .slice(0, methodology.pools.compare);
+  return Promise.all(list.map(async (pool) => ({
+    pool: pool.pool, dex: dexName(pool.dex), main: pool.pool === main, reserveUsd: pool.metrics.reserveUsd,
+    candles: await candlesOf(pool.pool, 1, 48).catch(() => [] as Candle[]),
+  })));
 }
 
 async function liquidityEvents(pool: string, history: { asOf: Date; metrics: Metrics }[], archived: boolean): Promise<LiquidityEvent[]> {
@@ -148,7 +162,7 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
   const database = await db();
   const [stored] = await database.select().from(tokens).where(eq(tokens.mint, mint));
   const archived = !!observed && snapshot?.id !== latestId;
-  const [trades, candles, allHistory, moves, tokenInfo, topHolders] = await Promise.all([
+  const [trades, candles, allHistory, moves, tokenInfo, topHolders, poolInputs] = await Promise.all([
     archived ? [] : optionalEvidence(tradesOf(token.pool), []),
     archived ? [] : optionalEvidence(candlesOf(token.pool), []),
     tokenHistory(mint),
@@ -156,6 +170,7 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
     stored?.info || archived ? null : optionalEvidence(cg(`${solana}/tokens/${mint}/info`, {}, 6 * 3600000), null),
     !archived && sourceMode() === 'pro'
       ? optionalEvidence(cg(`${solana}/tokens/${mint}/top_holders`, { holders: 10 }, 3600000), null) : null,
+    archived ? [] : optionalEvidence(poolSet(mint, token.pool), [] as PoolInput[]),
   ]);
   const history = allHistory.filter((row) => row.asOf <= until);
   const attributes = tokenInfo?.data?.attributes;
@@ -257,6 +272,13 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
     story,
     durability,
     structure,
+    margins: stateMargins({
+      state: token.state, metrics: token.metrics, score: token.score, seed,
+      // The classifier's reserve high: the highest stored reserve of the window before this reading.
+      reserveHigh: history.filter((row) => row.asOf < until && row.asOf.getTime() >= until.getTime() - methodology.reserveWindowHours * 3600000)
+        .reduce<number | null>((high, row) => Math.max(high ?? 0, (row.metrics as Metrics).reserveUsd ?? 0) || high, null),
+    }),
+    poolActivity: poolActivity({ pools: poolInputs, moveAt: atRow ? moveAt : null, now: archived ? until.getTime() : Date.now(), seed }),
     goldenHistory: goldenHistory(history.map((row) => ({ asOf: row.asOf, state: row.state as State, score: row.score, metrics: row.metrics as Metrics })), seed),
     watch: watchLens,
     token: { ...token, signals, score },

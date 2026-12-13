@@ -81,6 +81,9 @@ token-pulse/
 │   ├── lifecycle/durability.ts     [implemented]  State Durability: level, last move outcome and its move type's base rate
 │   ├── lifecycle/structure.ts      [implemented]  Trading structure around the last move: pool measures Before / At move / Now, trade sample split at the move, main pool change
 │   ├── lifecycle/golden.ts         [implemented]  Golden over time: the four Golden checks re-applied to each stored observation
+│   ├── lifecycle/pools.ts          [implemented]  Pool Migration: hourly volume of up to three pools of the token before and after the move, depth across pools
+│   ├── lifecycle/margins.ts        [implemented]  Margins to the next state: each rule's value, cutoff and room
+│   ├── lifecycle/retention.ts      [implemented]  Does Golden hold Alive: one reading per token, Golden against other Alive, Fisher exact test
 │   ├── views/feed.ts               [implemented]  Daily Research Lifecycle Feed: newest moves, reasons and outcomes
 │   ├── views/confirm.ts            [implemented]  move confirmation tally and generated lines for Market Pulse and Token Screener
 │   ├── controls.ts                 [implemented]  controls C1: scores recorded pools responses of pre-registered deep markets
@@ -94,7 +97,7 @@ token-pulse/
 ├── web/
 │   ├── public/                     [implemented]  brand asset and bundled fonts
 │   └── src/                        [implemented]  screen routes, UI, API query layer and read-only Wallet Standard connection (lib/wallet.ts)
-│       └── components/             [implemented]  app shell: screen tabs (shell.tsx), Key insights rail with the Latest move and its State Durability (insights.tsx), Trading Structure (structure.tsx), Golden over time (golden.tsx), snapshot ticker (ticker.tsx), Autopsy Lifecycle Story (story.tsx)
+│       └── components/             [implemented]  app shell: screen tabs (shell.tsx), Key insights rail with the Latest move and its State Durability (insights.tsx), Trading Structure (structure.tsx), Pool Migration (migration.tsx), Golden over time and Does Golden hold Alive (golden.tsx), the evidence path of a move (path.tsx), Token Autopsy's first block, the move, its reason and outcome with one line per piece of evidence (verdict.tsx), snapshot ticker (ticker.tsx), Autopsy Lifecycle Story (story.tsx)
 ├── test/copy.test.ts               [implemented]  generated-text checks and classifier reasons
 ├── test/cases.test.ts              [implemented]  replays every frozen case
 ├── test/invariants.test.ts         [implemented]  classifier against the Methodology oracle at every cutoff, Screener rows, reason wording

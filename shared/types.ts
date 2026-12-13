@@ -239,6 +239,8 @@ export interface Pulse {
   scope: PulseScope;
   /** Latest recorded classified transition in the brief window and selected token universe. */
   featuredTransition: Transition | null;
+  /** Golden against other Alive tokens, on whether Alive held. */
+  goldenHold?: GoldenHold | null;
   /**
    * The newest move in view that a later snapshot has read again (else the newest), with the token's State Durability,
    * for the app shell's Latest move insight.
@@ -389,6 +391,41 @@ export interface StructureWindow {
   examples: { kind: 'Busiest wallet' | 'Two-sided wallet' | 'One-way repeat wallet'; tx: string; usd: number; wallet: string; side: 'buy' | 'sell' }[];
 }
 
+/** Margins to the next state, docs/METHODOLOGY.md#margins-to-the-next-state. */
+export interface StateMargins {
+  state: State;
+  /** Each rule that would move the token: value and cutoff as printed, room as a share of the cutoff (negative: past it). */
+  rows: { key: string; label: string; value: string; cutoff: string; room: number | null; nearest: boolean }[];
+  text: string[];
+}
+
+/** Does Golden hold Alive? docs/METHODOLOGY.md#does-golden-hold-alive. One reading per token, `hours` later. */
+export interface GoldenHold {
+  hours: number;
+  groups: Record<'golden' | 'other' | 'goldenHigh' | 'otherHigh', { n: number; held: number; rate: number | null }>;
+  /** One-sided Fisher exact p that Golden held Alive more often: all Alive, and the Exit High pair. */
+  p: number | null; pHigh: number | null;
+  text: string[];
+}
+
+/** Pool Migration, docs/METHODOLOGY.md#pool-migration: did trading stop or move to another pool of the token? */
+export interface PoolActivity {
+  pools: {
+    pool: string; dex: string; main: boolean; reserveUsd: number | null;
+    /** Volume in USD over the window before and after the split; null when the window is too short. */
+    before: number | null; after: number | null; shareBefore: number | null; shareAfter: number | null;
+    series: { t: number; v: number }[];
+  }[];
+  /** `split` is the hour of the last move (`move`), else `pools.windowMaxHours` ago. */
+  window: { split: string; move: boolean; hours: number | null; totalBefore: number | null; totalAfter: number | null };
+  verdict: 'moved_out' | 'moved_in' | 'faded' | 'held' | 'single' | 'too_soon' | 'none';
+  /** Volume change of the main pool and of all compared pools between the windows. */
+  mainChange: number | null; totalChange: number | null;
+  /** A `positionProbeUsd` position against the main pool's reserve and against every compared pool's. */
+  depth: { mainReserve: number | null; allReserve: number | null; mainShare: number | null; allShare: number | null };
+  text: string[];
+}
+
 /** Trading structure around the last move: pool measures Before / At move / Now, and the trade sample split at the move. */
 export interface StructureRead {
   rows: { key: string; label: string; before: string | null; at: string | null; now: string; changed: boolean; since: boolean }[];
@@ -423,6 +460,10 @@ export interface Autopsy {
   structure: StructureRead;
   /** The four Golden checks across the token's stored observations. */
   goldenHistory: GoldenHistory;
+  /** Volume of the token's pools before and after the last move. */
+  poolActivity: PoolActivity;
+  /** How far the current state sits from the rules that would move it. */
+  margins: StateMargins;
   /** The token over time, see LifecycleStory. */
   story: LifecycleStory;
   /** Watch grade, Golden conditions and edition ranks against the snapshot's trending tokens; null without a snapshot. */

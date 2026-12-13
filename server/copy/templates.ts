@@ -4,7 +4,7 @@
  */
 export type Context =
   | 'signal' | 'state_reason' | 'state_short' | 'transition'
-  | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'autopsy_structure' | 'autopsy_golden' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
+  | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'autopsy_structure' | 'autopsy_golden' | 'autopsy_pools' | 'golden_hold' | 'autopsy_margins' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_confirm' | 'pulse_controls' | 'screener_headline' | 'pulse_forward' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
@@ -144,6 +144,28 @@ export const templates: Template[] = [
   t('STRUCT_POOL_CHANGED', 'autopsy_structure',
     'The main pool changed between the readings, from {{from_pool}} to {{to_pool}}: part of the move can come from reading a different pool.'),
   // Golden over time, docs/METHODOLOGY.md#golden-over-time. Current rules re-applied to stored observations.
+  // Pool Migration, docs/METHODOLOGY.md#pool-migration. Volume shares only; no reason for the shift is named.
+  t('POOLS_MOVED_OUT', 'autopsy_pools', 'Trading moved out of the main pool: over {{hours}}h before and after {{at}}, {{main_pool}} went from {{main_before}} to {{main_after}} of the token\'s volume across {{pools}} pools, while {{other_pool}} went from {{other_before}} to {{other_after}}. The main pool\'s volume changed {{main_change}}, the token\'s across pools {{change}}: the state reads the main pool, so it shows more decline than the token.'),
+  t('POOLS_MOVED_IN', 'autopsy_pools', 'Trading moved into the main pool: over {{hours}}h before and after {{at}}, {{main_pool}} went from {{main_before}} to {{main_after}} of the token\'s volume across {{pools}} pools, while {{other_pool}} went from {{other_before}} to {{other_after}}. The main pool\'s volume changed {{main_change}}, the token\'s across pools {{change}}: the state reads the main pool, so it shows more growth than the token.'),
+  t('POOLS_FADED', 'autopsy_pools', 'Trading fell in every compared pool, not only the main one: across {{pools}} pools, volume over {{hours}}h went from {{before}} before {{at}} to {{after}} after ({{change}}), and no other pool gained a large share.'),
+  t('POOLS_HELD', 'autopsy_pools', 'No large shift between pools: across {{pools}} pools, volume over {{hours}}h went from {{before}} before {{at}} to {{after}} after, and the main pool {{main_pool}} held {{main_before}} then {{main_after}} of it.'),
+  t('POOLS_SINGLE', 'autopsy_pools', 'The token trades in one listed pool, so a change cannot be a move to another pool: its volume over {{hours}}h went from {{before}} before {{at}} to {{after}} after.'),
+  t('POOLS_DEPTH', 'autopsy_pools', 'Across {{pools}} pools the reserve is {{all_reserve}}, {{multiple}} the main pool\'s {{main_reserve}}: a {{probe}} position is {{all_share}} of it against {{main_share}} of the main pool, estimate by reserve.'),
+  t('COV_POOLS_TOO_SOON', 'autopsy_pools', 'Fewer than two full hours have passed since {{at}}, so the pools cannot be compared yet.'),
+  t('COV_POOLS_NONE', 'autopsy_pools', 'No hourly volume from CoinGecko for the token\'s pools in this window, so the pools cannot be compared.'),
+  // Margins to the next state, docs/METHODOLOGY.md#margins-to-the-next-state. Distance to a rule, not a forecast.
+  t('MARGIN_NEAREST', 'autopsy_margins', 'Nearest rule to leaving {{state}}: {{rule}}, at {{value}} against a cutoff of {{cutoff}}, {{room}} of the cutoff away.'),
+  t('MARGIN_REVIVING', 'autopsy_margins', 'Reviving holds only while the rise continues; the thinnest entry condition is {{rule}}, at {{value}} against {{cutoff}}, {{room}} of the cutoff above it.'),
+  t('MARGIN_RECOVER', 'autopsy_margins', 'Leaving Declining needs {{rule}} above {{cutoff}}; it reads {{value}}, {{room}} of the cutoff from it.'),
+  t('MARGIN_ZOMBIE_ONE', 'autopsy_margins', 'One more Zombie signal would read Zombie: {{score}} of the {{cutoff}} needed fire now.'),
+  t('COV_MARGIN_STATE', 'autopsy_margins', '{{state}} has no single cutoff to measure a margin against.'),
+  t('COV_MARGIN_NO_DATA', 'autopsy_margins', 'The inputs to measure how far {{state}} sits from its cutoffs are missing.'),
+  // Does Golden hold Alive, docs/METHODOLOGY.md#does-golden-hold-alive. Exploratory, on stored history.
+  t('GHOLD_RESULT', 'golden_hold', 'Of {{tokens}} tokens first read Alive and read again {{hours}}h later, Golden ones still read Alive in {{g_held}} of {{g_n}}, other Alive ones in {{o_held}} of {{o_n}}.'),
+  t('GHOLD_COMPARABLE', 'golden_hold', 'Among tokens at Exit High only, so depth is equal: Golden {{g_held}} of {{g_n}}, other Alive {{o_held}} of {{o_n}}.'),
+  t('GHOLD_SUPPORTED', 'golden_hold', 'On the {{pair}} pair, Golden held Alive more often at a one-sided Fisher exact p of {{p}}, below {{alpha}}. Exploratory: the rules were re-applied to stored history, not registered before it.'),
+  t('GHOLD_NOT_SUPPORTED', 'golden_hold', 'On the {{pair}} pair, the difference is not significant (one-sided Fisher exact p {{p}}, level {{alpha}}): Golden does not yet show that Alive holds better. Exploratory, on stored history.'),
+  t('COV_GHOLD_THIN', 'golden_hold', 'Too few tokens to test at {{hours}}h: Golden ones still read Alive in {{g_held}} of {{golden}}, other Alive ones in {{o_held}} of {{other}}; the test needs {{min}} in each group, so no difference is claimed.'),
   t('GOLD_RUN', 'autopsy_golden', 'All four Golden checks pass since {{since}}, {{snapshots}} snapshots over {{hours}}h; they passed in {{passed}} of {{of}} snapshots with their inputs.'),
   t('GOLD_ALWAYS', 'autopsy_golden', 'All four Golden checks passed in every stored snapshot, {{passed}} of {{of}}.'),
   t('GOLD_LOST', 'autopsy_golden', 'Not Golden now: all four checks passed in {{passed}} of {{of}} snapshots, and the current run without them began {{since}}.'),

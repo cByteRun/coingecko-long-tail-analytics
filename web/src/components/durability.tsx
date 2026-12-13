@@ -1,8 +1,8 @@
 import { Hourglass } from 'lucide-react';
 import { methodology } from '@shared/methodology';
-import type { DurabilityLevel, StateDurability } from '@shared/types';
+import type { DurabilityLevel, StateDurability, StateMargins } from '@shared/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Finding, InfoTip, Marked, stateColor } from '@/components/common';
+import { Finding, Findings, InfoTip, Marked, stateColor } from '@/components/common';
 import { count, dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -26,7 +26,7 @@ const steps: DurabilityLevel[] = ['New', 'Holding', 'Settled'];
  * Token Autopsy, next to Exit Capacity: how far the current state can be relied on. All text comes from the API;
  * the bar only places the run on the `durability.settledSnapshots` scale.
  */
-export function DurabilityCard({ durability }: { durability: StateDurability }) {
+export function DurabilityCard({ durability, margins }: { durability: StateDurability; margins?: StateMargins }) {
   const { level, state, snapshots, hours, recentMoves, move, base, text, since } = durability;
   const target = methodology.durability.settledSnapshots;
   const fill = level === 'Unknown' ? 0 : Math.min(1, snapshots / target);
@@ -63,7 +63,34 @@ export function DurabilityCard({ durability }: { durability: StateDurability }) 
           </div>
         </div>
         {text.length > 0 && <Finding kind={level === 'Settled' ? 'finding' : level === 'Unsettled' ? 'risk' : 'caveat'} size="sm" label="What this means for the state"><Marked text={text.join(' ')} /></Finding>}
+        {margins && <MarginList margins={margins} />}
       </CardContent>
     </Card>
+  );
+}
+
+/** Margins to the next state: each rule's room against its cutoff. Every sentence comes from the API. */
+export function MarginList({ margins }: { margins: StateMargins }) {
+  if (!margins.rows.length && !margins.text.length) return null;
+  return (
+    <div id="state-margins" className="grid scroll-mt-16 gap-2 border-t pt-3">
+      <p className="text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase">Distance to the next state</p>
+      <Findings lines={margins.text} />
+      <ul className="grid gap-1.5">
+        {margins.rows.map((row) => {
+          // Room drawn on a 0–100% scale: an empty bar is at the cutoff, a red one is past it.
+          const room = row.room == null ? null : Math.max(-1, Math.min(1, row.room));
+          return (
+            <li key={row.key} className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-x-3 gap-y-0.5 text-[11.5px]">
+              <span className={cn('truncate', row.nearest ? 'font-semibold' : 'text-muted-foreground')} title={row.label}>{row.label}</span>
+              <span className="text-right num">{row.value} <span className="text-muted-foreground">/ {row.cutoff}</span></span>
+              <span className="col-span-2 flex h-1.5 overflow-hidden rounded-full bg-muted">
+                {room != null && <span style={{ width: `${Math.abs(room) * 100}%`, background: room < 0 ? '#ff5c7a' : row.nearest ? '#f5c84c' : '#27e38a' }} />}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
