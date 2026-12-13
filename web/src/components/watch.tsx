@@ -86,10 +86,10 @@ function WhyCell({ row }: { row: Row }) {
   return (
     <div className="space-y-2">
       <p className="text-[12.5px] leading-relaxed text-foreground/90"><Marked text={row.lens.reason} /></p>
-      <ul className="grid gap-1">
+      <ul aria-label="Golden checks" className="grid gap-1.5 border-t border-border/60 pt-2">
         {row.lens.checks.map((check) => (
           <li key={check.key} className="flex items-start gap-1.5 text-[11.5px] leading-snug">
-            {check.met ? <Check className="mt-px size-3.5 shrink-0 text-alive" /> : <X className="mt-px size-3.5 shrink-0 text-zombie/80" />}
+            {check.met ? <Check aria-label="Met" className="mt-px size-3.5 shrink-0 text-alive" /> : <X aria-label="Not met" className="mt-px size-3.5 shrink-0 text-zombie/80" />}
             <span className={check.met ? 'text-foreground/80' : 'text-muted-foreground'}><Marked text={check.text} /></span>
           </li>
         ))}
@@ -102,21 +102,17 @@ function InterestCell({ row }: { row: Row }) {
   if (!row.lens) return <span className="text-[11.5px] text-muted-foreground">Not available for this token.</span>;
   return (
     <div className="space-y-2.5">
-      <p className="text-[12.5px] leading-relaxed text-foreground/90"><Marked text={row.lens.interest} /></p>
-      {row.lens.standouts.length > 0 && (
+      {row.lens.standouts.length ? (
         <ul className="space-y-2">
           {row.lens.standouts.map((standout) => (
             <li key={standout.key} className="space-y-1">
-              <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
-                <span className="font-semibold text-primary">{standout.tag}</span>
-                <span className="text-muted-foreground num">#{standout.rank} of {standout.of}</span>
-              </div>
+              <p className="text-[11.5px] font-semibold text-primary">{standout.tag}</p>
               <RankBar rank={standout.rank} of={standout.of} />
-              <p className="text-[11.5px] leading-snug text-foreground/75"><Marked text={standout.text} /></p>
+              <p className="text-[11.5px] leading-snug text-muted-foreground"><Marked text={standout.text} /></p>
             </li>
           ))}
         </ul>
-      )}
+      ) : <p className="text-[12px] leading-snug text-muted-foreground"><Marked text={row.lens.interest} /></p>}
     </div>
   );
 }
@@ -126,29 +122,21 @@ export function WatchTable({ watch, now }: { watch: Row[]; now: Record<string, S
   const shown = (['Golden', 'Revival', 'Clean'] as const);
   return (
     <div className="mt-2 space-y-3">
-      <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11.5px] text-muted-foreground">
-        {shown.map((grade) => <span key={grade} className="flex items-center gap-1.5"><GradeChip grade={grade} /> {grades[grade].definition}</span>)}
-      </div>
-      <div className="overflow-x-auto scrollbar-thin">
-        <table className="w-full min-w-[860px] table-fixed">
-          <colgroup><col className="w-[24%]" /><col className="w-[36%]" /><col className="w-[40%]" /></colgroup>
-          <thead>
-            <tr className="border-b text-left text-[11.5px] text-muted-foreground">
-              <th className="py-2 pr-4 font-medium">Token and grade</th>
-              <th className="py-2 pr-4 font-medium">Why to watch</th>
-              <th className="py-2 font-medium">What makes it interesting <span className="font-normal">· rank among the edition's trending tokens, top {Math.round(methodology.watch.standoutShare * 100)}% shaded</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {watch.map((row) => (
-              <tr key={row.mint} className={cn('border-b border-border/50 align-top last:border-0', row.lens?.grade === 'Golden' && 'bg-[#f5c84c]/[0.04]')}>
-                <td className="py-3 pr-4"><TokenCell row={row} now={now ? now[row.mint] : undefined} /></td>
-                <td className="py-3 pr-4"><WhyCell row={row} /></td>
-                <td className="py-3"><InterestCell row={row} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <ul aria-label="Watch grades" className="grid gap-2 text-[11.5px] text-muted-foreground sm:grid-cols-3">
+        {shown.map((grade) => <li key={grade} className="rounded-lg border bg-background/50 p-2">
+          <GradeChip grade={grade} />
+          <p className="mt-1 leading-snug">{grades[grade].definition}</p>
+        </li>)}
+      </ul>
+      <p className="text-[11.5px] text-muted-foreground">Rank bars compare tokens in this edition’s trending sample. The top {Math.round(methodology.watch.standoutShare * 100)}% is shaded.</p>
+      <div className="grid gap-2">
+        {watch.map((row) => (
+          <article key={row.mint} aria-label={row.symbol} className={cn('grid min-w-0 gap-3 rounded-lg border p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.5fr)]', row.lens?.grade === 'Golden' && 'border-[#f5c84c]/35 bg-[#f5c84c]/[0.04]')}>
+            <TokenCell row={row} now={now ? now[row.mint] : undefined} />
+            <section><h4 className="mb-1 text-xs font-semibold text-muted-foreground">Why to watch</h4><WhyCell row={row} /></section>
+            <section><h4 className="mb-1 text-xs font-semibold text-muted-foreground">Standout measures</h4><InterestCell row={row} /></section>
+          </article>
+        ))}
       </div>
     </div>
   );

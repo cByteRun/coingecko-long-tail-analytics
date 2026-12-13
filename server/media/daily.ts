@@ -174,7 +174,7 @@ export async function ensureDailyReport() {
   return createReport();
 }
 
-const tokenRef = (row: TokenRow) => ({ mint: row.mint, symbol: row.symbol, image: row.image });
+const tokenRef = (row: TokenRow) => ({ mint: row.mint, symbol: row.symbol, name: row.name, image: row.image });
 
 /**
  * What changed after publication, read from the snapshots stored since. The report itself stays as published;
@@ -202,16 +202,17 @@ export async function reportUpdate(report: ResearchReport): Promise<ResearchUpda
     .map((row) => ({ ...tokenRef(row), now: stateNow.get(row.mint)! }));
   const watch = Object.fromEntries(report.watch.map((row) => [row.mint, stateNow.get(row.mint) ?? null]));
   const reread = report.watch.filter((row) => watch[row.mint] != null);
+  const kept = reread.filter((row) => watch[row.mint] === row.state).length;
   const zombies = { before: zombieThen.length, beforeN: beforeTrending.length, after: afterTrending.filter((row) => row.state === 'Zombie').length, afterN: afterTrending.length };
   const seed = `${report.id}|${latest.asOf.toISOString()}`;
   const slots: Slots = {
     snapshots: slot.count(then.later), now: slot.time(latest.asOf),
     before: slot.count(zombies.before), before_n: slot.count(zombies.beforeN), after: slot.count(zombies.after), after_n: slot.count(zombies.afterN),
     entered: slot.count(entered.length), left: slot.count(left.length),
-    kept: slot.count(reread.filter((row) => watch[row.mint] === row.state).length), n: slot.count(reread.length || null),
+    kept: slot.count(kept), n: slot.count(reread.length || null),
   };
   return {
-    asOf: latest.asOf.toISOString(), snapshots: then.later, zombies, entered: entered.map(tokenRef), left, watch, ...base,
+    asOf: latest.asOf.toISOString(), snapshots: then.later, zombies, entered: entered.map(tokenRef), left, watch, watchStability: { kept, observed: reread.length }, ...base,
     text: ['UPD_ZOMBIE', 'UPD_MOVES', 'UPD_WATCH'].map((code) => say(code, 'report_update', slots, seed)).filter((line): line is string => !!line),
   };
 }

@@ -1,19 +1,17 @@
 import { LoadingPanel } from '@/components/loading';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { ArrowRight, BadgeCheck, BarChart3, Bookmark, Check, FileText, Layers, MoreHorizontal, RefreshCw, Search, Share2, Target, Zap } from 'lucide-react';
+import { ArrowRight, BarChart3, Bookmark, Droplet, FileText, Layers, RefreshCw, Share2, Skull, Users } from 'lucide-react';
 import { Bar, ComposedChart, Line, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
-import type { ResearchReport, ResearchSummary, ResearchUpdate } from '@shared/types';
+import type { ResearchReport, ResearchSummary, ResearchUpdate, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ShareDialog } from './ShareDialog';
-import { Attribution, Emphasis, Empty, Finding, Findings, PageHeader, TokenAvatar, Marked } from '@/components/common';
-import { PulseLogo } from '@/components/shell';
+import { Attribution, Emphasis, Empty, Finding, PageHeader, StateBadge, TokenAvatar, Marked } from '@/components/common';
 import { useResearch } from '@/lib/api';
 import { methodology } from '@shared/methodology';
-import { ago, count, date, dateTime, day, pct, pp, signedPct, usd } from '@/lib/format';
+import { ago, count, dateTime, day, pct, pp, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { LifecycleReadCard } from '@/components/read';
 import { WatchTable } from '@/components/watch';
 
 const value = (kpi: ResearchReport['kpis'][number]) => (kpi.format === 'usd' ? usd(kpi.value, 2) : kpi.format === 'pct' ? pct(kpi.value) : count(kpi.value));
@@ -24,35 +22,29 @@ function Title({ report, className }: { report: ResearchSummary; className?: str
 }
 
 function Article({ report }: { report: ResearchReport }) {
-  const [lead, ...rest] = report.kpis;
+  const icons = [Droplet, BarChart3, Users, Layers, RefreshCw];
   return (
-    <Card className="p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="flex h-8 items-center gap-2 rounded-lg border border-primary/50 bg-primary/10 px-3 text-[13px]"><FileText className="size-4" /> Research Brief</span>
-        {report.tags.map((tag) => <span key={tag} className="h-7 rounded-md border bg-background/50 px-2.5 py-1 text-[12.5px]">{tag}</span>)}
-        <span className="ml-auto flex gap-2">
-          <Button variant="outline" size="icon" className="size-8" onClick={() => window.print()} aria-label="Print"><MoreHorizontal /></Button>
-        </span>
-      </div>
-      <Title report={report} className="mt-4 text-[32px] leading-[1.12] font-bold tracking-tight" />
-      <p className="mt-2.5 text-[15.5px] leading-snug text-foreground/85"><Marked text={report.dek} /></p>
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px]">
-        <span className="grid size-9 place-items-center rounded-full border border-primary/40 bg-primary/10"><PulseLogo className="h-5 w-6" /></span>
-        <b className="text-[14px]">Token Pulse Research</b><BadgeCheck className="size-4 text-primary" />
-        <span>{date(report.asOf)}</span><span>· {report.readMinutes} min read</span>
-        <span className="ml-auto text-foreground/80">Edition of {dateTime(report.asOf)} UTC · published as is</span>
-      </div>
-      <div className="mt-4 grid gap-5 rounded-xl border bg-background/30 p-4 2xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
-        <div className="min-w-0 2xl:border-r 2xl:pr-5">
-          <p className="text-[14px] font-semibold">{lead.label}</p>
-          <p className="mt-1 flex items-center gap-3"><span className="text-[30px] leading-tight font-bold num">{value(lead)}</span>
-            <span className={cn('rounded-md px-2 py-0.5 text-[12.5px] num', lead.change == null ? 'border text-muted-foreground' : lead.change >= 0 ? 'bg-alive/12 text-alive' : 'bg-zombie/14 text-zombie')}>{lead.change == null ? 'baseline' : change(lead)}</span></p>
-          <div className="mt-3 flex flex-col divide-y divide-border/60 text-[12.5px]">
-            {rest.map((kpi) => (
-              <div key={kpi.label} className="flex items-center justify-between gap-3 py-2"><span className="min-w-0 truncate text-foreground/85" title={kpi.label}>{kpi.label}</span><span className="flex shrink-0 gap-3"><b className="num">{value(kpi)}</b><span className={cn('w-14 text-right num', kpi.change == null ? 'text-muted-foreground' : kpi.change >= 0 ? 'text-alive' : 'text-zombie')}>{change(kpi)}</span></span></div>
-            ))}
-          </div>
-        </div>
+    <Card id="edition-evidence" className="min-w-0 scroll-mt-20 border-primary/25 p-4 sm:p-5">
+      <p className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+        <FileText className="size-4 text-primary" /> Research brief <span>· {dateTime(report.asOf)} UTC</span>
+      </p>
+      <Title report={report} className="mt-2 text-2xl leading-tight font-bold tracking-tight sm:text-[30px]" />
+      <section className="mt-4" aria-label="Edition evidence">
+        <h3 className="text-sm font-semibold">Evidence at publication</h3>
+        <dl className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          {report.kpis.map((kpi, index) => {
+            const Icon = icons[index] ?? BarChart3;
+            return <div key={kpi.label} className="min-w-0 rounded-lg border bg-background/55 p-3">
+              <dt className="flex items-start gap-1.5 text-xs text-muted-foreground"><Icon className="size-3.5 shrink-0 text-primary" />{kpi.label}</dt>
+              <dd className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <strong className="text-lg num">{value(kpi)}</strong>
+                {kpi.change != null && <span title="Compared with the prior-day snapshot" className={cn('rounded border px-1.5 py-0.5 text-[11px] num', kpi.change >= 0 ? 'text-alive' : 'text-zombie')}>{change(kpi)}</span>}
+              </dd>
+            </div>;
+          })}
+        </dl>
+      </section>
+      <div className="mt-3 rounded-lg border bg-background/40 p-3">
         <div className="flex min-w-0 flex-col">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><p className="text-[14px] font-semibold">Trending Liquidity &amp; Volume (7D)</p>
             <span className="flex gap-3 text-[11.5px] text-foreground/85"><span className="flex items-center gap-1"><span className="size-2 rounded-full bg-primary" />Liquidity</span><span className="flex items-center gap-1"><span className="size-2 rounded-full bg-dormant" />Volume 24h</span></span></div>
@@ -70,24 +62,30 @@ function Article({ report }: { report: ResearchReport }) {
           )}
         </div>
       </div>
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><Zap className="size-5 text-primary" /> What happened</h3><p className="mt-1.5 text-[13.5px] leading-relaxed text-foreground/85">{report.whatHappened}</p></section>
-          <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><BarChart3 className="size-5 text-primary" /> Why it matters</h3><Finding className="mt-2">{report.whyItMatters}</Finding></section>
-          <Finding size="lg" label={<><Target className="size-3.5" /> Bottom line</>}><Marked text={report.bottomLine} /></Finding>
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><Search className="size-5 text-primary" /> Evidence</h3>
-            <ul className="mt-1.5 space-y-1.5 text-[13.5px] leading-snug">{report.evidence.map((item) => <li key={item.label} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-primary" /><span><b>{item.label}</b> <Marked text={item.text} /></span></li>)}</ul></section>
-        </div>
-      </div>
+      <section aria-label="Snapshot findings" className="mt-3">
+        <ul className="grid gap-2 sm:grid-cols-3">
+          {report.evidence.filter((item) => item.label !== 'Liquidity:').map((item) => (
+            <li key={item.label} className="rounded-lg border bg-background/55 p-3">
+              <b className="block text-xs text-primary">{item.label.replace(/:$/, '')}</b>
+              <p className="mt-1 text-xs leading-relaxed text-foreground/85"><Marked text={item.text} /></p>
+            </li>
+          ))}
+        </ul>
+        {(report.whyItMatters || report.read?.position) && (
+          <div className="mt-2 grid gap-2 md:grid-cols-2">
+            {report.whyItMatters && <Finding size="sm" label="Why it matters"><Marked text={report.whyItMatters} /></Finding>}
+            {report.read?.position && <Finding size="sm" kind={report.read.positionKind} label="Position vs. reserve"><Marked text={report.read.position} /></Finding>}
+          </div>
+        )}
+      </section>
+      {report.update && <LiveUpdate update={report.update} />}
     </Card>
   );
 }
 
 function TokensToWatch({ report }: { report: ResearchReport }) {
   return (
-      <Card id="tokens-to-watch" className="min-w-0 scroll-mt-20 p-4 sm:p-5 xl:col-span-2">
+      <Card id="tokens-to-watch" className="min-w-0 scroll-mt-20 p-4 sm:p-5">
         <h3 className="flex items-center gap-2 text-[19px] font-semibold"><Layers className="size-5 text-primary" /> Tokens to watch</h3>
         {report.watchCoverage?.text && <p className="mt-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-[13px] leading-relaxed"><Marked text={report.watchCoverage.text} /></p>}
         {report.watch.length === 0 ? <Empty className="mt-2">No Reviving or clean Alive tokens in this snapshot.</Empty> : <WatchTable watch={report.watch} now={report.update?.snapshots ? report.update.watch : null} />}
@@ -97,40 +95,62 @@ function TokensToWatch({ report }: { report: ResearchReport }) {
 
 /** What changed after publication. The report above stays as published; this panel follows the newest snapshot. */
 function LiveUpdate({ update }: { update: ResearchUpdate }) {
-  const chips = (items: { mint: string; symbol: string; image: string | null; now?: string }[]) => (
-    <div className="mt-1.5 flex flex-wrap gap-1.5">
-      {items.slice(0, 8).map((item) => (
-        <Link key={item.mint} to={`/autopsy/${item.mint}`} className="flex items-center gap-1.5 rounded-full border bg-background/60 py-0.5 pr-2.5 pl-0.5 text-[12px] hover:border-primary/50">
-          <TokenAvatar image={item.image} mint={item.mint} symbol={item.symbol} size={20} />{item.symbol.toUpperCase()}{item.now && <span className="text-muted-foreground">→ {item.now}</span>}
-        </Link>
-      ))}
-      {items.length > 8 && <span className="self-center text-[12px] text-muted-foreground">+{items.length - 8} more</span>}
-    </div>
-  );
+  const moves: { label: string; tone: string; tokens: (ResearchUpdate['entered'][number] & { now?: State })[] }[] = [
+    { label: 'New in the Zombie view', tokens: update.entered, tone: 'text-zombie' },
+    { label: 'Previously Zombie', tokens: update.left, tone: 'text-reviving' },
+  ];
+  const stability = update.watchStability;
   return (
-    <Card className="border-ring/40 p-4" aria-labelledby="live-update">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 id="live-update" className="flex items-center gap-2 text-[16px] font-semibold"><RefreshCw className="size-4 text-ring" /> Since publication</h3>
-        <span className="rounded-full border border-ring/40 bg-ring/10 px-2 py-0.5 text-[11.5px]">{count(update.snapshots)} newer snapshots · latest {dateTime(update.asOf)} UTC ({ago(update.asOf)})</span>
-        {update.newer && <Link to={`/research/${update.newer.id}`} className="ml-auto flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline">Newer edition, {dateTime(update.newer.asOf)} UTC <ArrowRight className="size-3.5" /></Link>}
+    <section className="mt-4 rounded-xl border border-ring/40 bg-ring/5 p-3.5" aria-labelledby="live-update">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h3 id="live-update" className="flex items-center gap-1.5 text-sm font-semibold"><RefreshCw className="size-4 text-ring" /> Since publication</h3>
+        {update.snapshots > 0 && <p className="text-xs text-muted-foreground">{count(update.snapshots)} newer snapshots · {dateTime(update.asOf)} UTC ({ago(update.asOf)})</p>}
       </div>
-      {update.snapshots > 0 && (
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-lg border bg-background/40 px-3 py-2">
-            <p className="text-[11.5px] text-muted-foreground">Trending Zombie count</p>
-            <p className="text-[22px] font-bold num">{count(update.zombies.before)} <span className="text-muted-foreground">→</span> <span className="text-zombie">{count(update.zombies.after)}</span></p>
-            <p className="text-[11px] text-muted-foreground num">of {count(update.zombies.beforeN)} → of {count(update.zombies.afterN)} tokens</p>
+      {update.snapshots > 0 ? (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg border bg-background/55 p-2.5">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Skull className="size-3.5 text-zombie" /> Trending Zombie count</p>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-base font-semibold num">
+              <span>{count(update.zombies.before)}<small className="font-normal text-muted-foreground"> / {count(update.zombies.beforeN)}</small></span>
+              <ArrowRight className="size-3.5 text-muted-foreground" />
+              <span className="text-zombie">{count(update.zombies.after)}<small className="font-normal text-muted-foreground"> / {count(update.zombies.afterN)}</small></span>
+            </p>
           </div>
-          <div className="rounded-lg border bg-background/40 px-3 py-2 sm:col-span-2">
-            <p className="text-[11.5px] text-muted-foreground">Reached Zombie since ({count(update.entered.length)})</p>
-            {update.entered.length ? chips(update.entered) : <p className="mt-1 text-[12px] text-muted-foreground">None</p>}
-            <p className="mt-2 text-[11.5px] text-muted-foreground">No longer Zombie ({count(update.left.length)})</p>
-            {update.left.length ? chips(update.left) : <p className="mt-1 text-[12px] text-muted-foreground">None</p>}
-          </div>
+          {moves.map(({ label, tokens, tone }) => (
+            <div key={label} className="rounded-lg border bg-background/55 p-2.5">
+              <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">{label}<b className={cn('text-sm num', tone)}>{count(tokens.length)}</b></p>
+              {tokens.length > 0 && (
+                <ul className="mt-1.5 grid max-h-40 gap-1 overflow-y-auto scrollbar-thin">
+                  {tokens.map((token) => {
+                    const symbol = token.symbol || token.mint.slice(0, 6);
+                    const name = token.name?.toLowerCase() !== symbol.toLowerCase() ? token.name : undefined;
+                    const { now } = token;
+                    const description = [symbol, name, now].filter(Boolean).join(' · ');
+                    return <li key={token.mint} className="min-w-0">
+                      <Link to={`/autopsy/${token.mint}`} title={description} aria-label={description}
+                        className="flex min-w-0 items-center gap-1.5 rounded-md border border-transparent bg-card/60 px-1.5 py-1 hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-primary">
+                        <TokenAvatar image={token.image} mint={token.mint} symbol={symbol} size={22} className="shrink-0" />
+                        <span className="min-w-0 flex-1 leading-tight">
+                          <strong className="block truncate text-xs">{symbol}</strong>
+                          {name && <span className="block truncate text-[10px] text-muted-foreground">{name}</span>}
+                        </span>
+                        {now && <StateBadge state={now} className="shrink-0 px-1 text-[10px]" />}
+                      </Link>
+                    </li>;
+                  })}
+                </ul>
+              )}
+            </div>
+          ))}
+          {stability && <div className="rounded-lg border bg-background/55 p-2.5">
+            <p className="text-xs text-muted-foreground">Watchlist kept its state</p>
+            <p className="mt-1 text-base font-semibold num">{stability.observed ? `${count(stability.kept)} of ${count(stability.observed)}` : '—'}</p>
+            <p className="text-[11px] text-muted-foreground">{stability.observed ? 'Among tokens read again' : 'No watchlist tokens read again'}</p>
+          </div>}
         </div>
-      )}
-      <Findings lines={update.text} kinds={['change', 'change', 'finding']} size="md" className="mt-3" />
-    </Card>
+      ) : update.text[0] && <p className="mt-2 text-xs text-muted-foreground"><Marked text={update.text[0]} /></p>}
+      {update.newer && <Link to={`/research/${update.newer.id}`} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">Open newer edition <ArrowRight className="size-3" /></Link>}
+    </section>
   );
 }
 
@@ -167,17 +187,11 @@ export function Research() {
       {error && <Empty>{(error as Error).message}</Empty>}
       {isLoading && <LoadingPanel title="Loading Daily Research…" detail="Reading the saved brief, snapshot evidence and report library." />}
       {data && !data.report && <Empty className="h-[300px]">The first report is written right after the first snapshot.</Empty>}
-      {data?.report?.read && <LifecycleReadCard read={data.report.read} title="The read on this edition" question="What moved across trending Solana tokens, why, and what it means for a position." />}
       {data?.report && (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 xl:grid-cols-[minmax(0,1fr)_410px]">
-          <div className="flex min-w-0 flex-col gap-3">
-            {data.report.update && <LiveUpdate update={data.report.update} />}
-            <Article report={data.report} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-3">
-            <Library items={data.library} current={data.report.id} />
-          </div>
+        <div className="grid min-w-0 gap-3">
+          <Article report={data.report} />
           <TokensToWatch report={data.report} />
+          <Library items={data.library} current={data.report.id} />
           <Attribution asOf={data.report.asOf} />
           <ShareDialog key={data.report.id} open={shareOpen} onOpenChange={setShareOpen} reportId={data.report.id} />
         </div>

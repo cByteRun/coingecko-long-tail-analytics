@@ -308,10 +308,11 @@ export interface ResearchUpdate {
   /** Snapshots stored after the report's snapshot. */
   snapshots: number;
   zombies: { before: number; beforeN: number; after: number; afterN: number };
-  entered: { mint: string; symbol: string; image: string | null }[];
-  left: { mint: string; symbol: string; image: string | null; now: State }[];
+  entered: { mint: string; symbol: string; name?: string; image: string | null }[];
+  left: { mint: string; symbol: string; name?: string; image: string | null; now: State }[];
   /** Current state of each token to watch, null when it was not read again. */
   watch: Record<string, State | null>;
+  watchStability?: { kept: number; observed: number };
   /** Newer edition of the research, when there is one. */
   newer: { id: string; asOf: string } | null;
   text: string[];
