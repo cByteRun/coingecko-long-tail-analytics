@@ -87,7 +87,7 @@ token-pulse/
 ├── test/security.test.ts           [implemented]  key, privacy, origin, rate-limit, header and icon-host invariants
 ├── test/pools.test.ts              [implemented]  main pool choice
 ├── test/methodology.test.ts        [implemented]  cutoffs at their parameters, state rule order, Exit limits, seeded random invariants
-├── test/watch.test.ts              [implemented]  tokens to watch: Golden conditions, edition ranks, seeded invariants and wording
+├── test/watch.test.ts              [implemented]  tokens to watch: Golden conditions, edition ranks, seeded invariants, wording, Screener and Autopsy lens
 ├── test/docs.test.ts               [implemented]  Methodology and the validation ledger match the code: parameters, version, codes, contexts, columns
 ├── test/sync.test.ts               [implemented]  Screener row, reads, PNG card and X draft agree on each frozen case; frozen inputs locked
 ├── validation/cases.lock.json      [implemented]  SHA-256 of each frozen case's inputs

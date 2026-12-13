@@ -1,15 +1,16 @@
 import { Link } from 'react-router';
 import { Check, Leaf, Sparkles, TrendingUp, X } from 'lucide-react';
-import type { ResearchReport, State, WatchGrade } from '@shared/types';
+import type { ResearchReport, State, TokenLens, WatchGrade, WatchLens } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { Marked, StateBadge, TokenAvatar } from '@/components/common';
 import { count, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { plain } from '@shared/marks';
 
 type Row = ResearchReport['watch'][number];
 
 /** Grade marks: Golden meets every condition of `methodology.watch`, Revival is Reviving, Clean is Alive with few signals. */
-const grades: Record<WatchGrade, { icon: typeof Check; tone: string; ring: string; definition: string }> = {
+export const grades: Record<WatchGrade, { icon: typeof Check; tone: string; ring: string; definition: string }> = {
   Golden: {
     icon: Sparkles, tone: 'border-[#f5c84c]/55 bg-[#f5c84c]/12 text-[#f5c84c]', ring: 'ring-[#f5c84c]',
     definition: `${methodology.watch.goldenScore} Zombie signals, a ${usd(methodology.positionProbeUsd)} position at Exit High, ${count(methodology.watch.goldenWallets)}+ wallets in 24h and at least as many buyers as sellers`,
@@ -34,23 +35,83 @@ export function GradeChip({ grade, className }: { grade: WatchGrade; className?:
 }
 
 /** Token avatar with the grade drawn as a ring and a corner mark. */
-function GradedAvatar({ row }: { row: Row }) {
-  const grade = row.lens?.grade;
+export function GradedAvatar({ image, mint, symbol, grade, size = 38, className }: {
+  image: string | null; mint: string; symbol: string; grade?: WatchGrade | null; size?: number; className?: string;
+}) {
   const mark = grade ? grades[grade] : null;
+  const corner = Math.max(14, Math.round(size * 0.46));
   return (
     <span className="relative shrink-0">
-      <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={38} className={cn(mark && 'ring-2', mark?.ring)} />
-      {mark && (
-        <span className={cn('absolute -right-1 -bottom-1 grid size-[18px] place-items-center rounded-full border bg-card', mark.tone)} title={`${grade}: ${mark.definition}`}>
-          <mark.icon className="size-[11px]" />
+      <TokenAvatar image={image} mint={mint} symbol={symbol} size={size} className={cn(mark && 'ring-2', mark?.ring, className)} />
+      {mark && grade && (
+        <span className={cn('absolute -right-1 -bottom-1 grid place-items-center rounded-full border bg-card', mark.tone)} style={{ width: corner, height: corner }}
+          title={`${grade}: ${mark.definition}`} aria-label={grade}>
+          <mark.icon style={{ width: corner * 0.62, height: corner * 0.62 }} />
         </span>
       )}
     </span>
   );
 }
 
+/** The four Golden conditions, each met or not, with the token's value. */
+export function LensChecks({ lens, className }: { lens: Pick<WatchLens, 'checks'>; className?: string }) {
+  return (
+    <ul aria-label="Golden checks" className={cn('grid gap-1.5', className)}>
+      {lens.checks.map((check) => (
+        <li key={check.key} className="flex items-start gap-1.5 text-[11.5px] leading-snug">
+          {check.met ? <Check aria-label="Met" className="mt-px size-3.5 shrink-0 text-alive" /> : <X aria-label="Not met" className="mt-px size-3.5 shrink-0 text-zombie/80" />}
+          <span className={check.met ? 'text-foreground/80' : 'text-muted-foreground'}><Marked text={check.text} /></span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Standout measures as rank bars, or the line that says none stands out. */
+export function LensStandouts({ lens, limit }: { lens: Pick<WatchLens, 'standouts' | 'interest'>; limit?: number }) {
+  const items = lens.standouts.slice(0, limit);
+  if (!items.length) return <p className="text-[12px] leading-snug text-muted-foreground"><Marked text={lens.interest} /></p>;
+  return (
+    <ul className="space-y-2">
+      {items.map((standout) => (
+        <li key={standout.key} className="space-y-1">
+          <p className="flex items-baseline justify-between gap-2 text-[11.5px]"><span className="font-semibold text-primary">{standout.tag}</span><span className="text-muted-foreground num">#{standout.rank} of {standout.of}</span></p>
+          <RankBar rank={standout.rank} of={standout.of} />
+          <p className="text-[11.5px] leading-snug text-muted-foreground"><Marked text={standout.text} /></p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Standout tags as small chips with their rank, for compact rows. */
+export function StandoutTags({ lens, limit = 2 }: { lens: Pick<TokenLens, 'standouts'>; limit?: number }) {
+  return (
+    <span className="flex flex-wrap gap-1">
+      {lens.standouts.slice(0, limit).map((standout) => (
+        <span key={standout.key} className="rounded border border-primary/30 bg-primary/5 px-1.5 py-px text-[10.5px] leading-4 whitespace-nowrap text-primary" title={plain(standout.text)}>
+          {standout.tag} <span className="text-muted-foreground num">#{standout.rank}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+
+/** Grade definitions, from the parameters in shared/methodology.ts. */
+export function GradeLegend({ className }: { className?: string }) {
+  return (
+    <ul aria-label="Watch grades" className={cn('grid gap-2 text-[11.5px] text-muted-foreground sm:grid-cols-3', className)}>
+      {(['Golden', 'Revival', 'Clean'] as const).map((grade) => <li key={grade} className="rounded-lg border bg-background/50 p-2">
+        <GradeChip grade={grade} />
+        <p className="mt-1 leading-snug">{grades[grade].definition}</p>
+      </li>)}
+    </ul>
+  );
+}
+
 /** Position of the token among the edition's ranked tokens, with the standout zone shaded. */
-function RankBar({ rank, of }: { rank: number; of: number }) {
+export function RankBar({ rank, of }: { rank: number; of: number }) {
   const position = of > 1 ? (of - rank) / (of - 1) : 1;
   return (
     <span className="relative block h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -63,7 +124,7 @@ function RankBar({ rank, of }: { rank: number; of: number }) {
 function TokenCell({ row, now }: { row: Row; now: State | null | undefined }) {
   return (
     <div className="flex items-start gap-3">
-      <GradedAvatar row={row} />
+      <GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade} />
       <div className="min-w-0 space-y-1.5">
         <Link to={`/autopsy/${row.mint}`} className="block leading-tight hover:text-primary">
           <b className="text-[14px]">{row.symbol.toUpperCase()}</b>
@@ -86,48 +147,21 @@ function WhyCell({ row }: { row: Row }) {
   return (
     <div className="space-y-2">
       <p className="text-[12.5px] leading-relaxed text-foreground/90"><Marked text={row.lens.reason} /></p>
-      <ul aria-label="Golden checks" className="grid gap-1.5 border-t border-border/60 pt-2">
-        {row.lens.checks.map((check) => (
-          <li key={check.key} className="flex items-start gap-1.5 text-[11.5px] leading-snug">
-            {check.met ? <Check aria-label="Met" className="mt-px size-3.5 shrink-0 text-alive" /> : <X aria-label="Not met" className="mt-px size-3.5 shrink-0 text-zombie/80" />}
-            <span className={check.met ? 'text-foreground/80' : 'text-muted-foreground'}><Marked text={check.text} /></span>
-          </li>
-        ))}
-      </ul>
+      <LensChecks lens={row.lens} className="border-t border-border/60 pt-2" />
     </div>
   );
 }
 
 function InterestCell({ row }: { row: Row }) {
   if (!row.lens) return <span className="text-[11.5px] text-muted-foreground">Not available for this token.</span>;
-  return (
-    <div className="space-y-2.5">
-      {row.lens.standouts.length ? (
-        <ul className="space-y-2">
-          {row.lens.standouts.map((standout) => (
-            <li key={standout.key} className="space-y-1">
-              <p className="text-[11.5px] font-semibold text-primary">{standout.tag}</p>
-              <RankBar rank={standout.rank} of={standout.of} />
-              <p className="text-[11.5px] leading-snug text-muted-foreground"><Marked text={standout.text} /></p>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="text-[12px] leading-snug text-muted-foreground"><Marked text={row.lens.interest} /></p>}
-    </div>
-  );
+  return <div className="space-y-2.5"><LensStandouts lens={row.lens} /></div>;
 }
 
 /** Tokens to watch in a Daily Research edition: the grade mark, why the token is listed and what makes it interesting. */
 export function WatchTable({ watch, now }: { watch: Row[]; now: Record<string, State | null> | null }) {
-  const shown = (['Golden', 'Revival', 'Clean'] as const);
   return (
     <div className="mt-2 space-y-3">
-      <ul aria-label="Watch grades" className="grid gap-2 text-[11.5px] text-muted-foreground sm:grid-cols-3">
-        {shown.map((grade) => <li key={grade} className="rounded-lg border bg-background/50 p-2">
-          <GradeChip grade={grade} />
-          <p className="mt-1 leading-snug">{grades[grade].definition}</p>
-        </li>)}
-      </ul>
+      <GradeLegend />
       <p className="text-[11.5px] text-muted-foreground">Rank bars compare tokens in this edition’s trending sample. The top {Math.round(methodology.watch.standoutShare * 100)}% is shaded.</p>
       <div className="grid gap-2">
         {watch.map((row) => (

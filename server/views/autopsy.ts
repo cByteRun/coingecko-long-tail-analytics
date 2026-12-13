@@ -10,6 +10,7 @@ import { constants, nearest, rates, stateShort } from '../copy/narratives.ts';
 import { join, say, slot, type Slots } from '../copy/render.ts';
 import { exitEstimate, type HolderInput } from '../exit.ts';
 import { classify } from '../lifecycle/classify.ts';
+import { tokenLens } from '../copy/watch.ts';
 import { latestSnapshot, meta, recentTransitions, rowsOf, tokenHistory } from '../store.ts';
 import { mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
@@ -107,6 +108,8 @@ export async function autopsy(mint: string): Promise<Autopsy> {
   const info = await meta(snapshot);
   const rows = snapshot ? await rowsOf(snapshot.id) : [];
   const token = rows.find((row) => row.mint === mint) ?? await liveRow(mint);
+  // Graded on the snapshot row, before the trade sample re-scores signals, so it matches Screener and Daily Research.
+  const watchLens = snapshot ? tokenLens({ ...token }, rows.filter((row) => row.trendingRank != null), snapshot.asOf) : null;
   const database = await db();
   const [stored] = await database.select().from(tokens).where(eq(tokens.mint, mint));
   let details = stored?.info as any;
@@ -188,6 +191,7 @@ export async function autopsy(mint: string): Promise<Autopsy> {
 
   return {
     meta: info,
+    watch: watchLens,
     token: { ...token, signals, score },
     snapshotScore: token.score,
     info: {
@@ -218,6 +222,10 @@ export async function autopsy(mint: string): Promise<Autopsy> {
         ? say('AUTOPSY_SAMPLE', 'autopsy_why', { ...constants, sample_n: slot.count(trades.length), score: slot.count(score) }, `${seed}|summary`) : null]) },
       { title: `Risk: ${{ Unknown: 'Unknown', Low: 'High', Medium: 'Medium', High: 'Low' }[level]}.`, text: join([exit.headline, exit.text]) },
       { title: 'Outlook:', text: watch(token, signals, seed) },
+      ...(watchLens ? [
+        { title: watchLens.grade ? `Watch grade: ${watchLens.grade}.` : 'Watchlist:', text: watchLens.reason },
+        { title: 'What stands out:', text: watchLens.interest },
+      ] : []),
     ],
   };
 }

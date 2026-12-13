@@ -1,5 +1,5 @@
 import { methodology as m } from '../../shared/methodology.ts';
-import type { ResearchReport, StandoutKey, TokenRow, WatchGrade, WatchLens, WatchRow } from '../../shared/types.ts';
+import type { ResearchReport, StandoutKey, TokenLens, TokenRow, WatchGrade, WatchLens, WatchRow } from '../../shared/types.ts';
 import { probeExit } from '../exit.ts';
 import { constants, rates } from './narratives.ts';
 import { join, say, slot, type Slot, type Slots } from './render.ts';
@@ -154,6 +154,30 @@ export function watchLens(row: TokenRow, peers: TokenRow[], asOf: Date): WatchLe
     : say('STAND_NONE', 'watch_interest', { ...constants, n }, seed);
 
   return { grade, reason: [lead, gap].filter(Boolean).join(' '), checks, interest: interest ?? '', standouts };
+}
+
+/**
+ * The watch lens of any token against a snapshot's trending tokens (Token Screener and Token Autopsy).
+ * A token outside the watchlist gets no grade and a reason that names the rule it misses; its Golden checks and ranks still show.
+ */
+export function tokenLens(row: TokenRow, trending: TokenRow[], asOf: Date): TokenLens {
+  const peers = trending.some((peer) => peer.mint === row.mint) ? trending : [...trending, row];
+  const lens = watchLens(row, peers, asOf);
+  const seed = `${row.mint}|${asOf.toISOString()}`;
+  const listed = watchable(row);
+  const inTrending = row.trendingRank != null && trending.some((peer) => peer.mint === row.mint);
+  const n = slot.count(peers.length);
+  if (!listed) {
+    const reason = row.state === 'Alive'
+      ? say('WATCH_UNLISTED_ALIVE', 'watch_reason', { ...constants, score: slot.count(row.score) }, seed)
+      : say('WATCH_UNLISTED_STATE', 'watch_reason', { ...constants, state: slot.text(row.state) }, seed);
+    return {
+      ...lens, grade: null, listed, trending: inTrending, reason: reason ?? '',
+      interest: lens.standouts.length ? lens.interest : say('STAND_NONE_UNLISTED', 'watch_interest', { ...constants, n }, seed) ?? '',
+    };
+  }
+  const off = inTrending ? null : say('WATCH_OFF_TRENDING', 'watch_reason', { n }, seed);
+  return { ...lens, listed, trending: inTrending, reason: join([lens.reason, off]) };
 }
 
 /** A stored watch row with its lens. */

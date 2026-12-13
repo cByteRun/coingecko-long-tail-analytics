@@ -14,7 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, TokenAvatar, stateColor, Marked } from '@/components/common';
+import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, stateColor, Marked } from '@/components/common';
 import { tokenLoadTimeoutSeconds, useTokenChart, useTokenRead, useTokens } from '@/lib/api';
 import { age, ago, count, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -23,6 +23,7 @@ import { methodology } from '@shared/methodology';
 import type { ExitLevel } from '@shared/types';
 import { LifecycleReadCard } from '@/components/read';
 import { TokenShareDialog } from './ShareDialog';
+import { GradeChip, GradeLegend, GradedAvatar, LensChecks, LensStandouts, StandoutTags } from '@/components/watch';
 
 const dexLabel = (id: string) => ({ 'pump-fun': 'Pump.fun', pumpswap: 'PumpSwap', raydium: 'Raydium', 'raydium-clmm': 'Raydium', 'raydium-cp': 'Raydium', 'raydium-launchlab': 'LaunchLab', meteora: 'Meteora', 'meteora-damm-v2': 'Meteora', 'meteora-dbc': 'Meteora DBC', orca: 'Orca' } as Record<string, string>)[id] ?? id;
 
@@ -30,7 +31,10 @@ const levelTone: Record<ExitLevel, string> = { High: 'text-alive', Medium: 'text
 
 const initial = (state: State) => state[0];
 
+const gradeRank = { Golden: 3, Revival: 2, Clean: 1 } as const;
+
 const smart: { key: string; label: string; icon: typeof Skull; tone: string; apply: Record<string, string> }[] = [
+  { key: 'watch', label: 'Tokens to watch', icon: Sparkles, tone: 'border-[#f5c84c]/50 bg-[#f5c84c]/10', apply: { trending: 'watch', sort: 'grade' } },
   { key: 'zombie', label: 'Zombie candidates', icon: Skull, tone: 'border-zombie/50 bg-zombie/10', apply: { state: 'Zombie' } },
   { key: 'reviving', label: 'Reviving tokens', icon: RefreshCw, tone: 'border-alive/50 bg-alive/10', apply: { state: 'Reviving' } },
   { key: 'traps', label: 'Low-liquidity traps', icon: AlertTriangle, tone: 'border-declining/50 bg-declining/10', apply: { trap: '1' } },
@@ -47,7 +51,7 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
     const q = params.get('q')?.toLowerCase();
     let rows = data.tokens.filter((row) =>
       (!states.length || states.includes(row.state))
-      && (!params.get('trending') || row.trendingRank != null)
+      && (!params.get('trending') || (params.get('trending') === 'watch' ? !!row.lens : row.trendingRank != null))
       && (!params.get('sector') || row.sector === params.get('sector'))
       && (!params.get('launchpad') || row.launchpad === params.get('launchpad'))
       && (!params.get('dex') || dexLabel(row.dex) === params.get('dex'))
@@ -58,6 +62,8 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
       && (!q || row.symbol.toLowerCase().includes(q) || row.name.toLowerCase().includes(q)));
     const sort = params.get('sort') ?? 'score';
     const key: Record<string, (row: TokenRow) => number> = {
+      // Golden, then Revival, then Clean, then 24h price change, as in Daily Research.
+      grade: (row) => (row.lens?.grade ? gradeRank[row.lens.grade] : 0) * 1e9 + Math.max(-1e8, Math.min(1e8, row.metrics.priceChange24h ?? -1e8)),
       score: (row) => row.score * 1e12 + (row.metrics.volume.h24 ?? 0),
       changed: (row) => (row.changedAt ? Date.parse(row.changedAt) : 0),
       volume: (row) => row.metrics.volume.h24 ?? 0,
@@ -74,7 +80,7 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
   const [open, setOpen] = useState(true);
   const chips: [string, string][] = [['chain', 'Chain: Solana']];
   if (params.get('state')) chips.push(['state', `Status: ${params.get('state')!.split(',').join(' + ')}`]);
-  if (params.get('trending')) chips.push(['trending', 'Coverage: CoinGecko trending tokens']);
+  if (params.get('trending')) chips.push(['trending', params.get('trending') === 'watch' ? 'Coverage: Token Pulse tokens to watch' : 'Coverage: CoinGecko trending tokens']);
   if (params.get('maxAge')) chips.push(['maxAge', `Age: ≤ ${Number(params.get('maxAge')) >= 48 ? Number(params.get('maxAge')) / 24 + 'd' : params.get('maxAge') + 'h'}`]);
   if (params.get('minLiq')) chips.push(['minLiq', `Min Liquidity: ≥ ${usd(Number(params.get('minLiq')))}`]);
   if (params.get('sector')) chips.push(['sector', `Sector: ${params.get('sector')}`]);
@@ -113,13 +119,13 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
             ['dex', 'DEX', options((row) => dexLabel(row.dex))],
             ['minLiq', 'Min liquidity', ['1000', '10000', '50000', '100000']],
             ['maxAge', 'Max age (hours)', ['1', '24', '48', '168', '720']],
-            ['trending', 'Snapshot coverage', ['1']],
+            ['trending', 'Snapshot coverage', ['1', 'watch']],
           ] as [string, string, string[]][]).map(([key, label, values]) => (
             <Select key={key} value={params.get(key) ?? 'any'} onValueChange={(value) => set(key, value)}>
               <SelectTrigger className="h-9 w-full text-[13px]"><SelectValue placeholder={label} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="any">{key === 'trending' ? 'All observed tokens' : `${label}: any`}</SelectItem>
-                {values.map((value) => <SelectItem key={value} value={value}>{key === 'minLiq' ? `≥ ${usd(Number(value))}` : key === 'trending' ? 'CoinGecko trending tokens only' : value}</SelectItem>)}
+                {values.map((value) => <SelectItem key={value} value={value}>{key === 'minLiq' ? `≥ ${usd(Number(value))}` : key === 'trending' ? (value === 'watch' ? 'Token Pulse tokens to watch' : 'CoinGecko trending tokens only') : value}</SelectItem>)}
               </SelectContent>
             </Select>
           ))}
@@ -219,7 +225,7 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot }: { row: TokenR
   return (
     <aside className="panel flex min-w-0 flex-col gap-3 p-3.5">
       <div className="flex items-start gap-3">
-        <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={40} />
+        <GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade} size={40} />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="max-w-full truncate text-[17px] leading-tight font-bold" title={row.name}>{row.name}</span><span className="max-w-full truncate text-[12px] text-muted-foreground" title={row.symbol}>${row.symbol}</span></p>
           <p className="mt-1 flex items-center gap-2 text-[12.5px]"><StateBadge state={row.state} icon /> <SolanaMark className="h-3 w-4" /> Solana</p>
@@ -228,6 +234,7 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot }: { row: TokenR
         <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>
       </div>
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="text-[22px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
+      {row.lens && <WatchCard row={row} />}
       {tokenRead.data
         ? <LifecycleReadCard compact read={tokenRead.data.read} title={`The read on $${row.symbol.toUpperCase()}`} />
         : tokenRead.isLoading
@@ -269,6 +276,22 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot }: { row: TokenR
   );
 }
 
+/** Why the token is on the watchlist and what makes it interesting, as in Daily Research. */
+function WatchCard({ row }: { row: TokenRow }) {
+  const lens = row.lens!;
+  return (
+    <section aria-label="Token to watch" className={cn('rounded-lg border p-3', lens.grade === 'Golden' ? 'border-[#f5c84c]/40 bg-[#f5c84c]/[0.05]' : 'bg-background/40')}>
+      <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">Token to watch {lens.grade && <GradeChip grade={lens.grade} />}</p>
+      <p className="mt-1.5 text-[12.5px] leading-relaxed text-foreground/90"><Marked text={lens.reason} /></p>
+      <LensChecks lens={lens} className="mt-2 border-t border-border/60 pt-2" />
+      <p className="mt-3 text-[12px] font-semibold text-muted-foreground">What makes it interesting</p>
+      {lens.standouts.length > 0 && <p className="mt-1 text-[12px] leading-relaxed text-foreground/85"><Marked text={lens.interest} /></p>}
+      <div className="mt-2"><LensStandouts lens={lens} /></div>
+      <Link to="/research" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">Tokens to watch in Daily Research <ArrowRight className="size-3" /></Link>
+    </section>
+  );
+}
+
 function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch }: {
   rows: TokenRow[]; columns: 4 | 8; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void;
 }) {
@@ -279,12 +302,12 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch }: {
       const { metrics } = row;
       const watching = watch.has(row.mint);
       const symbol = row.symbol.toUpperCase();
-      return <article key={row.mint} className={cn('signal-enter signal-card flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl border bg-card p-2.5 hover:border-primary/50', selected === row.mint && 'border-primary ring-1 ring-primary/40')}
+      return <article key={row.mint} className={cn('signal-enter signal-card flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl border bg-card p-2.5 hover:border-primary/50', row.lens?.grade === 'Golden' && 'border-[#f5c84c]/40 bg-[#f5c84c]/[0.03]', selected === row.mint && 'border-primary ring-1 ring-primary/40')}
         onClick={(event) => {
           if (!(event.target as Element).closest('button, a') && !window.getSelection()?.toString()) onSelect(row.mint);
         }}>
         <div className="flex items-center gap-2.5">
-          <TokenAvatar image={row.image} mint={row.mint} symbol={symbol} size={32} />
+          <GradedAvatar image={row.image} mint={row.mint} symbol={symbol} grade={row.lens?.grade} size={32} />
           <div className="min-w-0 flex-1">
             <h3><button type="button" className="block max-w-full cursor-pointer truncate text-left font-semibold hover:text-primary" title={symbol}
               aria-label={`Inspect ${symbol}`} aria-pressed={selected === row.mint} onClick={() => onSelect(row.mint)}>{symbol}</button></h3>
@@ -298,6 +321,11 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch }: {
             <p className="mb-0.5 text-[11px] font-semibold text-muted-foreground">Why flagged</p>
             <StateEvidence row={row} />
           </div>
+          {row.lens && <div className="mt-2 border-t border-border/60 pt-2">
+            <p className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">Why to watch {row.lens.grade && <GradeChip grade={row.lens.grade} />}</p>
+            <p className="text-xs leading-relaxed text-foreground/85"><Marked text={row.lens.reason} /></p>
+            {row.lens.standouts.length > 0 && <div className="mt-1.5"><StandoutTags lens={row.lens} limit={3} /></div>}
+          </div>}
         </div>
         <PositionSummary probe={row.probe} />
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] gap-2 text-xs">
@@ -372,9 +400,9 @@ export function Screener() {
     } catch { setQueryNotice('Could not save this query in this browser.'); }
   };
   const exportCsv = () => {
-    const header = ['mint', 'symbol', 'state', 'score', 'reserve_usd', 'volume_24h', 'wallets_24h', 'exit_capacity', 'probe_share_of_reserve', 'pool_created_at', 'launchpad', 'dex', 'why'];
+    const header = ['mint', 'symbol', 'state', 'score', 'reserve_usd', 'volume_24h', 'wallets_24h', 'exit_capacity', 'probe_share_of_reserve', 'pool_created_at', 'launchpad', 'dex', 'why', 'watch_grade', 'why_to_watch'];
     // CSV carries plain text: marks only highlight snapshot values on screen.
-    const lines = rows.map((row) => [row.mint, row.symbol, row.state, row.score, row.metrics.reserveUsd, row.metrics.volume.h24, row.metrics.wallets.h24, row.probe?.level, row.probe?.share, row.poolCreatedAt, row.launchpad, row.dex, plain(row.why)]
+    const lines = rows.map((row) => [row.mint, row.symbol, row.state, row.score, row.metrics.reserveUsd, row.metrics.volume.h24, row.metrics.wallets.h24, row.probe?.level, row.probe?.share, row.poolCreatedAt, row.launchpad, row.dex, plain(row.why), row.lens?.grade, row.lens ? plain(row.lens.reason) : null]
       .map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(','));
     const url = URL.createObjectURL(new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv' }));
     Object.assign(document.createElement('a'), { href: url, download: `token-pulse-${data?.meta.asOf?.slice(0, 16) ?? 'tokens'}.csv` }).click();
@@ -448,7 +476,7 @@ export function Screener() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Select value={params.get('sort') ?? 'score'} onValueChange={(value) => { const next = new URLSearchParams(params); next.set('sort', value); update(next); }}>
                     <SelectTrigger className="h-8 text-[12.5px]"><span className="text-muted-foreground">Sort by:</span> <SelectValue /></SelectTrigger>
-                    <SelectContent>{[['score', 'Anomaly Score'], ['changed', 'Last Transition'], ['volume', 'Volume 24h'], ['liquidity', 'Liquidity'], ['wallets', 'Unique Wallets'], ['newest', 'Newest']].map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+                    <SelectContent>{[['grade', 'Watch grade'], ['score', 'Anomaly Score'], ['changed', 'Last Transition'], ['volume', 'Volume 24h'], ['liquidity', 'Liquidity'], ['wallets', 'Unique Wallets'], ['newest', 'Newest']].map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
                   </Select>
                   <ToggleGroup type="single" value={grid ? 'grid' : 'table'} aria-label="Token layout" onValueChange={(value) => {
                     if (!value) return;
@@ -471,21 +499,30 @@ export function Screener() {
                   <Button variant="outline" size="sm" onClick={exportCsv}><Download /> Export CSV</Button>
                 </div>
               </CardHeader>
+              {params.get('trending') === 'watch' && <CardContent className="space-y-1.5 pb-2">
+                <GradeLegend />
+                <p className="text-[11.5px] text-muted-foreground">Trending tokens that are Reviving, or Alive with at most {methodology.watchScore} Zombie signal: the Daily Research rule applied to this snapshot. Ranks compare each token with the snapshot's trending tokens.</p>
+              </CardContent>}
               {rows.length === 0 ? <CardContent><Empty className="h-[200px]">No tokens match these filters in the current snapshot.</Empty></CardContent> : grid ? (
                 <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} />
               ) : (
                 <Table className="text-[11.5px]">
                   <TableHeader><TableRow>
-                    {([['#', 'pl-4'], ['Token'], ['Status'], ['Why flagged'], ['Signals'], ['Position\nvs. reserve'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX'], ['Last\nTransition', 'hidden 2xl:table-cell pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
+                    {([['#', 'pl-4'], ['Token'], ['Status'], ['Why flagged\n· why to watch'], ['Signals'], ['Position\nvs. reserve'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX'], ['Last\nTransition', 'hidden 2xl:table-cell pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
                       <TableRow key={row.mint} onClick={() => inspect(row.mint)} data-state={active?.mint === row.mint ? 'selected' : undefined}
-                        className={cn('cursor-pointer', active?.mint === row.mint && 'outline outline-1 -outline-offset-1 outline-primary/70')}>
+                        className={cn('cursor-pointer', row.lens?.grade === 'Golden' && 'bg-[#f5c84c]/[0.04]', active?.mint === row.mint && 'outline outline-1 -outline-offset-1 outline-primary/70')}>
                         <TableCell className="pl-4 num">{(current - 1) * perPage + index + 1}</TableCell>
-                        <TableCell><span className="flex items-center gap-2"><TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[80px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[80px] truncate text-[11px] text-muted-foreground">{row.name}</span></span></span></TableCell>
-                        <TableCell><StateBadge state={row.state} icon /></TableCell>
-                        <TableCell className="w-[30%] min-w-[16rem] max-w-[28rem] py-2"><StateEvidence row={row} /></TableCell>
+                        <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[80px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[80px] truncate text-[11px] text-muted-foreground">{row.name}</span></span></span></TableCell>
+                        <TableCell><span className="flex flex-col items-start gap-1"><StateBadge state={row.state} icon />{row.lens?.grade && <GradeChip grade={row.lens.grade} />}</span></TableCell>
+                        <TableCell className="w-[30%] min-w-[16rem] max-w-[28rem] py-2"><StateEvidence row={row} />
+                          {row.lens && <div className="mt-1.5 space-y-1 border-t border-border/50 pt-1.5">
+                            <p className="whitespace-normal text-[11.5px] leading-snug text-foreground/75"><Marked text={row.lens.reason} /></p>
+                            <StandoutTags lens={row.lens} />
+                          </div>}
+                        </TableCell>
                         <TableCell><ScoreCell score={row.score} /></TableCell>
                         <TableCell className="min-w-[9.5rem] py-2"><PositionSummary probe={row.probe} /></TableCell>
                         <TableCell className="text-right num">{usd(row.metrics.reserveUsd)}</TableCell>

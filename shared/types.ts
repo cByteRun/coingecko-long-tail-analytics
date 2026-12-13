@@ -61,6 +61,8 @@ export interface TokenRow {
   reason: string;
   /** Token Screener only: a `positionProbeUsd` position against the main pool reserve, with its Exit Capacity level. */
   probe?: { share: number | null; level: ExitLevel };
+  /** Token Screener only: the watch lens of a trending token on the watchlist, ranked against the snapshot's trending tokens. */
+  lens?: TokenLens;
 }
 
 export interface Transition {
@@ -250,6 +252,8 @@ export interface EvidenceItem {
 
 export interface Autopsy {
   meta: Meta;
+  /** Watch grade, Golden conditions and edition ranks against the snapshot's trending tokens; null without a snapshot. */
+  watch: TokenLens | null;
   /** The token's latest recorded state change with its metric pairs. */
   lastMove: Transition | null;
   read: LifecycleRead;
@@ -333,6 +337,15 @@ export interface WatchLens {
   interest: string;
   /** Metrics where the token ranks within the top `standoutShare` of the edition, best first. */
   standouts: { key: StandoutKey; tag: string; text: string; rank: number; of: number }[];
+}
+
+/** Watch lens of any token (Token Screener, Token Autopsy). `grade` is null outside the watchlist. */
+export interface TokenLens extends Omit<WatchLens, 'grade'> {
+  grade: WatchGrade | null;
+  /** Meets the watchlist rule: Reviving, or Alive with at most `watchScore` signals. */
+  listed: boolean;
+  /** In the snapshot's CoinGecko trending set, the population Daily Research grades and ranks. */
+  trending: boolean;
 }
 
 export interface WatchRow {

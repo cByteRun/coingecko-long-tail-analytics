@@ -4,7 +4,7 @@ import { plain } from '../shared/marks.ts';
 import type { Metrics, TokenRow } from '../shared/types.ts';
 import { check, forbidden } from '../server/copy/render.ts';
 import { templates } from '../server/copy/templates.ts';
-import { goldenChecks, measures, pickWatch, rankOf, standsOut, watchable, watchCoverage, watchGrade, watchLens } from '../server/copy/watch.ts';
+import { goldenChecks, measures, pickWatch, rankOf, standsOut, watchable, watchCoverage, watchGrade, watchLens, tokenLens } from '../server/copy/watch.ts';
 import { classify } from '../server/lifecycle/classify.ts';
 
 /**
@@ -243,5 +243,50 @@ describe('Watch templates', () => {
   });
   it('every Golden condition has a check line and a name', () => {
     for (const key of ['SIGNALS', 'EXIT', 'WALLETS', 'BUYERS']) for (const context of ['watch_check', 'watch_condition']) expect(has(`WATCH_CHECK_${key}`, context)).toBe(true);
+  });
+});
+
+describe('Token lens on Token Screener and Token Autopsy', () => {
+  const peers = Array.from({ length: 12 }, (_, index) => token(golden({ wallets: { h1: 10, h6: 50, h24: 100 + index * 50 }, priceChange24h: index })));
+
+  it('a token on the watchlist keeps the Daily Research grade and reason', () => {
+    const row = token(golden());
+    const lens = tokenLens(row, [...peers, row], asOf);
+    const edition = watchLens(row, [...peers, row], asOf);
+    expect(lens).toMatchObject({ grade: edition.grade, listed: true, trending: true, reason: edition.reason, standouts: edition.standouts });
+  });
+
+  it('a token outside the watchlist gets no grade, even when every Golden check is met', () => {
+    const declining = token(golden(), 24 * 30, { state: 'Declining' });
+    expect(Object.values(goldenChecks(declining)).every(Boolean)).toBe(true);
+    const lens = tokenLens(declining, [...peers, declining], asOf);
+    expect(lens.grade).toBeNull();
+    expect(lens.listed).toBe(false);
+    expect(plain(lens.reason)).toMatch(/^Not on the watchlist: it is Declining/);
+    expect(lens.checks.every((item) => item.met)).toBe(true);
+  });
+
+  it('an Alive token above watchScore names its signal count', () => {
+    const row = token(golden(), 24 * 30, { score: m.watchScore + 1 });
+    expect(plain(tokenLens(row, peers, asOf).reason)).toContain(`${m.watchScore + 1} of ${m.signalCount} Zombie signals`);
+  });
+
+  it('a watchable token outside the trending set is ranked against it and says so', () => {
+    const row = token(golden(), 24 * 30, { trendingRank: null });
+    const lens = tokenLens(row, peers, asOf);
+    expect(lens.trending).toBe(false);
+    expect(lens.grade).toBe('Golden');
+    expect(plain(lens.reason)).toContain(`compare it with the ${peers.length + 1} trending tokens`);
+    for (const item of lens.standouts) expect(item.of).toBeLessThanOrEqual(peers.length + 1);
+  });
+
+  it('text passes the wording checks for every state', () => {
+    for (const state of ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown'] as const) {
+      const lens = tokenLens(token(golden(), 24 * 30, { state }), peers, asOf);
+      for (const text of [lens.reason, lens.interest]) {
+        expect(text).not.toBe('');
+        expect(issues(text)).toEqual([]);
+      }
+    }
   });
 });

@@ -8,12 +8,13 @@ import type { Autopsy as AutopsyData, Signal, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Attribution, Empty, Finding, InfoTip, PageHeader, StateBadge, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
+import { Attribution, Empty, Finding, InfoTip, PageHeader, StateBadge, stateColor, stateIcon, Marked } from '@/components/common';
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { ExitPositionScale, LifecycleReadCard } from '@/components/read';
 import { ShareDialog, TokenShareDialog } from './ShareDialog';
+import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
 import { useResearch } from '@/lib/api';
 
 const tooltipStyle = { background: '#0a1912', border: '1px solid #173326', borderRadius: 8, fontSize: 12 };
@@ -38,7 +39,7 @@ function TokenStrip({ data }: { data: AutopsyData }) {
   const Icon = stateIcon[token.state];
   return (
     <section className="panel flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 xl:flex-nowrap">
-      <TokenAvatar image={token.image} mint={token.mint} symbol={token.symbol} size={56} className="rounded-xl" />
+      <GradedAvatar image={token.image} mint={token.mint} symbol={token.symbol} grade={data.watch?.grade} size={56} />
       <div className="min-w-0">
         <p className="flex items-center gap-3"><span className="truncate text-[24px] leading-tight font-bold">{token.name.slice(0, 18)}</span>
           <button type="button" className="flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[14px] font-semibold cursor-pointer" onClick={async () => { await navigator.clipboard.writeText(token.mint); setCopied(true); setTimeout(() => setCopied(false), 1200); }}>
@@ -48,7 +49,7 @@ function TokenStrip({ data }: { data: AutopsyData }) {
       </div>
       <div className="flex shrink-0 items-center gap-2.5 rounded-lg border px-3 py-2" style={{ borderColor: `color-mix(in srgb, ${stateColor[token.state]} 50%, transparent)`, background: `color-mix(in srgb, ${stateColor[token.state]} 10%, transparent)` }}>
         <Icon className="size-5" style={{ color: stateColor[token.state] }} />
-        <span><span className="block text-[15px] font-semibold">{token.state}</span><span className="block text-[12px] text-foreground/80" title={data.glossary[token.state].text}>{data.glossary[token.state].tag}</span></span>
+        <span><span className="flex items-center gap-1.5 text-[15px] font-semibold">{token.state}{data.watch?.grade && <GradeChip grade={data.watch.grade} />}</span><span className="block text-[12px] text-foreground/80" title={data.glossary[token.state].text}>{data.glossary[token.state].tag}</span></span>
       </div>
       <div className="grid min-w-0 basis-full grid-cols-2 gap-x-4 gap-y-3 border-white/10 sm:grid-cols-5 2xl:flex-1 2xl:border-l 2xl:pl-5">
         <Metric label="Price" value={price(token.metrics.priceUsd)} change={data.priceChange7d} suffix="(7D)" />
@@ -66,6 +67,53 @@ function TokenStrip({ data }: { data: AutopsyData }) {
             <Area isAnimationActive={false} dataKey="c" stroke={(data.priceChange7d ?? 0) >= 0 ? '#27e38a' : '#f0566b'} fill="url(#p7)" strokeWidth={1.5} />
           </AreaChart>
         </ResponsiveContainer>
+      </div>
+    </section>
+  );
+}
+
+/** Watch grade of this token: why it is (or is not) on the watchlist, the Golden checks with their evidence, and its ranks. */
+function WatchPanel({ data }: { data: AutopsyData }) {
+  const lens = data.watch;
+  if (!lens) return null;
+  const { token } = data;
+  const symbol = `$${token.symbol.toUpperCase()}`;
+  const golden = lens.grade === 'Golden';
+  const evidence: Record<string, [string, string]> = {
+    signals: ['#token-evidence', 'Key Evidence'], exit: ['#exit-capacity', 'Exit Capacity'],
+    wallets: ['#token-evidence', 'Key Evidence'], buyers: ['#token-evidence', 'Key Evidence'],
+  };
+  return (
+    <section id="watch-grade" aria-labelledby="watch-grade-title" className={cn('signal-enter panel grid scroll-mt-16 gap-4 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)]', golden && 'border-[#f5c84c]/45 bg-[#f5c84c]/[0.035]')}>
+      <div className="min-w-0 space-y-2">
+        <h2 id="watch-grade-title" className="flex flex-wrap items-center gap-2 text-[18px] font-semibold">
+          {lens.grade ? <>Why {symbol} is <GradeChip grade={lens.grade} className="text-[13px]" /></> : <>Is {symbol} a token to watch?</>}
+        </h2>
+        <div className="rounded-lg border bg-background/50 p-2.5">
+          <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-muted-foreground">Why {token.state} <StateBadge state={token.state} /></p>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-foreground/85"><Marked text={token.reason || token.why} /></p>
+        </div>
+        <div className="rounded-lg border bg-background/50 p-2.5">
+          <p className="text-[11.5px] font-semibold text-muted-foreground">{lens.grade ? `Why ${lens.grade}` : 'Watchlist'}</p>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-foreground/90"><Marked text={lens.reason} /></p>
+          {lens.grade && <p className="mt-1.5 text-[11px] text-muted-foreground">{lens.grade}: {grades[lens.grade].definition}.</p>}
+        </div>
+      </div>
+      <div className="min-w-0 lg:border-l lg:border-white/10 lg:pl-4">
+        <p className="text-[13px] font-semibold">Golden checks <span className="font-normal text-muted-foreground num">· {lens.checks.filter((check) => check.met).length} of {lens.checks.length} met</span></p>
+        <div aria-hidden="true" className="mt-1.5 flex gap-1">{lens.checks.map((check) => <span key={check.key} className={cn('h-1.5 flex-1 rounded-full', check.met ? 'bg-[#f5c84c]' : 'bg-white/10')} />)}</div>
+        <LensChecks lens={lens} className="mt-2.5" />
+        <p className="mt-2.5 text-[11.5px] text-muted-foreground">Confirm in{' '}
+          {[...new Map(lens.checks.map((check) => [evidence[check.key][0], evidence[check.key][1]])).entries()].map(([href, label], index) => (
+            <span key={href}>{index > 0 && ' · '}<Link to={href} className="font-medium text-primary hover:underline">{label}</Link></span>
+          ))}
+        </p>
+      </div>
+      <div className="min-w-0 lg:border-l lg:border-white/10 lg:pl-4">
+        <p className="text-[13px] font-semibold">What makes it interesting</p>
+        {lens.standouts.length > 0 && <p className="mt-1 text-[12.5px] leading-relaxed text-foreground/85"><Marked text={lens.interest} /></p>}
+        <div className="mt-2"><LensStandouts lens={lens} /></div>
+        <p className="mt-2 text-[11px] text-muted-foreground">Ranks compare {symbol} with the snapshot's CoinGecko trending tokens{lens.trending ? '' : ', which it is not part of'}.</p>
       </div>
     </section>
   );
@@ -319,6 +367,18 @@ function Summary({ data }: { data: AutopsyData }) {
           <p className="text-xs text-muted-foreground"><Marked text={exit.holderBasis} /> · Estimate by reserve.</p>
           <Link to="#exit-capacity" className="mt-auto inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">Compare positions <ArrowRight className="size-3" /></Link>
         </div>
+        {data.watch && <div className={cn('flex flex-col gap-2 rounded-lg border bg-background/55 p-3 lg:col-span-3 lg:flex-row lg:items-start lg:gap-5', data.watch.grade === 'Golden' && 'border-[#f5c84c]/40')}>
+          <div className="min-w-0 lg:w-1/2">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Sparkles className="size-4 text-primary" /> Watch grade {data.watch.grade ? <GradeChip grade={data.watch.grade} /> : <span className="font-normal">not graded</span>}
+              <span className="font-normal num">· {data.watch.checks.filter((check) => check.met).length} of {data.watch.checks.length} Golden checks</span></h3>
+            <p className="mt-1.5 text-xs leading-relaxed"><Marked text={data.watch.reason} /></p>
+          </div>
+          <div className="min-w-0 lg:w-1/2">
+            <h3 className="text-xs font-semibold text-muted-foreground">Key insight</h3>
+            <p className="mt-1.5 text-xs leading-relaxed"><Marked text={data.watch.interest} /></p>
+            <Link to="#watch-grade" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">See ranks and checks <ArrowRight className="size-3" /></Link>
+          </div>
+        </div>}
         {outlook && <Finding size="sm" label="What to watch" className="lg:col-span-3"><Marked text={outlook} /></Finding>}
       </CardContent>
     </Card>
@@ -372,6 +432,7 @@ export function Autopsy() {
           <TokenStrip data={data} />
           <LifecycleReadCard read={data.read} title={`The read on $${data.token.symbol.toUpperCase()}`}
             links={{ move: '#status-timeline', evidence: '#token-evidence', position: '#exit-capacity' }} />
+          <WatchPanel data={data} />
           <WhyPanel key={mint} data={data} />
           <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)_minmax(0,1.08fr)]"><Timeline data={data} /><VolumeLiquidity data={data} /><Wallets data={data} /></div>
           <div className="grid gap-3 xl:grid-cols-2"><ExitGauge data={data} /><Repeating data={data} /></div>

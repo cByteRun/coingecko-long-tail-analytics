@@ -189,6 +189,11 @@ A measure stands out when its rank is within the top `watch.standoutShare` of th
 
 Editions written before v0.9 stored no grade. On read, the grade and both texts are rebuilt from that edition's own snapshot. The rows and their order stay as published.
 
+**Token Screener and Token Autopsy** use the same rule on the latest snapshot (`tokenLens` in [watch.ts](../server/copy/watch.ts)):
+
+- **Token Screener.** Every trending token on the watchlist carries `lens`, ranked against that snapshot's trending tokens, so its grade matches the Daily Research rule for the same snapshot. **Snapshot coverage → Token Pulse tokens to watch** (or the **Tokens to watch** quick query) keeps those tokens, and **Sort by → Watch grade** orders them Golden, Revival, Clean, then by 24h price change. The avatar carries the grade mark, the row shows the grade under the state, the reason and up to two standout tags, and the side panel shows the full card.
+- **Token Autopsy.** Every token gets `watch`, graded on its snapshot row before the trade sample re-scores signals. A token outside the watchlist gets no grade: `WATCH_UNLISTED_ALIVE` names its signal count over `watchScore`, `WATCH_UNLISTED_STATE` names its state. Its Golden checks and ranks still show, and with no standout `STAND_NONE_UNLISTED` replaces `STAND_NONE`. A watchable token outside the trending set is graded, ranked against the trending tokens, and adds `WATCH_OFF_TRENDING`. The checks link to the Autopsy sections that hold their evidence. The Analyst Summary repeats the grade reason and the interest line (`summary` items "Watch grade" and "What stands out").
+
 ## When data is missing
 
 An absent value stays absent: it is not read as zero, a rule that needs it does not fire, and a sentence that needs it is not written.
@@ -280,8 +285,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `pulse_segment` | Market Pulse Sector / Launchpad Comparison, line under the bars. It sets the two segments with the most classified tokens (at least `sectorMin.study`) side by side by active rate (Alive, Declining or Reviving) and Zombie rate without ranking them; segments below the minimum are dimmed. | `segmentNote.sector`, `segmentNote.launchpad` |
 | `report_*` | Daily Research | report fields |
 | `watch_coverage` | Daily Research candidate coverage before the display limit | `watchCoverage.text` |
-| `watch_reason`, `watch_check`, `watch_condition` | Daily Research Tokens to watch, "Why to watch" column: the grade reason, what keeps it short of Golden and the four conditions | `watch[].lens.reason`, `watch[].lens.checks` |
-| `watch_interest`, `watch_standout`, `watch_tag`, `watch_meaning` | Daily Research Tokens to watch, "What makes it interesting" column: the meaning of the strongest standouts, the standout count and the rank bars | `watch[].lens.interest`, `watch[].lens.standouts` |
+| `watch_reason`, `watch_check`, `watch_condition` | Daily Research Tokens to watch, "Why to watch" column: the grade reason, what keeps it short of Golden and the four conditions | `watch[].lens.reason`, `watch[].lens.checks`; Screener `tokens[].lens`; Autopsy `watch`, `summary` |
+| `watch_interest`, `watch_standout`, `watch_tag`, `watch_meaning` | Daily Research Tokens to watch, "What makes it interesting" column: the meaning of the strongest standouts, the standout count and the rank bars | `watch[].lens.interest`, `watch[].lens.standouts`; Screener `tokens[].lens`; Autopsy `watch`, `summary` |
 | `report_update` | Daily Research "Since publication" panel; first line on the Market Pulse Daily Research card. Trending Zombie count then and now, tokens that reached or left Zombie, and watchlist states among tokens read again. Daily Research draws these as figures and linked token rows with avatars, tickers, names and available new states inside the edition evidence card. | `update.zombies`, `update.entered`, `update.left`, `update.watchStability`, `update.text`, `research.updateLine` |
 | `survival_*` | Survival Study insight, takeaways, week, limits. Each takeaway is `{ text, kind }`: a `COV_` code reads as a caveat, other codes as a finding (`lineKind` in render.ts) | `narrative`, `takeaways`, `week`, `limits` |
 | `wallet_headline`, `wallet_body`, `wallet_point`, `wallet_note` | Wallet Check summary and How to read this | `narrative` |
