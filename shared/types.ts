@@ -231,7 +231,7 @@ export interface Pulse {
     matrix: TransitionMatrixRow[];
   } | null;
   /** The newest graded forward-test lock, with its pre-registered tests and the generated reading. */
-  forward: (ForwardSummary & { text: string[]; pending: { lock: string; snapshotAsOf: string; due: number[] } | null }) | null;
+  forward: (ForwardSummary & { text: string[]; pending: { lock: string; snapshotAsOf: string; due: number[]; dueAt: string[]; tokens: number; states: { state: State; count: number }[] } | null }) | null;
   states: StateCount[];
   flow: {
     launched: number;
@@ -294,8 +294,27 @@ export interface EvidenceItem {
   url: string | null;
 }
 
+/**
+ * Token Autopsy Lifecycle Story: the token over time. One point per Token Pulse snapshot that read the token,
+ * the recorded moves, and the last move's metrics before it, at it and now. Text is generated on the server.
+ */
+export interface LifecycleStory {
+  points: { t: number; state: State; reserve: number | null; volume24h: number | null; wallets24h: number | null; trades24h: number | null; score: number; positionShare: number | null }[];
+  moves: { t: number; from: State; to: State }[];
+  /** The position held fixed across the story: the holder estimate, else the reference position. */
+  position: { usd: number; basis: 'holder' | 'reference' };
+  /** The last move's metrics before it, at it and in the newest observation, formatted on the server. */
+  compare: { label: string; before: string | null; at: string | null; now: string }[];
+  /** Snapshots and hours since the last move (or since the first observation without a move). */
+  since: { at: string; state: State; snapshots: number; hours: number } | null;
+  /** Generated lines: how long the state has held and what the reserve did since. */
+  text: string[];
+}
+
 export interface Autopsy {
   meta: Meta;
+  /** The token over time, see LifecycleStory. */
+  story: LifecycleStory;
   /** Watch grade, Golden conditions and edition ranks against the snapshot's trending tokens; null without a snapshot. */
   watch: TokenLens | null;
   /** The token's latest recorded state change with its metric pairs. */

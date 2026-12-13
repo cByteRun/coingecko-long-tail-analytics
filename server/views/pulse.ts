@@ -62,7 +62,8 @@ function segmentNote(rows: SegmentRate[], seed: string): string {
 }
 
 /** Market Pulse text from the selected snapshot coverage. */
-function narrative(rows: TokenRow[], scope: PulseScope, previousShare: number | null, moves: number, seed: string): Narrative {
+function narrative(rows: TokenRow[], scope: PulseScope, previousShare: number | null, moves: number, seed: string,
+  change?: { moved: number; hours: number; held: number; classified: number; hoursBack: number | null }): Narrative {
   const zombies = rows.filter((row) => row.state === 'Zombie');
   const zShare = share(zombies.length, rows.length);
   const counts = new Map<string, number>();
@@ -80,12 +81,21 @@ function narrative(rows: TokenRow[], scope: PulseScope, previousShare: number | 
     unknown: slot.count(rows.filter((row) => row.state === 'Unknown').length || null), healthy: slot.count(healthy), moves: slot.count(moves),
     sector: slot.text(leader?.name), rate: slot.pct(leader?.aliveRate), n: slot.count(leader?.classified), sector_min: slot.count(m.sectorMin.study),
   };
-  const highlight = say('MKT_HIGHLIGHT_COUNT', 'report_highlight', slots, seed) ?? '';
+  // The headline answers the main question first: how many tokens changed state in the window. Without a move it counts Zombie.
+  const moveSlots: Slots = { moved: slot.count(change?.moved || null), total: slot.count(rows.length), hours: slot.count(change?.hours) };
+  const movesHighlight = change?.moved ? say('MKT_HIGHLIGHT_MOVES', 'report_highlight', moveSlots, seed) : null;
+  const highlight = movesHighlight ?? say('MKT_HIGHLIGHT_COUNT', 'report_highlight', slots, seed) ?? '';
+  const headline = movesHighlight
+    ? say(scope === 'trending' ? 'MKT_MOVES_TRENDING_HEADLINE' : 'MKT_MOVES_HEADLINE', 'pulse_headline', { ...moveSlots, highlight: slot.text(highlight) }, seed)
+    : say(scope === 'trending' ? 'MKT_PULSE_TRENDING_HEADLINE' : 'MKT_PULSE_HEADLINE', 'pulse_headline', { ...slots, highlight: slot.text(highlight) }, seed);
+  const held = change?.classified ? say('MKT_PULSE_HELD', 'pulse_body', {
+    held: slot.count(change.held), classified: slot.count(change.classified), hours_back: slot.count(change.hoursBack),
+  }, seed) : null;
   return {
-    headline: say(scope === 'trending' ? 'MKT_PULSE_TRENDING_HEADLINE' : 'MKT_PULSE_HEADLINE', 'pulse_headline',
-      { ...slots, highlight: slot.text(highlight) }, seed) ?? '',
+    headline: headline ?? '',
     highlight,
     body: join([
+      held,
       sentence([say('MKT_ZOMBIE_SHARE', 'pulse_body', slots, seed), say('MKT_TOP_SIGNAL', 'pulse_body', slots, seed), say('MKT_PREVIOUS', 'pulse_body', slots, seed)]),
       say('MKT_PULSE_COVERAGE', 'pulse_body', slots, seed),
       say('MKT_PULSE_NOTICE', 'pulse_body', slots, seed),
@@ -153,7 +163,10 @@ export function transitionMatrix(earlier: TokenRow[], current: Map<string, State
 function forwardRead(seed: string): Pulse['forward'] {
   const { locks, graded } = forwardResults();
   const pendingLock = locks.find((lock) => lock.due.length);
-  const pending = pendingLock ? { lock: pendingLock.id, snapshotAsOf: pendingLock.snapshotAsOf, due: pendingLock.due } : null;
+  const pending = pendingLock ? {
+    lock: pendingLock.id, snapshotAsOf: pendingLock.snapshotAsOf, due: pendingLock.due, tokens: pendingLock.tokens, states: pendingLock.states,
+    dueAt: pendingLock.due.map((h) => new Date(Date.parse(pendingLock.snapshotAsOf) + h * 3600000).toISOString()),
+  } : null;
   const newest = graded.filter((item) => item.lock === graded[0]?.lock).at(-1);
   const text: string[] = [];
   if (newest) {
@@ -311,13 +324,19 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     text: say(scoped.length ? 'BRIEF_MOVES' : 'BRIEF_QUIET', 'pulse_brief', briefSlots, snapshot.asOf.toISOString()) ?? '',
   } : null;
   const windowMoves = (await recentTransitions(400, since, undefined, snapshot.asOf, true)).filter((move) => inView.has(move.mint));
+  const track = trackRecord(selectScope(trackRows), rows, trackFrom?.asOf ?? null, snapshot.asOf, seed);
+  const change = {
+    moved: scoped.length, hours: Math.round((now - since.getTime()) / 3600000),
+    held: track?.held ?? 0, classified: track?.classified ?? 0,
+    hoursBack: trackFrom ? Math.round((now - trackFrom.asOf.getTime()) / 3600000) : null,
+  };
   return {
     scope, snapshots, meta: info,
     featuredTransition: windowMoves[0] ?? null,
     watch,
     read: scope !== 'watch' && selected.length ? marketRead(selected, windowMoves, scoped, brief?.text ?? '', seed) : null,
     glossary: stateGlossary(seed),
-    narrative: scope !== 'watch' && selected.length ? narrative(selected, scope, yesterday ? yesterday.Zombie.share : null, moves.classified, snapshot.asOf.toISOString())
+    narrative: scope !== 'watch' && selected.length ? narrative(selected, scope, yesterday ? yesterday.Zombie.share : null, moves.classified, snapshot.asOf.toISOString(), change)
       : { headline: '', highlight: '', body: '', points: [], notes: [] },
     insight: {
       zombies: current.Zombie.count, total: selected.length, share: share(current.Zombie.count, selected.length),
@@ -327,7 +346,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     comparison,
     brief,
     states,
-    track: trackRecord(selectScope(trackRows), rows, trackFrom?.asOf ?? null, snapshot.asOf, seed),
+    track,
     forward: snapshot.id === history[0]?.id ? forwardRead(seed) : null,
     flowNote: flowNote(recent.length, migrated, 7, seed),
     flow: {

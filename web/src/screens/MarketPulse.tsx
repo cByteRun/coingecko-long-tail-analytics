@@ -127,6 +127,16 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
           })}
         </div>
         <p className="text-[11px] leading-snug text-muted-foreground">Moves between classified states in this window, latest move per token. First classifications out of Unknown are not counted.{data.brief?.sinceVisit ? ' Your last visit is kept only in this browser.' : ''}</p>
+        {data.track && data.track.classified > 0 && (
+          <Link to="#outcomes" className="mt-auto block rounded-xl border bg-background/45 p-3 transition-colors hover:border-primary/60">
+            <p className="flex items-center justify-between text-[12.5px] font-semibold">Did yesterday’s calls hold? <ArrowRight className="size-3.5 text-primary" /></p>
+            <p className="mt-1 text-[22px] font-bold num">{count(data.track.held)}<span className="text-[13px] font-medium text-muted-foreground"> of {count(data.track.classified)} states held</span></p>
+            <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <span className="bg-primary" style={{ width: `${(data.track.held / data.track.classified) * 100}%` }} />
+            </div>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">Since {dateTime(data.track.then)} UTC{data.forward?.pending ? ` · forward test: ${count(data.forward.pending.tokens)} states locked, next grade ${dateTime(data.forward.pending.dueAt[0])} UTC` : ''}</p>
+          </Link>
+        )}
       </div>
     </section>
   );
@@ -432,49 +442,6 @@ function WatchSnapshot({ watch, snapshot }: { watch: NonNullable<Pulse['watch']>
   );
 }
 
-function LifecycleTrackRecord({ data }: { data: Pulse }) {
-  const track = data.track;
-  const z = track?.zombie;
-  const parts = z ? [
-    { key: 'kept', label: 'Still Zombie', value: z.kept, color: 'var(--zombie)' },
-    { key: 'dormant', label: 'No trades in 24h', value: z.dormant, color: 'var(--dormant)' },
-    { key: 'active', label: 'Active again', value: z.active, color: 'var(--alive)' },
-    { key: 'unread', label: 'Not re-read', value: z.unread, color: 'var(--unknown)' },
-  ] : [];
-  const total = parts.reduce((sum, part) => sum + part.value, 0);
-  return (
-    <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0">
-        <CardTitle><CheckCircle2 className="size-5 text-primary" /> Lifecycle Track Record <InfoTip>Tokens in this view classified at an earlier snapshot are read again now. It measures whether a state persists over the stated horizon, not whether it was right: blind hand labels in the validation ledger answer that. States from that snapshot are compared as recorded, under the methodology version of the time.</InfoTip></CardTitle>
-        <CardDescription>Did earlier Zombie flags hold?{track?.then ? ` From ${dateTime(track.then)} UTC.` : ''}</CardDescription>
-      </CardHeader>
-      <CardContent className="mt-3 flex flex-1 flex-col gap-3">
-        {!track && <Empty className="h-[160px]">An earlier snapshot is needed.</Empty>}
-        {track && total > 0 && (
-          <>
-            <div className="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={parts.map((part) => `${part.label}: ${part.value}`).join(', ')}>
-              {parts.map((part) => part.value > 0 && <span key={part.key} style={{ width: `${(part.value / total) * 100}%`, background: part.color }} />)}
-            </div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12.5px]">
-              {parts.map((part) => (
-                <span key={part.key} className="flex items-center gap-2"><span className="size-2.5 rounded-sm" style={{ background: part.color }} />
-                  <span className="text-foreground/85">{part.label}</span><b className="ml-auto num">{count(part.value)}</b></span>
-              ))}
-            </div>
-          </>
-        )}
-        {track && track.classified > 0 && (
-          <div className="flex items-baseline gap-2 rounded-lg border bg-background/50 px-3 py-2">
-            <span className="text-[22px] font-bold num">{count(track.held)}<span className="text-[14px] font-medium text-muted-foreground"> of {count(track.classified)}</span></span>
-            <span className="text-[12px] text-muted-foreground">classified tokens kept their state</span>
-          </div>
-        )}
-        {track && <Findings lines={track.text} kinds={track.then ? ['finding', 'finding', 'caveat'] : ['caveat']} />}
-      </CardContent>
-    </Card>
-  );
-}
-
 const matrixColumns: State[] = ['Alive', 'Declining', 'Zombie', 'Reviving', 'Dormant', 'Unknown'];
 
 /** Earlier state against the state now, from `track.matrix`. Counts only: every sentence comes from the API. */
@@ -484,10 +451,16 @@ function TransitionMatrix({ data }: { data: Pulse }) {
   return (
     <Card className="h-full">
       <CardHeader className="flex-col items-start gap-0">
-        <CardTitle><Layers className="size-5 text-primary" /> State Transition Matrix <InfoTip>Each row is a state recorded at the earlier snapshot; each column is where those tokens are in this snapshot. The diagonal counts states that held. Tokens that were not read again are counted apart, never as a change. States are compared as recorded.</InfoTip></CardTitle>
-        <CardDescription>Where did each state go?{track?.then ? ` ${dateTime(track.then)} UTC → ${data.meta.asOf ? `${dateTime(data.meta.asOf)} UTC` : 'now'}.` : ''}</CardDescription>
+        <CardTitle><Layers className="size-5 text-primary" /> Lifecycle Track Record <InfoTip>Each row is a state recorded at the earlier snapshot; each column is where those tokens are in this snapshot. The diagonal counts states that held. Tokens that were not read again are counted apart, never as a change. It measures whether a state persists, not whether it was right: blind hand labels in the validation ledger answer that. States are compared as recorded, under the methodology version of the time.</InfoTip></CardTitle>
+        <CardDescription>Where did each state of the earlier snapshot go?{track?.then ? ` ${dateTime(track.then)} UTC → ${data.meta.asOf ? `${dateTime(data.meta.asOf)} UTC` : 'now'}.` : ''}</CardDescription>
       </CardHeader>
-      <CardContent className="mt-3">
+      <CardContent className="mt-3 flex flex-col gap-3">
+        {track && track.classified > 0 && (
+          <div className="flex items-baseline gap-2 rounded-lg border bg-background/50 px-3 py-2">
+            <span className="text-[26px] font-bold num">{count(track.held)}<span className="text-[14px] font-medium text-muted-foreground"> of {count(track.classified)}</span></span>
+            <span className="text-[12.5px] text-muted-foreground">classified tokens kept their state · the diagonal below</span>
+          </div>
+        )}
         {!rows.length ? <Empty className="h-[160px]">An earlier snapshot in this view is needed.</Empty> : (
           <div className="overflow-x-auto">
             <Table className="text-[12.5px]">
@@ -523,6 +496,7 @@ function TransitionMatrix({ data }: { data: Pulse }) {
             </Table>
           </div>
         )}
+        {track && <Findings lines={track.text} kinds={track.then ? ['finding', 'finding', 'caveat'] : ['caveat']} />}
       </CardContent>
     </Card>
   );
@@ -561,6 +535,26 @@ function ForwardTest({ data }: { data: Pulse }) {
                 ))}
               </div>
             ))}
+          </div>
+        )}
+        {forward?.pending && (
+          <div className="rounded-lg border bg-background/50 px-3 py-2.5">
+            <p className="flex flex-wrap items-baseline justify-between gap-2 text-[12.5px]"><span className="font-semibold">Locked before the outcome</span>
+              <span className="text-muted-foreground">{dateTime(forward.pending.snapshotAsOf)} UTC · {count(forward.pending.tokens)} states</span></p>
+            <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={forward.pending.states.map((item) => `${item.state} ${item.count}`).join(', ')}>
+              {forward.pending.states.map((item) => <span key={item.state} style={{ width: `${(item.count / forward.pending!.tokens) * 100}%`, background: stateColor[item.state] }} />)}
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px]">
+              {forward.pending.states.map((item) => <span key={item.state} className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{ background: stateColor[item.state] }} />{item.state} <b className="num">{count(item.count)}</b></span>)}
+            </div>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              {forward.pending.due.map((hours, index) => (
+                <div key={hours} className="rounded-md border border-dashed px-2 py-1.5 text-[11.5px]">
+                  <p className="font-semibold">{hours}h grade</p>
+                  <p className="text-muted-foreground">due {dateTime(forward.pending!.dueAt[index])} UTC</p>
+                </div>
+              ))}
+            </div>
           </div>
         )}
         {forward && <Findings lines={forward.text} kinds={forward.text.map((_, index) => (graded && index < forward.tests.length ? 'finding' : 'caveat'))} />}
@@ -627,8 +621,6 @@ export function MarketPulse() {
         <SnapshotPicker asOf={data?.meta.asOf ?? null} snapshots={data?.snapshots ?? []} snapshot={snapshot} onSelect={(value) => setOption('snapshot', value, 'latest')} />
       </div>
       {data?.meta.asOf && data.insight.total > 0 && <DailyBrief data={data} onShare={() => setShare(true)} snapshot={snapshot} />}
-      {data?.watch && <WatchSnapshot watch={data.watch} snapshot={snapshot} />}
-      {data?.read && <LifecycleReadCard id="the-read" read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
       {loading && <LoadingPanel className="min-h-[320px]" title="Loading Market Pulse…"
         detail={failureCount ? 'Reconnecting to the snapshot API.' : 'Reading the CoinGecko snapshot and recorded lifecycle transitions.'} />}
       {!loading && (error || isPaused) && (
@@ -642,6 +634,19 @@ export function MarketPulse() {
       {!loading && data && !data.meta.asOf && <Empty className="h-[300px]">The first snapshot is being collected from CoinGecko.</Empty>}
       {data?.meta.asOf && (
         <>
+          <div className="grid gap-3 min-[1024px]:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
+            <Transitions data={data} snapshot={snapshot} />
+            <ResearchCard data={data} onShare={() => setShare(true)} />
+          </div>
+          <section id="outcomes" aria-labelledby="outcomes-title" className="scroll-mt-20">
+            <h2 id="outcomes-title" className="mb-2 flex items-center gap-2 px-1 text-[15px] font-semibold">Did yesterday’s calls hold?
+              <InfoTip>Where the states of an earlier snapshot went, and the forward test of states locked before their outcome.</InfoTip></h2>
+            <div className="grid gap-3 min-[1024px]:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+              <TransitionMatrix data={data} />
+              <ForwardTest data={data} />
+            </div>
+          </section>
+          {data.read && <LifecycleReadCard id="the-read" read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-1 pt-1" role="status">
             <div className="min-w-0">
               <h2 id="lifecycle-mix" className="flex scroll-mt-20 flex-wrap items-center gap-x-2 text-[15px] font-semibold">Lifecycle mix
@@ -662,15 +667,7 @@ export function MarketPulse() {
             <SurvivalDistribution data={data} />
             <div className="min-[1024px]:col-span-2 min-[1400px]:col-span-1"><Comparison data={data} /></div>
           </div>
-          <div className="grid gap-3 min-[1024px]:grid-cols-2 min-[1400px]:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1fr)]">
-            <Transitions data={data} snapshot={snapshot} />
-            <LifecycleTrackRecord data={data} />
-            <div className="min-[1024px]:col-span-2 min-[1400px]:col-span-1"><ResearchCard data={data} onShare={() => setShare(true)} /></div>
-          </div>
-          <div id="outcomes" className="grid scroll-mt-20 gap-3 min-[1024px]:grid-cols-2">
-            <TransitionMatrix data={data} />
-            <ForwardTest data={data} />
-          </div>
+          {data.watch && <WatchSnapshot watch={data.watch} snapshot={snapshot} />}
           {data.narrative.notes.length > 0 && <WhyItMatters data={data} />}
           <Attribution asOf={data.meta.asOf} />
           {data.research && <ShareDialog open={share} onOpenChange={setShare} reportId={data.research.id} />}

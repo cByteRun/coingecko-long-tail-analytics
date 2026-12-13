@@ -29,7 +29,6 @@ const dexLabel = (id: string) => ({ 'pump-fun': 'Pump.fun', pumpswap: 'PumpSwap'
 
 const levelTone: Record<ExitLevel, string> = { High: 'text-alive', Medium: 'text-declining', Low: 'text-zombie', Unknown: 'text-muted-foreground' };
 
-const initial = (state: State) => state[0];
 
 const gradeRank = { Golden: 3, Revival: 2, Clean: 1 } as const;
 
@@ -237,7 +236,21 @@ function StateEvidence({ row }: { row: TokenRow }) {
   </div>;
 }
 
-function PositionSummary({ probe }: { probe: TokenRow['probe'] }) {
+/** The token's state with the move that led to it and how long ago, so each row reads as a step in its lifecycle. */
+function StateMove({ row, now }: { row: TokenRow; now: number }) {
+  const move = row.briefMove ?? (row.previousState && row.changedAt ? { from: row.previousState, to: row.state, at: row.changedAt } : null);
+  return (
+    <span className="flex flex-col items-start gap-1">
+      {move && <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+        <span className="size-2 rounded-full" style={{ background: stateColor[move.from] }} />{move.from} <ArrowRight className="size-3" />
+      </span>}
+      <StateBadge state={row.state} icon />
+      <span className="text-[10.5px] text-muted-foreground">{move ? `moved ${ago(move.at, now)}` : 'no recorded move'}</span>
+    </span>
+  );
+}
+
+function PositionSummary({ probe, compact = false }: { probe: TokenRow['probe']; compact?: boolean }) {
   const level = probe?.level ?? 'Unknown';
   return (
     <div className="min-w-0 rounded-lg border bg-background/65 px-2.5 py-2">
@@ -250,7 +263,7 @@ function PositionSummary({ probe }: { probe: TokenRow['probe'] }) {
       {probe?.share != null && <p className="mt-1 whitespace-normal text-xs leading-snug text-muted-foreground">
         <strong className="num text-foreground">{pct(probe.share)}</strong> of pool reserve
       </p>}
-      {probe?.impact && <p className="mt-1.5 whitespace-normal text-xs leading-snug"><Marked text={probe.impact} /></p>}
+      {probe?.impact && !compact && <p className="mt-1.5 whitespace-normal text-xs leading-snug"><Marked text={probe.impact} /></p>}
     </div>
   );
 }
@@ -566,7 +579,7 @@ export function Screener() {
               ) : (
                 <Table className="text-[11.5px]">
                   <TableHeader><TableRow>
-                    {([['#', 'pl-4'], ['Token'], ['Status'], ['Why this state'], ['Signals'], ['Position\nvs. reserve'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX'], [movedSince ? 'Move in window' : 'Last\nTransition', 'hidden 2xl:table-cell pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
+                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'State · move\nin window' : 'State · last\nmove'], ['Why this state'], ['Signals'], ['Position\nvs. reserve'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
@@ -574,7 +587,7 @@ export function Screener() {
                         className={cn('cursor-pointer', row.lens?.grade === 'Golden' && 'bg-[#f5c84c]/[0.04]', active?.mint === row.mint && 'outline outline-1 -outline-offset-1 outline-primary/70')}>
                         <TableCell className="pl-4 num">{(current - 1) * perPage + index + 1}</TableCell>
                         <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[80px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[80px] truncate text-[11px] text-muted-foreground">{row.name}</span></span></span></TableCell>
-                        <TableCell><span className="flex flex-col items-start gap-1"><StateBadge state={row.state} icon />{row.lens?.grade && <GradeChip grade={row.lens.grade} />}</span></TableCell>
+                        <TableCell><StateMove row={row} now={now} />{row.lens?.grade && <span className="mt-1 block"><GradeChip grade={row.lens.grade} /></span>}</TableCell>
                         <TableCell className="w-[30%] min-w-[16rem] max-w-[28rem] py-2"><StateEvidence row={row} />
                           {row.lens && <div className="mt-1.5 space-y-1 border-t border-border/50 pt-1.5">
                             <p className="text-[11px] font-semibold text-muted-foreground">Why watch</p>
@@ -583,16 +596,13 @@ export function Screener() {
                           </div>}
                         </TableCell>
                         <TableCell><ScoreCell score={row.score} /></TableCell>
-                        <TableCell className="min-w-[9.5rem] py-2"><PositionSummary probe={row.probe} /></TableCell>
+                        <TableCell className="min-w-[9.5rem] py-2"><PositionSummary probe={row.probe} compact /></TableCell>
                         <TableCell className="text-right num">{usd(row.metrics.reserveUsd)}</TableCell>
                         <TableCell className="text-right num">{usd(row.metrics.volume.h24)}</TableCell>
                         <TableCell><Sparkline values={row.metrics.pricePath} color={(row.metrics.priceChange24h ?? 0) >= 0 ? '#27e38a' : '#f0566b'} width={44} height={20} /></TableCell>
                         <TableCell className="text-right num">{count(row.metrics.wallets.h24)}</TableCell>
                         <TableCell className="num">{age(row.poolCreatedAt, now).split(' ')[0]}</TableCell>
                         <TableCell className="leading-tight"><span className="block max-w-[84px] truncate">{row.launchpad}</span><span className="block max-w-[84px] truncate text-[11px] text-muted-foreground">{dexLabel(row.dex)}</span></TableCell>
-                        <TableCell className="hidden pr-4 2xl:table-cell">{row.briefMove
-                          ? `${initial(row.briefMove.from)} → ${initial(row.briefMove.to)} (${ago(row.briefMove.at, now)})`
-                          : row.previousState ? `${initial(row.previousState)} → ${initial(row.state)} (${ago(row.changedAt, now)})` : '—'}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

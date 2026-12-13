@@ -9,6 +9,7 @@ import { poolAge, scoreOf, walletConcentration, zombieSignals } from '../detecto
 import { constants, nearest, rates, stateShort } from '../copy/narratives.ts';
 import { join, say, slot, type Slots } from '../copy/render.ts';
 import { exitEstimate, exitTrend, type HolderInput } from '../exit.ts';
+import { lifecycleStory } from './story.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { tokenLens } from '../copy/watch.ts';
 import { latestSnapshot, latestTokenSnapshot, meta, recentTransitions, rowsOf, snapshotHistory, tokenHistory } from '../store.ts';
@@ -223,8 +224,12 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
     score >= methodology.zombieScore && token.state !== 'Zombie' ? say('NOTE_ZOMBIE', 'autopsy_why', {}, seed) : null,
   ]);
 
+  const story = lifecycleStory(history.map((row) => ({ asOf: row.asOf, state: row.state as State, metrics: row.metrics as Metrics, score: row.score })),
+    moves, { metrics: token.metrics, score: token.score, state: token.state, asOf: info.asOf }, exit.holderValueUsd, seed);
+
   return {
     meta: info,
+    story,
     watch: watchLens,
     token: { ...token, signals, score },
     snapshotScore: token.score,

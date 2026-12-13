@@ -4,7 +4,7 @@
  */
 export type Context =
   | 'signal' | 'state_reason' | 'state_short' | 'transition'
-  | 'autopsy_why' | 'autopsy_exit' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
+  | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_forward' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
@@ -120,6 +120,11 @@ export const templates: Template[] = [
     'Reserve coverage is tighter at holder size than at the Screener reference size.'),
   t('EXIT_COMPARE_LOOSER', 'exit_comparison',
     'The estimated holder position has more room against the reserve than the Screener reference.'),
+  // Token Autopsy Lifecycle Story: how long the state has held and what the reserve did since the move.
+  t('STORY_SINCE', 'autopsy_story', '{{state}} since {{at}}, held through {{snapshots}} later snapshots over {{hours}}h.'),
+  t('STORY_SINCE_NEW', 'autopsy_story', '{{state}} since {{at}}, the newest snapshot: no later reading yet.'),
+  t('STORY_NO_MOVE', 'autopsy_story', '{{state}} in all {{total}} snapshots recorded over {{hours}}h, with no move between states.'),
+  t('STORY_RESERVE', 'autopsy_story', 'Since {{at}} the main pool reserve went from {{reserve_at}} to {{reserve_now}} ({{reserve_change}}).'),
   // Exit Capacity over time: one position against the reserve before the last move and now.
   t('EXIT_TREND_NARROWED', 'exit_trend',
     'Exit narrowed since {{then}}: the main pool reserve went from {{reserve_before}} to {{reserve_usd}}, so the same {{position_usd}} position went from {{share_before}} of the reserve ({{level_before}}) to {{share}} ({{level}}), estimate by reserve.'),
@@ -258,6 +263,10 @@ export const templates: Template[] = [
   t('MKT_PULSE_SHIFT', 'pulse_body', 'Largest shift in this view: {{state}} went from {{before}}% to {{after}}% ({{delta}}).'),
   t('MKT_PULSE_TRENDING_HEADLINE', 'pulse_headline', '{{highlight}} CoinGecko trending Solana tokens are classified Zombie.'),
   t('MKT_HIGHLIGHT_COUNT', 'report_highlight', '{{zombies}} of {{total}}'),
+  t('MKT_MOVES_HEADLINE', 'pulse_headline', '{{highlight}} observed Solana tokens changed lifecycle state in {{hours}}h.'),
+  t('MKT_MOVES_TRENDING_HEADLINE', 'pulse_headline', '{{highlight}} CoinGecko trending Solana tokens changed lifecycle state in {{hours}}h.'),
+  t('MKT_HIGHLIGHT_MOVES', 'report_highlight', '{{moved}} of {{total}}'),
+  t('MKT_PULSE_HELD', 'pulse_body', 'Of the states recorded {{hours_back}}h earlier and read again, {{held}} of {{classified}} held.'),
   t('MKT_ZOMBIE_SHARE', 'pulse_body', '{{share}} of tokens in this view were classified Zombie with at least {{zombie_score}} of {{signals_total}} signals'),
   t('MKT_TOP_SIGNAL', 'pulse_body', 'Most often “{{top_signal}}”'),
   t('MKT_PREVIOUS', 'pulse_body', 'Against {{previous_share}} yesterday'),

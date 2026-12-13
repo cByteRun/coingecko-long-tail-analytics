@@ -141,7 +141,7 @@ export function readGrades(): Grade[] {
 }
 
 /** Every graded lock, newest lock first and shorter horizon first. Missing files mean an empty list, never an error. */
-export function forwardResults(): { locks: { id: string; snapshotAsOf: string; tokens: number; due: number[] }[]; graded: ForwardSummary[] } {
+export function forwardResults(): { locks: { id: string; snapshotAsOf: string; tokens: number; states: { state: State; count: number }[]; due: number[] }[]; graded: ForwardSummary[] } {
   try {
     const locks = readLocks();
     const grades = readGrades();
@@ -152,6 +152,7 @@ export function forwardResults(): { locks: { id: string; snapshotAsOf: string; t
     return {
       locks: locks.map((lock) => ({
         id: lock.id, snapshotAsOf: lock.snapshotAsOf, tokens: lock.tokens.length,
+        states: lockStates.map((state) => ({ state, count: lock.tokens.filter((token) => token.state === state).length })).filter((item) => item.count),
         due: m.forward.horizons.filter((h) => !grades.some((g) => g.lock === lock.id && g.horizon === h)),
       })).reverse(),
       graded,

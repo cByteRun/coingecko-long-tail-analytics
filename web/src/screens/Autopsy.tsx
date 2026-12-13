@@ -2,9 +2,9 @@ import { LoadingPanel } from '@/components/loading';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { Activity, ArrowUpRight, BarChart3, Copy, Droplet, FileText, Repeat, ArrowRight, Sparkles, Star, Users } from 'lucide-react';
+import { Activity, ArrowUpRight, BarChart3, Copy, Droplet, Repeat, Sparkles, Star, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
-import type { Autopsy as AutopsyData, Signal, State } from '@shared/types';
+import type { Autopsy as AutopsyData, Signal } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -12,7 +12,8 @@ import { Attribution, Empty, Finding, InfoTip, PageHeader, StateBadge, stateColo
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { ExitPositionScale, LifecycleReadCard } from '@/components/read';
+import { ExitPositionScale } from '@/components/read';
+import { LifecycleStory } from '@/components/story';
 import { ShareDialog, TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
 import { useResearch } from '@/lib/api';
@@ -145,47 +146,6 @@ function WhyPanel({ data }: { data: AutopsyData }) {
   );
 }
 
-function Timeline({ data }: { data: AutopsyData }) {
-  const items = data.timeline.slice(-4);
-  return (
-    <Card id="status-timeline" className="h-full scroll-mt-16">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Status Timeline <InfoTip>Launch time of the pool, the first state Token Pulse recorded and every later transition between snapshots. Below: the metrics the lifecycle rules read, from the observation before the latest move and the one at it.</InfoTip></CardTitle><CardDescription>Lifecycle state transitions for ${data.token.symbol.toUpperCase()}.</CardDescription></CardHeader>
-      <CardContent className="mt-4">
-        <div className="relative grid" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
-          <div className="absolute top-[52px] right-[12%] left-[12%] h-[3px] rounded-full" style={{ background: `linear-gradient(90deg, ${items.map((item) => item.state === 'Launch' ? '#27e38a' : stateColor[item.state as State]).join(',')})` }} />
-          {items.map((item, index) => {
-            const color = item.state === 'Launch' ? '#27e38a' : stateColor[item.state as State];
-            return (
-              <div key={index} className="relative flex flex-col items-center gap-3 text-center">
-                <span className="rounded-full border px-4 py-1 text-[14px] font-semibold" style={{ borderColor: color, background: `color-mix(in srgb, ${color} 18%, transparent)` }}>{item.state}</span>
-                <span className="z-10 grid size-5 place-items-center rounded-full border-2 bg-background" style={{ borderColor: color }}><span className="size-2 rounded-full" style={{ background: color }} /></span>
-                <span className="text-[12.5px] leading-tight">{day(item.at)}<br />{time(item.at)}</span>
-              </div>
-            );
-          })}
-        </div>
-        {data.lastMove && (
-          <div className="mt-5 border-t pt-3">
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold">What changed at the last move
-              <span className="font-normal text-muted-foreground">{data.lastMove.from} → {data.lastMove.to} · {dateTime(data.lastMove.at)} UTC</span></p>
-            {!!data.lastMove.changes?.length && (
-              <table className="mt-2 w-full text-[12.5px]">
-                <thead><tr className="text-[11px] text-muted-foreground"><th className="text-left font-normal">Metric</th><th className="text-right font-normal">Before</th><th className="text-right font-normal">At the move</th></tr></thead>
-                <tbody>
-                  {data.lastMove.changes.map((row) => (
-                    <tr key={row.label} className="border-t border-border/50"><td className="py-1 text-foreground/85">{row.label}</td><td className="py-1 text-right text-muted-foreground num">{row.before}</td><td className="py-1 text-right font-semibold num">{row.after}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            {data.lastMove.reason && <Finding kind="change" size="sm" label={`Why it moved to ${data.lastMove.to}`} className="mt-2"><Marked text={data.lastMove.reason} /></Finding>}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
 function VolumeLiquidity({ data }: { data: AutopsyData }) {
   const reserve = data.reserveHistory;
   const series = data.candles.map((candle) => ({ t: candle.t, volume: candle.v, liquidity: reserve.filter((row) => row.t <= candle.t + 4 * 3600000).at(-1)?.reserve ?? null }));
@@ -276,21 +236,6 @@ function ExitGauge({ data }: { data: AutopsyData }) {
         <Finding kind={level === 'Unknown' ? 'caveat' : level === 'High' ? 'finding' : 'risk'} size="sm" label="What this means for position size" className="mb-3"><Marked text={text} /></Finding>
         {positionScale && <ExitPositionScale exit={positionScale} reserve={reserveUsd} holderUsd={holderValueUsd} bands={positionBands} />}
         <p className="mt-2 text-xs text-muted-foreground"><Marked text={holderBasis} /></p>
-        {data.exit.trend && (
-          <div className="mt-3 rounded-lg border bg-background/50 px-3 py-2">
-            <p className="flex flex-wrap items-center gap-2 text-[12.5px] font-semibold">Exit over time
-              <span className="font-normal text-muted-foreground">{usd(data.exit.trend.positionUsd)} {data.exit.trend.basis === 'holder' ? 'holder estimate' : 'reference position'}</span></p>
-            <div className="mt-1.5 grid grid-cols-2 gap-2 text-[12px]">
-              {([['Then', data.exit.trend.before, dateTime(data.exit.trend.at) + ' UTC'], ['Now', data.exit.trend.now, data.meta.asOf ? dateTime(data.meta.asOf) + ' UTC' : 'Live']] as const).map(([label, side, at]) => (
-                <div key={label} className="rounded-md border px-2 py-1.5">
-                  <p className="text-muted-foreground">{label} · {at}</p>
-                  <p className="num"><b>{pct(side.share)}</b> of {usd(side.reserveUsd)} · <span className="font-semibold">{side.level}</span></p>
-                </div>
-              ))}
-            </div>
-            <p className="mt-1.5 text-[12px] text-foreground/85"><Marked text={data.exit.trend.text} /></p>
-          </div>
-        )}
       </CardContent>
     </Card>
   );
@@ -318,82 +263,6 @@ function EvidenceLog({ data }: { data: AutopsyData }) {
             ))}
           </TableBody>
         </Table>
-      </CardContent>
-    </Card>
-  );
-}
-
-function Summary({ data }: { data: AutopsyData }) {
-  const { token, lastMove, snapshotScore, trades, exit } = data;
-  const signals = data.read.visual.signals;
-  const hasState = token.state !== 'Unknown';
-  const outlook = data.summary[2]?.text;
-  const [peerFilter, peerValue, peerLabel] = token.sector !== 'Unclassified'
-    ? ['sector', token.sector, `Compare ${token.sector} tokens`]
-    : token.launchpad !== 'Direct DEX'
-      ? ['launchpad', token.launchpad, `Compare ${token.launchpad} launches`]
-      : ['state', token.state, `Compare ${token.state} tokens`];
-  const exitTone = { High: 'text-alive', Medium: 'text-declining', Low: 'text-zombie', Unknown: 'text-muted-foreground' }[exit.level];
-  return (
-    <Card aria-labelledby="analyst-summary" className="panel-glow signal-enter border-primary/45 shadow-[0_14px_48px_-30px_var(--primary)]">
-      <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-primary/15 pb-3">
-        <div>
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-primary"><FileText className="size-4" /> Analyst Summary</p>
-          <h2 id="analyst-summary" className="mt-1 text-xl font-semibold text-foreground">${token.symbol.toUpperCase()} at a glance</h2>
-        </div>
-        <Button variant="outline" size="sm" asChild>
-          <Link to={`/screener?${new URLSearchParams({ [peerFilter]: peerValue })}`}>
-            <BarChart3 /> {peerLabel} <ArrowRight />
-          </Link>
-        </Button>
-      </CardHeader>
-      <CardContent className="grid gap-3 pt-3 lg:grid-cols-3">
-        <div className="flex flex-col gap-2 rounded-lg border bg-background/55 p-3">
-          <h3 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Activity className="size-4 text-primary" /> Latest state</h3>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {lastMove && <><StateBadge state={lastMove.from} /><ArrowRight className="size-3 text-muted-foreground" /><StateBadge state={lastMove.to} /></>}
-            {!lastMove && <StateBadge state={token.state} />}
-          </div>
-          {lastMove && <p className="text-xs text-muted-foreground">Last recorded move · {dateTime(lastMove.at)} UTC</p>}
-          <p className="whitespace-normal text-xs leading-relaxed"><Marked text={token.reason || token.why} /></p>
-          <Link to="#status-timeline" className="mt-auto inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">View timeline <ArrowRight className="size-3" /></Link>
-        </div>
-        <div className="flex flex-col gap-2 rounded-lg border bg-background/55 p-3">
-          <h3 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><BarChart3 className="size-4 text-primary" /> Zombie signals</h3>
-          {hasState && signals ? (
-            <>
-              <p className="text-2xl font-semibold num">{snapshotScore} <span className="text-xs font-normal text-muted-foreground">of {signals.total} at the snapshot</span></p>
-              <div aria-hidden="true" className="flex gap-1">
-                {signals.items.map(({ key }, index) => <span key={key} className={cn('h-1.5 flex-1 rounded-full', index < snapshotScore ? 'bg-primary' : 'bg-white/10')} />)}
-              </div>
-              {!!trades.count && <p className="text-xs text-muted-foreground">Trade sample · <strong className="text-foreground">{token.score} of {signals.total}</strong> · {count(trades.count)} trades</p>}
-            </>
-          ) : <p className="text-xs text-muted-foreground">Snapshot signal count unavailable.</p>}
-          <Link to="#token-evidence" className="mt-auto inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">Inspect evidence <ArrowRight className="size-3" /></Link>
-        </div>
-        <div className="flex flex-col gap-2 rounded-lg border bg-background/55 p-3">
-          <h3 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Droplet className="size-4 text-primary" /> Holder position vs. reserve</h3>
-          <div className="flex flex-wrap items-baseline gap-2">
-            <strong className="text-2xl num">{pct(exit.shareOfReserve)}</strong>
-            <span className={cn('rounded-full border border-current px-2 py-0.5 text-xs font-semibold', exitTone)}>{exit.level} capacity</span>
-          </div>
-          {exit.shareOfReserve != null && <p className="text-xs text-muted-foreground">{usd(exit.holderValueUsd)} holder estimate · {usd(exit.reserveUsd)} pool reserve</p>}
-          <p className="text-xs text-muted-foreground"><Marked text={exit.holderBasis} /> · Estimate by reserve.</p>
-          <Link to="#exit-capacity" className="mt-auto inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">Compare positions <ArrowRight className="size-3" /></Link>
-        </div>
-        {data.watch && <div className={cn('flex flex-col gap-2 rounded-lg border bg-background/55 p-3 lg:col-span-3 lg:flex-row lg:items-start lg:gap-5', data.watch.grade === 'Golden' && 'border-[#f5c84c]/40')}>
-          <div className="min-w-0 lg:w-1/2">
-            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Sparkles className="size-4 text-primary" /> Watch grade {data.watch.grade ? <GradeChip grade={data.watch.grade} /> : <span className="font-normal">not graded</span>}
-              <span className="font-normal num">· {data.watch.checks.filter((check) => check.met).length} of {data.watch.checks.length} Golden checks</span></h3>
-            <p className="mt-1.5 text-xs leading-relaxed"><Marked text={data.watch.reason} /></p>
-          </div>
-          <div className="min-w-0 lg:w-1/2">
-            <h3 className="text-xs font-semibold text-muted-foreground">Key insight</h3>
-            <p className="mt-1.5 text-xs leading-relaxed"><Marked text={data.watch.interest} /></p>
-            <Link to="#watch-grade" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">See ranks and checks <ArrowRight className="size-3" /></Link>
-          </div>
-        </div>}
-        {outlook && <Finding size="sm" label="What to watch" className="lg:col-span-3"><Marked text={outlook} /></Finding>}
       </CardContent>
     </Card>
   );
@@ -447,14 +316,12 @@ export function Autopsy() {
       {data && (
         <>
           <TokenStrip data={data} />
-          <LifecycleReadCard id="token-read" read={data.read} title={`The read on $${data.token.symbol.toUpperCase()}`}
-            links={{ move: '#status-timeline', evidence: '#token-evidence', position: '#exit-capacity' }} />
-          <WatchPanel data={data} />
+          <LifecycleStory data={data} />
           <WhyPanel key={mint} data={data} />
-          <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)_minmax(0,1.08fr)]"><Timeline data={data} /><VolumeLiquidity data={data} /><Wallets data={data} /></div>
-          <div className="grid gap-3 xl:grid-cols-2"><ExitGauge data={data} /><Repeating data={data} /></div>
-          <Summary data={data} />
+          <div className="grid gap-3 xl:grid-cols-2"><Wallets data={data} /><Repeating data={data} /></div>
+          <div className="grid gap-3 xl:grid-cols-2"><ExitGauge data={data} /><VolumeLiquidity data={data} /></div>
           <EvidenceLog data={data} />
+          <WatchPanel data={data} />
           <Attribution asOf={data.meta.asOf} />
         </>
       )}

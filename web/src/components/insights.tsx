@@ -90,17 +90,18 @@ function useScreenAnchors(location: Location): { hash: string; label: string }[]
       const watch = new URLSearchParams(location.search).get('scope') === 'watch';
       return [
         { hash: '#daily-brief', label: 'Daily brief' },
-        { hash: '#watch-snapshot', label: 'Tokens to watch' },
-        { hash: '#watch-track', label: 'Watch grade history' },
+        { hash: '#transitions', label: 'State transitions' },
+        { hash: '#outcomes', label: 'Did calls hold?' },
         ...(!watch ? [{ hash: '#the-read', label: 'The read' }] : []),
         { hash: '#lifecycle-mix', label: 'Lifecycle mix' },
-        { hash: '#transitions', label: 'State transitions' },
+        { hash: '#watch-snapshot', label: 'Tokens to watch' },
+        { hash: '#watch-track', label: 'Watch grade history' },
         ...(!watch ? [{ hash: '#why-it-matters', label: 'Why it matters' }] : []),
       ];
     }
     case 'autopsy': return hasMint ? [
-      { hash: '#token-read', label: 'The read' }, { hash: '#watch-grade', label: 'Watch grade' }, { hash: '#token-evidence', label: 'Evidence' },
-      { hash: '#status-timeline', label: 'Status timeline' }, { hash: '#exit-capacity', label: 'Exit Capacity' },
+      { hash: '#status-timeline', label: 'Lifecycle story' }, { hash: '#token-evidence', label: 'Evidence' },
+      { hash: '#exit-capacity', label: 'Exit Capacity' }, { hash: '#watch-grade', label: 'Watch grade' },
     ] : [];
     case 'research': return [
       { hash: '#edition-evidence', label: 'Edition evidence' }, { hash: '#tokens-to-watch', label: 'Tokens to watch' },
@@ -131,7 +132,7 @@ export function InsightRail() {
   const here = (hash: string) => `${location.pathname}${location.search}${hash}`;
   // On a token the three steps open its own sections; elsewhere they open the snapshot read on Market Pulse.
   const steps = onToken
-    ? { what: here('#token-read-what'), why: here('#token-evidence'), position: here('#exit-capacity') }
+    ? { what: here('#status-timeline'), why: here('#token-evidence'), position: here('#exit-capacity') }
     : { what: '/pulse#the-read-what', why: '/pulse#the-read-why', position: '/pulse#the-read-position' };
   const insight = pulse.data?.insight;
   const probe = usd(methodology.positionProbeUsd);

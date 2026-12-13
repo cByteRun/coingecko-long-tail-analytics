@@ -168,7 +168,7 @@ export async function lifecycleMoves(since: Date, until: Date) {
 
 export async function tokenHistory(mint: string) {
   const database = await db();
-  return database.select({ asOf: tokenStates.asOf, state: tokenStates.state, metrics: tokenStates.metrics })
+  return database.select({ asOf: tokenStates.asOf, state: tokenStates.state, metrics: tokenStates.metrics, score: tokenStates.score })
     .from(tokenStates).where(eq(tokenStates.mint, mint)).orderBy(tokenStates.asOf);
 }
 

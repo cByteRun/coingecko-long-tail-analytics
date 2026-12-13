@@ -76,6 +76,7 @@ token-pulse/
 │   ├── detectors/zombie.ts         [implemented]  signal calculations
 │   ├── exit.ts                     [implemented]  Exit Capacity: exitLevel (the only use of the limits), the reference position, the holder estimate and Exit over time
 │   ├── tracked.ts                  [implemented]  validation mints the snapshot re-reads every time
+│   ├── views/story.ts              [implemented]  Token Autopsy Lifecycle Story: points, moves, before / at / now and generated lines
 │   ├── forward.ts                  [implemented]  forward test: fade rule, Fisher test, matrix summary, reads validation/forward/
 │   ├── wallet.ts                   [implemented]  Wallet Check: holdings, states, position against pool reserve, summary
 │   ├── icons.ts                    [implemented]  token icons from CoinGecko or onchain metadata, host allowlist, monogram
@@ -86,7 +87,7 @@ token-pulse/
 ├── web/
 │   ├── public/                     [implemented]  brand asset and bundled fonts
 │   └── src/                        [implemented]  screen routes, UI, API query layer and read-only Wallet Standard connection (lib/wallet.ts)
-│       └── components/             [implemented]  app shell: screen tabs (shell.tsx), Key insights rail (insights.tsx), snapshot ticker (ticker.tsx)
+│       └── components/             [implemented]  app shell: screen tabs (shell.tsx), Key insights rail (insights.tsx), snapshot ticker (ticker.tsx), Autopsy Lifecycle Story (story.tsx)
 ├── test/copy.test.ts               [implemented]  generated-text checks and classifier reasons
 ├── test/cases.test.ts              [implemented]  replays every frozen case
 ├── test/invariants.test.ts         [implemented]  classifier against the Methodology oracle at every cutoff, Screener rows, reason wording
