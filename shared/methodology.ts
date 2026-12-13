@@ -1,6 +1,6 @@
 /** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/METHODOLOGY.md#parameters. */
 export const methodology = {
-  version: 'v0.7',
+  version: 'v0.8',
   /** Below this reserve, rolling trades cannot establish the current state of an active pool. */
   minLifecycleReserve: 1000,
   /** Fewer trades than this in 24h and the pool is Unknown, not classified. */
@@ -60,6 +60,13 @@ export const methodology = {
   /** "Yesterday" needs a snapshot at least this many hours old, "week over week" one at least this many days old. */
   compareDayHours: 20,
   compareWeekDays: 6,
+  /**
+   * Market Pulse Daily Brief: the previous visit opens the window when it is at least `minHours` and at most `maxDays`
+   * before the snapshot. Otherwise the window is the last 24h.
+   */
+  briefVisit: { minHours: 1, maxDays: 7 },
+  /** Market Pulse track record: compares with the snapshot nearest to 24h earlier that is at least this many hours old. */
+  trackMinHours: 6,
   /** Watchlist: Alive tokens with at most this many signals. */
   watchScore: 1,
   /** An active pool stands for the token only with at least this share of the token's largest pool reserve. */

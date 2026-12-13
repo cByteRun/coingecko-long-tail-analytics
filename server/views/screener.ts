@@ -31,7 +31,7 @@ export async function screener(snapshotId?: number): Promise<ScreenerResponse> {
       volumeChange,
       newTokens48h: tokens.filter((row) => (ageDays(row, now) ?? Infinity) <= 2).length,
       zombieToReviving48h: moves.reviving,
-      transitions48h: moves.total,
+      transitions48h: moves.classified,
     },
   };
 }

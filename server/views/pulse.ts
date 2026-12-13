@@ -1,9 +1,9 @@
 import { methodology as m, states as allStates } from '../../shared/methodology.ts';
-import type { Narrative, Pulse, PulseScope, ResearchSummary, State, StateCount, SurvivalBucket, TokenRow } from '../../shared/types.ts';
+import type { Narrative, Pulse, PulseScope, ResearchSummary, SegmentRate, State, StateCount, SurvivalBucket, TokenRow } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { readReport } from '../media/daily.ts';
-import { meta, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
+import { lifecycleMoves, meta, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
 import { isBondingCurve } from '../universe/pools.ts';
 import { ageDays, compareLabel, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
 
@@ -32,6 +32,32 @@ export function survivalBuckets(rows: TokenRow[], now: number): SurvivalBucket[]
   });
 }
 
+/** Reading of the survival buckets. A bucket below the survival-point minimum adds no clause. */
+function survivalNote(buckets: SurvivalBucket[], seed: string): string[] {
+  const at = (key: string) => {
+    const bucket = buckets.find((item) => item.key === key);
+    return bucket && bucket.tokens >= m.curveMin ? bucket : null;
+  };
+  const [d1, mid, old] = [at('d1'), at('d2'), at('d90')];
+  const slots: Slots = {
+    d1: slot.count(d1?.trading), d1_n: slot.count(d1?.tokens), mid: slot.count(mid?.trading), mid_n: slot.count(mid?.tokens),
+    old: slot.pct(old?.share), old_n: slot.count(old?.tokens),
+  };
+  return [say(mid ? 'SURV_PULSE_DROP' : 'SURV_PULSE_D1', 'pulse_survival', slots, seed), say('SURV_PULSE_OLD', 'pulse_survival', slots, seed)]
+    .filter((text): text is string => !!text);
+}
+
+/** The two largest segments with enough classified tokens, compared side by side without ranking them. */
+function segmentNote(rows: SegmentRate[], seed: string): string {
+  const [a, b] = rows.filter((row) => row.classified >= m.sectorMin.study).sort((x, y) => y.classified - x.classified);
+  if (!a) return '';
+  return say(b ? 'COH_SEGMENT_PAIR' : 'COV_ONE_SEGMENT', 'pulse_segment', {
+    a: slot.text(a.name), a_rate: slot.pct(a.aliveRate), a_n: slot.count(a.classified), a_zombie: slot.pct(a.zombieRate),
+    b: slot.text(b?.name), b_rate: slot.pct(b?.aliveRate), b_n: slot.count(b?.classified), b_zombie: slot.pct(b?.zombieRate),
+    segment_min: slot.count(m.sectorMin.study),
+  }, seed) ?? '';
+}
+
 /** Market Pulse text from the selected snapshot coverage. */
 function narrative(rows: TokenRow[], scope: PulseScope, previousShare: number | null, moves: number, seed: string): Narrative {
   const zombies = rows.filter((row) => row.state === 'Zombie');
@@ -47,7 +73,8 @@ function narrative(rows: TokenRow[], scope: PulseScope, previousShare: number | 
     ...constants,
     zombies: slot.count(zombies.length), total: slot.count(rows.length), share: slot.pct(zShare),
     previous_share: slot.pct(previousShare), top_signal: slot.text(topSignal?.toLowerCase()),
-    unknown: slot.count(rows.filter((row) => row.state === 'Unknown').length), healthy: slot.count(healthy), moves: slot.count(moves),
+    // An empty Unknown group is not a finding: the coverage clause is skipped.
+    unknown: slot.count(rows.filter((row) => row.state === 'Unknown').length || null), healthy: slot.count(healthy), moves: slot.count(moves),
     sector: slot.text(leader?.name), rate: slot.pct(leader?.aliveRate), n: slot.count(leader?.classified), sector_min: slot.count(m.sectorMin.study),
   };
   const highlight = say('MKT_HIGHLIGHT_COUNT', 'report_highlight', slots, seed) ?? '';
@@ -58,6 +85,7 @@ function narrative(rows: TokenRow[], scope: PulseScope, previousShare: number | 
     body: join([
       sentence([say('MKT_ZOMBIE_SHARE', 'pulse_body', slots, seed), say('MKT_TOP_SIGNAL', 'pulse_body', slots, seed), say('MKT_PREVIOUS', 'pulse_body', slots, seed)]),
       say('MKT_PULSE_COVERAGE', 'pulse_body', slots, seed),
+      say('MKT_PULSE_NOTICE', 'pulse_body', slots, seed),
     ]),
     points: ['PT_ZOMBIES', 'PT_HEALTHY', 'PT_MOVES'].map((code) => say(code, 'pulse_point', slots, seed)).filter((text): text is string => !!text),
     notes: [
@@ -75,7 +103,48 @@ export async function latestResearch(until?: Date): Promise<ResearchSummary | nu
   return { id, asOf, title, highlight, dek, tags };
 }
 
-export async function pulse(compareDays = 7, scope: PulseScope = 'trending', snapshotId?: number): Promise<Pulse> {
+/** What became of the states recorded about a day earlier: Zombie outcomes and the share of states that held. */
+function trackRecord(earlier: TokenRow[], now: TokenRow[], then: Date | null, at: Date, seed: string): Pulse['track'] {
+  if (!then || !earlier.length) {
+    const text = say('COV_TRACK_PENDING', 'pulse_track', { track_hours: slot.count(m.trackMinHours) }, seed);
+    return text ? { then: '', zombie: { n: 0, kept: 0, dormant: 0, active: 0, unread: 0 }, held: 0, classified: 0, text: [text] } : null;
+  }
+  const current = new Map(now.map((row) => [row.mint, row.state]));
+  const flagged = earlier.filter((row) => row.state === 'Zombie');
+  const reread = flagged.filter((row) => current.has(row.mint)).map((row) => current.get(row.mint)!);
+  const zombie = {
+    n: reread.length, kept: reread.filter((state) => state === 'Zombie').length,
+    dormant: reread.filter((state) => state === 'Dormant').length,
+    active: reread.filter((state) => isAlive(state)).length,
+    unread: flagged.length - reread.length,
+  };
+  const classified = earlier.filter((row) => row.state !== 'Unknown' && current.has(row.mint) && current.get(row.mint) !== 'Unknown');
+  const held = classified.filter((row) => current.get(row.mint) === row.state).length;
+  const slots: Slots = {
+    then: slot.time(then), hours: slot.count(Math.round((at.getTime() - then.getTime()) / 3600000)), n: slot.count(zombie.n || null), kept: slot.count(zombie.kept), dormant: slot.count(zombie.dormant),
+    active: slot.count(zombie.active), unread: slot.count(zombie.unread || null),
+    held: slot.count(held), classified: slot.count(classified.length || null),
+  };
+  const text = ['TRACK_ZOMBIE', 'TRACK_HELD', 'TRACK_UNREAD'].map((code) => say(code, 'pulse_track', slots, seed)).filter((line): line is string => !!line);
+  return { then: then.toISOString(), zombie, held, classified: classified.length, text };
+}
+
+/** Migration rate of the 7-day launchpad cohort and the reasons its migrated pools are Unknown. */
+function flowNote(launched: number, migrated: TokenRow[], days: number, seed: string): string[] {
+  const unknown = migrated.filter((row) => row.state === 'Unknown');
+  const by = (code: string) => unknown.filter((row) => row.code === code).length;
+  const slots: Slots = {
+    ...constants,
+    launched: slot.count(launched), pools: slot.count(migrated.length || null), days: slot.count(days),
+    rate: slot.pct(launched ? migrated.length / launched : null),
+    unknown: slot.count(unknown.length || null), thin: slot.count(by('STATE_UNKNOWN_THIN_RESERVE')),
+    few: slot.count(by('STATE_UNKNOWN_FEW_TRADES')), none: slot.count(by('STATE_UNKNOWN_NO_DATA')),
+  };
+  return ['FLOW_MIGRATED', 'FLOW_UNKNOWN'].map((code) => say(code, 'pulse_flow', slots, seed)).filter((text): text is string => !!text);
+}
+
+/** `visit` is the reader's previous visit; within `briefVisit` it opens the Daily Brief window instead of the last 24h. */
+export async function pulse(compareDays = 7, scope: PulseScope = 'trending', snapshotId?: number, visit?: Date): Promise<Pulse> {
   const history = await snapshotHistory();
   const snapshot = snapshotId === undefined ? history[0] : history.find((item) => item.id === snapshotId) ?? (await snapshotHistory(snapshotId))[0];
   const snapshots = ([...history, ...(snapshot && !history.includes(snapshot) ? [snapshot] : [])])
@@ -84,9 +153,9 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   if (!snapshot) {
     return {
       scope, snapshots, meta: info, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
-      insight: { zombies: 0, total: 0, share: null, previousShare: null }, compareLabel: null,
+      insight: { zombies: 0, total: 0, share: null, previousShare: null }, compareLabel: null, comparison: null, brief: null, track: null, flowNote: [],
       states: allStates.map((state) => ({ state, count: 0, share: 0, deltaPp: null })),
-      flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], sectors: [], launchpads: [], transitions: [], research: null,
+      flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], survivalNote: [], segmentNote: { sector: '', launchpad: '' }, sectors: [], launchpads: [], transitions: [], research: null,
     };
   }
   const now = snapshot.asOf.getTime();
@@ -95,42 +164,80 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const selected = selectScope(rows);
   const current = counts(selected);
 
-  const weekAgo = await snapshotNear(new Date(now - compareDays * day), snapshot.asOf, compareDays * day);
+  const target = new Date(now - compareDays * day);
+  const fullComparison = await snapshotNear(target, snapshot.asOf, compareDays * day);
+  const baseline = fullComparison ?? await snapshotNear(target, snapshot.asOf, 1);
   const dayAgo = await snapshotNear(new Date(now - day), snapshot.asOf, m.compareDayHours * 3600000);
-  const earlier = weekAgo ? selectScope(await rowsOf(weekAgo.id)) : [];
-  const priorDay = dayAgo ? selectScope(weekAgo?.id === dayAgo.id ? earlier : await rowsOf(dayAgo.id)) : [];
-  const before = earlier.length ? counts(earlier) : null;
+  const earlier = baseline ? selectScope(await rowsOf(baseline.id)) : [];
+  const priorDay = dayAgo ? (baseline?.id === dayAgo.id ? earlier : selectScope(await rowsOf(dayAgo.id))) : [];
+  const before = earlier.length && selected.length ? counts(earlier) : null;
   const yesterday = priorDay.length ? counts(priorDay) : null;
 
   const states: StateCount[] = allStates.map((state) => ({
     state, count: current[state].count, share: current[state].share,
     deltaPp: before ? (current[state].share - before[state].share) * 100 : null,
   }));
+  const largest = states.reduce((a, b) => Math.abs(b.deltaPp ?? 0) > Math.abs(a.deltaPp ?? 0) ? b : a);
+  const comparison = before && baseline ? {
+    asOf: baseline.asOf.toISOString(), tokens: earlier.length, shorter: !fullComparison,
+    summary: largest.deltaPp ? say('MKT_PULSE_SHIFT', 'pulse_body', {
+      state: slot.text(largest.state), before: slot.num(before[largest.state].share * 100),
+      after: slot.num(largest.share * 100), delta: slot.pp(largest.deltaPp),
+    }, snapshot.asOf.toISOString()) ?? '' : '',
+  } : null;
 
   const cohort = launchCohort(rows);
   const recent = cohort.filter((row) => row.launchpad !== 'Direct DEX' && (ageDays(row, now) ?? Infinity) <= 7);
   const migrated = recent.filter((row) => !isBondingCurve(row.dex));
   const flowCounts = counts(migrated);
 
+  const seed = snapshot.asOf.toISOString();
+  const survival = survivalBuckets(cohort.length >= 20 ? cohort : rows, now);
+  const sectors = segmentRates(selected, (row) => row.sector).filter((row) => row.name !== 'Unclassified');
+  const launchpads = segmentRates(selected, (row) => row.launchpad);
   const moves = await screenerTransitionCounts(new Date(now - day), snapshot.asOf);
+  // A day-old snapshot when there is one; otherwise the closest one that is old enough, with its real age in the text.
+  const trackFrom = dayAgo ?? await snapshotNear(new Date(now - day), snapshot.asOf, m.trackMinHours * 3600000);
+  const trackRows = !trackFrom ? [] : trackFrom.id === dayAgo?.id ? priorDay : selectScope(await rowsOf(trackFrom.id));
+  const gap = visit ? now - visit.getTime() : NaN;
+  const sinceVisit = gap >= m.briefVisit.minHours * 3600000 && gap <= m.briefVisit.maxDays * day;
+  const since = sinceVisit ? visit! : new Date(now - day);
+  const inView = new Set(selected.map((row) => row.mint));
+  const scoped = (await lifecycleMoves(since, snapshot.asOf)).filter((move) => inView.has(move.mint));
+  const into = (state: State) => scoped.filter((move) => move.to === state).length;
+  const briefSlots: Slots = {
+    since: slot.time(since), moved: slot.count(scoped.length),
+    zombie_in: slot.count(into('Zombie')), reviving_in: slot.count(into('Reviving')), dormant_in: slot.count(into('Dormant')),
+  };
+  const brief = selected.length ? {
+    since: since.toISOString(), sinceVisit, moved: scoped.length,
+    into: allStates.filter((state) => state !== 'Unknown').map((state) => ({ state, count: into(state) })),
+    text: say(scoped.length ? 'BRIEF_MOVES' : 'BRIEF_QUIET', 'pulse_brief', briefSlots, snapshot.asOf.toISOString()) ?? '',
+  } : null;
   return {
     scope, snapshots, meta: info,
-    narrative: selected.length ? narrative(selected, scope, yesterday ? yesterday.Zombie.share : null, moves.total, snapshot.asOf.toISOString())
+    narrative: selected.length ? narrative(selected, scope, yesterday ? yesterday.Zombie.share : null, moves.classified, snapshot.asOf.toISOString())
       : { headline: '', highlight: '', body: '', points: [], notes: [] },
     insight: {
       zombies: current.Zombie.count, total: selected.length, share: share(current.Zombie.count, selected.length),
       previousShare: yesterday ? yesterday.Zombie.share : null,
     },
-    compareLabel: before && weekAgo ? compareLabel(weekAgo.asOf, snapshot.asOf) : null,
+    compareLabel: comparison && baseline ? compareLabel(baseline.asOf, snapshot.asOf) : null,
+    comparison,
+    brief,
     states,
+    track: trackRecord(trackRows, rows, trackFrom?.asOf ?? null, snapshot.asOf, seed),
+    flowNote: flowNote(recent.length, migrated, 7, seed),
     flow: {
       launched: recent.length, dexPools: migrated.length, windowDays: 7,
       states: allStates.map((state) => ({ state, count: flowCounts[state].count, share: flowCounts[state].share })),
     },
-    survival: survivalBuckets(cohort.length >= 20 ? cohort : rows, now),
-    sectors: segmentRates(selected, (row) => row.sector).filter((row) => row.name !== 'Unclassified'),
-    launchpads: segmentRates(selected, (row) => row.launchpad),
-    transitions: await recentTransitions(5, new Date(now - day), undefined, snapshot.asOf),
+    survival,
+    survivalNote: survivalNote(survival, seed),
+    segmentNote: { sector: segmentNote(sectors, seed), launchpad: segmentNote(launchpads, seed) },
+    sectors,
+    launchpads,
+    transitions: await recentTransitions(5, new Date(now - day), undefined, snapshot.asOf, true),
     research: await latestResearch(snapshot.asOf),
   };
 }

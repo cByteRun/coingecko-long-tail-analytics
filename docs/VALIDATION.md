@@ -198,6 +198,8 @@ Two cases show the validation process itself. Version v0 called a 50-minute-old 
 
 A state is useful only if it describes the token for longer than one snapshot. Persistence is the share of tokens whose state is unchanged after a horizon, per state. Moves are listed by destination so that, for example, Zombie → Dormant and Zombie → Reviving stay apart.
 
+Market Pulse shows a live, shorter view of the same question in **Track Record**: states recorded about a day earlier, compared as stored with the current snapshot, with the real horizon in the text. It is a product view, not a ledger figure: it does not reclassify under one version and never fills `labels.csv` or the Scoreboard.
+
 ### Method
 
 1. `pnpm validate:persistence` reclassifies every token's stored history under the current methodology, in order, so both ends of a pair use the same rules.
@@ -260,6 +262,7 @@ Filled from `labels.csv`, one row per methodology version. Cells stay `—` unti
 | v0.5 | 0 | — | — | — | — | — | — |
 | v0.6 | 0 | — | — | — | — | — | — |
 | v0.7 | 0 | — | — | — | — | — | — |
+| v0.8 | 0 | — | — | — | — | — | — |
 
 Hand label (rows) against model state (columns), for the latest version:
 
@@ -285,6 +288,7 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 
 | Date | Version | Entry | Scoreboard before → after |
 | --- | --- | --- | --- |
+| 2026-12-13 | v0.8 | With 7D selected on the 22:37 UTC snapshot, Market Pulse compared against the retained 15:58 UTC snapshot. Trending Alive share rose by 9.3 pp over about seven hours. All six deltas were present in the API. Frozen case states are unchanged | 0 → 0 blind labels |
 | 2026-12-13 | v0.7 | Selected a retained Market Pulse snapshot and opened its 11 Zombie results in Screener. The 30-day comparison reported insufficient history. Verified Watchlist add and remove and selection of two saved share drafts in Chrome. Frozen case states are unchanged | 0 → 0 blind labels |
 | 2026-12-13 | v0.6 | On the 21:49 UTC snapshot, the default CoinGecko Trending view counted 11 Zombie among 92 mints. All Observed counted 14 among 1,332. All six counts in each view matched the Screener API. Frozen case states are unchanged | 0 → 0 blind labels |
 | 2026-12-13 | v0.5 | On the same 21:33 UTC snapshot, Market Pulse coverage changed from 92 trending mints (11 Zombie) to 1,328 observed mints (13 Zombie, 565 Unknown). All six counts matched the Screener API. Frozen case states are unchanged | 0 → 0 blind labels |

@@ -199,6 +199,7 @@ export async function autopsy(mint: string): Promise<Autopsy> {
     volumeChange: priorVolume > 0 ? recentVolume / priorVolume - 1 : null,
     holdersChange: null,
     timeline,
+    lastMove: moves[0] ?? null,
     candles,
     reserveHistory: history.filter((row) => (row.metrics as Metrics).reserveUsd != null)
       .map((row) => ({ t: row.asOf.getTime(), reserve: (row.metrics as Metrics).reserveUsd! })),

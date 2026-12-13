@@ -28,7 +28,10 @@ app.get('/api/pulse', async (c) => {
   const compareDays = Math.min(90, Math.max(1, Number(c.req.query('compare') ?? 7) || 7));
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
-  return c.json(await pulse(compareDays, c.req.query('scope') === 'all' ? 'all' : 'trending', selected.data));
+  // The previous visit arrives as an ISO time from the reader's browser; anything else is ignored.
+  const since = new Date(c.req.query('since') ?? '');
+  return c.json(await pulse(compareDays, c.req.query('scope') === 'all' ? 'all' : 'trending', selected.data,
+    Number.isNaN(since.getTime()) ? undefined : since));
 });
 app.get('/api/tokens', async (c) => {
   try {

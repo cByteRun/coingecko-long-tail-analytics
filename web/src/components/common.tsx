@@ -134,7 +134,10 @@ export function PageHeader({ title, description, children, jump }: {
   const { search } = useLocation();
   return (
     <header className="screen-header flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-      <div className="screen-header-art" aria-hidden="true"><i /><i /><i /></div>
+      <div className="snapshot-art" aria-hidden="true">
+        <span className="snapshot-frame snapshot-frame-before"><i /><i /><i /></span>
+        <span className="snapshot-frame snapshot-frame-after"><i /><i /><i /></span>
+      </div>
       <div className="relative min-w-0 flex-1 basis-[285px]">
         <h1 className="screen-title">{title}</h1>
         <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-muted-foreground">{description}</p>

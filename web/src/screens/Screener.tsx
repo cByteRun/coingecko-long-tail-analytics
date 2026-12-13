@@ -4,7 +4,7 @@ import { toggleWatch as updateWatch, useWatchlist } from '@/lib/saved';
 import { Link, useSearchParams } from 'react-router';
 import {
   AlertTriangle, ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Droplet, Grid2x2, Info, List,
-  Scale, Search, Share2, SlidersHorizontal, Sparkles, Star, Users, X, Activity, RefreshCw, Skull,
+  Scale, Search, Share2, SlidersHorizontal, Sparkles, Star, Users, X, Activity, RefreshCw, Skull, Check,
 } from 'lucide-react';
 import { Area, AreaChart, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { ScreenerResponse, State, TokenRow } from '@shared/types';
@@ -69,7 +69,7 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
   }, [data, params, watch]);
 }
 
-function FilterChips({ params, setParams, data, onSave }: { params: URLSearchParams; setParams: (next: URLSearchParams) => void; data: ScreenerResponse; onSave: () => void }) {
+function FilterChips({ params, setParams, data, onSave, querySaved }: { params: URLSearchParams; setParams: (next: URLSearchParams) => void; data: ScreenerResponse; onSave: () => void; querySaved: boolean }) {
   const [open, setOpen] = useState(true);
   const chips: [string, string][] = [['chain', 'Chain: Solana']];
   if (params.get('state')) chips.push(['state', `Status: ${params.get('state')!.split(',').join(' + ')}`]);
@@ -97,7 +97,9 @@ function FilterChips({ params, setParams, data, onSave }: { params: URLSearchPar
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <button type="button" onClick={() => setParams(new URLSearchParams(params.has('watch') ? { watch: '1' } : {}))} className="text-[12.5px] text-foreground/80 underline underline-offset-2 hover:text-primary cursor-pointer">Clear All</button>
-          <Button variant="outline" size="sm" onClick={onSave}><Bookmark /> Save Query</Button>
+          <Button variant="outline" size="sm" onClick={onSave} aria-pressed={querySaved} className={querySaved ? 'border-primary/45 text-primary' : undefined}>
+            {querySaved ? <Check className="signal-enter" /> : <Bookmark />}{querySaved ? 'Query saved' : 'Save Query'}
+          </Button>
           <Button variant="outline" size="icon" className="size-8" onClick={() => setOpen(!open)} aria-label="Edit filters" aria-expanded={open}><ChevronDown className={cn('transition-transform', open && 'rotate-180')} /></Button>
         </div>
       </div>
@@ -154,7 +156,7 @@ function MarketContext({ data, rows }: { data: ScreenerResponse; rows: TokenRow[
   const series = rows.slice(0, 40).map((row, index) => ({ index, v: row.metrics.volume.h24 ?? 0 })).reverse();
   return (
     <Card className="h-full">
-      <CardHeader><CardTitle className="text-[15px]"><BarChart3 className="size-4 text-primary" /> Market Context <span className="font-normal text-foreground/80">(Solana · Last 48h)</span> <InfoTip>Volume of all tracked tokens in the snapshot, launches younger than 48h and Zombie → Reviving transitions recorded in the last 48h.</InfoTip></CardTitle></CardHeader>
+      <CardHeader><CardTitle className="text-[15px]"><BarChart3 className="size-4 text-primary" /> Market Context <span className="font-normal text-foreground/80">(Solana · Last 48h)</span> <InfoTip>Volume of all tracked tokens in the snapshot, launches younger than 48h and Zombie → Reviving transitions recorded in the last 48h. The transition total counts moves between classified states; first classifications out of Unknown are left out.</InfoTip></CardTitle></CardHeader>
       <CardContent className="mt-3 grid flex-1 grid-cols-3 items-center gap-x-3 gap-y-2 2xl:grid-cols-[auto_auto_auto_minmax(60px,1fr)]">
         {([['Total Volume', usd(data.context.volume24h), data.context.volumeChange == null ? '24h' : signedPct(data.context.volumeChange)],
           ['New Tokens', count(data.context.newTokens48h), '≤ 48h old'],
@@ -274,7 +276,7 @@ function TokenGrid({ rows, selected, onSelect, watch, onWatch }: {
       const { metrics } = row;
       const watching = watch.has(row.mint);
       const symbol = row.symbol.toUpperCase();
-      return <article key={row.mint} className={cn('flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3.5', selected === row.mint && 'border-primary/60')}>
+      return <article key={row.mint} className={cn('signal-enter signal-card flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3.5', selected === row.mint && 'border-primary/60')}>
         <div className="flex items-center gap-2.5">
           <TokenAvatar image={row.image} mint={row.mint} symbol={symbol} size={32} />
           <div className="min-w-0 flex-1"><h3 className="truncate font-semibold">{symbol}</h3><p className="truncate text-xs text-muted-foreground">{row.name}</p></div>
@@ -334,12 +336,12 @@ export function Screener() {
   };
   const applySmart = (apply: Record<string, string>) => update(new URLSearchParams({ ...apply, ...(watching ? { watch: '1' } : {}) }));
   const toggleWatch = (mint: string) => setWatchError(!updateWatch(mint));
+  const query = new URLSearchParams(params);
+  query.delete('layout');
+  query.delete('snapshot');
+  query.sort();
+  const key = query.toString();
   const saveQuery = () => {
-    const query = new URLSearchParams(params);
-    query.delete('layout');
-    query.delete('snapshot');
-    query.sort();
-    const key = query.toString();
     const next = [key, ...saved.filter((item) => item !== key)].slice(0, 8);
     try {
       localStorage.setItem('token-pulse-views', JSON.stringify(next));
@@ -418,7 +420,7 @@ export function Screener() {
                 </button>
               ))}
             </div>
-            <FilterChips params={params} setParams={update} data={data} onSave={saveQuery} />
+            <FilterChips params={params} setParams={update} data={data} onSave={saveQuery} querySaved={saved.includes(key)} />
             {queryNotice && <p role="status" className="px-1 text-xs text-muted-foreground">{queryNotice}</p>}
             <div className="grid gap-3 lg:grid-cols-2"><Distribution rows={rows} /><MarketContext data={data} rows={rows} /></div>
             <Card className="min-w-0">

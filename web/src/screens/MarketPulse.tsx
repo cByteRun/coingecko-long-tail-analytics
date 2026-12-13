@@ -1,7 +1,7 @@
 import { LoadingPanel } from '@/components/loading';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, ExternalLink, FileText, Info, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket } from 'lucide-react';
+import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import type { Pulse, PulseScope, SegmentRate, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
@@ -10,9 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Attribution, DeltaPill, Emphasis, Empty, InfoTip, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon } from '@/components/common';
+import { Attribution, Emphasis, Empty, InfoTip, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon } from '@/components/common';
+import { methodology } from '@shared/methodology';
 import { usePulse } from '@/lib/api';
-import { age, count, date, dateTime, pct, time, usd } from '@/lib/format';
+import { readLastVisit, writeLastVisit } from '@/lib/saved';
+import { cn } from '@/lib/utils';
+import { age, count, date, dateTime, pct, pp, time, usd } from '@/lib/format';
 import { ShareDialog } from './ShareDialog';
 
 const cardText: Record<string, string> = {
@@ -50,29 +53,58 @@ export function ChainSelect() {
   );
 }
 
-function Insight({ data, onShare, snapshot }: { data: Pulse; onShare: () => void; snapshot?: string }) {
-  const { zombies } = data.insight;
-  const { headline, highlight, body, points } = data.narrative;
+const briefLabel: Partial<Record<State, string>> = {
+  Zombie: 'Reached Zombie', Reviving: 'Turned Reviving', Declining: 'Turned Declining', Dormant: 'Went Dormant', Alive: 'Turned Alive',
+};
+
+/** Market Pulse hero: today's finding, the lifecycle moves of the last 24h and the next step. Every sentence comes from the API. */
+function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => void; snapshot?: string }) {
+  const { zombies, share, previousShare } = data.insight;
+  const { headline, highlight, body } = data.narrative;
+  const order: State[] = ['Zombie', 'Reviving', 'Declining', 'Dormant', 'Alive'];
+  const moves = order.map((state) => data.brief?.into.find((item) => item.state === state) ?? { state, count: 0 });
   return (
-    <section className="panel-glow grid items-center gap-5 px-4 py-5 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_auto]">
-      <div className="min-w-0">
-        <p className="flex items-center gap-2 text-[14px] font-semibold text-primary"><Sparkles className="size-4" /> Today's Key Insight</p>
-        <h2 className="mt-1.5 text-[30px] leading-[1.15] font-bold tracking-tight"><Emphasis text={headline} highlight={highlight} /></h2>
-        <p className="mt-2 max-w-[760px] text-[14.5px] leading-snug text-foreground/85">{body}</p>
+    <section aria-labelledby="daily-brief" className="brief-hero signal-enter grid gap-6 p-4 sm:p-6 min-[1300px]:grid-cols-[minmax(0,1fr)_minmax(380px,470px)]">
+      <div className="relative flex min-w-0 flex-col">
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] font-medium">
+          <span className="live-dot" aria-hidden="true" />
+          <span className="text-primary">Market Pulse · Daily Brief</span>
+          <span className="text-muted-foreground">{date(data.meta.asOf!)} · {time(data.meta.asOf!)} UTC</span>
+          <span className="rounded-full border border-ring/40 bg-ring/10 px-2 py-0.5 text-[11.5px] text-foreground/90">{data.scope === 'trending' ? `${count(data.insight.total)} CoinGecko trending tokens` : `All ${count(data.insight.total)} observed tokens`}</span>
+        </p>
+        <h1 id="daily-brief" className="brief-title mt-3"><Emphasis text={headline} highlight={highlight} /></h1>
+        <p className="mt-3 max-w-[78ch] text-[14.5px] leading-relaxed text-foreground/85">{body}</p>
+        {data.brief?.text && <p className="mt-2 max-w-[78ch] text-[14.5px] leading-relaxed text-foreground/85">{data.brief.text}</p>}
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
+          <Button asChild size="lg" className="text-[15px]"><Link to={screenerPath(data.scope, 'Zombie', snapshot)}>Inspect {count(zombies)} Zombie tokens <ArrowRight /></Link></Button>
+          {data.research && <Button asChild size="lg" variant="outline"><Link to={`/research/${data.research.id}`}><FileText /> Read Daily Research</Link></Button>}
+          {data.research && <Button size="lg" variant="ghost" onClick={onShare}><Share2 /> Share the brief</Button>}
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 self-stretch border-t pt-4 2xl:flex-nowrap 2xl:border-t-0 2xl:border-l 2xl:pt-0 2xl:pl-6">
-        <div>
-          <p className="flex items-center gap-2 text-[14px] font-semibold"><Info className="size-4" /> Why it matters</p>
-          <ul className="mt-2 space-y-1.5 text-[13px] text-foreground/90">
-            {points.map((text) => (
-              <li key={text} className="flex items-center gap-2"><CheckCircle2 className="size-4 shrink-0 text-primary" />{text}</li>
-            ))}
-          </ul>
+      <div className="relative flex min-w-0 flex-col gap-3 rounded-xl border bg-background/55 p-4 backdrop-blur-sm">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-[14px] font-semibold">{data.brief?.sinceVisit ? 'Since your last visit' : 'Lifecycle moves · last 24h'}
+            {data.brief && <span className="block text-[11.5px] font-normal text-muted-foreground">from {dateTime(data.brief.since)} UTC</span>}</h2>
+          <Link to={`/screener?sort=changed${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}`} className="text-[12px] font-medium text-primary hover:underline">All changes →</Link>
         </div>
-        <div className="flex flex-col items-center gap-2.5">
-          <Button asChild size="lg" className="text-[15px]"><Link to={screenerPath(data.scope, 'Zombie', snapshot)}>Inspect {count(zombies)} Tokens <ArrowRight /></Link></Button>
-          {data.research && <button type="button" onClick={onShare} className="flex items-center gap-1 text-[12.5px] underline underline-offset-2 hover:text-primary cursor-pointer">Share the trending brief <ExternalLink className="size-3.5" /></button>}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="col-span-2 flex flex-col justify-between rounded-lg border border-zombie/40 bg-zombie/10 px-3 py-2.5 sm:col-span-1">
+            <span className="text-[11.5px] text-foreground/80">Zombie share</span>
+            <span className="text-[24px] leading-tight font-bold num">{pct(share, 1)}</span>
+            <span className="text-[11px] text-muted-foreground num">{previousShare == null ? 'No snapshot a day old yet' : `${pct(previousShare, 1)} a day earlier`}</span>
+          </div>
+          {moves.map(({ state, count: value }) => {
+            const Icon = stateIcon[state];
+            return (
+              <Link key={state} to={`${screenerPath(data.scope, state, snapshot)}&sort=changed`} className="group flex flex-col rounded-lg border bg-card/70 px-3 py-2.5 transition-colors hover:border-primary/45">
+                <span className="flex items-center gap-1.5 text-[11.5px] text-foreground/80"><Icon className="size-3.5" style={{ color: stateColor[state] }} />{briefLabel[state]}</span>
+                <span className="text-[24px] leading-tight font-bold num" style={{ color: value ? stateColor[state] : undefined }}>{count(value)}</span>
+                <span className="text-[11px] text-muted-foreground group-hover:text-foreground">tokens in view →</span>
+              </Link>
+            );
+          })}
         </div>
+        <p className="text-[11px] leading-snug text-muted-foreground">Moves between classified states in this window, latest move per token. First classifications out of Unknown are not counted.{data.brief?.sinceVisit ? ' Your last visit is kept only in this browser.' : ''}</p>
       </div>
     </section>
   );
@@ -101,8 +133,17 @@ function StateCards({ data, snapshot }: { data: Pulse; snapshot?: string }) {
             </div>
             <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3">
               <span className="text-[30px] leading-none font-bold num">{value}</span>
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]"><span className="text-foreground/85 num">{pct(share, 0)}</span>{deltaPp != null && <DeltaPill value={deltaPp} label={data.compareLabel ?? undefined} />}</span>
+              <span className="text-[13px] text-foreground/85 num">{pct(share, 1)}</span>
             </div>
+            <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <div className="h-full rounded-full" style={{ width: `${share * 100}%`, background: color }} />
+            </div>
+            {deltaPp != null && <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="rounded-md border border-ring/30 bg-ring/10 px-1.5 py-0.5 font-medium text-foreground num">
+                <span aria-hidden="true">{deltaPp > 0 ? '↑ ' : deltaPp < 0 ? '↓ ' : ''}</span>{deltaPp === 0 ? '0.0 pp' : pp(deltaPp)}
+              </span>
+              <span className="text-muted-foreground num">{pct(share - deltaPp / 100, 1)} → {pct(share, 1)}</span>
+            </div>}
           </Link>
         );
       })}
@@ -153,6 +194,11 @@ function CohortFlow({ data }: { data: Pulse }) {
           </div>
         </div>
       </CardContent>
+      {data.flowNote.length > 0 && (
+        <div className="mx-4 mb-4 space-y-1.5 border-t pt-3 text-[12.5px] leading-snug">
+          {data.flowNote.map((text, index) => <p key={text} className={index ? 'text-muted-foreground' : 'text-foreground/90'}>{text}</p>)}
+        </div>
+      )}
     </Card>
   );
 }
@@ -186,6 +232,11 @@ function SurvivalDistribution({ data }: { data: Pulse }) {
               <span className="mt-2 border-t pt-1.5 text-left text-[10.5px] text-muted-foreground">Tokens</span>
               {rows.map((row) => <span key={row.key} className="mt-2 border-t pt-1.5 text-[12px] num">{count(row.tokens)}</span>)}
             </div>
+            {data.survivalNote.length > 0 && (
+              <div className="mt-3 space-y-1.5 border-t pt-3 text-[12.5px] leading-snug">
+                {data.survivalNote.map((text, index) => <p key={text} className={index ? 'text-muted-foreground' : 'text-foreground/90'}>{text}</p>)}
+              </div>
+            )}
           </div>
         )}
       </CardContent>
@@ -197,17 +248,24 @@ const sectorIcon: Record<string, typeof Cpu> = { Meme: Smile, AI: Cpu, DeFi: Lay
 
 function SegmentBars({ rows, icon }: { rows: SegmentRate[]; icon: (name: string) => typeof Cpu }) {
   if (!rows.length) return <Empty className="h-[180px]">Sectors appear as CoinGecko token categories are read (a few tokens per snapshot).</Empty>;
+  const min = methodology.sectorMin.study;
   const max = Math.max(...rows.map((row) => row.aliveRate ?? 0), 0.01);
   return (
     <div className="flex flex-col gap-[9px]">
+      <div className="grid grid-cols-[20px_96px_minmax(0,1fr)_52px_44px] gap-2.5 text-[11px] text-muted-foreground">
+        <span /><span>Segment</span><span /><span className="text-right">Rate</span><span className="text-right">n</span>
+      </div>
       {rows.slice(0, 6).map((row) => {
         const Icon = icon(row.name);
+        const thin = row.classified < min;
         return (
-          <div key={row.name} className="grid grid-cols-[20px_88px_minmax(0,1fr)_52px] items-center gap-2.5 text-[13.5px]">
+          <div key={row.name} className={cn('grid grid-cols-[20px_96px_minmax(0,1fr)_52px_44px] items-center gap-2.5 text-[13.5px]', thin && 'opacity-45')}
+            title={thin ? `Fewer than ${min} classified tokens: shown for coverage, not compared.` : `${row.classified} of ${row.tokens} tokens classified`}>
             <Icon className="size-[17px] text-primary" />
-            <span className="truncate" title={`${row.tokens} tokens`}>{row.name}</span>
+            <span className="truncate">{row.name}</span>
             <span className="h-[9px] rounded-sm bg-white/8"><span className="block h-full rounded-sm bg-gradient-to-r from-[#14945a] to-primary" style={{ width: `${((row.aliveRate ?? 0) / max) * 100}%` }} /></span>
             <span className="text-right num">{pct(row.aliveRate)}</span>
+            <span className="text-right text-[12px] text-muted-foreground num">{count(row.classified)}</span>
           </div>
         );
       })}
@@ -216,27 +274,29 @@ function SegmentBars({ rows, icon }: { rows: SegmentRate[]; icon: (name: string)
 }
 
 function Comparison({ data }: { data: Pulse }) {
-  const [tab, setTab] = useState('sector');
+  const comparable = (rows: SegmentRate[]) => rows.filter((row) => row.classified >= methodology.sectorMin.study).length;
+  const [tab, setTab] = useState(() => (comparable(data.sectors) >= 2 || comparable(data.launchpads) < 2 ? 'sector' : 'launchpad'));
   const [metric, setMetric] = useState<'aliveRate' | 'zombieRate'>('aliveRate');
   const rows = (tab === 'sector' ? data.sectors : data.launchpads).map((row) => ({ ...row, aliveRate: row[metric] }))
-    .sort((a, b) => (b.aliveRate ?? 0) - (a.aliveRate ?? 0));
+    .sort((a, b) => Number(b.classified >= methodology.sectorMin.study) - Number(a.classified >= methodology.sectorMin.study) || (b.aliveRate ?? 0) - (a.aliveRate ?? 0));
+  const note = tab === 'sector' ? data.segmentNote.sector : data.segmentNote.launchpad;
+  const withSector = data.sectors.reduce((sum, row) => sum + row.tokens, 0);
   return (
     <Card className="h-full">
-      <CardHeader><CardTitle>Sector / Launchpad Comparison</CardTitle></CardHeader>
-      <CardContent className="mt-3">
+      <CardHeader><CardTitle>Sector / Launchpad Comparison <InfoTip>Active rate = Alive, Declining or Reviving among classified tokens in this view. Zombie rate uses the same base. Segments with fewer than {methodology.sectorMin.study} classified tokens are dimmed and not compared.</InfoTip></CardTitle></CardHeader>
+      <CardContent className="mt-3 flex flex-1 flex-col">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <Tabs value={tab} onValueChange={setTab}><TabsList><TabsTrigger value="sector" className="px-2.5 text-[13px] data-[state=active]:bg-accent data-[state=active]:text-foreground">By Sector</TabsTrigger><TabsTrigger value="launchpad" className="px-2.5 text-[13px] data-[state=active]:bg-accent data-[state=active]:text-foreground">By Launchpad</TabsTrigger></TabsList></Tabs>
           <Select value={metric} onValueChange={(value) => setMetric(value as typeof metric)}>
             <SelectTrigger className="h-8 border-none bg-transparent px-1.5 text-[12.5px] text-foreground/85"><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value="aliveRate">Alive Rate</SelectItem><SelectItem value="zombieRate">Zombie Rate</SelectItem></SelectContent>
+            <SelectContent><SelectItem value="aliveRate">Active Rate</SelectItem><SelectItem value="zombieRate">Zombie Rate</SelectItem></SelectContent>
           </Select>
         </div>
         <SegmentBars rows={rows} icon={(name) => (tab === 'sector' ? sectorIcon[name] ?? Layers : Rocket)} />
-        {rows.length > 0 && rows.length < 4 && (
-          <p className="mt-4 border-t pt-3 text-[12px] leading-snug text-muted-foreground">
-            {tab === 'sector' ? 'More sectors appear as CoinGecko token categories are read for the cohort (a few tokens per snapshot).' : 'More launchpads appear as new pools are observed.'}
-          </p>
-        )}
+        <div className="mt-auto space-y-1.5 pt-4">
+          {note && <p className="border-t pt-3 text-[12.5px] leading-snug text-foreground/90">{note}</p>}
+          {tab === 'sector' && <p className="text-[11.5px] leading-snug text-muted-foreground">CoinGecko sector read for {count(withSector)} of {count(data.insight.total)} tokens in this view; more are read each snapshot.</p>}
+        </div>
       </CardContent>
     </Card>
   );
@@ -246,11 +306,11 @@ function Transitions({ data, snapshot }: { data: Pulse; snapshot?: string }) {
   return (
     <Card id="transitions" className="h-full scroll-mt-16">
       <CardHeader className="pb-2">
-        <CardTitle>Latest State Transitions <InfoTip>Every change of state between two snapshots is stored in Postgres. The path of a token, e.g. Alive → Declining → Zombie, is its lifecycle.</InfoTip></CardTitle>
+        <CardTitle>Latest State Transitions <InfoTip>Every change of state between two snapshots is stored in Postgres. The path of a token, e.g. Alive → Declining → Zombie, is its lifecycle. This list shows moves between classified states; first classifications out of Unknown are left out.</InfoTip></CardTitle>
         <Link to={`/screener?sort=changed${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}`} className="text-[12.5px] font-medium text-primary hover:underline">View all →</Link>
       </CardHeader>
       {data.transitions.length === 0 ? (
-        <CardContent><Empty className="h-[210px]">No transitions were recorded in the 24 hours leading up to this snapshot.</Empty></CardContent>
+        <CardContent><Empty className="h-[210px]">No moves between classified states were recorded in the 24 hours leading up to this snapshot.</Empty></CardContent>
       ) : (
         <Table>
           <TableHeader><TableRow className="bg-white/[0.02]"><TableHead className="pl-4">Token</TableHead><TableHead>Transition (24h)</TableHead><TableHead className="hidden text-right 2xl:table-cell">Mcap</TableHead><TableHead className="text-right">Vol (24h)</TableHead><TableHead className="pr-4 text-right">Age</TableHead></TableRow></TableHeader>
@@ -278,7 +338,7 @@ function ResearchCard({ data, onShare }: { data: Pulse; onShare: () => void }) {
     <Card className="h-full">
       <CardHeader>
         <CardTitle><FileText className="size-5" /> Daily Research</CardTitle>
-        {report && <span className="rounded-full border bg-background/60 px-2.5 py-0.5 text-[12px]">{date(report.asOf)}</span>}
+        {report && <span className="rounded-full border bg-background/60 px-2.5 py-0.5 text-[12px]" title="Report snapshot">{dateTime(report.asOf)} UTC</span>}
       </CardHeader>
       <CardContent className="mt-2 flex flex-1 flex-col">
         {!report ? <Empty className="h-[200px]">The first daily report is written after the first snapshot.</Empty> : (
@@ -301,20 +361,63 @@ function ResearchCard({ data, onShare }: { data: Pulse; onShare: () => void }) {
   );
 }
 
-function WhyItMatters({ data }: { data: Pulse }) {
-  const items = data.narrative.notes.map(({ label, text }) => [label, text] as const);
+/** Did the flags hold? The states recorded about a day earlier, read again in this snapshot. Text from the API. */
+function TrackRecord({ data }: { data: Pulse }) {
+  const track = data.track;
+  const z = track?.zombie;
+  const parts = z ? [
+    { key: 'kept', label: 'Still Zombie', value: z.kept, color: 'var(--zombie)' },
+    { key: 'dormant', label: 'No trades in 24h', value: z.dormant, color: 'var(--dormant)' },
+    { key: 'active', label: 'Active again', value: z.active, color: 'var(--alive)' },
+    { key: 'unread', label: 'Not re-read', value: z.unread, color: 'var(--unknown)' },
+  ] : [];
+  const total = parts.reduce((sum, part) => sum + part.value, 0);
   return (
     <Card className="h-full">
-      <CardHeader><CardTitle className="text-[18px]"><Sparkles className="size-5 text-primary" /> Why It Matters</CardTitle></CardHeader>
-      <CardContent className="mt-2 flex flex-col divide-y divide-border/70">
-        {items.map(([title, text]) => (
-          <div key={title} className="flex gap-3 py-3">
-            <CheckCircle2 className="mt-0.5 size-6 shrink-0 fill-primary/20 text-primary" />
-            <p className="text-[13.5px] leading-snug"><b>{title}</b> {text}</p>
+      <CardHeader className="flex-col items-start gap-0">
+        <CardTitle><CheckCircle2 className="size-5 text-primary" /> Track Record <InfoTip>Tokens in this view classified at an earlier snapshot are read again now. It measures whether a state persists over the stated horizon, not whether it was right: blind hand labels in the validation ledger answer that. States from that snapshot are compared as recorded, under the methodology version of the time.</InfoTip></CardTitle>
+        <CardDescription>Did earlier Zombie flags hold?{track?.then ? ` From ${dateTime(track.then)} UTC.` : ''}</CardDescription>
+      </CardHeader>
+      <CardContent className="mt-3 flex flex-1 flex-col gap-3">
+        {!track && <Empty className="h-[160px]">An earlier snapshot is needed.</Empty>}
+        {track && total > 0 && (
+          <>
+            <div className="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={parts.map((part) => `${part.label}: ${part.value}`).join(', ')}>
+              {parts.map((part) => part.value > 0 && <span key={part.key} style={{ width: `${(part.value / total) * 100}%`, background: part.color }} />)}
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12.5px]">
+              {parts.map((part) => (
+                <span key={part.key} className="flex items-center gap-2"><span className="size-2.5 rounded-sm" style={{ background: part.color }} />
+                  <span className="text-foreground/85">{part.label}</span><b className="ml-auto num">{count(part.value)}</b></span>
+              ))}
+            </div>
+          </>
+        )}
+        {track && track.classified > 0 && (
+          <div className="flex items-baseline gap-2 rounded-lg border bg-background/50 px-3 py-2">
+            <span className="text-[22px] font-bold num">{count(track.held)}<span className="text-[14px] font-medium text-muted-foreground"> of {count(track.classified)}</span></span>
+            <span className="text-[12px] text-muted-foreground">classified tokens kept their state</span>
           </div>
-        ))}
+        )}
+        {track?.text.map((text, index) => <p key={text} className={cn('text-[12.5px] leading-snug', index ? 'text-muted-foreground' : 'text-foreground/90')}>{text}</p>)}
       </CardContent>
     </Card>
+  );
+}
+
+function WhyItMatters({ data }: { data: Pulse }) {
+  return (
+    <section aria-labelledby="why-it-matters" className="panel px-4 py-4">
+      <h2 id="why-it-matters" className="flex items-center gap-2 text-[16px] font-semibold"><Sparkles className="size-5 text-primary" /> Why It Matters</h2>
+      <div className="mt-3 grid gap-3 md:grid-cols-3">
+        {data.narrative.notes.map(({ label, text }) => (
+          <div key={label} className="flex gap-3 rounded-lg border bg-background/40 px-3 py-3">
+            <CheckCircle2 className="mt-0.5 size-5 shrink-0 fill-primary/20 text-primary" />
+            <p className="text-[13.5px] leading-snug"><b>{label}</b> {text}</p>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -325,7 +428,11 @@ export function MarketPulse() {
   const snapshot = params.get('snapshot') || undefined;
   const [share, setShare] = useState(false);
   const scope: PulseScope = params.get('scope') === 'all' ? 'all' : 'trending';
-  const { data, error, isLoading } = usePulse(compare, scope, snapshot);
+  const [lastVisit] = useState(readLastVisit);
+  const { data, error, isLoading } = usePulse(compare, scope, snapshot, snapshot ? undefined : lastVisit);
+  useEffect(() => {
+    if (!snapshot && data?.meta.asOf) writeLastVisit(data.meta.asOf);
+  }, [snapshot, data?.meta.asOf]);
   const setOption = (key: string, value: string, fallback: string) => {
     const next = new URLSearchParams(params);
     if (value === fallback) next.delete(key); else next.set(key, value);
@@ -340,47 +447,51 @@ export function MarketPulse() {
   };
   return (
     <div className="flex flex-col gap-3.5">
-      <PageHeader title="Market Pulse" description="See what changed across the Solana tokens in your selected snapshot." jump={data?.meta.asOf ? { to: '#transitions', label: 'See recent state changes' } : undefined}>
+      {!data?.meta.asOf && <PageHeader title="Market Pulse" description="See what changed across the Solana tokens in your selected snapshot." />}
+      {data?.meta.asOf && data.insight.total > 0 && <DailyBrief data={data} onShare={() => setShare(true)} snapshot={snapshot} />}
+      <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Market Pulse view">
+        <ToggleGroup type="single" value={scope} onValueChange={changeScope} aria-label="Snapshot coverage">
+          <ToggleGroupItem value="trending">CoinGecko Trending</ToggleGroupItem>
+          <ToggleGroupItem value="all">All Observed</ToggleGroupItem>
+        </ToggleGroup>
+        <span className="ml-auto" />
         <SnapshotPicker asOf={data?.meta.asOf ?? null} snapshots={data?.snapshots ?? []} snapshot={snapshot} onSelect={(value) => setOption('snapshot', value, 'latest')} />
         <ToggleGroup aria-label="Compare snapshot history" type="single" value={compare} onValueChange={(value) => value && setOption('compare', value, '7')}>
           {[['1', '1D'], ['7', '7D'], ['30', '30D'], ['90', '90D']].map(([value, label]) => <ToggleGroupItem key={value} value={value}>{label}</ToggleGroupItem>)}
         </ToggleGroup>
         <ChainSelect />
-      </PageHeader>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <ToggleGroup type="single" value={scope} onValueChange={changeScope} aria-label="Snapshot coverage">
-          <ToggleGroupItem value="trending">CoinGecko Trending</ToggleGroupItem>
-          <ToggleGroupItem value="all">All Observed</ToggleGroupItem>
-        </ToggleGroup>
-        <p className="text-xs text-muted-foreground">Launch cohorts and recent transitions use full snapshot coverage.</p>
       </div>
       {error && <Empty>{(error as Error).message}</Empty>}
       {isLoading && <LoadingPanel title="Loading Market Pulse…" detail="Reading the latest CoinGecko snapshot and recorded lifecycle transitions." />}
       {data && !data.meta.asOf && <Empty className="h-[300px]">{snapshot ? 'This snapshot is unavailable. Choose another date or Latest snapshot.' : 'The first snapshot is being collected from CoinGecko.'}</Empty>}
       {data?.meta.asOf && (
         <>
-          {data.insight.total > 0 && <Insight data={data} onShare={() => setShare(true)} snapshot={snapshot} />}
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
-            <div>
-              <h2 className="text-sm font-semibold">{data.scope === 'trending' ? `${count(data.insight.total)} CoinGecko trending tokens` : `All ${count(data.insight.total)} observed tokens`}</h2>
-              <p className="mt-1 text-xs text-muted-foreground">{data.scope === 'trending'
-                ? 'Unique Solana tokens from CoinGecko’s 24h trending pools in the latest snapshot.'
-                : 'Unique Solana tokens from trending and new pools, available launch samples, and refreshed known pools in the latest snapshot.'}</p>
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-1 pt-1" role="status">
+            <div className="min-w-0">
+              <h2 className="flex flex-wrap items-center gap-x-2 text-[15px] font-semibold">Lifecycle mix
+                <InfoTip>{data.scope === 'trending'
+                  ? 'Unique Solana tokens from CoinGecko’s 24h trending pools in the snapshot.'
+                  : 'Unique Solana tokens from trending and new pools, available launch samples, and refreshed known pools in the snapshot.'} Percentage points (pp) compare the shares of two observations; each snapshot uses its own token count.</InfoTip>
+                {data.comparison && <span className="text-xs font-normal text-muted-foreground">vs. {dateTime(data.comparison.asOf)} UTC · {count(data.comparison.tokens)} tokens {data.compareLabel ? `(${data.compareLabel})` : ''}</span>}
+              </h2>
+              {data.comparison?.summary && <p className="mt-1 text-sm leading-relaxed text-foreground/90">{data.comparison.summary}</p>}
+              {data.comparison?.shorter && <p className="mt-0.5 text-xs text-muted-foreground">The {compare}-day baseline is unavailable. Showing the longest available comparison.</p>}
+              {!data.comparison && <p className="mt-1 text-xs text-muted-foreground">An earlier snapshot in this coverage is needed to show changes.</p>}
             </div>
             <Link to={screenerPath(data.scope, undefined, snapshot)} className="text-xs font-medium text-primary hover:underline">Open in Token Screener →</Link>
           </div>
-          <p role="status" className="px-1 text-xs text-muted-foreground">{data.compareLabel ? `Lifecycle comparison ${data.compareLabel}` : `No retained comparison snapshot at least ${compare} days earlier for this selection.`}</p>
           <StateCards data={data} snapshot={snapshot} />
           <div className="grid gap-3 min-[1024px]:grid-cols-2 min-[1400px]:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)_minmax(0,0.9fr)]">
             <CohortFlow data={data} />
             <SurvivalDistribution data={data} />
             <div className="min-[1024px]:col-span-2 min-[1400px]:col-span-1"><Comparison data={data} /></div>
           </div>
-          <div className="grid gap-3 min-[1024px]:grid-cols-2 min-[1400px]:grid-cols-[minmax(0,1.05fr)_minmax(0,1.05fr)_minmax(0,0.8fr)]">
+          <div className="grid gap-3 min-[1024px]:grid-cols-2 min-[1400px]:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1fr)]">
             <Transitions data={data} snapshot={snapshot} />
-            <ResearchCard data={data} onShare={() => setShare(true)} />
-            <div className="min-[1024px]:col-span-2 min-[1400px]:col-span-1"><WhyItMatters data={data} /></div>
+            <TrackRecord data={data} />
+            <div className="min-[1024px]:col-span-2 min-[1400px]:col-span-1"><ResearchCard data={data} onShare={() => setShare(true)} /></div>
           </div>
+          {data.narrative.notes.length > 0 && <WhyItMatters data={data} />}
           <Attribution asOf={data.meta.asOf} />
           {data.research && <ShareDialog open={share} onOpenChange={setShare} reportId={data.research.id} />}
         </>

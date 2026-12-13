@@ -78,7 +78,7 @@ function WhyPanel({ data }: { data: AutopsyData }) {
   const hits = token.signals.filter((signal) => signal.hit);
   const evidence = (hits.length ? hits : token.signals.filter((signal) => signal.value != null)).slice(0, 4);
   return (
-    <section id="token-evidence" className="panel-glow grid scroll-mt-16 gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+    <section id="token-evidence" className="signal-enter panel-glow grid scroll-mt-16 gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="min-w-0">
         <h2 className="flex items-center gap-3 text-[25px] leading-tight font-bold"><Sparkles className="size-7 shrink-0 text-primary" /><span>Why is ${token.symbol.toUpperCase()}{token.state === 'Alive' || token.state === 'Unknown' ? ' ' : ' a '}<span style={{ color: stateColor[token.state] }}>{token.state}</span>?</span></h2>
         <p className="mt-2.5 text-[14.5px] leading-relaxed text-foreground/85">{data.narrative.why}</p>
@@ -89,7 +89,7 @@ function WhyPanel({ data }: { data: AutopsyData }) {
           {evidence.map((signal, index) => {
             const Icon = signalIcon[signal.key];
             return (
-              <div key={signal.key} className={cn('flex min-h-[52px] items-center gap-2.5 rounded-lg border px-3 py-2 text-[13px] leading-snug font-medium', signal.hit ? signalTone[index % signalTone.length] : 'border-border bg-background/40')} title={signal.evidence}>
+              <div key={signal.key} className={cn('signal-enter signal-card flex min-h-[52px] items-center gap-2.5 rounded-lg border px-3 py-2 text-[13px] leading-snug font-medium', signal.hit ? signalTone[index % signalTone.length] : 'border-border bg-background/40')} title={signal.evidence}>
                 <Icon className="size-5 shrink-0" />{signal.evidence}
               </div>
             );
@@ -104,7 +104,7 @@ function Timeline({ data }: { data: AutopsyData }) {
   const items = data.timeline.slice(-4);
   return (
     <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Status Timeline <InfoTip>Launch time of the pool, the first state Token Pulse recorded and every later transition between snapshots.</InfoTip></CardTitle><CardDescription>Lifecycle state transitions for ${data.token.symbol.toUpperCase()}.</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle>Status Timeline <InfoTip>Launch time of the pool, the first state Token Pulse recorded and every later transition between snapshots. Below: the metrics the lifecycle rules read, from the observation before the latest move and the one at it.</InfoTip></CardTitle><CardDescription>Lifecycle state transitions for ${data.token.symbol.toUpperCase()}.</CardDescription></CardHeader>
       <CardContent className="mt-4">
         <div className="relative grid" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
           <div className="absolute top-[52px] right-[12%] left-[12%] h-[3px] rounded-full" style={{ background: `linear-gradient(90deg, ${items.map((item) => item.state === 'Launch' ? '#27e38a' : stateColor[item.state as State]).join(',')})` }} />
@@ -119,6 +119,23 @@ function Timeline({ data }: { data: AutopsyData }) {
             );
           })}
         </div>
+        {data.lastMove && (
+          <div className="mt-5 border-t pt-3">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold">What changed at the last move
+              <span className="font-normal text-muted-foreground">{data.lastMove.from} → {data.lastMove.to} · {dateTime(data.lastMove.at)} UTC</span></p>
+            {!!data.lastMove.changes?.length && (
+              <table className="mt-2 w-full text-[12.5px]">
+                <thead><tr className="text-[11px] text-muted-foreground"><th className="text-left font-normal">Metric</th><th className="text-right font-normal">Before</th><th className="text-right font-normal">At the move</th></tr></thead>
+                <tbody>
+                  {data.lastMove.changes.map((row) => (
+                    <tr key={row.label} className="border-t border-border/50"><td className="py-1 text-foreground/85">{row.label}</td><td className="py-1 text-right text-muted-foreground num">{row.before}</td><td className="py-1 text-right font-semibold num">{row.after}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {data.lastMove.reason && <p className="mt-2 text-[12px] leading-snug text-foreground/80">{data.lastMove.reason}</p>}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -345,7 +362,7 @@ export function Autopsy() {
       {data && (
         <>
           <TokenStrip data={data} />
-          <WhyPanel data={data} />
+          <WhyPanel key={mint} data={data} />
           <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)_minmax(0,1.08fr)]"><Timeline data={data} /><VolumeLiquidity data={data} /><Wallets data={data} /></div>
           <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.95fr)_minmax(0,0.95fr)_minmax(0,1.06fr)]"><Repeating data={data} /><LiquidityEvents data={data} /><ExitGauge data={data} /></div>
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]"><EvidenceLog data={data} /><Summary data={data} /></div>

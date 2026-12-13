@@ -131,7 +131,6 @@
     background:
       radial-gradient(ellipse at 83% 12%, #7351bf22, transparent 53%),
       radial-gradient(ellipse at 20% 70%, #3de3a411, transparent 51%);
-    animation: ambient-drift 32s ease-in-out infinite alternate;
   }
 
   .screen-header {
@@ -149,60 +148,130 @@
     letter-spacing: -0.055em;
     line-height: 1.08;
   }
+  /* Market Pulse daily brief: the first thing a returning user reads. */
+  .brief-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
+    border-radius: 1rem;
+    background:
+      radial-gradient(ellipse at 100% 0%, #9945ff38, transparent 55%),
+      radial-gradient(ellipse at 0% 100%, #14f19524, transparent 50%),
+      linear-gradient(118deg, #111a19, #13121e 62%, #161325);
+    box-shadow: 0 24px 60px -40px #9945ffa0;
+  }
+  .brief-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: linear-gradient(90deg, #14f195, #9945ff 60%, transparent);
+  }
+  .brief-title {
+    font-size: clamp(1.6rem, 1.1rem + 1.3vw, 2.45rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+    max-width: 30ch;
+  }
+  .live-dot {
+    position: relative;
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #14f195;
+    box-shadow: 0 0 0 0 #14f19588;
+    animation: live-ping 2.4s ease-out infinite;
+  }
+  .live-dot[data-stale='true'] { background: var(--declining); animation: none; }
+  .brand-gradient {
+    background: linear-gradient(90deg, #14f195, #80ecff 45%, #9945ff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .side-card {
+    @apply rounded-xl border p-3;
+    background: linear-gradient(160deg, #14f19512, #9945ff14 70%), var(--card);
+  }
   .screen-jump:hover { text-decoration: underline; text-underline-offset: 0.25em; }
   .screen-jump svg { transition: transform 180ms ease; }
   .screen-jump:hover svg { transform: translateX(3px); }
 
-  /* Decorative paths, independent of live charts. */
-  .screen-header-art {
-    --track: #b699ff70;
-    --node: #6bfac7;
+  /* Two abstract snapshot plates and a single comparison sweep. */
+  .snapshot-art {
     position: absolute;
+    inset: 0 0 0 43%;
     z-index: -1;
+    overflow: hidden;
     pointer-events: none;
-    inset: -45% 0 -45% 56%;
-    transform: rotate(-20deg);
-    background: radial-gradient(ellipse at 62% 45%, #8a63d522, transparent 66%);
-    mask-image: linear-gradient(to right, transparent, black 38%);
+    mask-image: linear-gradient(to right, transparent, black 30%);
+    background:
+      radial-gradient(ellipse at 74% 46%, #8f60e92a, transparent 58%),
+      repeating-linear-gradient(90deg, #c4b0f20b 0 1px, transparent 1px 28px);
   }
-  [data-screen='wallet'] .screen-header-art,
-  [data-screen='survival'] .screen-header-art { --track: #74edc56b; --node: #b699ff; }
-  [data-screen='autopsy'] .screen-header-art { transform: rotate(16deg); }
-  .screen-header-art i {
-    position: absolute;
-    inset: 28% 12% 28% 22%;
-    border: 1px solid var(--track);
-    border-radius: 999px;
-  }
-  .screen-header-art i:nth-child(2) { inset: 38% 3% 19% 31%; }
-  .screen-header-art i:nth-child(3) { inset: 19% 23% 38% 12%; }
-  .screen-header-art i::after {
+  .snapshot-art::after {
     content: '';
     position: absolute;
-    top: -3px;
-    left: 55%;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--node);
-    box-shadow: 0 0 13px var(--node);
-    animation: ambient-drift 19s ease-in-out infinite alternate;
+    inset: 12% auto 12% 0;
+    width: 23%;
+    opacity: 0;
+    background: linear-gradient(90deg, transparent, #a6f7d623, #c1ffeb4d 52%, transparent 54%);
+    animation: snapshot-sweep 4.5s ease-in-out both;
   }
-  .screen-header-art i:nth-child(2)::after { top: auto; bottom: -3px; left: 28%; animation-delay: -8s; }
-  .screen-header-art i:nth-child(3)::after { left: 76%; animation-delay: -12s; }
+  .snapshot-frame {
+    position: absolute;
+    display: grid;
+    align-content: center;
+    gap: clamp(6px, 1.15vw, 14px);
+    width: 34%;
+    height: 72%;
+    padding: 5%;
+    border: 1px solid #ae8ef97d;
+    border-radius: 14px;
+    transform: skewY(-11deg);
+    background: linear-gradient(135deg, #1c1a2d, #161b248f);
+    box-shadow: inset 0 0 24px #ad96ff13;
+  }
+  .snapshot-frame-before { top: 8%; left: 30%; }
+  .snapshot-frame-after { top: 17%; left: 58%; border-color: #64efb369; }
+  .snapshot-frame i { height: 2px; border-radius: 2px; background: linear-gradient(90deg, #b69df7b0, #b69df724); }
+  .snapshot-frame i:nth-child(2) { width: 70%; }
+  .snapshot-frame i:nth-child(3) { width: 48%; }
+  .snapshot-frame-after i { background: linear-gradient(90deg, #73efc1cf, #73efc121); }
+  .snapshot-frame-after i:nth-child(2) { width: 92%; }
+  .snapshot-frame-after i:nth-child(3) { width: 60%; }
+  .signal-enter { animation: signal-arrive 330ms cubic-bezier(.22,.75,.32,1) both; }
+  .signal-enter:nth-child(2n) { animation-delay: 55ms; }
+  .signal-enter:nth-child(3n) { animation-delay: 100ms; }
+  .signal-card { transition: border-color 180ms ease, box-shadow 180ms ease; }
+  .signal-card:focus-within { border-color: var(--ring); }
+  @media (hover: hover) {
+    .signal-card:hover { box-shadow: inset 0 0 0 1px #af95fa50; }
+  }
 }
 
-@keyframes ambient-drift {
-  from { opacity: 0.45; transform: translate3d(-5px, 0, 0); }
-  to { opacity: 0.9; transform: translate3d(8px, -2px, 0); }
+@keyframes snapshot-sweep {
+  0% { opacity: 0; transform: translateX(0); }
+  22% { opacity: .65; }
+  80% { opacity: .4; }
+  100% { opacity: 0; transform: translateX(360%); }
 }
-
-.workspace-shell[data-motion='paused'] :is(.workspace-ambient, .screen-header-art i::after) { animation-play-state: paused; }
+@keyframes live-ping {
+  0% { box-shadow: 0 0 0 0 #14f19588; }
+  70%, 100% { box-shadow: 0 0 0 7px #14f19500; }
+}
+@keyframes signal-arrive {
+  from { opacity: .6; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 @media (max-width: 639px) {
-  .screen-header-art { inset-inline-start: 42%; opacity: 0.45; }
+  .snapshot-art { inset-inline-start: 35%; opacity: .38; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .workspace-ambient, .screen-header-art i::after { animation: none; }
-  .screen-jump svg { transition: none; }
+  .snapshot-art::after, .signal-enter, .workspace-ambient, .live-dot { animation: none; }
+  .screen-jump svg, .signal-card { transition: none; }
   .screen-jump:hover svg { transform: none; }
 }

@@ -51,3 +51,12 @@ const draftsKey = 'token-pulse-saved-drafts';
 export const useSavedDrafts = () => useList<SavedDraft>(draftsKey);
 export const saveDraft = (draft: SavedDraft) => write<SavedDraft>(draftsKey, (items) => [draft, ...items.filter((item) => item.id !== draft.id)]);
 export const removeDraft = (id: string) => write<SavedDraft>(draftsKey, (items) => items.filter((item) => item.id !== id));
+
+const visitKey = 'token-pulse-last-visit';
+/** Snapshot time the reader last saw on Market Pulse. Stays in this browser. */
+export function readLastVisit() {
+  try { return localStorage.getItem(visitKey) ?? undefined; } catch { return undefined; }
+}
+export function writeLastVisit(asOf: string) {
+  try { localStorage.setItem(visitKey, asOf); } catch { /* the brief falls back to the last 24h */ }
+}

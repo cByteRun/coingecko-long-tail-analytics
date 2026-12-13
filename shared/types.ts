@@ -74,6 +74,8 @@ export interface Transition {
   marketCapUsd: number | null;
   volume24h: number | null;
   poolCreatedAt: string | null;
+  /** Metric pairs from the observation before the move and the one at it, formatted on the server. */
+  changes?: { label: string; before: string; after: string }[];
 }
 
 export interface Meta {
@@ -169,6 +171,17 @@ export interface Pulse {
   narrative: Narrative;
   insight: { zombies: number; total: number; share: number | null; previousShare: number | null };
   compareLabel: string | null;
+  comparison: { asOf: string; tokens: number; shorter: boolean; summary: string } | null;
+  /** Lifecycle moves between classified states in the 24h before the snapshot, for tokens in this view. */
+  brief: { since: string; sinceVisit: boolean; moved: number; into: { state: State; count: number }[]; text: string } | null;
+  /** What happened to the states recorded in this view about a day earlier, re-read in this snapshot. */
+  track: {
+    then: string;
+    zombie: { n: number; kept: number; dormant: number; active: number; unread: number };
+    held: number;
+    classified: number;
+    text: string[];
+  } | null;
   states: StateCount[];
   flow: {
     launched: number;
@@ -177,6 +190,12 @@ export interface Pulse {
     states: { state: State; count: number; share: number }[];
   };
   survival: SurvivalBucket[];
+  /** Generated reading of the survival buckets, one sentence per clause with enough tokens. */
+  survivalNote: string[];
+  /** Generated reading of the cohort flow: migration rate and why migrated pools are Unknown. */
+  flowNote: string[];
+  /** Generated comparison of the two largest classified segments, per tab. */
+  segmentNote: { sector: string; launchpad: string };
   sectors: SegmentRate[];
   launchpads: SegmentRate[];
   transitions: Transition[];
@@ -226,6 +245,8 @@ export interface EvidenceItem {
 
 export interface Autopsy {
   meta: Meta;
+  /** The token's latest recorded state change with its metric pairs. */
+  lastMove: Transition | null;
   /** Token with signals and score recounted on the trade sample. */
   token: TokenRow;
   /** Score stored at the snapshot, the one that decided the state. */

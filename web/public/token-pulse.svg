@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#06140d"/><path d="M3 18h6l3-9 5 15 4-11 2 5h6" fill="none" stroke="#27e38a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+  <defs><linearGradient id="pulse" x1="4" y1="27" x2="32" y2="9" gradientUnits="userSpaceOnUse"><stop stop-color="#9945ff"/><stop offset=".55" stop-color="#8bccef"/><stop offset="1" stop-color="#14f195"/></linearGradient></defs>
+  <rect x=".5" y=".5" width="35" height="35" rx="9" fill="#11121a" stroke="#30313d"/>
+  <path d="M5 20h6l4-11 5 17 4-10 3 4h4" fill="none" stroke="url(#pulse)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

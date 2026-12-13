@@ -25,5 +25,6 @@ export const launchCohort = (rows: TokenRow[]) => rows.filter((row) => row.sourc
 
 export function compareLabel(from: Date, to: Date) {
   const hours = (to.getTime() - from.getTime()) / 3600000;
+  if (hours < 1) return `vs. ${Math.max(1, Math.round(hours * 60))}m`;
   return hours >= 36 ? `vs. ${Math.round(hours / 24)}D` : `vs. ${Math.max(1, Math.round(hours))}h`;
 }

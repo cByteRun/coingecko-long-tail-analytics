@@ -27,10 +27,11 @@ export async function checkWallet(address: string): Promise<WalletCheck> {
 
 const live = { refetchInterval: 60000, placeholderData: keepPreviousData };
 
-export const usePulse = (compare: string, scope: PulseScope = 'trending', snapshot?: string) => useQuery({
+/** `since` is the reader's previous visit (ISO time); the server decides whether it opens the Daily Brief window. */
+export const usePulse = (compare: string, scope: PulseScope = 'trending', snapshot?: string, since?: string) => useQuery({
   ...live,
-  queryKey: ['pulse', compare, scope, snapshot],
-  queryFn: ({ signal }) => get<Pulse>(`/api/pulse?compare=${compare}&scope=${scope}${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}`, signal),
+  queryKey: ['pulse', compare, scope, snapshot, since],
+  queryFn: ({ signal }) => get<Pulse>(`/api/pulse?compare=${compare}&scope=${scope}${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}${since ? `&since=${encodeURIComponent(since)}` : ''}`, signal),
   placeholderData: (previous, query) => previous?.scope === scope && query?.queryKey[3] === snapshot ? previous : undefined,
 });
 export const tokenLoadTimeoutSeconds = 15;

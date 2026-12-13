@@ -2,6 +2,7 @@ import { desc, eq, sql } from 'drizzle-orm';
 import { methodology } from '../shared/methodology.ts';
 import type { Meta, Metrics, Sector, Signal, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
 import { legacyCode, stateReason, stateShort, transitionDetail } from './copy/narratives.ts';
+import { format, slot, type Slot } from './copy/render.ts';
 import { poolAge, zombieSignals } from './detectors/zombie.ts';
 import { sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
@@ -72,7 +73,21 @@ export async function rowsOf(snapshotId: number, until?: Date): Promise<TokenRow
   });
 }
 
-export async function recentTransitions(limit: number, since?: Date, mint?: string, until?: Date): Promise<Transition[]> {
+/** Before-and-after values of the metrics the lifecycle rules read, for a transition. A pair with a missing side is left out. */
+function metricPairs(before: Metrics, after: Metrics, beforeScore: number, afterScore: number) {
+  const pairs: [string, Slot | null, Slot | null][] = [
+    ['Pool reserve', slot.usd(before.reserveUsd), slot.usd(after.reserveUsd)],
+    ['Volume 24h', slot.usd(before.volume.h24), slot.usd(after.volume.h24)],
+    ['Trades 24h', slot.count(before.trades.h24), slot.count(after.trades.h24)],
+    ['Wallets 24h', slot.count(before.wallets.h24), slot.count(after.wallets.h24)],
+    ['Zombie signals', slot.count(beforeScore), slot.count(afterScore)],
+  ];
+  return pairs.filter((pair): pair is [string, Slot, Slot] => !!pair[1] && !!pair[2])
+    .map(([label, a, b]) => ({ label, before: format(a), after: format(b) }));
+}
+
+/** `classified` keeps moves between two classified states: a first classification out of Unknown, or a fall into it, is a data gap, not a lifecycle move. */
+export async function recentTransitions(limit: number, since?: Date, mint?: string, until?: Date, classified = false): Promise<Transition[]> {
   const database = await db();
   const result = await database.execute<{
     mint: string; from_state: State; to_state: State; as_of: string; reason: string;
@@ -91,6 +106,7 @@ export async function recentTransitions(limit: number, since?: Date, mint?: stri
     ) previous on true
     where ${since ? sql`tr.as_of >= ${since}` : sql`true`} and ${mint ? sql`tr.mint = ${mint}` : sql`true`}
       and ${until ? sql`tr.as_of <= ${until}` : sql`true`}
+      and ${classified ? sql`tr.from_state <> 'Unknown' and tr.to_state <> 'Unknown'` : sql`true`}
     order by tr.as_of desc limit ${limit}`);
   return result.rows.map((row) => ({
     mint: row.mint, symbol: row.symbol, name: row.name, image: row.image, from: row.from_state, to: row.to_state,
@@ -101,6 +117,8 @@ export async function recentTransitions(limit: number, since?: Date, mint?: stri
       row.metrics && row.score != null ? { metrics: row.metrics, score: row.score } : null),
     marketCapUsd: row.metrics?.marketCapUsd ?? row.metrics?.fdvUsd ?? null, volume24h: row.metrics?.volume?.h24 ?? null,
     poolCreatedAt: row.pool_created_at ? new Date(row.pool_created_at).toISOString() : null,
+    changes: row.before_metrics && row.metrics && row.before_score != null && row.score != null
+      ? metricPairs(row.before_metrics, row.metrics, row.before_score, row.score) : [],
   }));
 }
 
@@ -114,8 +132,19 @@ export async function screenerTransitionCounts(since: Date, until?: Date) {
   const [counts] = await database.select({
     total: sql<number>`count(*)::int`,
     reviving: sql<number>`(count(*) filter (where ${recent.fromState} = 'Zombie' and ${recent.toState} = 'Reviving'))::int`,
+    classified: sql<number>`(count(*) filter (where ${recent.fromState} <> 'Unknown' and ${recent.toState} <> 'Unknown'))::int`,
   }).from(recent);
   return counts;
+}
+
+/** The latest move per token between two classified states in a window, for the Market Pulse daily brief. */
+export async function lifecycleMoves(since: Date, until: Date) {
+  const database = await db();
+  const result = await database.execute<{ mint: string; from_state: State; to_state: State }>(sql`
+    select distinct on (mint) mint, from_state, to_state from transitions
+    where as_of > ${since} and as_of <= ${until} and from_state <> 'Unknown' and to_state <> 'Unknown'
+    order by mint, as_of desc`);
+  return result.rows.map((row) => ({ mint: row.mint, from: row.from_state, to: row.to_state }));
 }
 
 export async function tokenHistory(mint: string) {

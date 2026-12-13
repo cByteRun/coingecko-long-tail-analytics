@@ -132,7 +132,7 @@ Blind spots. The wallet value uses CoinGecko prices, which may lag a fast pool. 
 
 | Finding | Calculation | Published when | Screens |
 | --- | --- | --- | --- |
-| Market Pulse Zombie share | Zombie ÷ mints in the selected scope, including Unknown | Latest or selected retained snapshot. State-card comparisons use the same scope and an observation at least as old as the selected horizon. CoinGecko Trending is the default and All Observed uses every mint in the snapshot | Market Pulse |
+| Market Pulse Zombie share | Zombie ÷ mints in the selected scope, including Unknown | Latest or selected retained snapshot. State cards compare shares in the same scope using the closest observation at or before the requested horizon. If the horizon is unavailable, the oldest earlier retained snapshot is shown with its date and actual interval | Market Pulse |
 | Trending Zombie share | Zombie ÷ trending tokens | Snapshot mints ranked by CoinGecko's trending pools | Daily Research |
 | Daily change | today − snapshot nearest to 24h earlier, in pp | That snapshot is ≥ `compareDayHours` old | Market Pulse, Daily Research |
 | Weekly change | today − snapshot nearest to 7 days earlier, in pp | That snapshot is ≥ `compareWeekDays` old | Survival Study |
@@ -184,6 +184,8 @@ An absent value stays absent: it is not read as zero, a rule that needs it does 
 
 Observations saved before rule codes existed get a code from `legacyCode()` and a fresh reason when read. Their reserve-drop reason keeps the stored wording, because the previous reserve is not available.
 
+The Daily Brief window opens at the reader's previous visit when the browser sends one (`since`, kept in local storage, never on the server) and it lies within `briefVisit`; otherwise it covers the last 24h. Market Pulse counts lifecycle moves between two classified states. A first classification out of Unknown, or a move into Unknown, reflects data coverage rather than a lifecycle change, so the daily brief (`BRIEF_MOVES`, the latest move per token in the 24h before the snapshot, limited to tokens in the selected view), `PT_MOVES`, Latest State Transitions, the header alerts and the Token Screener Market Context transition total leave it out. Token Autopsy keeps every recorded transition.
+
 Transition details use the stored reason and the metrics at the transition and the token's previous observation. Each side reflects the main pool observed at that time. Historical states remain as recorded. The comparison omits unavailable metric pairs and identifies unavailable observations.
 
 Daily Research counts the Zombie classification within the observed trending sample and names Unknown separately. Detector results establish neither organic trading nor manipulation. Archived reports retain their original snapshot, link and counts with corrected display wording.
@@ -200,6 +202,10 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `MKT_` | Observed-market and trending-subset findings | `MKT_PULSE_HEADLINE` |
 | `COH_` | Cohort or segment finding | `COH_SECTOR_LEADS` |
 | `EV_`, `PT_`, `WATCH_` | Report evidence, Pulse points, watchlist rows | `EV_TURNOVER` |
+| `SURV_` | Market Pulse reading of the survival buckets | `SURV_PULSE_DROP` |
+| `TRACK_` | Market Pulse track record: earlier states read again now | `TRACK_ZOMBIE` |
+| `FLOW_` | Market Pulse cohort flow: migration rate and Unknown reasons | `FLOW_UNKNOWN` |
+| `BRIEF_` | Market Pulse daily brief: lifecycle moves in the 24h before the snapshot | `BRIEF_MOVES` |
 | `COV_` | Missing data | `COV_FIRST_WEEK` |
 | `WALLET_` | Wallet Check summary, points and notes | `WALLET_HEADLINE_RISK` |
 | `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION`, `SNAPSHOT` | Study limits, required notices, card lines, data credit and snapshot time | `NOTE_ZOMBIE` |
@@ -215,7 +221,13 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
 | `exit_basis`, `exit_headline`, `autopsy_exit` | Exit Capacity card, Risk line | `exit.holderBasis`, `exit.headline`, `exit.text` |
 | `autopsy_watch` | Outlook | `summary[2].text` |
-| `pulse_headline`, `pulse_body`, `pulse_point`, `pulse_matters` | Market Pulse insight, Why It Matters | `narrative` |
+| `pulse_headline`, `pulse_body`, `pulse_point`, `pulse_matters` | Market Pulse Daily Brief headline and body, Why It Matters | `narrative` |
+| `pulse_brief` | Market Pulse Daily Brief, sentence above the lifecycle-move tiles | `brief.text` |
+| `pulse_track` | Market Pulse Track Record. Tokens in the view at the snapshot nearest to 24h earlier (at least `trackMinHours` old) are read again in this snapshot: Zombie outcomes, the count that kept their state and Zombie flags not read again. The text names the earlier snapshot and the real horizon. States are compared as recorded, so a methodology change inside the horizon is not reapplied; `pnpm validate:persistence` reclassifies instead. | `track` |
+| `pulse_flow` | Market Pulse Token Cohort Flow, lines under the diagram: migration rate of the 7-day launchpad cohort and the rule codes behind its Unknown pools | `flowNote` |
+| `transition` (pairs) | Token Autopsy Status Timeline, "What changed at the last move": reserve, 24h volume, trades, wallets and Zombie signals before and at the move, formatted by the slot formatter | `lastMove.changes` |
+| `pulse_survival` | Market Pulse Survival Distribution, lines under the chart. A bucket with fewer than `curveMin` tokens adds no clause. The D90+ line states that the group is sampled from megafilter pages of pools about 90 days old and from tokens first seen on trending lists, so its rate is not compared with D1. | `survivalNote` |
+| `pulse_segment` | Market Pulse Sector / Launchpad Comparison, line under the bars. It sets the two segments with the most classified tokens (at least `sectorMin.study`) side by side by active rate (Alive, Declining or Reviving) and Zombie rate without ranking them; segments below the minimum are dimmed. | `segmentNote.sector`, `segmentNote.launchpad` |
 | `report_*` | Daily Research | report fields |
 | `survival_*` | Survival Study insight, takeaways, week, limits | `narrative`, `takeaways`, `week`, `limits` |
 | `wallet_headline`, `wallet_body`, `wallet_point`, `wallet_note` | Wallet Check summary and How to read this | `narrative` |
@@ -272,6 +284,8 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Samples | `sectorMin.report`, `sectorMin.study` | 5, 3 classified tokens | Smallest sector worth naming. To be unified | No |
 | Framing | `zombieShareHigh` | 25% | A quarter of the list on a narrow base | No |
 | Comparisons | `compareDayHours`, `compareWeekDays` | 20h, 6 days | A delta must be as old as its label | By definition |
+| Daily Brief | `briefVisit.minHours`, `briefVisit.maxDays` | 1h, 7 days | A reload is not a visit; an older visit falls back to the last 24h | No |
+| Track record | `trackMinHours` | 6h | Shortest horizon worth showing while no day-old snapshot exists; the text prints the real horizon | No |
 | Watchlist | `watchScore` | ≤ 1 | Alive with at most one signal | No |
 | Main pool | `mainPoolActiveShare` | 5% of the largest reserve | An active pool smaller than this is dust, not the token's market | Checked on 2 wallets |
 | Wallet Check | `wallet.holdingsRead` | 100 | One CoinGecko page of holdings, largest first | No |
@@ -285,6 +299,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | --- | --- | --- | --- |
 | 2026-12-13 | v0.6 | Market Pulse adds CoinGecko Trending as the default scope and retains All Observed as an option. The finding, state distribution, comparisons and segment rates use the selected scope | Classification rules and frozen case states are unchanged |
 | 2026-12-13 | v0.7 | Market Pulse can open retained snapshots. State-card comparisons require history at least as old as the selected horizon and show the actual comparison age | Classification rules and frozen case states are unchanged |
+| 2026-12-13 | v0.8 | Market Pulse falls back to the oldest earlier retained comparison when the requested horizon is unavailable and names the largest change in state share | Classification rules and frozen case states are unchanged |
 | 2026-12-13 | v0.5 | Market Pulse uses all observed mints in each snapshot and displays Unknown alongside the other states. Daily Research retains the trending subset | Classification rules and the eight frozen case states are unchanged |
 | 2026-12-13 | v0.4 | Thin reserves with rolling trades are Unknown. Transition comparisons show the two dated observations. Daily Research describes detector groups and their limits | Frozen SATINU Alive → Unknown. Seven other frozen states unchanged. No blind labels |
 | 2026-12-12 | v0 | First written methodology with judgment values | No labels |

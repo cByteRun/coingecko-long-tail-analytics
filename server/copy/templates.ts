@@ -6,7 +6,7 @@ export type Context =
   | 'signal' | 'state_reason' | 'state_short' | 'transition'
   | 'autopsy_why' | 'autopsy_exit' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
-  | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters'
+  | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
   | 'card_dek' | 'x_post' | 'notice';
@@ -163,15 +163,36 @@ export const templates: Template[] = [
 
   // Market Pulse.
   t('MKT_PULSE_HEADLINE', 'pulse_headline', '{{highlight}} observed Solana tokens are classified Zombie.'),
+  t('MKT_PULSE_SHIFT', 'pulse_body', 'Largest shift in this view: {{state}} went from {{before}}% to {{after}}% ({{delta}}).'),
   t('MKT_PULSE_TRENDING_HEADLINE', 'pulse_headline', '{{highlight}} CoinGecko trending Solana tokens are classified Zombie.'),
   t('MKT_HIGHLIGHT_COUNT', 'report_highlight', '{{zombies}} of {{total}}'),
   t('MKT_ZOMBIE_SHARE', 'pulse_body', '{{share}} of tokens in this view were classified Zombie with at least {{zombie_score}} of {{signals_total}} signals'),
   t('MKT_TOP_SIGNAL', 'pulse_body', 'Most often “{{top_signal}}”'),
   t('MKT_PREVIOUS', 'pulse_body', 'Against {{previous_share}} yesterday'),
-  t('MKT_PULSE_COVERAGE', 'pulse_body', 'This view includes {{unknown}} tokens classified as Unknown. Heuristic, manipulation not proven.'),
+  t('MKT_PULSE_COVERAGE', 'pulse_body', 'This view includes {{unknown}} tokens classified as Unknown.'),
+  t('MKT_PULSE_NOTICE', 'pulse_body', 'Heuristic, manipulation not proven.'),
   t('PT_ZOMBIES', 'pulse_point', '{{zombies}} observed tokens classified Zombie'),
   t('PT_HEALTHY', 'pulse_point', '{{healthy}} Alive or Reviving with at most {{watch_score}} signal'),
-  t('PT_MOVES', 'pulse_point', '{{moves}} state changes across the full snapshot coverage in the last 24h'),
+  t('PT_MOVES', 'pulse_point', '{{moves}} moves between classified states across the full snapshot coverage in the last 24h'),
+  t('BRIEF_MOVES', 'pulse_brief',
+    'Since {{since}}, {{moved}} tokens in this view moved between classified states: {{zombie_in}} reached the Zombie threshold, {{reviving_in}} turned Reviving and {{dormant_in}} recorded no trades in 24h.'),
+  t('SURV_PULSE_DROP', 'pulse_survival',
+    '{{d1}} of {{d1_n}} day-old launch-cohort tokens traded in the last 24h, against {{mid}} of {{mid_n}} tokens aged D2 to D89.'),
+  t('SURV_PULSE_D1', 'pulse_survival', '{{d1}} of {{d1_n}} day-old launch-cohort tokens traded in the last 24h.'),
+  t('SURV_PULSE_OLD', 'pulse_survival',
+    'The D90+ group ({{old_n}} tokens, {{old}} trading) is sampled differently: pages of pools created about D90 earlier plus tokens first seen on CoinGecko trending lists. Its rate is not comparable with D1.'),
+  t('COH_SEGMENT_PAIR', 'pulse_segment',
+    '{{a}}: {{a_rate}} of {{a_n}} classified tokens still active (Alive, Declining or Reviving), {{a_zombie}} Zombie. {{b}}: {{b_rate}} of {{b_n}} active, {{b_zombie}} Zombie.'),
+  t('COV_ONE_SEGMENT', 'pulse_segment', 'Only {{a}} has {{segment_min}} or more classified tokens in this view, so there is no comparison yet.'),
+  t('TRACK_ZOMBIE', 'pulse_track',
+    'Of {{n}} tokens classified Zombie at {{then}}, {{hours}}h earlier, and read again in this snapshot, {{kept}} are still Zombie, {{dormant}} recorded no trades in 24h and {{active}} are Alive, Declining or Reviving.'),
+  t('TRACK_HELD', 'pulse_track', '{{held}} of {{classified}} tokens classified at {{then}} keep the same state now.'),
+  t('TRACK_UNREAD', 'pulse_track', '{{unread}} tokens flagged Zombie then were not read again in this snapshot.'),
+  t('COV_TRACK_PENDING', 'pulse_track', 'The track record appears once a snapshot at least {{track_hours}}h older than this one is stored.'),
+  t('FLOW_MIGRATED', 'pulse_flow', '{{pools}} of {{launched}} launchpad tokens observed in the last {{days}} days moved to a DEX pool ({{rate}}).'),
+  t('FLOW_UNKNOWN', 'pulse_flow',
+    '{{unknown}} of {{pools}} migrated pools are Unknown: {{thin}} below the {{min_lifecycle_reserve}} reserve minimum, {{few}} below the {{min_trades}}-trade minimum and {{none}} without reserve or trade counts. Unknown is missing evidence, not a state of decline.'),
+  t('BRIEF_QUIET', 'pulse_brief', 'No token in this view moved between classified states since {{since}}.'),
   t('MKT_ZOMBIE_SHARE_HIGH', 'pulse_matters',
     '{{share}} of observed tokens were classified Zombie, at or above the {{zombie_share_high}} mark for Zombie Attention.'),
   t('MKT_ZOMBIE_SHARE_LOW', 'pulse_matters',

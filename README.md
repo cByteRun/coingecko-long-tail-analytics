@@ -21,7 +21,9 @@
 
 | What Token Pulse shows | Where to look and why it matters |
 | --- | --- |
-| **How a token’s state changed** | **Market Pulse → Latest State Transitions** surfaces recent changes. **Token Autopsy → Status Timeline** shows one token’s history across CoinGecko snapshots of Solana markets, so users can see when its state changed. |
+| **What changed since yesterday** | **Market Pulse → Daily Brief** opens with the snapshot’s headline finding and counts the tokens in view that moved between classified states since the reader’s last visit in this browser (or the last 24h): reached Zombie, turned Reviving, Declining, Dormant or Alive. Each count opens the matching Screener list. |
+| **Do the flags hold?** | **Market Pulse → Track Record** reads the states recorded about a day earlier again in the current snapshot: how many Zombie flags stayed Zombie, went quiet or became active, and how many classified tokens kept their state, with the real horizon. It measures persistence, not correctness; hand labels in the [validation ledger](docs/VALIDATION.md) answer that. |
+| **How a token’s state changed** | **Market Pulse → Latest State Transitions** surfaces recent moves between classified states. **Token Autopsy → Status Timeline** lists the reserve, volume, trades, wallets and Zombie signals before and at the latest move. **Token Autopsy → Status Timeline** shows one token’s history across CoinGecko snapshots of Solana markets, so users can see when its state changed. |
 | **Why the state changed** | **Token Autopsy → Evidence Log** shows the transition time and the reason the server recorded for the new state. Users can see which rule fired. Zombie reasons describe observed heuristic signals. Manipulation remains unproven. |
 | **How large a holder position is** | **Token Autopsy → Exit Capacity** compares an estimated holder position with the main pool’s reserve. This estimate by reserve puts the position size in context. When the inputs are insufficient, the result is **Unknown**. |
 
@@ -128,7 +130,7 @@ Screenshots from locally running Token Pulse with saved CoinGecko snapshots.
 | Watchlist | `/screener?watch=1` | Add or remove tokens from Screener and Autopsy. Revisit saved mints, including ones outside the latest snapshot |
 | Saved drafts | `/saved` | Choose a saved card, copy the post, download its PNG, or open the X composer. Saves are local to the browser |
 
-Use the pause button in the header to stop the ambient background motion. The dashboard also respects the system reduced-motion setting.
+The dashboard uses brief entrance motion and respects the system reduced-motion setting.
 
 ## How CoinGecko API is used
 
