@@ -2,7 +2,7 @@ import { ArrowUpRight, GitFork } from 'lucide-react';
 import type { PoolActivity } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Findings, InfoTip } from '@/components/common';
+import { Findings, InfoTip, Marked } from '@/components/common';
 import { dateTime, pct, shortAddress, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -68,5 +68,17 @@ export function PoolMigration({ activity }: { activity: PoolActivity }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Pool Migration when the comparison does not change how to read the move: one status line. */
+export function PoolStatus({ activity, pool }: { activity: PoolActivity; pool: string }) {
+  return (
+    <div id="pool-migration" className="panel flex scroll-mt-16 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[12.5px]">
+      <span className="flex items-center gap-1.5 font-semibold"><GitFork className="size-4 text-primary" /> Pool Migration</span>
+      <span className="rounded-md border px-2 py-[1px] text-[11.5px] text-muted-foreground">{verdictLabel[activity.verdict]}</span>
+      <span className="min-w-0 flex-1 text-foreground/85">{activity.text[0] && <Marked text={activity.text[0]} />}</span>
+      <a href={`https://www.geckoterminal.com/solana/pools/${pool}`} target="_blank" rel="noreferrer" className="inline-flex items-center text-[11.5px] text-muted-foreground hover:text-primary">Main pool on GeckoTerminal<ArrowUpRight className="size-3" /></a>
+    </div>
   );
 }

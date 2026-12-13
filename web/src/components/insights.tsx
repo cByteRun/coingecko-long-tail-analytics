@@ -153,7 +153,8 @@ export function InsightRail() {
           </RailLink>
         </div>
 
-        {latest && (
+        {/* Market-wide insights belong to the overview screens; on a token the rail keeps only its route. */}
+        {latest && !onToken && (
           <div className="grid gap-0.5 border-t pt-2.5">
             <p className={group}>Latest move</p>
             <Link to={`/autopsy/${latest.move.mint}#state-durability`} className="rail-item mx-1 grid gap-1 rounded-lg border px-2.5 py-2 text-[11.5px] leading-snug hover:border-primary/45"
@@ -174,7 +175,7 @@ export function InsightRail() {
           </div>
         )}
 
-        <div className="grid gap-0.5 border-t pt-2.5">
+        {!onToken && <div className="grid gap-0.5 border-t pt-2.5">
           <p className={group}>Key insights</p>
           <RailLink to="/pulse#lifecycle-mix" icon={Activity} title="Lifecycle mix" hint="Six states in this snapshot" badge={counts.ready ? count(counts.trending) : undefined} />
           <RailLink to="/screener?trending=1&state=Zombie&sort=score" icon={Skull} title="Why it was flagged" hint="Zombie signals that fired" badge={insight?.zombies} />
@@ -186,7 +187,7 @@ export function InsightRail() {
           </RailLink>
           <RailLink to="/pulse#why-it-matters" icon={FileSearch} title="Evidence" hint="Why it matters, with sources" />
           <RailLink to="/research#edition-evidence" icon={Layers} title="Daily insight" hint="Today's edition and its evidence" />
-        </div>
+        </div>}
 
         {anchors.length > 0 && (
           <div className="grid gap-0.5 border-t pt-2.5">

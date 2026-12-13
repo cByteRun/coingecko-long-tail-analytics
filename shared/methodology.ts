@@ -57,6 +57,8 @@ export const methodology = {
   liquidityEvent: 0.1,
   /** Smallest sample for a survival point, D1 survival and a sector rate. */
   curveMin: 3,
+  /** Survival Study by age: launches at least each age old, and the least launches per cell before a share is shown. */
+  cohortAges: { days: [1, 7, 30], min: 10 },
   d1Min: 3,
   sectorMin: { report: 5, study: 3 },
   /** Report framing switches when at least this share of trending tokens is Zombie. */

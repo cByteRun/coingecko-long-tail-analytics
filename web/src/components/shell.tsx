@@ -239,14 +239,15 @@ export function Shell() {
     return () => observer.disconnect();
   }, [hash, pathname, watchlist]);
   return (
-    <div className="workspace-shell min-h-screen">
+    // On Token Autopsy the moving market ticker would compete with the token's evidence, so it is left out.
+    <div className="workspace-shell min-h-screen" style={pathname.startsWith('/autopsy') ? { '--ticker-h': '0px' } as React.CSSProperties : undefined}>
       <div aria-hidden="true" className="workspace-ambient" />
       <TopBar onSearch={() => setSearch(true)} />
       <div className="flex">
         <InsightRail />
         <main data-screen={pathname.split('/')[1]} className="relative min-w-0 flex-1 px-3 pt-4 pb-[calc(var(--ticker-h)+2rem)] sm:px-5"><Outlet /></main>
       </div>
-      <InsightTicker />
+      {!pathname.startsWith('/autopsy') && <InsightTicker />}
       <SearchDialog open={search} onOpenChange={setSearch} />
     </div>
   );

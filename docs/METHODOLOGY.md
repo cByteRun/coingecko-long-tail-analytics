@@ -148,10 +148,13 @@ Blind spots. The wallet value uses CoinGecko prices, which may lag a fast pool. 
 | Daily change | today − snapshot nearest to 24h earlier, in pp | That snapshot is ≥ `compareDayHours` old | Market Pulse, Daily Research |
 | Weekly change | today − snapshot nearest to 7 days earlier, in pp | That snapshot is ≥ `compareWeekDays` old | Survival Study |
 | Survival point Dn | active ÷ cohort tokens aged ≥ n days | ≥ `curveMin` tokens | Survival Study |
+| Active at an age | active ÷ cohort tokens aged ≥ each of `cohortAges.days`, for the cohort and each of the four largest launchpads | ≥ `cohortAges.min` tokens, else the count is shown and no share | Survival Study, lead and Launchpad Comparison |
 | D1 survival | not Dormant ÷ classified cohort tokens aged 1–2 days | ≥ `d1Min` tokens | Daily Research |
 | Sector alive rate | active ÷ classified tokens of a sector, Unclassified excluded. The text names the classified count | ≥ `sectorMin.report` in reports, ≥ `sectorMin.study` elsewhere | All research screens |
 | Trending turnover | Σ 24h volume ÷ Σ reserve | Any trending token | Daily Research |
 | Watchlist | Reviving, or Alive with score ≤ `watchScore`. Golden first, then by 24h price change. See [Tokens to watch](#tokens-to-watch) | Top `watch.rows` | Daily Research |
+
+**Active** is Alive, Reviving or Declining (`aliveStates`), on every screen. A launch belongs to the cohort when its pool was first seen at launch time ([views/common.ts](../server/views/common.ts)); its age is the pool age at the snapshot. A token without a pool age is left out of every age cell, and a cell under its minimum shows its count without a share. Survival Study compares launchpads only at one age, so a younger platform is not read against an older one.
 
 Report framing switches at `zombieShareHigh`. Cohort figures belong to Token Pulse's own sample and snapshot. They sit next to the [CoinGecko Pump.fun study](CONCEPT.md#research-baseline), never inside it.
 
@@ -364,6 +367,8 @@ STATE_ZOMBIE, score 3
 
 Token Autopsy opens with the token over time ([story.ts](../server/views/story.ts), API `story`). Every stored observation of the token up to the viewed snapshot is one point; recorded moves are drawn where they happened. The last move is shown with the metrics of the observation before it, at it and now. One position, the holder estimate or else the `positionProbeUsd` reference, is held fixed across all points and drawn against the reserve inside the `exit.high` and `exit.medium` bands, so its change comes from the reserve alone. The text counts snapshots and hours since the last move and the reserve change since. Tokens read only live have one point and no story yet.
 
+**The move first.** Token Autopsy opens with the move, the rule that recorded it and what the next snapshot showed, before any other evidence. The row of the comparison that carries the rule recorded at the move (its state code: reserve for `STATE_DECLINING_RESERVE`, the 6h ÷ 24h volume rate for the volume rules, Alive and Reviving, Zombie signals for `STATE_ZOMBIE`, trades for Dormant and few trades) is marked and listed first; the other metrics open on request. For the reserve rule the base is shown too: the highest stored reserve of the `reserveWindowHours` before the move, and the change from it at the move. The outcome line names the next snapshot's read (Move confirmation); State Durability, which reads a longer window, sits under it with its own reason, and its base rate stays in the State Durability card. Who traded shows the trade sample's composition (`structure.lead`); Pool Migration opens as a card only when a pool share shifted or every pool faded, and is one status line otherwise.
+
 ## Move confirmation
 
 A recorded move between two classified states is read against the token's next stored observation ([confirm.ts](../server/lifecycle/confirm.ts)): **held** when it keeps the new state, **went back** when it returns to the state the move left, **moved on** when it reaches a third state, **pending** when there is no later observation or it is Unknown. States are taken as recorded, so a methodology change inside the window is not reapplied. Market Pulse counts moves of tokens in view since the brief start; Token Screener counts moves of tokens in the snapshot over 24h, and each row shows how many later snapshots kept the current state (`held`). A held move says the move was not snapshot noise; it does not say the state was right. `pnpm validate:moves` prints the table over the whole stored history.
@@ -503,6 +508,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Autopsy | `repeatMin`, `repeatBand` | 3 trades, ±5% | Smallest visible pattern | No |
 | Autopsy | `liquidityEvent` | 10% | Smaller reserve moves are price noise | No |
 | Samples | `curveMin`, `d1Min` | 3, 3 tokens | Smallest publishable rate | No |
+| Samples | `cohortAges.days`, `cohortAges.min` | 1, 7, 30 days; 10 tokens | A day, a week and a month after launch; ten launches is the least that makes a share worth comparing between platforms | No |
 | Samples | `sectorMin.report`, `sectorMin.study` | 5, 3 classified tokens | Smallest sector worth naming. To be unified | No |
 | Framing | `zombieShareHigh` | 25% | A quarter of the list on a narrow base | No |
 | Comparisons | `compareDayHours`, `compareWeekDays` | 20h, 6 days | A delta must be as old as its label | By definition |

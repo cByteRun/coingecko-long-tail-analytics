@@ -2,7 +2,14 @@ import { methodology as m } from '../../shared/methodology.ts';
 import type { LifecycleStory, Metrics, State, Transition } from '../../shared/types.ts';
 import { format, say, slot, type Slot } from '../copy/render.ts';
 
-export interface StoryObservation { asOf: Date; state: State; metrics: Metrics; score: number }
+export interface StoryObservation { asOf: Date; state: State; metrics: Metrics; score: number; code?: string | null }
+
+/** The compare row that carries the rule recorded at the move: the metric that made the state. */
+const ruleRow: Record<string, string> = {
+  STATE_DECLINING_RESERVE: 'Pool reserve', STATE_UNKNOWN_THIN_RESERVE: 'Pool reserve',
+  STATE_DECLINING_VOLUME: 'Volume rate, 6h ÷ 24h', STATE_DECLINING_HOLD: 'Volume rate, 6h ÷ 24h', STATE_ALIVE: 'Volume rate, 6h ÷ 24h', STATE_REVIVING: 'Volume rate, 6h ÷ 24h',
+  STATE_ZOMBIE: 'Zombie signals', STATE_DORMANT: 'Trades 24h', STATE_UNKNOWN_FEW_TRADES: 'Trades 24h',
+};
 
 const formatted = (value: Slot | null) => (value ? format(value) : null);
 
@@ -28,13 +35,21 @@ export function lifecycleStory(history: StoryObservation[], moves: Transition[],
     ['Volume 24h', (x) => slot.usd(x.volume.h24)],
     ['Trades 24h', (x) => slot.count(x.trades.h24)],
     ['Wallets 24h', (x) => slot.count(x.wallets.h24)],
+    ['Volume rate, 6h ÷ 24h', (x) => slot.x(x.volume.h6 != null && x.volume.h24 ? (x.volume.h6 / 6) / (x.volume.h24 / 24) : null)],
     ['Zombie signals', (_, score) => slot.count(score)],
     ['Position / reserve', (x) => slot.pct(share(x.reserveUsd))],
   ];
+  const rule = at?.code ? ruleRow[at.code] : undefined;
+  // The reserve rule compares with the highest stored reserve of the window before the move, so that base is shown.
+  const high = at && at.code === 'STATE_DECLINING_RESERVE'
+    ? history.filter((row) => row.asOf < at.asOf && row.asOf.getTime() >= at.asOf.getTime() - m.reserveWindowHours * 3600000)
+      .reduce<number | null>((top, row) => Math.max(top ?? 0, row.metrics.reserveUsd ?? 0) || top, null)
+    : null;
   const compare = rows.map(([label, read]) => ({
     label, before: before ? formatted(read(before.metrics, before.score)) : null,
     at: at ? formatted(read(at.metrics, at.score)) : null, now: formatted(read(now.metrics, now.score)) ?? '—',
-  }));
+    ...(label === rule ? { rule: true, ...(high ? { base: { label: `${m.reserveWindowHours}h high`, value: formatted(slot.usd(high))!, change: formatted(slot.change(at!.metrics.reserveUsd != null ? at!.metrics.reserveUsd / high - 1 : null)) } } : {}) } : {}),
+  })).sort((a, b) => Number(!!b.rule) - Number(!!a.rule));
 
   const nowTime = now.asOf ? Date.parse(now.asOf) : history.at(-1)?.asOf.getTime() ?? null;
   const start = at ?? history[0] ?? null;

@@ -73,6 +73,8 @@ export interface TokenRow {
   thenState?: State;
   /** Latest classified move within the requested Market Pulse brief window. */
   briefMove?: Pick<Transition, 'from' | 'to' | 'at' | 'reason'>;
+  /** The token's newest move in the 24h before the snapshot and what the next snapshot showed (Move confirmation). */
+  moveCheck?: { from: State; to: State; at: string; check: 'held' | 'reverted' | 'onward' | 'pending' };
   /** Token Screener only: the watch lens of a trending token on the watchlist, ranked against the snapshot's trending tokens. */
   lens?: TokenLens;
 }
@@ -352,7 +354,13 @@ export interface LifecycleStory {
   /** The position held fixed across the story: the holder estimate, else the reference position. */
   position: { usd: number; basis: 'holder' | 'reference' };
   /** The last move's metrics before it, at it and in the newest observation, formatted on the server. */
-  compare: { label: string; before: string | null; at: string | null; now: string }[];
+  compare: {
+    label: string; before: string | null; at: string | null; now: string;
+    /** The metric of the rule recorded at the move; listed first. */
+    rule?: boolean;
+    /** The base the rule compared with, e.g. the reserve's 24h high, and the change from it at the move. */
+    base?: { label: string; value: string; change: string | null };
+  }[];
   /** Snapshots and hours since the last move (or since the first observation without a move). */
   since: { at: string; state: State; snapshots: number; hours: number } | null;
   /** Generated lines: how long the state has held and what the reserve did since. */
@@ -430,6 +438,8 @@ export interface PoolActivity {
 export interface StructureRead {
   rows: { key: string; label: string; before: string | null; at: string | null; now: string; changed: boolean; since: boolean }[];
   sample: { coverage: 'split' | 'after' | 'sample' | 'none'; moveAt: string | null; windows: StructureWindow[] };
+  /** The sentence on who traded: the trade sample's composition, or why it is missing. */
+  lead: string | null;
   /** Main pool read Before / At move / Now; `changed` when two stored readings name different pools. */
   pool?: { before: string | null; at: string | null; now: string | null; changed: boolean };
   text: string[];
@@ -665,6 +675,12 @@ export interface SurvivalStudy {
   limits: string[];
   curves: { key: string; label: string; n: number; points: { day: string; share: number | null }[] }[];
   launchpads: SegmentRate[];
+  /**
+   * Active (Alive, Reviving or Declining, `aliveStates`) at an age: launches at least `days` old in the snapshot, and how many read active.
+   * `enough` is false under `cohortAges.min`. Per launchpad for the four largest, so platforms compare at one age.
+   */
+  ages: { days: number; n: number; active: number; enough: boolean }[];
+  launchpadAges: { name: string; ages: { days: number; n: number; active: number; enough: boolean }[] }[];
   breakdown: (SegmentRate & { launchpad: string; sector: string })[];
   flow: {
     launchpads: { name: string; count: number }[];

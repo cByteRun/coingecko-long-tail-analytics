@@ -73,8 +73,7 @@ export function DurabilityCard({ durability, margins }: { durability: StateDurab
 export function MarginList({ margins }: { margins: StateMargins }) {
   if (!margins.rows.length && !margins.text.length) return null;
   return (
-    <div id="state-margins" className="grid scroll-mt-16 gap-2 border-t pt-3">
-      <p className="text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase">Distance to the next state</p>
+    <div id="state-margins" className="grid scroll-mt-16 gap-2">
       <Findings lines={margins.text} />
       <ul className="grid gap-1.5">
         {margins.rows.map((row) => {
@@ -92,5 +91,19 @@ export function MarginList({ margins }: { margins: StateMargins }) {
         })}
       </ul>
     </div>
+  );
+}
+
+/** The State now: margins as their own card, under the signals that make the state. */
+export function MarginsCard({ margins }: { margins: StateMargins }) {
+  if (!margins.rows.length && !margins.text.length) return null;
+  return (
+    <Card className="h-full">
+      <CardHeader className="flex-col items-start gap-0">
+        <CardTitle><Hourglass className="size-5 text-primary" /> Distance to the next state <InfoTip>Each rule that would move the token at the next snapshot, with the same parameters as the classifier. Room is the distance from the cutoff as a share of the cutoff. A distance, not a forecast.</InfoTip></CardTitle>
+        <CardDescription>How far the current state sits from its cutoffs</CardDescription>
+      </CardHeader>
+      <CardContent className="mt-1"><MarginList margins={margins} /></CardContent>
+    </Card>
   );
 }

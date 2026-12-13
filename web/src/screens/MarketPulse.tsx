@@ -1,6 +1,6 @@
 import { EvidencePath } from '@/components/path';
 import { GoldenHoldCard } from '@/components/golden';
-import { DurabilityChip } from '@/components/durability';
+import { outcomeLabel } from '@/components/verdict';
 import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -53,29 +53,35 @@ const briefLabel: Partial<Record<State, string>> = {
 function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => void; snapshot?: string }) {
   const sourceSnapshot = data.snapshots.find((entry) => entry.asOf === data.meta.asOf)?.id;
   const { share, previousShare } = data.insight;
-  const { headline, highlight, body } = data.narrative;
   const watchScope = data.scope === 'watch';
   const order: State[] = watchScope ? ['Alive', 'Reviving'] : ['Zombie', 'Reviving', 'Declining', 'Dormant', 'Alive'];
   const moves = order.map((state) => data.brief?.into.find((item) => item.state === state) ?? { state, count: 0 });
   // The newest move a later snapshot has read again, so the finding and its outcome sit together; else the newest move.
   const latest = data.latestMove ?? null;
   const move = latest?.move ?? data.featuredTransition;
-  const view = new URLSearchParams();
-  if (snapshot) view.set('snapshot', snapshot);
-  if (data.scope !== 'trending') view.set('scope', data.scope);
-  const transitionPath = `/pulse${view.size ? `?${view}` : ''}#transitions`;
   return (
     <section aria-labelledby="daily-brief" className="brief-hero signal-enter grid gap-6 p-4 sm:p-6 min-[1300px]:grid-cols-[minmax(0,1fr)_minmax(380px,470px)]">
       <InsightArt from="CoinGecko snapshot" to="Daily brief" className="insight-art-hero" />
       <div className="relative flex min-w-0 flex-col">
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] font-medium">
           <span className="live-dot" aria-hidden="true" />
-          <span className="text-primary">Which Solana tokens changed state, why, and did yesterday’s signals hold?</span>
-          <span className="text-muted-foreground">{date(data.meta.asOf!)} · {time(data.meta.asOf!)} UTC</span>
-          <span className="rounded-full border border-ring/40 bg-ring/10 px-2 py-0.5 text-[11.5px] text-foreground/90">{count(data.insight.total)} {watchScope ? "snapshot watchlist tokens" : data.scope === "trending" ? "CoinGecko trending tokens" : "observed tokens"}</span>
+          <span className="text-muted-foreground">{date(data.meta.asOf!)} · {time(data.meta.asOf!)} UTC · CoinGecko {watchScope ? 'snapshot watchlist' : data.scope === 'trending' ? 'trending' : 'observed'} tokens</span>
         </p>
-        <h1 id="daily-brief" className="brief-title mt-3">{watchScope ? 'Snapshot Watchlist' : <Emphasis text={headline} highlight={highlight} />}</h1>
-        <p className="mt-3 max-w-[78ch] text-[14.5px] leading-relaxed text-foreground/85">{watchScope ? 'Review lifecycle moves among the tokens on this snapshot’s watchlist.' : <Marked text={body} />}</p>
+        {watchScope ? <h1 id="daily-brief" className="brief-title mt-3">Snapshot Watchlist</h1> : (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div>
+              <h1 id="daily-brief" className="text-[34px] leading-none font-bold num">{count(data.brief?.moved ?? 0)} <span className="text-[18px] font-semibold text-muted-foreground">of {count(data.insight.total)}</span></h1>
+              <p className="mt-1 text-[13px] text-foreground/85">changed state {data.brief?.sinceVisit ? 'since your last visit' : 'in the last 24h'}</p>
+            </div>
+            {data.track && data.track.classified > 0 && (
+              <Link to="#outcomes" className="group rounded-lg hover:bg-primary/5">
+                <p className="text-[34px] leading-none font-bold num text-primary">{count(data.track.held)} <span className="text-[18px] font-semibold text-muted-foreground">of {count(data.track.classified)}</span></p>
+                <p className="mt-1 text-[13px] text-foreground/85">states read again a day later held <ArrowRight className="inline size-3.5 text-primary" /></p>
+                <span className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span className="bg-primary" style={{ width: `${(data.track.held / data.track.classified) * 100}%` }} /></span>
+              </Link>
+            )}
+          </div>
+        )}
         {move && <section aria-label="Inspected transition" className="mt-4 rounded-xl border border-primary/30 bg-background/65 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <h2 className="font-semibold text-primary">{latest ? 'A move and what became of it' : 'Latest transition in this view'}</h2>
@@ -89,27 +95,23 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
             <div className="inline-flex flex-wrap items-center gap-1.5">
               <StateBadge state={move.from} icon /><ArrowRight className="size-3.5 text-muted-foreground" aria-hidden="true" /><StateBadge state={move.to} icon />
             </div>
-            {latest && <DurabilityChip level={latest.durability.level} />}
           </div>
           <div className={cn('mt-2.5 grid gap-2', latest && 'sm:grid-cols-2')}>
-            {move.reason && <div className="text-[12.5px] leading-relaxed text-foreground/85"><p className="text-[10.5px] font-semibold tracking-[.08em] text-muted-foreground uppercase">Why it was recorded</p><Marked text={move.reason} /></div>}
-            {latest && <div className="text-[12.5px] leading-relaxed text-foreground/85"><p className="text-[10.5px] font-semibold tracking-[.08em] text-muted-foreground uppercase">What became of it</p><Marked text={latest.durability.text[1] ?? latest.durability.text[0]} /></div>}
+            {move.reason && <div className="text-[12.5px] leading-relaxed text-foreground/85"><p className="text-[10.5px] font-semibold tracking-[.08em] text-muted-foreground uppercase">Why the rule fired</p><Marked text={move.reason} /></div>}
+            {latest && <div className="text-[12.5px] leading-relaxed text-foreground/85"><p className="text-[10.5px] font-semibold tracking-[.08em] text-muted-foreground uppercase">What the next snapshot showed</p>
+              <p className="text-[15px] font-semibold">{outcomeLabel[latest.durability.move?.check ?? 'pending']}</p></div>}
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+          <div className="mt-3 border-t pt-3">
             <Button asChild size="sm"><Link to={`/autopsy/${move.mint}#move-verdict`}><Search /> Inspect transition</Link></Button>
-            <EvidencePath mint={move.mint} />
           </div>
         </section>}
-        {data.research && <div className="mt-2 flex flex-wrap gap-x-3">
-          <Button asChild size="sm" variant="ghost"><Link to={`/research/${data.research.id}`}><FileText /> Read Daily Research</Link></Button>
-          <Button size="sm" variant="ghost" onClick={onShare}><Share2 /> Share the brief</Button>
-        </div>}
+
       </div>
       <div className="relative flex min-w-0 flex-col gap-3 rounded-xl border bg-background/55 p-4 backdrop-blur-sm">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-[14px] font-semibold">{data.brief?.sinceVisit ? 'Since your last visit' : 'Lifecycle moves · last 24h'}
             {data.brief && <span className="block text-[11.5px] font-normal text-muted-foreground">from {dateTime(data.brief.since)} UTC</span>}</h2>
-          <Link to={transitionPath} className="text-[12px] font-medium text-primary hover:underline">Market transitions ↓</Link>
+
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {!watchScope && <div className="col-span-2 flex flex-col justify-between rounded-lg border border-zombie/40 bg-zombie/10 px-3 py-2.5 sm:col-span-1">
@@ -131,16 +133,7 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
           })}
         </div>
         <p className="text-[11px] leading-snug text-muted-foreground">Moves between classified states in this window, latest move per token. First classifications out of Unknown are not counted.{data.brief?.sinceVisit ? ' Your last visit is kept only in this browser.' : ''}</p>
-        {data.track && data.track.classified > 0 && (
-          <Link to="#outcomes" className="mt-auto block rounded-xl border bg-background/45 p-3 transition-colors hover:border-primary/60">
-            <p className="flex items-center justify-between text-[12.5px] font-semibold">Did yesterday’s calls hold? <ArrowRight className="size-3.5 text-primary" /></p>
-            <p className="mt-1 text-[22px] font-bold num">{count(data.track.held)}<span className="text-[13px] font-medium text-muted-foreground"> of {count(data.track.classified)} states held</span></p>
-            <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-              <span className="bg-primary" style={{ width: `${(data.track.held / data.track.classified) * 100}%` }} />
-            </div>
-            <p className="mt-1.5 text-[11px] text-muted-foreground">Since {dateTime(data.track.then)} UTC{data.forward?.pending ? ` · forward test: ${count(data.forward.pending.tokens)} states locked, next grade ${dateTime(data.forward.pending.dueAt[0])} UTC` : ''}</p>
-          </Link>
-        )}
+
       </div>
     </section>
   );
@@ -329,6 +322,7 @@ function Comparison({ data }: { data: Pulse }) {
         <SegmentBars rows={rows} icon={(name) => (tab === 'sector' ? sectorIcon[name] ?? Layers : Rocket)} />
         <div className="mt-auto space-y-1.5 pt-4">
           {note && <Finding size="sm">{note}</Finding>}
+          <Link to={tab === 'launchpad' ? '/survival#launchpads' : '/survival#active-at-age'} className="inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline">Same segments by launch age in Survival Study <ArrowRight className="size-3" /></Link>
           {tab === 'sector' && <p className="text-[11.5px] leading-snug text-muted-foreground">CoinGecko sector read for {count(withSector)} of {count(data.insight.total)} tokens in this view; more are read each snapshot.</p>}
         </div>
       </CardContent>
@@ -625,7 +619,6 @@ export function MarketPulse() {
           <ToggleGroupItem value="watch"><Sparkles className="size-4" /> Snapshot Watchlist</ToggleGroupItem>
         </ToggleGroup>
         <span className="ml-auto" />
-        <MarkLegend className="hidden xl:flex" />
         <SnapshotPicker asOf={data?.meta.asOf ?? null} snapshots={data?.snapshots ?? []} snapshot={snapshot} onSelect={(value) => setOption('snapshot', value, 'latest')} />
       </div>
       {data?.meta.asOf && data.insight.total > 0 && <DailyBrief data={data} onShare={() => setShare(true)} snapshot={snapshot} />}
@@ -668,6 +661,8 @@ export function MarketPulse() {
                 {data.comparison && <span className="text-xs font-normal text-muted-foreground">vs. {dateTime(data.comparison.asOf)} UTC · {count(data.comparison.tokens)} tokens {data.compareLabel ? `(${data.compareLabel})` : ''}</span>}
               </h2>
               {data.comparison?.summary && <Finding kind="change" size="sm" label="Lifecycle mix shift" className="mt-2 inline-block"><Marked text={data.comparison.summary} /></Finding>}
+              {data.scope !== 'watch' && <p className="mt-2 max-w-[90ch] text-[13px] leading-relaxed text-foreground/80"><Emphasis text={data.narrative.headline} highlight={data.narrative.highlight} />. <Marked text={data.narrative.body} /></p>}
+              <MarkLegend className="mt-2 hidden xl:flex" />
               {data.comparison?.shorter && <p className="mt-0.5 text-xs text-muted-foreground">The {compare}-day baseline is unavailable. Showing the longest available comparison.</p>}
               {!data.comparison && <p className="mt-1 text-xs text-muted-foreground">An earlier snapshot in this coverage is needed to show changes.</p>}
             </div>

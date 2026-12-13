@@ -5,11 +5,12 @@ import { Link, useSearchParams } from 'react-router';
 import {
   ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Grid2x2, List,
   Search, Share2, SlidersHorizontal, Sparkles, Star, X, Activity, Skull, Check, Droplet, Layers, Rocket, Clock, Database,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { Area, AreaChart, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { ScreenerResponse, State, TokenRow } from '@shared/types';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -196,6 +197,54 @@ function Distribution({ rows }: { rows: TokenRow[] }) {
             <div key={row.label} className="flex items-center justify-between gap-3 whitespace-nowrap"><span className="flex items-center gap-2"><span className="size-2.5 shrink-0 rounded-full" style={{ background: row.color }} />{row.label}</span><span className="num">{pct(row.value / Math.max(rows.length, 1))} <span className="text-muted-foreground">({row.value})</span></span></div>
           ))}
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * The selected segment's moves: how many tokens in view moved in the 24h before the snapshot, how many a later
+ * snapshot read again, and how many held, per move type. Counts only; each row opens its tokens.
+ */
+function SegmentSummary({ rows }: { rows: TokenRow[] }) {
+  const moved = rows.filter((row) => row.moveCheck);
+  const pairs = new Map<string, { from: State; to: State; n: number; read: number; held: number }>();
+  for (const row of moved) {
+    const { from, to, check } = row.moveCheck!;
+    const key = `${from}|${to}`;
+    const pair = pairs.get(key) ?? { from, to, n: 0, read: 0, held: 0 };
+    pair.n++;
+    if (check !== 'pending') pair.read++;
+    if (check === 'held') pair.held++;
+    pairs.set(key, pair);
+  }
+  const list = [...pairs.values()].sort((a, b) => b.n - a.n);
+  const read = list.reduce((total, pair) => total + pair.read, 0);
+  const held = list.reduce((total, pair) => total + pair.held, 0);
+  const single = list.length === 1 ? list[0] : null;
+  return (
+    <Card className="h-full">
+      <CardHeader className="flex-col items-start gap-0">
+        <CardTitle className="text-[15px]"><ArrowRightLeft className="size-4 text-primary" /> This segment&apos;s moves <InfoTip>Tokens in the current view whose state moved in the 24h before the snapshot, the moves a later snapshot read again, and those that kept the new state there (Move confirmation). Counts the newest move per token.</InfoTip></CardTitle>
+        <CardDescription>{single ? <>{single.from} → {single.to} in this view</> : 'Moves between states in this view, last 24h'}</CardDescription>
+      </CardHeader>
+      <CardContent className="mt-3 grid gap-3">
+        <div className="grid grid-cols-3 gap-2">
+          {([['Moved', moved.length, `of ${count(rows.length)} in view`], ['Read again', read, 'by a later snapshot'], ['Held', held, read ? `of ${count(read)} read again` : 'none read yet']] as const).map(([label, value, note]) => (
+            <div key={label}><p className="text-[12px] text-foreground/75">{label}</p><p className={cn('text-[24px] leading-tight font-bold num', label === 'Held' && 'text-primary')}>{count(value)}</p><p className="text-[11.5px] text-muted-foreground">{note}</p></div>
+          ))}
+        </div>
+        {list.length > 1 && (
+          <ul className="grid gap-1 text-[12px]">
+            {list.slice(0, 4).map((pair) => (
+              <li key={`${pair.from}|${pair.to}`} className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-2">
+                <span className="flex items-center gap-1"><StateBadge state={pair.from} /><ArrowRight className="size-3 text-muted-foreground" /><StateBadge state={pair.to} /><span className="ml-1 text-muted-foreground num">{count(pair.n)}</span></span>
+                <span className="text-right text-muted-foreground num"><b className="text-foreground">{count(pair.held)}</b> held of {count(pair.read)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!moved.length && <p className="text-[12.5px] text-muted-foreground">No token in this view moved between states in the 24h before the snapshot.</p>}
       </CardContent>
     </Card>
   );
@@ -551,7 +600,12 @@ export function Screener() {
             </section>
             <FilterChips params={params} setParams={update} data={data} onSave={saveQuery} querySaved={saved.includes(key)} />
             {queryNotice && <p role="status" className="px-1 text-xs text-muted-foreground">{queryNotice}</p>}
-            <div className="grid gap-3 lg:grid-cols-2"><Distribution rows={rows} /><MarketContext data={data} rows={rows} /></div>
+            <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>
+            {/* The whole market, not the filter: folded so it is not read as the segment's result. */}
+            <details className="group panel px-4 py-2">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12.5px] text-muted-foreground hover:text-foreground"><ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Whole Solana market context, not this segment</summary>
+              <div className="mt-2"><MarketContext data={data} rows={rows} /></div>
+            </details>
             <Card className="min-w-0">
               <CardHeader className="pb-2">
                 <CardTitle>Tokens <span className="font-normal num">({count(rows.length)})</span> <InfoTip>Anomaly Score counts zombie signals out of 5. Exit Capacity is the level of a {usd(methodology.positionProbeUsd)} position against the main pool reserve: High up to {Math.round(methodology.exit.high * 100)}%, Medium up to {Math.round(methodology.exit.medium * 100)}%, Low above. Estimate by reserve, not an execution simulation.</InfoTip></CardTitle>

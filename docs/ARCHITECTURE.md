@@ -26,6 +26,40 @@ Token Pulse collects Solana pool observations, stores explainable lifecycle stat
 | Media | Save daily reports and render token, cohort and market cards | Share a finding with supporting numbers and attribution |
 | Validation | Frozen cases, format check, persistence read from snapshot history, forward test locked before its outcome, planned manual labels | Measure where the rules agree with evidence and whether states persist |
 
+## Screens and components
+
+Every component answers one part of the product question, **which Solana tokens changed state, why, and did yesterday's signals hold?**, on one of two routes. Rank says how prominent it is: **Lead** is the finding a screen opens with, **Evidence** proves it, **Context** is supporting detail on request. A new component gets a row here before it gets a place on a screen; if it answers none of the questions, it does not ship.
+
+**Route A · a token's move:** Market Pulse → Token Autopsy (move → reason → next snapshot) → evidence (who traded, which pool, Solscan) → did it hold → share card.
+**Route B · a launch segment:** Market Pulse segments → Survival Study (active at an age) → Launchpad Comparison → the cohort's tokens in Token Screener.
+
+| Screen | Component | File | Rank | Route · step | Question it answers | Data | Criterion it serves | What the user gets |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Market Pulse | Daily brief counts | [MarketPulse.tsx](../web/src/screens/MarketPulse.tsx) `DailyBrief` | Lead | A · 1 | How many tokens changed state, and how many states held a day later? | `brief.moved`, `insight.total`, `track` | Usefulness, accuracy | The market answer in two numbers |
+| Market Pulse | Inspected transition | `DailyBrief` | Lead | A · 1 | One move, why the rule fired, what the next snapshot showed | `latestMove` (newest move read again), `featuredTransition` | Explains the data, demo | A concrete example and one action, Inspect transition |
+| Market Pulse | Latest State Transitions | `Transitions` | Evidence | A · 1 | Which tokens moved, each with its evidence path | `transitions` | Usefulness | Any move opens Who traded, Which pool or Did it hold |
+| Market Pulse | Did yesterday's calls hold? (Move Confirmation, Controls, State Transition Matrix, Forward Test, Does Golden hold Alive) | [checks.tsx](../web/src/components/checks.tsx) `MoveConfirmCard`, `ControlsCard`; `TransitionMatrix`, `ForwardTest`; [golden.tsx](../web/src/components/golden.tsx) `GoldenHoldCard` | Evidence | A · 4 | Do the states mean something after the fact? | `confirm`, `controls`, `track`, `forward`, `goldenHold` | Accuracy | Each check with its own horizon and `k of n` |
+| Market Pulse | Lifecycle mix, narrative and legend | `StateCards` | Context | A · 1 | What the six states look like in this snapshot | `states`, `narrative`, `comparison` | Explains the data | The full distribution once the headline is read |
+| Market Pulse | Sector / Launchpad Comparison | `Comparison` | Evidence | B · 1 | Which segments stay active in this view, linked to Survival Study | `sectors`, `launchpads` | Usefulness | The step from one move to its segment |
+| Token Screener | This segment's moves | [Screener.tsx](../web/src/screens/Screener.tsx) `SegmentSummary` | Lead | A · 1, B · 4 | In the selected view, how many tokens moved, were read again and held, per move type | `tokens[].moveCheck` | Usefulness, accuracy | What the filtered list means before reading it |
+| Token Screener | Tokens table | `Screener` | Evidence | A · 1, B · 4 | Each token's state, the move that led to it and its durability | `tokens` | Usefulness | Pick the token to inspect |
+| Token Screener | Whole Solana market context | `MarketContext`, folded | Context | — | Market volume, new launches and Zombie → Reviving, not the filter | `context` | Explains the data | Market backdrop, kept apart from the segment's result |
+| Token Autopsy | The move and what the next snapshot showed | [verdict.tsx](../web/src/components/verdict.tsx) `MoveVerdict` | Lead | A · 2 | Why the token moved, by which rule's metric and base, and what the next read showed | `lastMove`, `story.compare` (rule row and base), `durability`, `structure.lead`, `poolActivity` | Explains the data, originality | The answer and its outcome in one block, with Share |
+| Token Autopsy | Trading Structure | [structure.tsx](../web/src/components/structure.tsx) | Evidence | A · 3 | Who traded before, at and after the move, down to Solscan transactions | `structure` | CoinGecko data, Solana integration | Verifiable trades behind the move |
+| Token Autopsy | Pool Migration | [migration.tsx](../web/src/components/migration.tsx) | Evidence (card when a pool share shifted or every pool faded, else one line) | A · 3 | Did trading fade, or move to another pool of the token? | `poolActivity` | Accuracy, CoinGecko data | Whether the move reflects the token or only its main pool |
+| Token Autopsy | State Durability | [durability.tsx](../web/src/components/durability.tsx) `DurabilityCard` | Evidence | A · 4 | How long the state has held, whether the token keeps moving, how often the same move held | `durability` | Originality, accuracy | Time in state next to Exit Capacity |
+| Token Autopsy | Lifecycle Story | [story.tsx](../web/src/components/story.tsx) | Evidence | A · 4 | The token over time: states and metrics on one axis | `story` | Originality | The move in its history |
+| Token Autopsy | Why this state, Distance to the next state, Golden over time | `WhyPanel`, `MarginsCard`, `WatchPanel` | Context (Lead in the watchlist route) | A · 4 | Which signals hold the state now and how far it sits from its cutoffs | `token.signals`, `margins`, `watch`, `goldenHistory` | Explains the data | The state now, after the move is understood |
+| Token Autopsy | Exit Capacity, wallets, repeated trades, volume and liquidity, evidence log | `ExitGauge`, `Wallets`, `Repeating`, `VolumeLiquidity`, `EvidenceLog` | Context | — | A position against the reserve, and the full metric set | `exit`, `wallets`, `repeat`, `candles` | Usefulness | Detail on request |
+| Token Autopsy | Share card and X draft | [ShareDialog.tsx](../web/src/screens/ShareDialog.tsx) | Lead action | A · 5 | The finding as a PNG, X draft and unfurling link | `/api/share/token/:mint` | Shareability | A post with attribution and snapshot time |
+| Survival Study | Active at an age | [Survival.tsx](../web/src/screens/Survival.tsx) `ActiveAtAge` | Lead | B · 2 | What share of observed launches is still active at a chosen age? | `ages` | Usefulness, accuracy | One answer with `k of n` and coverage per age |
+| Survival Study | Launchpad Comparison | `LaunchpadComparison` | Evidence | B · 3 | Where does activity last longer after launch, at the same age? | `launchpadAges`, `launchpads` | Originality, accuracy | Platforms compared on one denominator, each opening its tokens |
+| Survival Study | Survival curve, cohort flow, breakdown, week, methodology | `Curve`, `Flow`, `Breakdown`, `Week`, `Methodology` | Context | B · 3 | The cohort by age, path and sector | `curves`, `flow`, `breakdown`, `week`, `limits` | Explains the data | Detail behind the lead result |
+| Daily Research | Edition and Lifecycle Feed | [Research.tsx](../web/src/screens/Research.tsx), [feed.tsx](../web/src/components/feed.tsx) | Lead | A · 1 | The day's moves as a published edition, each with its evidence path | report, `/api/feed` | Shareability, usefulness | A reason to return daily |
+| Wallet Check | Changed State and coverage | [Wallet.tsx](../web/src/screens/Wallet.tsx) | Lead | A · 1 | Which of my holdings changed state, and how much of my value is covered | `/api/wallet` | Usefulness, Solana integration | Route A from a holder's own tokens |
+| App shell | Key insights rail | [insights.tsx](../web/src/components/insights.tsx) | Context | A · all | Where am I on the route? On a token: What changed → Why → Where → Did it hold | pulse, autopsy query | Design | The route without repeating the page; market insights only on overview screens |
+| App shell | Market ticker | [ticker.tsx](../web/src/components/ticker.tsx) | Context | — | The snapshot's live market backdrop | pulse | Design | Left out of Token Autopsy, where it would compete with the evidence |
+
 ## File map
 
 ```text
@@ -83,6 +117,7 @@ token-pulse/
 │   ├── lifecycle/golden.ts         [implemented]  Golden over time: the four Golden checks re-applied to each stored observation
 │   ├── lifecycle/pools.ts          [implemented]  Pool Migration: hourly volume of up to three pools of the token before and after the move, depth across pools
 │   ├── lifecycle/margins.ts        [implemented]  Margins to the next state: each rule's value, cutoff and room
+│   ├── views/survival.ts           [implemented]  Survival Study: active at an age per cohort and per launchpad, curves, flow
 │   ├── lifecycle/retention.ts      [implemented]  Does Golden hold Alive: one reading per token, Golden against other Alive, Fisher exact test
 │   ├── views/feed.ts               [implemented]  Daily Research Lifecycle Feed: newest moves, reasons and outcomes
 │   ├── views/confirm.ts            [implemented]  move confirmation tally and generated lines for Market Pulse and Token Screener

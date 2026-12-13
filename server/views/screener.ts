@@ -53,6 +53,9 @@ export async function screener(snapshotId?: number, movedSince?: Date, then?: { 
     return durabilityLevel({ state: row.state, observed: !!run, snapshots: run?.snapshots ?? 0,
       hours: run ? (now - Date.parse(run.since)) / 3600000 : null, recentMoves: churn.get(row.mint) ?? 0 });
   };
+  // The newest move of each token in the window with what the next snapshot showed, for the segment summary.
+  const lastCheck = new Map<string, typeof checks[number]>();
+  for (const check of checks) if (!lastCheck.has(check.mint) || check.at > lastCheck.get(check.mint)!.at) lastCheck.set(check.mint, check);
   const confirm = confirmation(checks, since, seed);
   const moved = new Set(checks.map((c) => c.mint)).size;
   const classified = tokens.filter((row) => row.state !== 'Unknown').length;
@@ -81,7 +84,7 @@ export async function screener(snapshotId?: number, movedSince?: Date, then?: { 
       const lastMove = row.previousState && transitionTo && row.changedAt
         ? { from: row.previousState, to: transitionTo, at: row.changedAt } : null;
       const lens = row.trendingRank != null && watchable(row) ? tokenLens(row, trending, snapshot.asOf) : undefined;
-      return { ...row, probe: { share, level, impact }, read: tokenRead({ token: row, lastMove, asOf }), briefMove: briefByMint.get(row.mint), ...(held.has(row.mint) ? { held: held.get(row.mint) } : {}), durability: durabilityOf(row), ...(thenState.has(row.mint) ? { thenState: thenState.get(row.mint) } : {}), ...(lens ? { lens } : {}) };
+      return { ...row, probe: { share, level, impact }, read: tokenRead({ token: row, lastMove, asOf }), briefMove: briefByMint.get(row.mint), ...(held.has(row.mint) ? { held: held.get(row.mint) } : {}), durability: durabilityOf(row), ...(lastCheck.has(row.mint) ? { moveCheck: (({ from, to, at, check }) => ({ from, to, at, check }))(lastCheck.get(row.mint)!) } : {}), ...(thenState.has(row.mint) ? { thenState: thenState.get(row.mint) } : {}), ...(lens ? { lens } : {}) };
     }),
     context: {
       volume24h,

@@ -111,15 +111,24 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`. The deployment bu
 
 <a id="demo"></a>
 
+## 🧭 Two routes through the product
+
+| Route | User question | CoinGecko data | Where the judge checks it |
+| --- | --- | --- | --- |
+| **A · A token's move** | Which token changed state, why, and did it hold? | Pool snapshots (`tokens/{mint}/pools`, trending pools), trades (`pools/{pool}/trades`), hourly candles (`pools/{pool}/ohlcv/hour`) | Market Pulse **Inspect transition** → Token Autopsy **The move and what the next snapshot showed** → **Trading Structure** → a transaction on Solscan → **State Durability** → **Share this finding** |
+| **B · A launch segment** | What share of launches of this type is still active at a chosen age, and where does it last longer? | Snapshot pools with launchpad, sector and pool age | Market Pulse **Sector / Launchpad Comparison** → Survival Study **Active at an age** (`k of n` and coverage) → **Launchpad Comparison** at the same age → the cohort's tokens in Token Screener |
+
+Route A is the product's main finding; Route B places one move in what was observed for launches of the same type. Each screen's components, their rank and the question each answers are mapped in [Screens and components](docs/ARCHITECTURE.md#screens-and-components).
+
 ## 🎬 Three-minute demo
 
 The story is one question: which Solana tokens changed state, why, and did yesterday’s signals hold? Tokens to watch, the watchlist and saved drafts stay in the product but are not part of the three minutes.
 
-1. **0:00–0:30 · The day's moves.** Market Pulse opens on **CoinGecko Trending** with the snapshot's headline and **Lifecycle moves** since the last visit: how many tokens reached Zombie, turned Declining, Reviving or Dormant.
-2. **0:30–1:00 · Segment.** Click **Reached Zombie**. Token Screener shows exactly the tokens counted, each with its recorded move and **Why this state**. Select one and click **Open Autopsy**.
-3. **1:00–1:50 · Why it moved.** Token Autopsy opens on **Lifecycle Story**: the state ribbon across snapshots, the metrics on the same time axis with the move marked, **The last move** with Before, At move and Now, the stored reason, how long the state has held and **Exit over time**. **Key Evidence** names the signals; **Evidence Log** links a transaction.
+1. **0:00–0:30 · The day's moves.** Market Pulse opens on **CoinGecko Trending** with two counts, the tokens that changed state and the states that held a day later, and one move with why the rule fired and what the next snapshot showed. **Lifecycle moves** splits the moves by the state they reached.
+2. **0:30–1:00 · Segment.** Click **Reached Zombie**. Token Screener opens with **This segment's moves** (moved, read again, held) and shows exactly the tokens counted, each with its recorded move. Select one, or use **Inspect transition** on Market Pulse.
+3. **1:00–1:50 · Why it moved.** Token Autopsy opens on **The move and what the next snapshot showed**: the rule's metric with Before, At move and Now and its base (for the reserve rule, the 24h high), the stored reason, and the next read. **Who traded** opens **Trading Structure** and a transaction on Solscan; **Which pool** says whether trading faded or moved to another pool; **State Durability** shows how long the state has held.
 4. **1:50–2:30 · Did yesterday's calls hold?** Back on Market Pulse, **Lifecycle Track Record** and the **State Transition Matrix** show where the states of about a day earlier went. **Forward Test** shows the lock committed before its outcome and, once graded, whether Zombie and Declining pools faded more often than Alive ones.
-5. **2:30–3:00 · Share.** **Create Token Share Card** carries the move, its reason, the before and after values and the Exit bar with the snapshot time and CoinGecko attribution. **Export PNG** downloads it; **Open X draft** opens the post.
+5. **2:30–3:00 · Share.** **Share this finding**, in the move block, carries the move, its reason, the before and after values and the Exit bar with the snapshot time and CoinGecko attribution. **Export PNG** downloads it; **Open X draft** opens the post; **Copy link** gives a link that unfurls as the card.
 
 ## 🖼️ Product screens
 

@@ -14,14 +14,13 @@ import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } 
 import { cn } from '@/lib/utils';
 import { ExitPositionScale } from '@/components/read';
 import { LifecycleStory } from '@/components/story';
-import { DurabilityCard } from '@/components/durability';
+import { DurabilityCard, MarginsCard } from '@/components/durability';
 import { TradingStructure } from '@/components/structure';
 import { GoldenTimeline } from '@/components/golden';
-import { PoolMigration } from '@/components/migration';
-import { MoveVerdict, SectionLabel } from '@/components/verdict';
-import { ShareDialog, TokenShareDialog } from './ShareDialog';
+import { PoolMigration, PoolStatus } from '@/components/migration';
+import { MoveVerdict, SectionLabel, poolsMatter } from '@/components/verdict';
+import { TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
-import { useResearch } from '@/lib/api';
 
 const signalIcon: Record<Signal['key'], typeof Repeat> = { repetition: Repeat, cycling: Activity, concentration: Users, turnover: Droplet, noExpansion: BarChart3 };
 const signalTone = ['border-alive/40 bg-alive/10', 'border-zombie/40 bg-zombie/10', 'border-alive/40 bg-alive/10', 'border-declining/40 bg-declining/10', 'border-dormant/40 bg-dormant/10'];
@@ -282,8 +281,6 @@ export function Autopsy() {
   const watching = useWatchlist().includes(mint ?? '');
   const [watchError, setWatchError] = useState(false);
   const tokens = useTokens();
-  const research = useResearch();
-  const [marketShare, setMarketShare] = useState(false);
   const [tokenShareMint, setTokenShareMint] = useState<string>();
   const { data, error, isLoading, isFetching, refetch } = useAutopsy(mint, snapshot);
   if (!mint) {
@@ -298,23 +295,7 @@ export function Autopsy() {
       <PageHeader art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace a token’s lifecycle state to the trading signals and reserve of its main pool."
         jump={data ? { to: '#move-evidence', label: 'See the evidence' } : undefined}>
         <Button variant="outline" disabled={!data && !watching} aria-pressed={watching} onClick={() => setWatchError(!toggleWatch(mint))}><Star /> {watching ? 'Remove from Watchlist' : 'Add to Watchlist'}</Button>
-        {data && <Button variant="outline" asChild>
-          <Link to="#exit-capacity" onClick={(event) => {
-            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            const target = document.getElementById('exit-capacity');
-            target?.focus({ preventScroll: true });
-            target?.scrollIntoView({ block: 'start' });
-          }}><Droplet /> Compare positions</Link>
-        </Button>}
-        <Button disabled={!data} onClick={() => setTokenShareMint(mint)}><Sparkles /> Create Token Share Card</Button>
         {snapshot && <Button variant="outline" asChild><Link to={`/autopsy/${mint}`}>Open latest observation</Link></Button>}
-        {research.data?.report
-          ? <Button variant="outline" onClick={() => setMarketShare(true)}>Market Share Card</Button>
-          : <Button variant="outline" asChild><Link to="/research">Market Research</Link></Button>}
-        <Button variant="outline" asChild><a href={`https://solscan.io/token/${mint}`} target="_blank" rel="noreferrer">Open on Solscan <ArrowUpRight /></a></Button>
-        {data?.token.pool
-          ? <Button variant="outline" asChild><a href={`https://www.geckoterminal.com/solana/pools/${data.token.pool}`} target="_blank" rel="noreferrer">Open on GeckoTerminal <ArrowUpRight /></a></Button>
-          : <Button variant="outline" disabled>Open on GeckoTerminal <ArrowUpRight /></Button>}
       </PageHeader>
       {watchError && <p role="status">Could not update the Watchlist in this browser.</p>}
       {error && !data && !isFetching && <Empty className="h-[200px]"><div className="space-y-3"><p>{error instanceof TypeError ? 'The token API could not be reached.' : error.message}</p><Button variant="outline" onClick={() => void refetch()}>Retry Token Autopsy</Button></div></Empty>}
@@ -322,20 +303,20 @@ export function Autopsy() {
       {data && (
         <>
           <TokenStrip data={data} />
-          {/* 1. The finding: the move, why it was recorded and what became of it, with one line per piece of evidence. */}
-          <SectionLabel step="1" title={data.lastMove ? 'The move and what became of it' : 'The state and how long it has held'} />
-          <MoveVerdict data={data} />
-          {/* 2. Evidence under the finding, in reading order; a pool shift that changes how to read the move comes first. */}
+          {/* 1. The finding: the move, the rule's metric, and what the next snapshot showed; Share sits with it. */}
+          <SectionLabel step="1" title={data.lastMove ? 'The move and what the next snapshot showed' : 'The state and how long it has held'} />
+          <MoveVerdict data={data} onShare={() => setTokenShareMint(mint)} />
+          {/* 2. Evidence under the finding. Pool Migration opens as a card only when it changes how to read the move. */}
           <SectionLabel step="2" id="move-evidence" title="Evidence for the move" hint="Who traded · which pool · did it hold" />
-          {data.poolActivity.verdict === 'moved_out' || data.poolActivity.verdict === 'moved_in'
+          {poolsMatter(data.poolActivity)
             ? <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><PoolMigration activity={data.poolActivity} /><TradingStructure structure={data.structure} /></div>
-            : <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"><TradingStructure structure={data.structure} /><PoolMigration activity={data.poolActivity} /></div>}
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><DurabilityCard durability={data.durability} margins={data.margins} /><LifecycleStory data={data} moveShown /></div>
-          {/* 3. Why the state reads as it does now: its signals, and the Golden checks over time. */}
-          <SectionLabel step="3" title="The state now" hint="Signals behind it · Golden checks over time" />
+            : <><TradingStructure structure={data.structure} /><PoolStatus activity={data.poolActivity} pool={data.token.pool} /></>}
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><DurabilityCard durability={data.durability} /><LifecycleStory data={data} moveShown /></div>
+          {/* 3. Why the state reads as it does now: its signals, its distance to the cutoffs, and the Golden checks over time. */}
+          <SectionLabel step="3" title="The state now" hint="Signals · distance to the next state · Golden checks" />
           <WhyPanel key={mint} data={data} />
-          <WatchPanel data={data} />
-          {/* 4. Supporting context, on request: position against the reserve, wallets, full metrics and the evidence log. */}
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"><MarginsCard margins={data.margins} /><WatchPanel data={data} /></div>
+          {/* 4. Supporting context, on request. */}
           <SectionLabel step="4" id="supporting-context" title="Supporting context" hint="Exit Capacity · wallets · full metrics" />
           <div className="grid gap-3 xl:grid-cols-2"><ExitGauge data={data} /><Wallets data={data} /></div>
           <div className="grid gap-3 xl:grid-cols-2"><Repeating data={data} /><VolumeLiquidity data={data} /></div>
@@ -344,7 +325,6 @@ export function Autopsy() {
         </>
       )}
       <TokenShareDialog mint={mint} symbol={data?.token.symbol} snapshotId={data?.meta.snapshotId} open={tokenShareMint === mint} onOpenChange={(open) => setTokenShareMint(open ? mint : undefined)} />
-      {research.data?.report && <ShareDialog open={marketShare} onOpenChange={setMarketShare} reportId={research.data.report.id} />}
     </div>
   );
 }

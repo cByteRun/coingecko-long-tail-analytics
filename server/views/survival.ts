@@ -32,6 +32,14 @@ function curve(rows: TokenRow[], now: number) {
   });
 }
 
+/** Launches at least each `cohortAges.days` old and how many read active (`aliveStates`): one age, one denominator. */
+function byAge(rows: TokenRow[], now: number) {
+  return m.cohortAges.days.map((days) => {
+    const eligible = rows.filter((row) => (ageDays(row, now) ?? -1) >= days);
+    return { days, n: eligible.length, active: eligible.filter((row) => isAlive(row.state)).length, enough: eligible.length >= m.cohortAges.min };
+  });
+}
+
 export async function survival(filter: CohortFilter): Promise<SurvivalStudy> {
   const snapshot = await latestSnapshot();
   const info = await meta(snapshot);
@@ -142,6 +150,8 @@ export async function survival(filter: CohortFilter): Promise<SurvivalStudy> {
     limits,
     curves: segments.map(({ key, label, list }) => ({ key, label, n: list.length, points: curve(list, now) })),
     launchpads,
+    ages: byAge(rows, now),
+    launchpadAges: launchpads.slice(0, 4).map((row) => ({ name: row.name, ages: byAge(rows.filter((token) => token.launchpad === row.name), now) })),
     breakdown: combos,
     flow: {
       launchpads: [...tally(lp)].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),

@@ -243,7 +243,7 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
     score >= methodology.zombieScore && token.state !== 'Zombie' ? say('NOTE_ZOMBIE', 'autopsy_why', {}, seed) : null,
   ]);
 
-  const story = lifecycleStory(history.map((row) => ({ asOf: row.asOf, state: row.state as State, metrics: row.metrics as Metrics, score: row.score })),
+  const story = lifecycleStory(history.map((row) => ({ asOf: row.asOf, state: row.state as State, metrics: row.metrics as Metrics, score: row.score, code: row.code })),
     moves, { metrics: token.metrics, score: token.score, state: token.state, asOf: info.asOf }, exit.holderValueUsd, seed);
 
   // State Durability: the current run, recent churn and how the last move's type held across the stored history.

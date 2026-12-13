@@ -80,6 +80,8 @@ export function tradingStructure({ before, at, now, moveAt, trades, pools, seed 
     return { key, label, before: sb, at: sa, now: sn ?? '—', changed: notable(b, a) && sb !== sa, since: notable(a, n) && sa !== sn, raw: { b, a, n, kind } };
   });
   const text: string[] = [];
+  /** Index of the line on who traded (the trade sample), for the verdict's Who traded line. */
+  let composition = -1;
   // A different main pool between two stored readings is named first: the comparison then spans two pools.
   const named = pools ? [pools.before, pools.at, pools.now].filter((pool): pool is string => !!pool) : [];
   const poolChanged = new Set(named).size > 1;
@@ -115,6 +117,7 @@ export function tradingStructure({ before, at, now, moveAt, trades, pools, seed 
   const coverage: StructureRead['sample']['coverage'] = !trades.length ? 'none' : split ? 'split' : move == null ? 'sample' : 'after';
   if (split) {
     const [b, a] = windows;
+    composition = text.length;
     const line = say('STRUCT_SAMPLE_SPLIT', 'autopsy_structure', {
       top_before: slot.pct(b.top5Share), top_after: slot.pct(a.top5Share), two_before: slot.pct(b.twoSidedShare), two_after: slot.pct(a.twoSidedShare),
       n_before: slot.count(b.trades), n_after: slot.count(a.trades),
@@ -122,12 +125,14 @@ export function tradingStructure({ before, at, now, moveAt, trades, pools, seed 
     if (line) text.push(line);
   } else if (windows[0]) {
     const w = windows[0];
+    composition = text.length;
     const line = say(coverage === 'after' ? 'COV_STRUCT_AFTER' : 'STRUCT_SAMPLE', 'autopsy_structure', {
       n: slot.count(w.trades), from: slot.time(w.from), to: slot.time(w.to), top: slot.pct(w.top5Share), two: slot.pct(w.twoSidedShare),
       min: slot.count(m.structure.windowMinTrades),
     }, seed);
     if (line) text.push(line);
   } else {
+    composition = text.length;
     const line = say('COV_STRUCT_NO_SAMPLE', 'autopsy_structure', {}, seed);
     if (line) text.push(line);
   }
@@ -141,6 +146,7 @@ export function tradingStructure({ before, at, now, moveAt, trades, pools, seed 
   return {
     rows: rows.map(({ key, label, before: b, at: a, now: n, changed, since: s }) => ({ key, label, before: b, at: a, now: n, changed, since: s })),
     sample: { coverage, moveAt, windows },
+    lead: composition >= 0 && composition < text.length ? text[composition] : null,
     ...(pools ? { pool: { ...pools, changed: poolChanged } } : {}),
     text,
   };

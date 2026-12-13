@@ -1,12 +1,13 @@
 import { Link } from 'react-router';
-import { ArrowRight, CheckCircle2, Clock3, GitFork, Hourglass, Network, Star } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, Clock3, GitFork, Network, Sparkles, Star } from 'lucide-react';
 import type { Autopsy, PoolActivity } from '@shared/types';
 import { Finding, InfoTip, Marked, StateBadge, stateColor } from '@/components/common';
 import { DurabilityChip } from '@/components/durability';
+import { Button } from '@/components/ui/button';
 import { count, dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-/** A numbered section heading: the page reads move → evidence → context. */
+/** A numbered section heading: the page reads move → evidence → state now → context. */
 export function SectionLabel({ step, title, hint, id }: { step: string; title: string; hint?: string; id?: string }) {
   return (
     <div id={id} className="flex scroll-mt-16 items-baseline gap-2.5 px-1 pt-2">
@@ -17,11 +18,12 @@ export function SectionLabel({ step, title, hint, id }: { step: string; title: s
   );
 }
 
-const outcome = { held: 'Held at the next snapshot', reverted: 'Went back at the next snapshot', onward: 'Moved on at the next snapshot', pending: 'Waiting for the next snapshot' } as const;
-const poolShifted = (activity: PoolActivity) => activity.verdict === 'moved_out' || activity.verdict === 'moved_in';
+export const outcomeLabel = { held: 'Held at the next snapshot', reverted: 'Went back at the next snapshot', onward: 'Moved on at the next snapshot', pending: 'Waiting for the next snapshot' } as const;
+/** A pool comparison changes how to read the move only when a share shifted or every pool faded. */
+export const poolsMatter = (activity: PoolActivity) => ['moved_out', 'moved_in', 'faded'].includes(activity.verdict);
 
 /** One evidence line in the verdict: a label, the API sentence and where to check it. */
-function Evidence({ icon: Icon, label, text, to, tone }: { icon: typeof Network; label: string; text?: string; to: string; tone?: 'flag' }) {
+function Evidence({ icon: Icon, label, text, to, tone }: { icon: typeof Network; label: string; text?: string | null; to: string; tone?: 'flag' }) {
   if (!text) return null;
   return (
     <Link to={to} className={cn('group grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 rounded-lg border bg-background/45 px-3 py-2 hover:border-primary/50', tone === 'flag' && 'border-[#f5c84c]/45')}>
@@ -35,63 +37,69 @@ function Evidence({ icon: Icon, label, text, to, tone }: { icon: typeof Network;
 }
 
 /**
- * Token Autopsy's first block: the move, why it was recorded, and what became of it, with the evidence lines under it.
- * Every sentence comes from the API; the block only arranges them.
+ * Token Autopsy's first block: the move, the rule that recorded it with its metric, and what the next snapshot showed.
+ * Every sentence comes from the API; the block only arranges them. Detail lives in the sections below.
  */
-export function MoveVerdict({ data }: { data: Autopsy }) {
-  const { lastMove, token, durability, structure, poolActivity, goldenHistory, margins, story } = data;
+export function MoveVerdict({ data, onShare }: { data: Autopsy; onShare: () => void }) {
+  const { lastMove, token, durability, structure, poolActivity, goldenHistory, story } = data;
   const symbol = `$${token.symbol.toUpperCase()}`;
-  const check = durability.move?.check;
-  const shifted = poolShifted(poolActivity);
-  const goldenChange = goldenHistory.text[1];
+  const check = durability.move?.check ?? 'pending';
+  const [rule, ...others] = story.compare;
+  const ruled = rule?.rule ? rule : null;
+  const row = (entry: typeof story.compare[number], strong = false) => (
+    <tr key={entry.label} className={cn('border-t border-border/40', strong && 'text-[13px]')}>
+      <td className={cn('py-1', strong ? 'font-semibold' : 'text-foreground/85')}>{entry.label}</td>
+      <td className="py-1 text-right text-muted-foreground num">{entry.before ?? '—'}</td>
+      <td className="py-1 text-right font-semibold num">{entry.at ?? '—'}</td>
+      <td className={cn('py-1 text-right num', entry.now !== entry.at && 'text-primary')}>{entry.now}</td>
+    </tr>
+  );
   return (
-    <section id="move-verdict" aria-labelledby="move-verdict-title" className="panel-glow signal-enter grid scroll-mt-16 gap-4 border-primary/40 px-5 py-4">
-      <div className="grid gap-4 min-[1100px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div className="min-w-0">
-          <p className="text-[12px] font-semibold tracking-[.08em] text-primary uppercase">{lastMove ? 'The move' : 'The state'}</p>
-          <h2 id="move-verdict-title" className="mt-1 flex flex-wrap items-center gap-2 text-[24px] leading-tight font-bold">
-            <span>{symbol}</span>
-            {lastMove
-              ? <><StateBadge state={lastMove.from} icon className="text-[14px]" /><ArrowRight className="size-5 text-muted-foreground" /><StateBadge state={lastMove.to} icon className="text-[14px]" /></>
-              : <StateBadge state={token.state} icon className="text-[14px]" />}
-          </h2>
-          {lastMove && <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground"><Clock3 className="size-3.5" />{dateTime(lastMove.at)} UTC{story.since ? ` · ${count(story.since.snapshots)} snapshots, ${story.since.hours}h ago` : ''}</p>}
-          <Finding kind="change" label={lastMove ? 'Why it was recorded' : `Why ${token.state}`} className="mt-3"><Marked text={lastMove?.reason || token.reason || token.why} /></Finding>
-          {story.compare.length > 0 && lastMove && (
-            <table className="mt-3 w-full text-[12px]">
+    <section id="move-verdict" aria-labelledby="move-verdict-title" className="panel-glow signal-enter grid scroll-mt-16 gap-4 border-primary/40 px-5 py-4 min-[1100px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <h2 id="move-verdict-title" className="flex flex-wrap items-center gap-2 text-[24px] leading-tight font-bold">
+          <span>{symbol}</span>
+          {lastMove
+            ? <><StateBadge state={lastMove.from} icon className="text-[14px]" /><ArrowRight className="size-5 text-muted-foreground" /><StateBadge state={lastMove.to} icon className="text-[14px]" /></>
+            : <StateBadge state={token.state} icon className="text-[14px]" />}
+        </h2>
+        {lastMove && <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground"><Clock3 className="size-3.5" />Recorded {dateTime(lastMove.at)} UTC</p>}
+        <Finding kind="change" label={lastMove ? 'Why the rule fired' : `Why ${token.state}`} className="mt-3"><Marked text={lastMove?.reason || token.reason || token.why} /></Finding>
+        {lastMove && rule && (
+          <div className="mt-3">
+            <table className="w-full text-[12px]">
               <thead><tr className="text-[10.5px] text-muted-foreground">
-                <th className="text-left font-normal">Metric behind the move</th><th className="text-right font-normal">Before</th>
+                <th className="text-left font-normal">{ruled ? 'Metric of the rule' : 'Metric'}</th><th className="text-right font-normal">Before</th>
                 <th className="text-right font-normal" style={{ color: stateColor[lastMove.to] }}>At move</th><th className="text-right font-normal">Now</th>
               </tr></thead>
-              <tbody>
-                {story.compare.map((row) => (
-                  <tr key={row.label} className="border-t border-border/40">
-                    <td className="py-1 text-foreground/85">{row.label}</td>
-                    <td className="py-1 text-right text-muted-foreground num">{row.before ?? '—'}</td>
-                    <td className="py-1 text-right font-semibold num">{row.at ?? '—'}</td>
-                    <td className={cn('py-1 text-right num', row.now !== row.at && 'text-primary')}>{row.now}</td>
-                  </tr>
-                ))}
-              </tbody>
+              <tbody>{row(rule, !!ruled)}</tbody>
             </table>
-          )}
-        </div>
-        <div className="flex min-w-0 flex-col gap-2.5">
-          <div className={cn('rounded-xl border px-4 py-3', check === 'held' ? 'border-alive/45 bg-alive/[0.06]' : check === 'reverted' ? 'border-zombie/45 bg-zombie/[0.06]' : 'bg-background/50')}>
-            <p className="flex items-center justify-between gap-2 text-[12px] font-semibold tracking-[.08em] text-muted-foreground uppercase">
-              <span className="flex items-center gap-1.5"><CheckCircle2 className="size-4 text-primary" /> What became of it</span>
-              <DurabilityChip level={durability.level} />
-            </p>
-            {lastMove && <p className="mt-1.5 text-[16px] font-semibold">{check ? outcome[check] : outcome.pending}</p>}
-            <p className="mt-1 text-[12.5px] leading-snug text-foreground/85"><Marked text={durability.text[0]} /></p>
-            {durability.text[2] && <p className="mt-1 text-[11.5px] leading-snug text-muted-foreground"><Marked text={durability.text[2]} /></p>}
+            {ruled?.base && <p className="mt-1 text-[11.5px] text-muted-foreground">Rule base: {ruled.base.label} <b className="text-foreground num">{ruled.base.value}</b>{ruled.base.change ? <>, at the move <b className="text-foreground num">{ruled.base.change}</b> from it</> : null}</p>}
+            <details className="group mt-1.5">
+              <summary className="flex cursor-pointer list-none items-center gap-1 text-[11.5px] text-muted-foreground hover:text-foreground"><ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> {others.length} other metrics</summary>
+              <table className="mt-1 w-full text-[12px]"><tbody>{others.map((entry) => row(entry))}</tbody></table>
+            </details>
           </div>
-          <Evidence icon={Network} label="Who traded" text={structure.text[0]} to="#trading-structure" />
-          <Evidence icon={GitFork} label="Which pool" text={poolActivity.text[0]} to="#pool-migration" tone={shifted ? 'flag' : undefined} />
-          <Evidence icon={Hourglass} label="Distance to the next state" text={margins.text[0]} to="#state-margins" />
-          {goldenChange && <Evidence icon={Star} label="Golden checks" text={goldenChange} to="#watch-grade" />}
-          <p className="flex items-center gap-1 px-1 text-[11px] text-muted-foreground">Each line opens its evidence below, down to the transactions on Solscan.
-            <InfoTip>The move and its reason are stored with the snapshot. Who traded, which pool and the distance are read now from CoinGecko pools, trades and hourly candles; none of them feeds the state rules.</InfoTip></p>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <div className={cn('rounded-xl border px-4 py-3', check === 'held' ? 'border-alive/45 bg-alive/[0.06]' : check === 'reverted' ? 'border-zombie/45 bg-zombie/[0.06]' : 'bg-background/50')}>
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase"><CheckCircle2 className="size-4 text-primary" /> What the next snapshot showed</p>
+          <p className="mt-1 text-[18px] font-bold">{lastMove ? outcomeLabel[check] : `${token.state} since the first reading`}</p>
+          {story.since && <p className="text-[11.5px] text-muted-foreground num">{count(story.since.snapshots)} snapshots · {story.since.hours}h since</p>}
+          {/* Durability reads a longer window than the next snapshot, so it sits on its own line with its reason. */}
+          <div className="mt-2 flex items-start gap-2 border-t pt-2 text-[12px] leading-snug text-foreground/85">
+            <DurabilityChip level={durability.level} />
+            <span className="min-w-0"><Marked text={durability.text[0]} /></span>
+          </div>
+        </div>
+        <Evidence icon={Network} label="Who traded" text={structure.lead} to="#trading-structure" />
+        <Evidence icon={GitFork} label="Which pool" text={poolActivity.text[0]} to="#pool-migration" tone={poolsMatter(poolActivity) ? 'flag' : undefined} />
+        {goldenHistory.text[1] && data.watch?.grade && <Evidence icon={Star} label="Golden checks" text={goldenHistory.text[1]} to="#watch-grade" />}
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+          <Button size="sm" onClick={onShare}><Sparkles /> Share this finding</Button>
+          <Button size="sm" variant="outline" asChild><a href={`https://solscan.io/token/${token.mint}`} target="_blank" rel="noreferrer">Token on Solscan <ArrowUpRight /></a></Button>
+          <InfoTip>The move and its reason are stored with the snapshot. Who traded and which pool are read now from CoinGecko trades and hourly candles; neither feeds the state rules.</InfoTip>
         </div>
       </div>
     </section>

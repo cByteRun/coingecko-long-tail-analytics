@@ -22,7 +22,7 @@ function Insight({ data, onShare }: { data: SurvivalStudy; onShare: () => void }
   return (
     <section className="panel-glow grid items-center gap-5 px-4 py-5 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0">
-        <p className="flex items-center gap-2 text-[14px] font-semibold text-primary"><Sparkles className="size-4" /> Study Insight</p>
+        <p className="flex items-center gap-2 text-[14px] font-semibold text-primary"><Sparkles className="size-4" /> Study Insight · all ages</p>
         <h2 className="mt-1.5 text-[28px] leading-[1.15] font-bold tracking-tight"><Emphasis text={headline} highlight={highlight} /></h2>
         <p className="mt-2 max-w-[760px] text-[14.5px] leading-snug text-foreground/85"><Marked text={body} /></p>
       </div>
@@ -112,11 +112,61 @@ function Curve({ data }: { data: SurvivalStudy }) {
   );
 }
 
-function LaunchpadComparison({ data }: { data: SurvivalStudy }) {
+/** The study's question and one answer: launches at least one age old that still read active, k of n. */
+function ActiveAtAge({ data, age, onAge }: { data: SurvivalStudy; age: number; onAge: (days: number) => void }) {
+  const cell = data.ages.find((entry) => entry.days === age) ?? data.ages[0];
+  return (
+    <section id="active-at-age" className="panel-glow grid scroll-mt-16 gap-4 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <p className="text-[12px] font-semibold tracking-[.08em] text-primary uppercase">The question</p>
+        <h2 className="mt-1 text-[22px] leading-tight font-bold">What share of observed launches is still active at a chosen age?</h2>
+        <p className="mt-1.5 text-[12.5px] text-muted-foreground">Active: the latest snapshot reads Alive, Reviving or Declining, the same Active rate as Market Pulse. Each age counts only launches at least that old, so every share has its own denominator.</p>
+        <div className="mt-3 flex gap-1.5" role="group" aria-label="Age">
+          {data.ages.map((entry) => (
+            <Button key={entry.days} size="sm" variant={entry.days === cell?.days ? 'default' : 'outline'} aria-pressed={entry.days === cell?.days} onClick={() => onAge(entry.days)}>{entry.days}d or older</Button>
+          ))}
+        </div>
+      </div>
+      {cell && (
+        <div className="flex flex-col justify-center rounded-xl border bg-background/50 px-4 py-3">
+          {cell.enough ? (
+            <>
+              <p className="text-[40px] leading-none font-bold num text-primary">{pct(cell.n ? cell.active / cell.n : null)}</p>
+              <p className="mt-1 text-[14px]"><b className="num">{count(cell.active)}</b> of <b className="num">{count(cell.n)}</b> launches at least {cell.days} days old read active</p>
+            </>
+          ) : (
+            <>
+              <p className="text-[20px] font-semibold">Not enough launches yet</p>
+              <p className="mt-1 text-[13px] text-muted-foreground"><span className="num">{count(cell.n)}</span> launches are at least {cell.days} days old; a share needs {methodology.cohortAges.min}.</p>
+            </>
+          )}
+          <p className="mt-2 text-[11.5px] text-muted-foreground">Coverage: {data.ages.map((entry) => `${entry.days}d ${count(entry.n)}`).join(' · ')} launches, of {count(data.insight.launches)} in the cohort.</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function LaunchpadComparison({ data, age }: { data: SurvivalStudy; age: number }) {
   return (
     <Card id="launchpads" className="h-full scroll-mt-16">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle><Layers className="size-5 text-primary" /> Launchpad Comparison <InfoTip>Launchpad from the mint suffix (pump, bonk, BAGS…) or the bonding-curve DEX.</InfoTip></CardTitle><CardDescription>Token outcomes by launchpad (launch cohort).</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle><Layers className="size-5 text-primary" /> Launchpad Comparison <InfoTip>Launchpad from the mint suffix (pump, bonk, BAGS…) or the bonding-curve DEX.</InfoTip></CardTitle><CardDescription>Where does activity last longer after launch? Each launchpad at the same age, {age} days or older.</CardDescription></CardHeader>
       <CardContent className="mt-2">
+        {data.launchpadAges.length > 0 && (
+          <ul className="mb-3 grid gap-1.5 text-[12.5px]">
+            {data.launchpadAges.map((row) => {
+              const cell = row.ages.find((entry) => entry.days === age);
+              return (
+                <li key={row.name} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_7.5rem] items-center gap-2">
+                  <Link to={`/screener?${new URLSearchParams({ launchpad: row.name })}`} className="flex items-center gap-1.5 truncate font-medium hover:text-primary"><Rocket className="size-3.5 shrink-0 text-primary" />{row.name}</Link>
+                  <span className="flex h-2.5 overflow-hidden rounded-full bg-muted">{cell?.enough && <span className="bg-alive" style={{ width: `${(cell.active / cell.n) * 100}%` }} />}</span>
+                  <span className="text-right text-muted-foreground num">{cell?.enough ? <><b className="text-foreground">{count(cell.active)}</b> of {count(cell.n)}</> : `n=${count(cell?.n ?? 0)}, too few`}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="mb-1 text-[11px] font-semibold tracking-[.06em] text-muted-foreground uppercase">State mix, all ages</p>
         {data.launchpads.length === 0 ? <Empty className="h-[170px]">No launch cohort yet.</Empty> : (
           <Table className="min-w-[410px]">
             <TableHeader><TableRow><TableHead>Launchpad</TableHead><TableHead className="text-right">Alive rate</TableHead>
@@ -311,6 +361,7 @@ export function Survival() {
   const filters: Record<string, string> = { days: '90', ...Object.fromEntries(params) };
   const setFilters = (next: Record<string, string>) => setParams(survivalQuery(next));
   const [share, setShare] = useState(false);
+  const [age, setAge] = useState<number>(methodology.cohortAges.days[1] ?? methodology.cohortAges.days[0]);
   const { data, error, isLoading } = useSurvival(filters);
   const tokens = useTokens();
   const query = survivalQuery(filters);
@@ -322,7 +373,7 @@ export function Survival() {
   };
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader art={{ from: 'Launch cohort', to: 'Who still trades' }} title="Survival Study" description="See how observed launch cohorts are trading at different ages."
+      <PageHeader art={{ from: 'Launch cohort', to: 'Who still trades' }} title="Survival Study" description="What share of observed launches is still active at a chosen age, and where it lasts longer."
         jump={data?.meta.asOf ? { to: '#launchpads', label: 'Compare launchpads' } : undefined}>
         <DateChip asOf={data?.meta.asOf ?? null} />
       </PageHeader>
@@ -330,9 +381,10 @@ export function Survival() {
       {isLoading && <LoadingPanel title="Loading Survival Study…" detail="Reading launch observations by age, launchpad and sector." />}
       {data && (
         <>
-          <Insight data={data} onShare={() => setShare(true)} />
+          <ActiveAtAge data={data} age={age} onAge={setAge} />
           <Filters key={JSON.stringify(filters)} value={filters} onApply={setFilters} options={options} />
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><Curve data={data} /><LaunchpadComparison data={data} /></div>
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><LaunchpadComparison data={data} age={age} /><Curve data={data} /></div>
+          <Insight data={data} onShare={() => setShare(true)} />
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><Flow data={data} /><Breakdown data={data} /></div>
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><Week data={data} /><Methodology data={data} /></div>
           <Attribution asOf={data.meta.asOf} />
