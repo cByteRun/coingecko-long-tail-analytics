@@ -1,3 +1,4 @@
+import { methodology as m } from '../shared/methodology.ts';
 import { coingeckoImage } from '../shared/icons.ts';
 import { inArray, sql } from 'drizzle-orm';
 import { cg, solana, sourceMode } from './coingecko.ts';
@@ -138,13 +139,17 @@ async function collect() {
 
   const mints = [...seen.keys()];
   const existing = new Map((await database.select().from(tokens).where(inArray(tokens.mint, mints))).map((row) => [row.mint, row]));
-  const previous = new Map<string, { state: State; metrics: Metrics }>();
+  const previous = new Map<string, { state: State; metrics: Metrics; reserveHigh: number | null }>();
+  const windowStart = new Date(now.getTime() - m.reserveWindowHours * 3600000);
   for (let index = 0; index < mints.length; index += 500) {
     const chunk = mints.slice(index, index + 500);
-    const result = await database.execute<{ mint: string; state: State; metrics: Metrics }>(sql`
-      select distinct on (mint) mint, state, metrics from token_states
-      where mint in (${sql.join(chunk.map((mint) => sql`${mint}`), sql`, `)}) order by mint, as_of desc`);
-    for (const row of result.rows) previous.set(row.mint, { state: row.state, metrics: row.metrics });
+    const list = sql.join(chunk.map((mint) => sql`${mint}`), sql`, `);
+    const result = await database.execute<{ mint: string; state: State; metrics: Metrics; reserve_high: number | null }>(sql`
+      select last.mint, last.state, last.metrics, high.reserve_high from
+        (select distinct on (mint) mint, state, metrics from token_states where mint in (${list}) order by mint, as_of desc) last
+      left join (select mint, max((metrics->>'reserveUsd')::float8) as reserve_high from token_states
+        where mint in (${list}) and as_of >= ${windowStart} group by mint) high on high.mint = last.mint`);
+    for (const row of result.rows) previous.set(row.mint, { state: row.state, metrics: row.metrics, reserveHigh: row.reserve_high == null ? null : Number(row.reserve_high) });
   }
 
   const stateRows: (typeof tokenStates.$inferInsert)[] = [];
@@ -160,7 +165,7 @@ async function collect() {
       set: { pool: o.pool, dex: o.dex, sources: merged, ...(o.image && !old?.image ? { image: o.image } : {}) },
     });
     const before = previous.get(mint);
-    const result = classify(o.metrics, before ? { state: before.state, reserveUsd: before.metrics.reserveUsd, metrics: before.metrics } : null,
+    const result = classify(o.metrics, before ? { state: before.state, reserveUsd: before.metrics.reserveUsd, reserveHigh: before.reserveHigh, metrics: before.metrics } : null,
       o.poolCreatedAt, now.getTime(), `${mint}|${now.toISOString()}`);
     stateRows.push({
       snapshotId: snapshot.id, mint, asOf: now, state: result.state, score: result.score, trendingRank: rank,

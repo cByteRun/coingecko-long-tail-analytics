@@ -25,6 +25,7 @@ export const constants: Slots = {
   golden_score: slot.count(m.watch.goldenScore),
   standout_share: slot.pct(m.watch.standoutShare),
   fade_drop: slot.pct(m.forward.fadeReserveDrop),
+  reserve_window: slot.count(m.reserveWindowHours),
 };
 
 /** Volume rates and wallet shares that the lifecycle rules read. */

@@ -17,6 +17,36 @@ const info: Meta = { asOf: '2026-12-12T19:29:00.000Z', source: 'pro', snapshots:
 const row = (mint: string, state: TokenRow['state'], reserveUsd: number) =>
   ({ mint, symbol: mint.slice(0, 3), name: mint.slice(0, 4), image: null, state, code: state === 'Zombie' ? 'STATE_ZOMBIE' : 'STATE_ALIVE', score: 3, reason: 'Synthetic reason.', metrics: { reserveUsd } }) as unknown as TokenRow;
 
+describe('Wallet Check lifecycle moves', () => {
+  const picked = pickHoldings({ total_value_usd: '4000', total_holdings: 2, balances: [balance(mintA, 3000, 900000), balance(mintC, 1000, 900000)] });
+  const moved = (at: string) => ({ ...row(mintA, 'Declining', 900000), previousState: 'Alive', changedAt: at }) as TokenRow;
+  const hour = 3600000;
+  const asOf = Date.parse(info.asOf!);
+
+  it('leads with the share of value in tokens that changed state within movedHours', () => {
+    const found = new Map([
+      [mintA, { row: moved(new Date(asOf - m.wallet.movedHours * hour).toISOString()), source: 'snapshot' as const, durability: 'New' as const }],
+      [mintC, { row: row(mintC, 'Alive', 900000), source: 'snapshot' as const }],
+    ]);
+    const holdings = holdingRows(picked, found, 'seed');
+    expect(holdings[0].move).toEqual({ from: 'Alive', to: 'Declining', at: new Date(asOf - m.wallet.movedHours * hour).toISOString() });
+    expect(holdings[0].durability).toBe('New');
+    const result = summarize(picked, holdings, info, info.asOf!, 'seed');
+    expect(result.totals.moved).toBe(1);
+    expect(result.totals.movedShare).toBeCloseTo(0.75);
+    const plain = (text: string) => text.replace(/[\u2060-\u2064]/g, '');
+    expect(plain(result.narrative.headline)).toBe(`75% of the checked value is in 1 of 2 tokens that changed state in the last ${m.wallet.movedHours}h.`);
+    expect(plain(result.narrative.points[0])).toMatch(/Alive → Declining at .*75% of the checked value/);
+  });
+
+  it('ignores a move older than movedHours and any live read', () => {
+    const old = new Map([[mintA, { row: moved(new Date(asOf - m.wallet.movedHours * hour - 60000).toISOString()), source: 'snapshot' as const }]]);
+    expect(summarize(picked, holdingRows(picked, old, 'seed'), info, info.asOf!, 'seed').totals.moved).toBe(0);
+    const live = new Map([[mintA, { row: moved(info.asOf!), source: 'live' as const }]]);
+    expect(holdingRows(picked, live, 'seed')[0].move).toBeNull();
+  });
+});
+
 describe('walletAddress', () => {
   it('accepts an address and explorer links, rejects anything else', () => {
     expect(walletAddress(address)).toBe(address);

@@ -63,6 +63,12 @@ export interface TokenRow {
   probe?: { share: number | null; level: ExitLevel; impact?: string };
   /** Three-step read of this exact Screener snapshot. */
   read?: LifecycleRead;
+  /** Token Screener only: later snapshots that read the token after its last move, all keeping the current state. */
+  held?: { since: string; snapshots: number };
+  /** State Durability level, from the same rule as Token Autopsy. */
+  durability?: DurabilityLevel;
+  /** State at the earlier snapshot requested with `then`, for a State Transition Matrix cell. */
+  thenState?: State;
   /** Latest classified move within the requested Market Pulse brief window. */
   briefMove?: Pick<Transition, 'from' | 'to' | 'at' | 'reason'>;
   /** Token Screener only: the watch lens of a trending token on the watchlist, ranked against the snapshot's trending tokens. */
@@ -84,6 +90,15 @@ export interface Transition {
   poolCreatedAt: string | null;
   /** Metric pairs from the observation before the move and the one at it, formatted on the server. */
   changes?: { label: string; before: string; after: string }[];
+}
+
+/** GET /api/feed: newest moves between classified states with the reason recorded at the move and the next snapshot's outcome. */
+export interface LifecycleFeed {
+  meta: Meta;
+  scope: 'trending' | 'all';
+  since: string | null;
+  items: (Transition & { check: 'held' | 'reverted' | 'onward' | 'pending'; stateNow: State | null })[];
+  text: string[];
 }
 
 export interface Meta {
@@ -124,6 +139,14 @@ export interface SurvivalBucket {
 
 /** Generated text block: a headline with the part to emphasize, a body, short points and labeled notes. */
 export type ExitLevel = 'High' | 'Medium' | 'Low' | 'Unknown';
+
+/** Move confirmation: moves between classified states read against each token's next observation. */
+export interface MoveConfirmation {
+  since: string;
+  held: number; reverted: number; onward: number; pending: number;
+  byMove: { from: State; to: State; held: number; reverted: number; onward: number; pending: number }[];
+  text: string[];
+}
 
 /** One row of a transition matrix: tokens in `state` at the earlier time and where each is now. */
 export interface TransitionMatrixRow {
@@ -170,6 +193,10 @@ export interface WalletHolding {
   positionShare: number | null;
   exit: ExitLevel;
   exitText: string;
+  /** The token's last recorded move into its current state, when it falls within `wallet.movedHours` of the snapshot. */
+  move?: { from: State; to: State; at: string } | null;
+  /** State Durability level of the snapshot row, see docs/METHODOLOGY.md#state-durability. */
+  durability?: DurabilityLevel;
 }
 
 /** POST /api/wallet. The address is not returned or stored. */
@@ -180,6 +207,8 @@ export interface WalletCheck {
     valueUsd: number | null; holdings: number; read: number;
     checked: number; checkedUsd: number; baseUsd: number;
     thin: number; thinUsd: number; beyond: number; beyondUsd: number; live: number;
+    /** Holdings whose token changed state within `wallet.movedHours`, and their share of the checked value. */
+    moved: number; movedShare: number;
   };
   mix: { state: State; count: number; valueUsd: number; share: number }[];
   exits: { level: ExitLevel; count: number; share: number }[];
@@ -223,6 +252,8 @@ export interface Pulse {
   /** What happened to the states recorded in this view about a day earlier, re-read in this snapshot. */
   track: {
     then: string;
+    /** Snapshot id of the earlier snapshot, so a matrix cell can open its tokens in Token Screener (`/api/tokens?then=`). */
+    thenSnapshot?: number;
     zombie: { n: number; kept: number; dormant: number; active: number; unread: number };
     held: number;
     classified: number;
@@ -230,6 +261,11 @@ export interface Pulse {
     /** State then (rows) against state now, with tokens not re-read counted apart. Stored states, as recorded. */
     matrix: TransitionMatrixRow[];
   } | null;
+  /** Pre-registered deep-market controls (docs/VALIDATION.md#controls): the newest stored result and its reading. */
+  controls: { recordedAt: string; methodology: string; passed: number; total: number;
+    results: { symbol: string; mint: string; state: State; probeExit: ExitLevel; pass: boolean }[]; text: string[] } | null;
+  /** Moves in the brief window checked against the next observation. See docs/METHODOLOGY.md#move-confirmation. */
+  confirm: MoveConfirmation | null;
   /** The newest graded forward-test lock, with its pre-registered tests and the generated reading. */
   forward: (ForwardSummary & { text: string[]; pending: { lock: string; snapshotAsOf: string; due: number[]; dueAt: string[]; tokens: number; states: { state: State; count: number }[] } | null }) | null;
   states: StateCount[];
@@ -262,6 +298,9 @@ export interface ScreenerResponse {
     newTokens48h: number;
     zombieToReviving48h: number;
     transitions48h: number;
+    /** Generated finding for the Screener header: moves in the last 24h and how many held at the next snapshot. */
+    headline: string;
+    confirm: MoveConfirmation | null;
   };
 }
 
@@ -311,8 +350,27 @@ export interface LifecycleStory {
   text: string[];
 }
 
+/** State Durability, docs/METHODOLOGY.md#state-durability: how long the current state has held and how often its move type held. */
+export type DurabilityLevel = 'Settled' | 'Holding' | 'New' | 'Unsettled' | 'Unknown';
+export interface StateDurability {
+  level: DurabilityLevel;
+  state: State;
+  /** Start of the current run of the state, later snapshots in it and hours since. */
+  since: string | null; snapshots: number; hours: number | null;
+  /** Moves between classified states in the last `durability.churnHours`. */
+  recentMoves: number;
+  /** The last move and what the next snapshot after it showed. */
+  move: { from: State; to: State; at: string; check: 'held' | 'reverted' | 'onward' | 'pending' } | null;
+  /** The same move type over the stored history, states as recorded: held at the next snapshot out of those read again. */
+  base: { held: number; read: number; since: string | null } | null;
+  /** Generated lines, see templates DUR_. */
+  text: string[];
+}
+
 export interface Autopsy {
   meta: Meta;
+  /** How long the current state has held and how often its move type held. */
+  durability: StateDurability;
   /** The token over time, see LifecycleStory. */
   story: LifecycleStory;
   /** Watch grade, Golden conditions and edition ranks against the snapshot's trending tokens; null without a snapshot. */

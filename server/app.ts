@@ -7,8 +7,10 @@ import { createReport, listReports, readReport, reportUpdate, withRead } from '.
 import { takeSnapshot } from './snapshot.ts';
 import { autopsy, NotFound, tokenChart } from './views/autopsy.ts';
 import { pulse } from './views/pulse.ts';
+import { lifecycleFeed } from './views/feed.ts';
 import { screener, rowRead } from './views/screener.ts';
 import { survival } from './views/survival.ts';
+import { cachedCard, unfurlHtml } from './media/unfurl.ts';
 import { walletAddress, walletCheck, WalletUnavailable } from './wallet.ts';
 import { iconFor, monogram, storedSymbol } from './icons.ts';
 import { clientKey, limiters, limits, sameOrigin, securityHeaders } from './security.ts';
@@ -35,6 +37,11 @@ app.get('/api/pulse', async (c) => {
   return c.json(await pulse(compareDays, scope === 'all' || scope === 'watch' ? scope : 'trending', selected.data,
     Number.isNaN(since.getTime()) ? undefined : since));
 });
+app.get('/api/feed', async (c) => {
+  const list = c.req.query('mints');
+  const mints = list ? new Set(list.split(',').slice(0, 200).map((id) => mint.parse(id))) : undefined;
+  return c.json(await lifecycleFeed(c.req.query('scope') === 'all' ? 'all' : 'trending', mints));
+});
 app.get('/api/tokens', async (c) => {
   try {
     const selected = snapshotId.safeParse(c.req.query('snapshot'));
@@ -42,7 +49,11 @@ app.get('/api/tokens', async (c) => {
     const since = c.req.query('movedSince');
     const movedSince = since === undefined ? undefined : new Date(since);
     if (movedSince && Number.isNaN(movedSince.getTime())) return c.json({ error: 'Invalid lifecycle window.' }, 400);
-    const data = await screener(selected.data, movedSince);
+    const then = snapshotId.safeParse(c.req.query('then'));
+    if (!then.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
+    const thenScope = c.req.query('thenScope');
+    const data = await screener(selected.data, movedSince, then.data === undefined ? undefined
+      : { id: then.data, scope: thenScope === 'all' || thenScope === 'watch' ? thenScope : 'trending' });
     if (selected.data !== undefined && !data.meta.asOf) return c.json({ error: 'That snapshot is no longer available.' }, 404);
     return c.json(data);
   } catch (error) {
@@ -92,6 +103,54 @@ app.get('/api/survival/share', async (c) => {
     .filter((value): value is string => !!value).map((value) => value.slice(0, 32));
   return c.json(await survivalShare(await survival(filters), scope));
 });
+// Share links that unfurl on X and in chat apps: Open Graph page and the same PNG card as the share dialog.
+const shareCard = async (id: string, snapshot: number | undefined) => {
+  const view = await autopsy(id, snapshot);
+  const card = await cachedCard(`${id}|${view.meta.snapshotId ?? view.meta.asOf}`, () => tokenShare(view));
+  return { view, card };
+};
+/** Public origin for absolute share URLs: PUBLIC_ORIGIN when set, else the forwarded or requested host. */
+const publicOrigin = (c: { req: { url: string; header: (name: string) => string | undefined } }) => {
+  if (process.env.PUBLIC_ORIGIN) return process.env.PUBLIC_ORIGIN;
+  const url = new URL(c.req.url);
+  const host = c.req.header('x-forwarded-host') ?? c.req.header('host') ?? url.host;
+  const proto = c.req.header('x-forwarded-proto') ?? url.protocol.replace(':', '');
+  return /^[\w.-]+(:\d+)?$/.test(host) && /^https?$/.test(proto) ? `${proto}://${host}` : url.origin;
+};
+const unfurlCsp = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
+app.get('/api/share/token/:mint', async (c) => {
+  const id = mint.parse(c.req.param('mint'));
+  const selected = snapshotId.safeParse(c.req.query('snapshot'));
+  if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
+  const { view, card } = await shareCard(id, selected.data);
+  const at = view.meta.snapshotId ? `?snapshot=${view.meta.snapshotId}` : '';
+  c.header('content-security-policy', unfurlCsp);
+  c.header('cache-control', 'public, max-age=600');
+  return c.html(unfurlHtml({
+    title: `$${(view.token.symbol || id.slice(0, 6)).toUpperCase()} · ${view.token.state} · Token Pulse`,
+    description: [card.headline, view.durability.text[0]].filter(Boolean).join(' '), image: `/api/share/token/${id}/card.png${at}`, target: `/autopsy/${id}${at}`, origin: publicOrigin(c),
+  }));
+});
+app.get('/api/share/token/:mint/card.png', async (c) => {
+  const id = mint.parse(c.req.param('mint'));
+  const selected = snapshotId.safeParse(c.req.query('snapshot'));
+  if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
+  const { card } = await shareCard(id, selected.data);
+  return c.body(new Uint8Array(Buffer.from(card.png, 'base64')), 200, {
+    'content-type': 'image/png', 'cache-control': selected.data ? 'public, max-age=86400' : 'public, max-age=600', 'cross-origin-resource-policy': 'cross-origin',
+  });
+});
+app.get('/api/share/research/:id', async (c) => {
+  const report = await readReport(uuid.parse(c.req.param('id')));
+  if (!report) return c.json({ error: 'Report not found.' }, 404);
+  c.header('content-security-policy', unfurlCsp);
+  c.header('cache-control', 'public, max-age=3600');
+  return c.html(unfurlHtml({
+    title: `${report.title} · Token Pulse`, description: report.dek || report.highlight || '',
+    image: `/api/research/${report.id}/card.png`, target: `/research/${report.id}`, origin: publicOrigin(c),
+  }));
+});
+
 /** A report as published plus what changed since, read from the newer snapshots. */
 const withUpdate = async (stored: ResearchReport | null) => {
   if (!stored) return null;

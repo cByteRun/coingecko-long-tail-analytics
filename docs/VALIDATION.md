@@ -15,7 +15,9 @@ Token Pulse publishes heuristic findings, so it owes the reader four answers. Is
 | Does Methodology describe the code? | Parameters with values, version, code families, contexts, signal rows and labels.csv columns compared with the code | [docs.test.ts](../test/docs.test.ts) | 12 tests in `pnpm test` |
 | Does the text match the data? | Automatic checks on every generated clause | [render.ts](../server/copy/render.ts), [copy.test.ts](../test/copy.test.ts) | Running on every request and in `pnpm test` |
 | Does one finding read the same everywhere? | Screener row, its preview read, the Autopsy read, PNG card and X draft built from each frozen case without a network; the running API compared by the format check | [sync.test.ts](../test/sync.test.ts), [check-formats.ts](../scripts/check-formats.ts) | 8 of 8 cases agree on state, score and both Exit levels in `pnpm test`, v0.8. Running API: 8 of 8 cases pass 15 of 15 checks, v0.3, snapshot 2026-12-12 19:29 UTC |
-| Does a state tell what comes next? | States locked in the repository before their outcome, graded 24h and 48h later by pre-registered rules F1 | [`validation/forward/`](../validation/forward/), [forward.ts](../server/forward.ts), [forward.test.ts](../test/forward.test.ts) | 1 lock of 727 states, 2026-12-13 14:21 UTC, v0.10. 0 graded: the 24h grade is due 2026-12-14 14:21 UTC |
+| Does a state tell what comes next? | States locked in the repository before their outcome, graded 24h and 48h later by pre-registered rules F1 | [`validation/forward/`](../validation/forward/), [forward.ts](../server/forward.ts), [forward.test.ts](../test/forward.test.ts) | 1 lock of 727 states, 2026-12-13 14:21 UTC, v0.10 (graded under F1 as locked), OpenTimestamps proof 16:05 UTC. 0 graded: the 24h window opens 2026-12-14 14:21 UTC |
+| Is a move more than snapshot noise? | Every move between classified states read against the token's next snapshot: held, went back or moved on | [confirm.ts](../server/lifecycle/confirm.ts), [move-check.ts](../scripts/move-check.ts), [confirm.test.ts](../test/confirm.test.ts) | Whole history to 2026-12-13 14:36 UTC, states as recorded: 1,457 of 2,131 moves read again held, 499 went back. Alive → Declining 192 of 797; all other move types 1,265 of 1,334. See [Move confirmation](#move-confirmation) |
+| Do the rules stay quiet on healthy markets? | Eight deep Solana markets with the expected reading written and hashed before scoring (rules C1) | [`validation/controls/`](../validation/controls/), [controls.ts](../scripts/controls.ts), [controls.test.ts](../test/controls.test.ts) | Fresh read 2026-12-13 16:04 UTC, v0.11: 8 of 8 as expected. First read 14:52 UTC: 7 of 8 under v0.10 (ORCA read Reviving), 8 of 8 under v0.11 on the same recording. No control read Zombie or Dormant |
 | Does the state last? | Each token's history reclassified under the current version and compared N hours later. Validation tokens are re-read every snapshot | [persistence.ts](../scripts/persistence.ts), `labels.csv` and case `d7` | 2.2h read, v0.2: 474 of 497 unchanged, Declining 21 of 27. Seven-day read: history covers 3.5h so far |
 
 Rates are written as `k of n`, never as a bare percentage, and always with the methodology version they belong to.
@@ -287,6 +289,44 @@ After one snapshot with the new refresh, 497 of the 1,335 tokens from 17:18 were
 
 Under v0.1 the same pair gave 466 of 497, with Declining 12 of 24: 11 returned to Alive. Of those, 7 were still running 34–50% below their 24h average and had only stepped across the −50% cutoff. v0.2 holds them ([discrepancy 15](#discrepancies)). Of the 5 that still leave Declining, 2 are reserve drops that last one snapshot by construction ([discrepancy 16](#discrepancies)) and 2 are volume recoveries. Reviving had no token at the base. Seven-day reads: 0 of 8 frozen cases and 0 of 0 labels are due, since the history covers 3.5 hours.
 
+## Move confirmation
+
+A move that flips back at the next snapshot is noise in the reading, not a change in the token. Every move between classified states is read against the token's next stored observation (rule in [Methodology](METHODOLOGY.md#move-confirmation)). Run against a copy of the database:
+
+```
+PGLITE_DIR=<copy> pnpm validate:moves
+```
+
+Whole history 2026-12-12 15:58 → 2026-12-13 14:36 UTC, states as recorded (v0.2 to v0.10 rules):
+
+| Move | Moves | Held at next snapshot | Went back | Moved on | Pending |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Alive → Declining | 2,106 | 192 of 797 | 457 | 148 | 1,309 |
+| Declining → Alive | 591 | 359 of 385 | 25 | 1 | 206 |
+| Declining → Dormant | 369 | 301 of 301 | 0 | 0 | 68 |
+| Zombie → Alive | 332 | 199 of 203 | 2 | 2 | 129 |
+| Alive → Dormant | 236 | 201 of 201 | 0 | 0 | 35 |
+| Alive → Zombie | 153 | 108 of 130 | 15 | 7 | 23 |
+| Zombie → Dormant | 49 | 49 of 49 | 0 | 0 | 0 |
+| Reviving → Alive | 29 | 27 of 27 | 0 | 0 | 2 |
+| Zombie → Declining | 28 | 12 of 23 | 0 | 11 | 5 |
+| Declining → Zombie | 9 | 8 of 9 | 0 | 1 | 0 |
+| Declining → Reviving | 6 | 0 of 5 | 0 | 5 | 1 |
+| Dormant → Declining | 1 | 1 of 1 | 0 | 0 | 0 |
+| All | 3,909 | 1,457 of 2,131 | 499 | 175 | 1,778 |
+
+**What it shows.** Alive → Declining is the weak move: 192 of 797 held. Split by rule since 2026-12-13 00:00 UTC, the reserve rule (`STATE_DECLINING_RESERVE`) went back 110 of 127 times read again, the volume rule (`STATE_DECLINING_VOLUME`) 3 of 97. Moves into Zombie held 116 of 139. The cause: the rule compared each reserve only with the previous snapshot, so a drop that persisted read Declining for one snapshot and Alive at the next (3h after such a move, 386 of 394 reserves were still below 70% of the level before the drop). v0.11 measures against the 24h high. Reclassified history, v0.10 → v0.11: Alive → Declining held 238 of 749 → 561 of 767, all moves went back 349 → 20. The table above stays as recorded.
+
+## Controls
+
+Rules C1, written in [`validation/controls/expected.json`](../validation/controls/expected.json) at 2026-12-13 14:49:57 UTC, hash in `expected.sha256`, before any control was scored. Eight established Solana markets (JUP, BONK, WIF, RAY, PYTH, JTO, POPCAT, ORCA) are expected to read **Alive** with a $1K position at **Exit Capacity High**, on a single live read without history. `pnpm validate:controls` records the raw CoinGecko `tokens/{mint}/pools` responses in `recordings/` and the verdicts in `results/`; `test/controls.test.ts` replays every recording offline and fails when a verdict moves. A miss stays published.
+
+| Read | Version | Result | Misses |
+| --- | --- | --- | --- |
+| 2026-12-13 14:52 UTC | v0.10 | 7 of 8 as expected. No control Zombie or Dormant | ORCA read Reviving (1 signal, $577K reserve): the single-read Reviving rule fired on a healthy market |
+| 2026-12-13 14:52 UTC, same recording | v0.11 | 8 of 8 as expected | None. The v0.11 Reviving rule needs an earlier 18h without volume on a first read. A rule fixed after its miss passes on the same data by construction: the next fresh recording is the real test |
+| 2026-12-13 16:04 UTC, fresh recording | v0.11 | 8 of 8 as expected. No control Zombie or Dormant | None. ORCA Alive (1 signal, $575K reserve) on data the rule was not fixed on |
+
 ## Forward test
 
 Persistence asks whether a state lasts. The forward test asks whether it **tells you something about what comes next**: do pools that Token Pulse calls Zombie or Declining fade more often than pools it calls Alive? The states are locked into the repository before the outcome exists, and the result is published whatever it shows.
@@ -310,7 +350,11 @@ Limits: one lock is one market day, and its tokens share that day's conditions. 
 
 | Lock (snapshot) | Methodology | Tokens | 24h grade | 48h grade |
 | --- | --- | ---: | --- | --- |
-| 2026-12-13 14:21 UTC, locked 14:27 UTC, SHA-256 `9da258a0…` | v0.10 | 727: Alive 273, Declining 141, Dormant 300, Zombie 13 | Due 2026-12-14 14:21 UTC | Due 2026-12-15 14:21 UTC |
+| 2026-12-13 14:21 UTC, locked 14:27 UTC, SHA-256 `9da258a0…` | v0.10 | 727: Alive 273, Declining 141, Dormant 300, Zombie 13 | Window 2026-12-14 14:21 to 2026-12-15 02:21 UTC | Window 2026-12-15 14:21 to 2026-12-16 02:21 UTC |
+
+**Independent timestamp.** The lock commit (`46f2497`, 14:35 UTC) was not pushed when it was made, so the push time cannot serve as the public timestamp F1 asks for. To make up for it, the lock file was stamped with [OpenTimestamps](https://opentimestamps.org) at 2026-12-13 16:05 UTC, before either grade window: `validation/forward/locks/2026-12-13T1421Z.json.ots` holds the proof of SHA-256 `9da258a0…`, submitted to four public calendars. Check it with `uvx --from opentimestamps-client ots verify validation/forward/locks/2026-12-13T1421Z.json.ots`; once a calendar anchors it in a Bitcoin block, `ots upgrade` adds the block. The stamp proves the file existed by 16:05 UTC, 1h44m after its snapshot and about 22h before the 24h window opens.
+
+**Grade schedule.** Run `pnpm forward:grade` against a copy of the database inside each window: first on 2026-12-14 after 14:21 UTC, then on 2026-12-15 after 14:21 UTC (the 48h window closes 2026-12-16 02:21 UTC, after the submission deadline closes on 2026-12-15 23:59 UTC, so grade it before submitting). Publish both results here and on Market Pulse whatever they show. A review of the misses follows on 2026-12-17, after submission, and is labeled as post-submission.
 
 This lock has 13 Zombie tokens, so H1 has little power on it alone. Later locks add samples; each is graded and reported on its own.
 
@@ -359,6 +403,7 @@ Filled from `labels.csv`, one row per methodology version. Cells stay `—` unti
 | v0.8 | 0 | — | — | — | — | — | — |
 | v0.9 | 0 | — | — | — | — | — | — |
 | v0.10 | 0 | — | — | — | — | — | — |
+| v0.11 | 0 | — | — | — | — | — | — |
 
 Hand label (rows) against model state (columns), for the latest version:
 
@@ -386,6 +431,9 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 
 | Date | Version | Entry | Scoreboard before → after |
 | --- | --- | --- | --- |
+| 2026-12-13 | v0.11 | Added [State Durability](METHODOLOGY.md#state-durability) next to Exit Capacity (Token Autopsy, Screener chip, PNG card, share link) with boundary tests; snapshot 15:53 UTC: Settled 57, Holding 433, New 211, Unsettled 27, Unknown 598 of 1,326. State Transition Matrix cells open their tokens in Token Screener; on the 15:53 UTC view each cell count matched its Screener segment, 8 of 8 non-empty cells. Share links unfurl with Open Graph and X card tags. Fresh controls read 16:04 UTC: 8 of 8. Forward lock stamped with OpenTimestamps at 16:05 UTC. Wallet Check leads with the share of value in tokens that changed state in 24h; Daily Research gains the Lifecycle Feed (trending scope at 15:53 UTC: 60 moves, 58 held, 0 went back, 2 pending). No state moves. Agent work, no labels | 0 → 0 blind labels |
+| 2026-12-13 | v0.11 | Fixed the two rules the new checks exposed: Declining by reserve now measures against the 24h reserve high; Reviving on a first read needs a silent earlier 18h. History reclassified: moves held 919 of 1,468 → 1,002 of 1,221, went back 349 → 20. Controls 7 of 8 → 8 of 8 on the same recording. Frozen case states unchanged (`validate:replay --write` rewrote the version field). Agent work, no labels | 0 → 0 blind labels |
+| 2026-12-13 | v0.10 | Added move confirmation (whole history: 1,457 of 2,131 moves held; Alive → Declining 192 of 797) and controls C1 (expectations hashed 14:49:57 UTC, first read 14:52 UTC: 7 of 8, ORCA Reviving). Both shown on Market Pulse and Token Screener. No state moves. Agent work, no labels | 0 → 0 blind labels |
 | 2026-12-13 | v0.10 | Wrote forward-test rules F1, then locked 727 classified states of the 14:21 UTC snapshot at 14:27 UTC (`validation/forward/`). Added the State Transition Matrix and Forward Test to Market Pulse and Exit over time to Autopsy; no state moves. `pnpm test` 240 of 240. Agent work, no labels | 0 → 0 blind labels |
 | 2026-12-13 | v0.10 | Added the rule oracle, boundary and business-invariant tests and `pnpm validate:snapshot` (discrepancies 23 to 27). On the 14:03 UTC snapshot: 1,338 of 1,338 states reproduce, all counters and texts pass, GAS, Punch and CASH 16 of 16 format checks. Frozen case states unchanged; only the version field was rewritten by `validate:replay --write`. Agent work, no labels | 0 → 0 blind labels. History reclassified: 5 of 74,905 observations Alive → Reviving |
 | 2026-12-13 | v0.8 | Replaced the standalone Zombie disclaimer with signal counts and observations. Archived evidence displays the original measurements with the retired wording removed. RAGEPROMPT passed 15 of 15 format checks on the 09:11 UTC snapshot. Frozen case results matched. | 0 → 0 blind labels |

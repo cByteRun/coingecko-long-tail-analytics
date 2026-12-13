@@ -4,14 +4,14 @@
  */
 export type Context =
   | 'signal' | 'state_reason' | 'state_short' | 'transition'
-  | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
+  | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
-  | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_forward' | 'pulse_flow'
+  | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_confirm' | 'pulse_controls' | 'screener_headline' | 'pulse_forward' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
   | 'watch_coverage' | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
   | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position' | 'read_tag'
-  | 'card_dek' | 'x_post' | 'notice';
+  | 'card_dek' | 'x_post' | 'notice' | 'feed_summary';
 
 export interface Template {
   code: string;
@@ -68,8 +68,8 @@ export const templates: Template[] = [
     'Volume returned after {{previous_state}}: {{volume_6h_quiet}} traded in the last 6h after no volume in the earlier 18h, with {{wallet_share}} of 24h wallets active in the last 6h.',
     'After an earlier 18h without volume, {{volume_6h_quiet}} traded in the last 6h and {{wallet_share}} of 24h wallets are recent.'),
   t('STATE_DECLINING_RESERVE', 'state_reason',
-    'Reserve fell {{reserve_drop}} since the previous snapshot, to {{reserve_usd}}.',
-    'Liquidity dropped {{reserve_drop}} between snapshots. The reserve is now {{reserve_usd}}.'),
+    'The reserve is {{reserve_drop}} below its highest reading in the last {{reserve_window}}h, at {{reserve_usd}}.',
+    'Liquidity is down {{reserve_drop}} from its {{reserve_window}}h high. The reserve is now {{reserve_usd}}.'),
   t('STATE_DECLINING_VOLUME', 'state_reason',
     'No volume in the last 6h; {{silent_trades_24h}} trades from {{wallets_24h}} wallets fell earlier in the 24h window. The previous snapshot read {{previous_rate_change}} against the 24h average.',
     'No volume in the last 6h; {{silent_trades_24h}} trades from {{wallets_24h}} wallets fell earlier in the 24h window.',
@@ -92,7 +92,7 @@ export const templates: Template[] = [
   t('STATE_ZOMBIE', 'state_short', '{{evidence}}'),
   t('STATE_REVIVING', 'state_short', '6h volume rate {{rate_ratio}} the earlier 18h, {{wallets_24h}} wallets',
     '{{volume_6h_quiet}} in 6h after a quiet earlier 18h, {{wallets_24h}} wallets'),
-  t('STATE_DECLINING_RESERVE', 'state_short', 'Reserve {{reserve_change}} between snapshots'),
+  t('STATE_DECLINING_RESERVE', 'state_short', 'Reserve {{reserve_change}} from its {{reserve_window}}h high'),
   t('STATE_DECLINING_HOLD', 'state_short', 'Still slowing: 6h volume rate {{rate_change}} vs 24h, {{wallets_24h}} wallets'),
   t('STATE_DECLINING_VOLUME', 'state_short', '6h volume rate {{rate_change}} vs 24h, {{wallets_24h}} wallets',
     'No volume in 6h after {{silent_trades_24h}} trades in 24h'),
@@ -125,6 +125,21 @@ export const templates: Template[] = [
   t('STORY_SINCE_NEW', 'autopsy_story', '{{state}} since {{at}}, the newest snapshot: no later reading yet.'),
   t('STORY_NO_MOVE', 'autopsy_story', '{{state}} in all {{total}} snapshots recorded over {{hours}}h, with no move between states.'),
   t('STORY_RESERVE', 'autopsy_story', 'Since {{at}} the main pool reserve went from {{reserve_at}} to {{reserve_now}} ({{reserve_change}}).'),
+  // Lifecycle Feed, docs/METHODOLOGY.md#lifecycle-feed.
+  t('FEED_SUMMARY', 'feed_summary',
+    '{{moves}} moves in the last {{hours}}h: {{held}} held at the next snapshot, {{reverted}} went back, {{onward}} moved on and {{pending}} have no later reading yet.'),
+  t('FEED_QUIET', 'feed_summary', 'No token in view moved between classified states in the last {{hours}}h.'),
+  // State Durability, docs/METHODOLOGY.md#state-durability.
+  t('DUR_SETTLED', 'autopsy_durability', 'Settled: {{state}} since {{at}}, through {{snapshots}} later snapshots over {{hours}}h.'),
+  t('DUR_HOLDING', 'autopsy_durability', 'Holding: {{state}} since {{at}}, through {{snapshots}} later snapshots over {{hours}}h; Settled takes {{settled_snapshots}} snapshots and {{settled_hours}}h.'),
+  t('DUR_NEW', 'autopsy_durability', 'New: the move to {{state}} is in the newest snapshot, with no later reading yet.'),
+  t('DUR_UNSETTLED', 'autopsy_durability', 'Unsettled: {{moves}} moves between states in the last {{churn_hours}}h, so the token has not kept one state over that window; it reads {{state}} now.'),
+  t('DUR_UNKNOWN', 'autopsy_durability', 'No durability yet: the token has no stored history or its state is Unknown.'),
+  t('DUR_MOVE_HELD', 'autopsy_durability', 'Its move {{from}} → {{to}} on {{at}} held at the next snapshot.'),
+  t('DUR_MOVE_REVERTED', 'autopsy_durability', 'Its move {{from}} → {{to}} on {{at}} went back to {{from}} at the next snapshot.'),
+  t('DUR_MOVE_ONWARD', 'autopsy_durability', 'Its move {{from}} → {{to}} on {{at}} moved on to another state at the next snapshot.'),
+  t('DUR_BASE', 'autopsy_durability', 'Across stored history since {{since}}, {{from}} → {{to}} held at the next snapshot {{held}} of {{read}} times, states as recorded.'),
+  t('COV_DUR_BASE_THIN', 'autopsy_durability', '{{from}} → {{to}} was read again only {{read}} times, fewer than {{min}}, so no base rate is given.'),
   // Exit Capacity over time: one position against the reserve before the last move and now.
   t('EXIT_TREND_NARROWED', 'exit_trend',
     'Exit narrowed since {{then}}: the main pool reserve went from {{reserve_before}} to {{reserve_usd}}, so the same {{position_usd}} position went from {{share_before}} of the reserve ({{level_before}}) to {{share}} ({{level}}), estimate by reserve.'),
@@ -289,6 +304,19 @@ export const templates: Template[] = [
     'Of {{n}} tokens classified Zombie at {{then}}, {{hours}}h earlier, and read again in this snapshot, {{kept}} are still Zombie, {{dormant}} recorded no trades in 24h and {{active}} are Alive, Declining or Reviving.'),
   t('TRACK_HELD', 'pulse_track', '{{held}} of {{classified}} tokens classified at {{then}} keep the same state now.'),
   t('TRACK_UNREAD', 'pulse_track', '{{unread}} tokens flagged Zombie then were not read again in this snapshot.'),
+  // Move confirmation, docs/METHODOLOGY.md#move-confirmation: a move read against the token's next observation.
+  t('CONF_SUMMARY', 'pulse_confirm',
+    'Of {{read}} moves since {{since}} read again at a later snapshot, {{held}} held, {{reverted}} went back to the state they left and {{onward}} moved on.'),
+  t('CONF_WEAKEST', 'pulse_confirm', '{{from}} → {{to}} is the least stable move here: {{held}} of {{read}} held.'),
+  t('COV_CONF_PENDING', 'pulse_confirm', '{{pending}} moves have no later reading yet.'),
+  // Controls C1, docs/VALIDATION.md#controls: deep markets with expectations written before scoring.
+  t('CTRL_SUMMARY', 'pulse_controls',
+    '{{passed}} of {{total}} deep Solana markets read as expected on {{at}}: Alive, with a {{probe_usd}} position at Exit Capacity High. The expectations were written before scoring.'),
+  t('CTRL_MISS', 'pulse_controls', '{{symbol}} missed: it read {{state}} on a single live read.'),
+  t('CTRL_NO_ALARM', 'pulse_controls', 'No control was classified Zombie or Dormant.'),
+  t('SCR_HEADLINE', 'screener_headline',
+    '{{moved}} of {{total}} observed tokens moved between lifecycle states in 24h, and {{held}} of {{read}} moves read again held at the next snapshot.'),
+  t('SCR_HEADLINE_QUIET', 'screener_headline', 'No observed token moved between classified states in 24h. {{total}} tokens are classified in this snapshot.'),
   // Forward test, docs/VALIDATION.md#forward-test: states locked in the repository before their outcome, graded later.
   t('FWD_RESULT', 'pulse_forward',
     '{{id}}: {{k}} of {{n}} tokens locked {{state}} at {{then}} had faded {{hours}}h later, against {{base_k}} of {{base_n}} tokens locked Alive.'),
@@ -342,6 +370,9 @@ export const templates: Template[] = [
     'The cohort starts when Token Pulse first sees a pool. A point needs {{curve_min}} tokens of that age, so D30 and D90+ fill over time.'),
 
   // Wallet Check.
+  t('WALLET_HEADLINE_MOVED', 'wallet_headline',
+    '{{moved_share}} of the checked value is in {{moved}} of {{checked}} tokens that changed state in the last {{hours}}h.'),
+  t('WALLET_MOVE', 'wallet_point', '{{ticker}}: {{from}} → {{to}} at {{at}}, {{share}} of the checked value.'),
   t('WALLET_HEADLINE_RISK', 'wallet_headline',
     '{{risk_share}} of the checked value sits in tokens that are Zombie, Declining or Dormant.',
     '{{risk_share}} of the checked value is in Zombie, Declining or Dormant tokens.'),

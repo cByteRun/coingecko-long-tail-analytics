@@ -43,7 +43,8 @@ function ShareStatus({ error, label, retry, wait = '10 seconds' }: { error: Erro
   );
 }
 
-type LiveCardSource = { api: string; path: string; title: string; filename: string };
+/** `link` is the public share URL that unfurls; `path` is the screen it opens. */
+type LiveCardSource = { api: string; path: string; link?: string; title: string; filename: string };
 type ShareDialogProps = { open: boolean; onOpenChange: (open: boolean) => void } &
   ({ reportId: string; live?: never } | { reportId?: never; live: LiveCardSource });
 
@@ -52,6 +53,7 @@ export function TokenShareDialog({ mint, symbol, snapshotId, open, onOpenChange 
   return <ShareDialog open={open} onOpenChange={onOpenChange} live={{
     api: `/api/tokens/${mint}/share${query}`,
     path: `/autopsy/${mint}${query}`,
+    link: `/api/share/token/${mint}${query}`,
     title: symbol ? `Share ${symbol.toUpperCase()}` : 'Share this token',
     filename: `token-pulse-${mint}.png`,
   }} />;
@@ -92,7 +94,8 @@ export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogP
   });
   const reportPreview = usePreviewUrl(card.data);
   const previewUrl = live ? (liveCard.data ? `data:image/png;base64,${liveCard.data.png}` : undefined) : reportPreview;
-  const link = new URL(live?.path ?? `/research/${reportId}`, location.origin).href;
+  // The share URL unfurls on X and in chat apps as the card below, then opens the evidence.
+  const link = new URL(live ? live.link ?? live.path : `/api/share/research/${reportId}`, location.origin).href;
   const text = liveCard.data ? attributedPost(liveCard.data.post, link) : report.data ? researchPost(report.data, link) : '';
   const filename = live?.filename ?? `token-pulse-${reportId}.png`;
   const pathToSource = live?.path ?? `/research/${reportId}`;

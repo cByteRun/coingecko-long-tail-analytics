@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link, useLocation, type Location } from 'react-router';
 import {
-  Activity, ArrowLeftRight, Bookmark, Droplet, FileSearch, Footprints, Layers, ListTree, Scale, Skull, Sparkles, Star,
+  Activity, Bookmark, Droplet, FileSearch, Footprints, Layers, ListTree, Scale, Skull, Star,
 } from 'lucide-react';
 import type { ExitLevel, TokenRow, WatchGrade } from '@shared/types';
 import { methodology } from '@shared/methodology';
@@ -9,7 +9,6 @@ import { usePulse, useTokens } from '@/lib/api';
 import { count, usd } from '@/lib/format';
 import { useSavedDrafts, useWatchlist } from '@/lib/saved';
 import { cn } from '@/lib/utils';
-import { grades } from './watch';
 
 /** True when the location shows what `to` points at: same screen, same anchor, every query value of `to` present. */
 export function isCurrent(to: string, location: Location) {
@@ -124,7 +123,6 @@ export function InsightRail() {
   const snapshot = onPulse ? new URLSearchParams(location.search).get('snapshot') ?? undefined : undefined;
   const pulse = usePulse('7', 'trending', snapshot);
   const counts = useLensCounts(snapshot);
-  const dated = snapshot ? '&snapshot=' + encodeURIComponent(snapshot) : '';
   const watchlist = useWatchlist();
   const drafts = useSavedDrafts();
   const anchors = useScreenAnchors(location);
@@ -133,35 +131,28 @@ export function InsightRail() {
   // On a token the three steps open its own sections; elsewhere they open the snapshot read on Market Pulse.
   const steps = onToken
     ? { what: here('#status-timeline'), why: here('#token-evidence'), position: here('#exit-capacity') }
-    : { what: '/pulse#the-read-what', why: '/pulse#the-read-why', position: '/pulse#the-read-position' };
+    : { what: '/pulse#transitions', why: '/pulse#the-read-why', position: '/pulse#outcomes' };
   const insight = pulse.data?.insight;
   const probe = usd(methodology.positionProbeUsd);
   return (
     <aside className="insight-rail sticky top-[60px] hidden h-[calc(100vh-60px-var(--ticker-h))] w-[232px] shrink-0 flex-col overflow-y-auto border-r bg-background/90 px-2 py-3 scrollbar-thin lg:flex">
       <nav aria-label="Key insights" className="flex flex-col gap-3 pb-3">
         <div className="grid gap-0.5">
-          <p className={group}>{onToken ? 'Read this token' : 'Read the snapshot'}</p>
-          <RailLink step={1} to={steps.what} title="What happened" hint="The state and the move" />
-          <RailLink step={2} to={steps.why} title="Why it happened" hint="Signals and metrics behind it" />
-          <RailLink step={3} to={steps.position} title="Position impact" hint={`A ${probe} position vs. the reserve`} />
+          <p className={group}>{onToken ? 'This token over time' : 'The question'}</p>
+          <RailLink step={1} to={steps.what} title={onToken ? 'What moved' : 'Which tokens moved'} hint={onToken ? 'Its states across snapshots' : 'Moves between states'} badge={onToken ? undefined : pulse.data?.brief?.moved} />
+          <RailLink step={2} to={steps.why} title="Why it moved" hint="Signals and metrics before and at the move" />
+          <RailLink step={3} to={onToken ? here('#status-timeline') : steps.position} title={onToken ? 'Did it hold' : 'Did the calls hold'} hint={onToken ? 'Snapshots since the move' : 'Confirmation, controls, forward test'} badge={onToken || !pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
         </div>
 
         <div className="grid gap-0.5 border-t pt-2.5">
           <p className={group}>Key insights</p>
-          <RailLink to="/pulse#lifecycle-mix" icon={Activity} title="Lifecycle state" hint="Alive, Declining, Zombie, Dormant, Reviving, Unknown" badge={counts.ready ? count(counts.trending) : undefined} />
-          <RailLink to="/pulse#transitions" icon={ArrowLeftRight} title="State transitions" hint="Recorded moves between states" badge={pulse.data?.brief?.moved} />
+          <RailLink to="/pulse#lifecycle-mix" icon={Activity} title="Lifecycle mix" hint="Six states in this snapshot" badge={counts.ready ? count(counts.trending) : undefined} />
           <RailLink to="/screener?trending=1&state=Zombie&sort=score" icon={Skull} title="Why it was flagged" hint="Zombie signals that fired" badge={insight?.zombies} />
           <RailLink to="/screener?trending=1&exit=Low&sort=liquidity" icon={Scale} title="Position vs. reserve" hint={`Exit Capacity of ${probe}`}>
             {(['High', 'Medium', 'Low'] as const).map((level) => (
               <MiniChip key={level} to={`/screener?trending=1&exit=${level}&sort=liquidity`} label={level} value={counts.exit[level]} tone={exitTone[level]}
                 title={`Trending tokens where a ${probe} position is at Exit Capacity ${level}`} />
             ))}
-          </RailLink>
-          <RailLink to={onPulse ? here('#watch-snapshot') : '/pulse#watch-snapshot'} icon={Sparkles} title="Tokens to watch" hint="Why each one is worth a revisit">
-            {(['Golden', 'Revival', 'Clean'] as const).map((grade) => {
-              const { icon: Icon, tone, definition } = grades[grade];
-              return <MiniChip key={grade} to={`/screener?trending=watch&grade=${grade}&sort=grade${dated}`} label={<><Icon className="size-3" />{grade}</>} value={counts.grade[grade]} tone={tone} title={`${grade}: ${definition}`} />;
-            })}
           </RailLink>
           <RailLink to="/pulse#why-it-matters" icon={FileSearch} title="Evidence" hint="Why it matters, with sources" />
           <RailLink to="/research#edition-evidence" icon={Layers} title="Daily insight" hint="Today's edition and its evidence" />

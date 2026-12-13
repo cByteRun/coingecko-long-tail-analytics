@@ -4,6 +4,7 @@ import type { Meta, Metrics, Sector, Signal, Source, State, StateCode, TokenRow,
 import { cleanArchivedEvidence, legacyCode, stateReason, stateShort, transitionDetail } from './copy/narratives.ts';
 import { format, slot, type Slot } from './copy/render.ts';
 import { poolAge, zombieSignals } from './detectors/zombie.ts';
+import { moveCheck, type MoveCheck } from './lifecycle/confirm.ts';
 import { sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
 import { snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
@@ -181,4 +182,41 @@ export async function trendingSeries(since: Date) {
     from token_states s where s.trending_rank is not null and s.as_of >= ${since}
     group by s.as_of order by s.as_of`);
   return result.rows.map((row) => ({ t: new Date(row.as_of).getTime(), reserve: Number(row.reserve), volume: Number(row.volume) }));
+}
+
+/**
+ * Every move between classified states in a window with its confirmation: the token's next observation after the
+ * move, up to `until`. See docs/METHODOLOGY.md#move-confirmation.
+ */
+export async function moveChecks(since: Date, until: Date, pair?: { from: State; to: State }): Promise<{ mint: string; from: State; to: State; at: string; check: MoveCheck }[]> {
+  const database = await db();
+  const result = await database.execute<{ mint: string; from_state: State; to_state: State; as_of: string; next_state: State | null }>(sql`
+    select tr.mint, tr.from_state, tr.to_state, tr.as_of, nxt.state as next_state from transitions tr
+    left join lateral (
+      select state from token_states s where s.mint = tr.mint and s.as_of > tr.as_of and s.as_of <= ${until} order by s.as_of limit 1
+    ) nxt on true
+    where tr.as_of > ${since} and tr.as_of <= ${until} and tr.from_state <> 'Unknown' and tr.to_state <> 'Unknown'
+      and ${pair ? sql`tr.from_state = ${pair.from} and tr.to_state = ${pair.to}` : sql`true`}`);
+  return result.rows.map((row) => ({
+    mint: row.mint, from: row.from_state, to: row.to_state, at: new Date(row.as_of).toISOString(), check: moveCheck(row.from_state, row.to_state, row.next_state),
+  }));
+}
+
+/**
+ * Observations of each token after the start of its current run, up to `until`: the last move, or the first observation
+ * when the token never moved. Same run as State Durability on Token Autopsy.
+ */
+export async function heldSince(mints: string[], until: Date): Promise<Map<string, { since: string; snapshots: number }>> {
+  const database = await db();
+  const map = new Map<string, { since: string; snapshots: number }>();
+  for (let index = 0; index < mints.length; index += 500) {
+    const chunk = mints.slice(index, index + 500);
+    if (!chunk.length) continue;
+    const result = await database.execute<{ mint: string; since: string; later: number }>(sql`
+      select run.mint, run.since, (select count(*)::int from token_states s where s.mint = run.mint and s.as_of > run.since and s.as_of <= ${until}) as later
+      from (select s.mint, coalesce((select max(t.as_of) from transitions t where t.mint = s.mint and t.as_of <= ${until}), min(s.as_of)) as since
+        from token_states s where s.mint in (${sql.join(chunk.map((mint) => sql`${mint}`), sql`, `)}) and s.as_of <= ${until} group by s.mint) run`);
+    for (const row of result.rows) map.set(row.mint, { since: new Date(row.since).toISOString(), snapshots: Number(row.later) });
+  }
+  return map;
 }

@@ -9,6 +9,6 @@ export default defineConfig({
   root: 'web',
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./web/src', import.meta.url)), '@shared': fileURLToPath(new URL('./shared', import.meta.url)) } },
-  server: { port: 5173, proxy: { '/api': `http://127.0.0.1:${port}` } },
+  server: { port: 5173, proxy: { '/api': { target: `http://127.0.0.1:${port}`, changeOrigin: true, xfwd: true } } },
   build: { outDir: 'dist', emptyOutDir: true },
 });

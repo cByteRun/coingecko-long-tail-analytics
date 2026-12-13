@@ -13,6 +13,7 @@ import { methodology } from '@shared/methodology';
 import { ago, count, dateTime, day, pct, pp, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { WatchTable } from '@/components/watch';
+import { LifecycleFeed } from '@/components/feed';
 
 const value = (kpi: ResearchReport['kpis'][number]) => (kpi.format === 'usd' ? usd(kpi.value, 2) : kpi.format === 'pct' ? pct(kpi.value) : count(kpi.value));
 const change = (kpi: ResearchReport['kpis'][number]) => (kpi.change == null ? '—' : kpi.changeFormat === 'pp' ? pp(kpi.change) : signedPct(kpi.change));
@@ -233,6 +234,7 @@ export function Research() {
       {data?.report && (
         <div className="grid min-w-0 gap-3">
           <Article report={data.report} />
+          <LifecycleFeed />
           <TokensToWatch report={data.report} />
           <Library items={data.library} current={data.report.id} />
           <Attribution asOf={data.report.asOf} />

@@ -15,11 +15,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, stateColor, Marked, chartTooltipAppearance } from '@/components/common';
+import { ConfirmBars } from '@/components/checks';
 import { tokenLoadTimeoutSeconds, useTokenChart, useTokenMove, useTokens } from '@/lib/api';
 import { age, ago, count, dateTime, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { plain } from '@shared/marks';
 import { methodology } from '@shared/methodology';
+import { DurabilityChip } from '@/components/durability';
 import type { ExitLevel } from '@shared/types';
 import { LifecycleReadCard } from '@/components/read';
 import { TokenShareDialog } from './ShareDialog';
@@ -36,7 +38,7 @@ const presets: { label: string; cue: string; detail: string; icon: typeof Skull;
   { label: 'State transitions', cue: 'What changed', detail: 'Review recorded lifecycle transitions', icon: ArrowLeftRight, apply: { changed: '1', sort: 'changed' } },
   { label: 'Zombie signals', cue: 'Why it was flagged', detail: 'Read the evidence behind Zombie states', icon: Skull, apply: { state: 'Zombie', sort: 'score' } },
   { label: 'Low Exit Capacity', cue: 'What it means for a position', detail: 'Screen a ' + usd(methodology.positionProbeUsd) + ' reference position', icon: Droplet, apply: { exit: 'Low', sort: 'liquidity' } },
-  { label: 'Snapshot watchlist', cue: 'What to revisit', detail: 'Review Golden, Revival and Clean grades', icon: Sparkles, apply: { trending: 'watch', sort: 'grade' } },
+  { label: 'Moved into Zombie', cue: 'Did the move hold', detail: 'Recent Zombie moves with the snapshots that kept them', icon: Sparkles, apply: { changed: '1', state: 'Zombie', sort: 'changed' } },
 ];
 
 const coverage = [
@@ -71,6 +73,7 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
       && (!params.get('trap') || ((row.metrics.reserveUsd ?? 0) < 20000 && (row.metrics.volume.h24 ?? 0) > 5 * (row.metrics.reserveUsd ?? Infinity)))
       && (!params.get('watch') || watch.has(row.mint))
       && (!params.get('grade') || row.lens?.grade === params.get('grade'))
+      && (!params.get('thenState') || row.thenState === params.get('thenState'))
       && (!q || row.symbol.toLowerCase().includes(q) || row.name.toLowerCase().includes(q)));
     const sort = params.get('sort') ?? 'score';
     const key: Record<string, (row: TokenRow) => number> = {
@@ -106,6 +109,7 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
   if (params.get('trap')) chips.push(['trap', 'Low-liquidity traps']);
   if (params.get('watch')) chips.push(['watch', 'Saved by you']);
   if (params.get('grade')) chips.push(['grade', `Watch grade: ${params.get('grade')}`]);
+  if (params.get('thenState')) chips.push(['thenState', `Was ${params.get('thenState')} at the earlier snapshot`]);
   const remove = (key: string) => {
     const next = new URLSearchParams(params);
     next.delete(key);
@@ -246,6 +250,8 @@ function StateMove({ row, now }: { row: TokenRow; now: number }) {
       </span>}
       <StateBadge state={row.state} icon />
       <span className="text-[10.5px] text-muted-foreground">{move ? `moved ${ago(move.at, now)}` : 'no recorded move'}</span>
+      {row.durability && row.durability !== 'Unknown' && <DurabilityChip level={row.durability} />}
+      {row.held && row.held.snapshots > 0 && <span className="rounded bg-primary/10 px-1 text-[10.5px] text-primary num">held {row.held.snapshots} snapshots</span>}
     </span>
   );
 }
@@ -409,7 +415,9 @@ export function Screener() {
   const [params, setParams] = useSearchParams();
   const snapshot = params.get('snapshot') || undefined;
   const movedSince = params.get('movedSince') || undefined;
-  const { data, isFetching, error, refetch } = useTokens(snapshot, movedSince);
+  // The earlier snapshot of a State Transition Matrix cell and the Market Pulse view it was counted in.
+  const then = params.get('then') ? new URLSearchParams({ then: params.get('then')!, thenScope: params.get('thenScope') ?? 'trending' }).toString() : undefined;
+  const { data, isFetching, error, refetch } = useTokens(snapshot, movedSince, then);
   const watchedMints = useWatchlist();
   const watch = useMemo(() => new Set(watchedMints), [watchedMints]);
   const [watchError, setWatchError] = useState(false);
@@ -511,15 +519,18 @@ export function Screener() {
       {data?.meta.asOf && (!watching || watch.size > 0) && (
         <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-3', active && 'xl:grid-cols-[minmax(0,1fr)_360px]')}>
           <div className="flex min-w-0 flex-col gap-3">
-            <section className="panel-glow relative flex items-center gap-4 overflow-hidden px-5 py-4">
-              <Search className="relative z-10 size-9 shrink-0 text-primary" />
-              <div className="relative z-10 min-w-0 lg:pr-[90px]"><h2 className="text-[20px] leading-tight font-semibold">Find Solana tokens at key lifecycle inflection points.</h2>
-                <p className="mt-1 text-[13px] text-foreground/80">A filtered, signal-driven view of Zombie and Reviving tokens, built for fast triage and opportunity discovery.</p></div>
-              <svg viewBox="0 0 200 60" preserveAspectRatio="none" className="pointer-events-none absolute right-0 bottom-0 h-full w-[200px]" aria-hidden>
-                <defs><linearGradient id="hero-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#27e38a" stopOpacity=".22" /><stop offset="1" stopColor="#27e38a" stopOpacity="0" /></linearGradient></defs>
-                <path d="M0 58 C 60 56, 90 48, 120 36 S 170 18, 200 4 L200 60 L0 60Z" fill="url(#hero-fill)" />
-                <path d="M0 58 C 60 56, 90 48, 120 36 S 170 18, 200 4" fill="none" stroke="#27e38a" strokeOpacity=".7" strokeWidth="1.6" />
-              </svg>
+            <section className="panel-glow relative grid gap-4 overflow-hidden px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+              <div className="relative z-10 flex min-w-0 items-start gap-4">
+                <Search className="size-9 shrink-0 text-primary" />
+                <div className="min-w-0"><p className="text-[12px] font-semibold text-primary">Which tokens changed state, why, and did the moves hold?</p>
+                  <h2 className="mt-1 text-[20px] leading-tight font-semibold"><Marked text={data.context.headline} /></h2>
+                  <p className="mt-1.5 text-[12.5px] text-foreground/75">Each row shows the move that led to the state, the signals behind it and how many later snapshots kept it.</p>
+                  <button type="button" onClick={() => applyPreset({ changed: '1', sort: 'changed' })} className="mt-2 inline-flex cursor-pointer items-center gap-1 text-[13px] font-semibold text-primary hover:underline">Show tokens that moved <ArrowRight className="size-3.5" /></button></div>
+              </div>
+              {data.context.confirm && <div className="relative z-10 min-w-0 rounded-lg border bg-background/60 p-3">
+                <p className="mb-2 text-[12px] font-semibold">Did the moves hold at the next snapshot?</p>
+                <ConfirmBars confirm={data.context.confirm} limit={4} />
+              </div>}
             </section>
             <section className="rounded-xl border bg-card p-3" aria-label="Filter presets">
               <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Filter presets</h2>

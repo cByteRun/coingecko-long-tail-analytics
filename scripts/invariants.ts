@@ -30,7 +30,7 @@ export function oracleSignals(metrics: Metrics, ageHours: number | null): Record
 
 export interface OracleInput {
   metrics: Metrics;
-  previous: { state: State; metrics: Metrics | null } | null;
+  previous: { state: State; metrics: Metrics | null; reserveHigh?: number | null } | null;
   /** Pool age at the snapshot in hours, null without a creation time. */
   ageHours: number | null;
 }
@@ -51,13 +51,15 @@ export function oracleState({ metrics, previous, ageHours }: OracleInput): { sta
   const rate24 = hourly(volume.h24, 24);
   const earlier = volume.h24 != null && volume.h6 != null ? Math.max(0, volume.h24 - volume.h6) / 18 : null;
   const recentWallets = ratio(wallets.h6, wallets.h24);
-  const weakBefore = previous ? previous.state === 'Dormant' || previous.state === 'Declining' : age >= m.revivalAgeHours;
+  // Without history only an earlier 18h with no volume shows a weak pool (v0.11).
+  const weakBefore = previous ? previous.state === 'Dormant' || previous.state === 'Declining' : earlier === 0 && age >= m.revivalAgeHours;
   // An earlier 18h without volume followed by volume in the last 6h passes the rate condition: the ratio is unbounded.
   const rising = earlier === 0 ? (rate6 ?? 0) > 0 : earlier != null && rate6 != null && rate6 >= m.revivalRate * earlier;
   if (weakBefore && rising && (recentWallets ?? 0) >= m.revivalWallets && age >= m.revivalAgeHours) {
     return { state: 'Reviving', code: 'STATE_REVIVING' };
   }
-  const previousReserve = previous?.metrics?.reserveUsd;
+  // The reserve is measured against its highest stored reading in reserveWindowHours, the previous reserve included (v0.11).
+  const previousReserve = Math.max(previous?.reserveHigh ?? 0, previous?.metrics?.reserveUsd ?? 0);
   if (previousReserve && reserveUsd / previousReserve - 1 <= -m.reserveDrop) return { state: 'Declining', code: 'STATE_DECLINING_RESERVE' };
   const decayed = (x: Metrics, limit: number) => {
     const r6 = hourly(x.volume.h6, 6);

@@ -10,9 +10,11 @@ import { constants, nearest, rates, stateShort } from '../copy/narratives.ts';
 import { join, say, slot, type Slots } from '../copy/render.ts';
 import { exitEstimate, exitTrend, type HolderInput } from '../exit.ts';
 import { lifecycleStory } from './story.ts';
+import { stateDurability } from '../lifecycle/durability.ts';
+import { tally } from '../lifecycle/confirm.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { tokenLens } from '../copy/watch.ts';
-import { latestSnapshot, latestTokenSnapshot, meta, recentTransitions, rowsOf, snapshotHistory, tokenHistory } from '../store.ts';
+import { latestSnapshot, latestTokenSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHistory, tokenHistory } from '../store.ts';
 import { mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
 const usd = (value: number) => '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -227,9 +229,19 @@ export async function autopsy(mint: string, snapshotId?: number): Promise<Autops
   const story = lifecycleStory(history.map((row) => ({ asOf: row.asOf, state: row.state as State, metrics: row.metrics as Metrics, score: row.score })),
     moves, { metrics: token.metrics, score: token.score, state: token.state, asOf: info.asOf }, exit.holderValueUsd, seed);
 
+  // State Durability: the current run, recent churn and how the last move's type held across the stored history.
+  const lastClassified = moves.find((move) => move.from !== 'Unknown' && move.to !== 'Unknown');
+  const baseChecks = lastClassified ? await moveChecks(new Date(0), until, { from: lastClassified.from, to: lastClassified.to }) : [];
+  const durability = stateDurability({
+    state: token.state, history: history.map((row) => ({ asOf: row.asOf, state: row.state as State })), moves,
+    base: lastClassified ? { ...tally(baseChecks.map((row) => row.check)), since: baseChecks.map((row) => row.at).sort()[0] ?? null } : null,
+    asOf: info.asOf, seed,
+  });
+
   return {
     meta: info,
     story,
+    durability,
     watch: watchLens,
     token: { ...token, signals, score },
     snapshotScore: token.score,

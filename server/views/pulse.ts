@@ -6,7 +6,9 @@ import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { readReport, reportUpdate } from '../media/daily.ts';
 import { forwardResults } from '../forward.ts';
-import { lifecycleMoves, meta, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
+import { confirmation } from './confirm.ts';
+import { latestControls } from '../controls.ts';
+import { lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
 import { isBondingCurve } from '../universe/pools.ts';
 import { ageDays, compareLabel, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
 
@@ -159,6 +161,22 @@ export function transitionMatrix(earlier: TokenRow[], current: Map<string, State
   }).filter((row) => row.n > 0);
 }
 
+/** The newest stored control result with its reading. */
+function controlsRead(seed: string): Pulse['controls'] {
+  const stored = latestControls();
+  if (!stored) return null;
+  const misses = stored.results.filter((result) => !result.pass);
+  const text = [
+    say('CTRL_SUMMARY', 'pulse_controls', { ...constants, passed: slot.count(stored.passed), total: slot.count(stored.total), at: slot.time(stored.recordedAt) }, seed),
+    stored.results.some((result) => result.state === 'Zombie' || result.state === 'Dormant') ? null : say('CTRL_NO_ALARM', 'pulse_controls', {}, seed),
+    ...misses.map((miss) => say('CTRL_MISS', 'pulse_controls', { symbol: slot.ticker(miss.symbol), state: slot.text(miss.state) }, seed)),
+  ].filter((line): line is string => !!line);
+  return {
+    recordedAt: stored.recordedAt, methodology: stored.methodology, passed: stored.passed, total: stored.total,
+    results: stored.results.map(({ symbol, mint, state, probeExit, pass }) => ({ symbol, mint, state, probeExit, pass })), text,
+  };
+}
+
 /** The newest graded forward-test lock and its reading, or the lock waiting for its grade. Only on the newest snapshot. */
 function forwardRead(seed: string): Pulse['forward'] {
   const { locks, graded } = forwardResults();
@@ -258,7 +276,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const info = await meta(snapshot ?? null);
   if (!snapshot) {
     return {
-      scope, snapshots, meta: info, featuredTransition: null, watch: null, forward: null, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
+      scope, snapshots, meta: info, featuredTransition: null, watch: null, forward: null, confirm: null, controls: null, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
       insight: { zombies: 0, total: 0, share: null, previousShare: null }, compareLabel: null, comparison: null, brief: null, track: null, flowNote: [],
       states: allStates.map((state) => ({ state, count: 0, share: 0, deltaPp: null })),
       flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], survivalNote: [], segmentNote: { sector: '', launchpad: '' }, sectors: [], launchpads: [], transitions: [], research: null, read: null, glossary: stateGlossary(''),
@@ -324,7 +342,8 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     text: say(scoped.length ? 'BRIEF_MOVES' : 'BRIEF_QUIET', 'pulse_brief', briefSlots, snapshot.asOf.toISOString()) ?? '',
   } : null;
   const windowMoves = (await recentTransitions(400, since, undefined, snapshot.asOf, true)).filter((move) => inView.has(move.mint));
-  const track = trackRecord(selectScope(trackRows), rows, trackFrom?.asOf ?? null, snapshot.asOf, seed);
+  const recorded = trackRecord(selectScope(trackRows), rows, trackFrom?.asOf ?? null, snapshot.asOf, seed);
+  const track = recorded && trackFrom && recorded.then ? { ...recorded, thenSnapshot: trackFrom.id } : recorded;
   const change = {
     moved: scoped.length, hours: Math.round((now - since.getTime()) / 3600000),
     held: track?.held ?? 0, classified: track?.classified ?? 0,
@@ -347,6 +366,8 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     brief,
     states,
     track,
+    controls: controlsRead(seed),
+    confirm: confirmation((await moveChecks(since, snapshot.asOf)).filter((move) => inView.has(move.mint)), since, seed),
     forward: snapshot.id === history[0]?.id ? forwardRead(seed) : null,
     flowNote: flowNote(recent.length, migrated, 7, seed),
     flow: {

@@ -13,6 +13,8 @@ import { checkWallet } from '@/lib/api';
 import { pct, shortAddress, signedPct, usd } from '@/lib/format';
 import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
 import { cn } from '@/lib/utils';
+import { DurabilityChip } from '@/components/durability';
+import { methodology } from '@shared/methodology';
 
 /**
  * A public organization wallet, so the check can be tried without sharing a personal address: the Pump.fun Squads
@@ -157,8 +159,34 @@ function ShareBar({ parts }: { parts: { key: string; share: number; color: strin
 }
 
 function Mixes({ data }: { data: WalletCheck }) {
+  const moved = data.holdings.filter((holding) => holding.move && data.meta.asOf
+    && Date.parse(data.meta.asOf) - Date.parse(holding.move.at) <= methodology.wallet.movedHours * 3600000);
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
+    <div className="grid gap-3 lg:grid-cols-3">
+      <Card className={cn(moved.length > 0 && 'border-[#f5c84c]/45')}>
+        <CardHeader className="flex-col items-start gap-0">
+          <CardTitle>Changed State <InfoTip>Holdings whose token moved between lifecycle states in the {methodology.wallet.movedHours}h before the snapshot, with the share of the checked value they hold. Live reads have no history and never count.</InfoTip></CardTitle>
+          <CardDescription>In the last {methodology.wallet.movedHours}h, share of the checked value</CardDescription>
+        </CardHeader>
+        <CardContent className="mt-3 grid gap-2">
+          <p className="flex items-baseline gap-2"><span className="text-[28px] font-bold leading-none num">{pct(data.totals.movedShare)}</span><span className="text-[12.5px] text-muted-foreground">{data.totals.moved} of {data.totals.checked} tokens</span></p>
+          {moved.length ? (
+            <ul className="grid gap-1.5 text-[12.5px]">
+              {moved.map((holding) => (
+                <li key={holding.mint}>
+                  <Link to={`/autopsy/${holding.mint}#state-durability`} className="flex items-center gap-1.5 hover:text-primary">
+                    <span className="font-semibold">{holding.symbol}</span>
+                    <span className="size-2 rounded-full" style={{ background: stateColor[holding.move!.from] }} />{holding.move!.from}
+                    <span className="text-muted-foreground">→</span>
+                    <span className="size-2 rounded-full" style={{ background: stateColor[holding.move!.to] }} />{holding.move!.to}
+                    <span className="ml-auto num text-muted-foreground">{pct(holding.share)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-[12.5px] text-muted-foreground">No checked holding changed state in this window.</p>}
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader className="flex-col items-start gap-0">
           <CardTitle>Lifecycle Mix <InfoTip>Share of the checked value by each token's lifecycle state, from the latest snapshot or a live read of its main pool.</InfoTip></CardTitle>
@@ -209,7 +237,11 @@ function Holdings({ data }: { data: WalletCheck }) {
                 <TableCell className="text-right num">{usd(holding.valueUsd)}</TableCell>
                 <TableCell className="text-right num">{pct(holding.share)}</TableCell>
                 <TableCell className="text-right"><Delta value={holding.priceChange24h == null ? null : holding.priceChange24h / 100} suffix={(value) => signedPct(value)} /></TableCell>
-                <TableCell>{holding.state ? <StateBadge state={holding.state} icon /> : <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell>
+                  {holding.state ? <StateBadge state={holding.state} icon /> : <span className="text-muted-foreground">—</span>}
+                  {holding.move && <p className="mt-1 text-[11px] text-muted-foreground">from {holding.move.from}</p>}
+                  {holding.durability && holding.durability !== 'Unknown' && <div className="mt-1"><DurabilityChip level={holding.durability} /></div>}
+                </TableCell>
                 <TableCell className="max-w-[260px] whitespace-normal text-[12.5px] leading-snug text-foreground/85"><Marked text={holding.reason} /></TableCell>
                 <TableCell className="text-right num">{holding.score ?? '—'}</TableCell>
                 <TableCell className="min-w-[220px] max-w-[300px] whitespace-normal">

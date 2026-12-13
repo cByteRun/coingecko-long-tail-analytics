@@ -15,15 +15,17 @@ const hours = (from: string | null, now: number) => (from ? (now - Date.parse(fr
 
 /**
  * State rules in priority order, see docs/METHODOLOGY.md#lifecycle-states.
- * `previous` is the token's last observation; its metrics confirm a volume decay.
+ * `previous` is the token's last observation; its metrics confirm a volume decay. `reserveHigh` is the highest reserve
+ * stored for the token over `reserveWindowHours` before this observation; without it the previous reserve stands in.
  * `seed` (mint and snapshot time) fixes the wording variant of the reason.
  */
-export function classify(metrics: Metrics, previous: { state: State; reserveUsd: number | null; metrics?: Metrics | null } | null,
+export function classify(metrics: Metrics, previous: { state: State; reserveUsd: number | null; reserveHigh?: number | null; metrics?: Metrics | null } | null,
   poolCreatedAt: string | null, now = Date.now(), seed = ''): Classification {
   const signals = zombieSignals(metrics, undefined, poolAge(poolCreatedAt, now));
   const score = scoreOf(signals);
   const { reserveUsd, trades } = metrics;
-  const reserveChange = previous?.reserveUsd && reserveUsd != null ? reserveUsd / previous.reserveUsd - 1 : null;
+  const reserveBase = Math.max(previous?.reserveHigh ?? 0, previous?.reserveUsd ?? 0) || null;
+  const reserveChange = reserveBase && reserveUsd != null ? reserveUsd / reserveBase - 1 : null;
   const previousRateChange = previous?.metrics ? rates(previous.metrics).rateChange : null;
   const result = (state: State, code: StateCode): Classification => ({
     state, code, score, signals,
@@ -38,7 +40,8 @@ export function classify(metrics: Metrics, previous: { state: State; reserveUsd:
 
   const age = hours(poolCreatedAt, now) ?? 0;
   const { rate6, rateEarlier, walletShare, quietEarlier } = rates(metrics);
-  const wasWeak = previous ? previous.state === 'Dormant' || previous.state === 'Declining' : age >= m.revivalAgeHours;
+  // Without a previous observation only an earlier 18h with no volume shows the pool was weak; a rising rate alone does not.
+  const wasWeak = previous ? previous.state === 'Dormant' || previous.state === 'Declining' : quietEarlier && age >= m.revivalAgeHours;
   // Volume after an earlier 18h without any counts as a rise: a Dormant pool that trades again has all its volume in the last 6h.
   const rising = quietEarlier || (!!rateEarlier && rate6 != null && rate6 >= m.revivalRate * rateEarlier);
   if (wasWeak && rising && (walletShare ?? 0) >= m.revivalWallets && age >= m.revivalAgeHours) {

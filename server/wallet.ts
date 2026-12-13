@@ -2,11 +2,12 @@ import { createHash } from 'node:crypto';
 import { isAddress } from '@solana/kit';
 import { LRUCache } from 'lru-cache';
 import { methodology as m, states } from '../shared/methodology.ts';
-import type { ExitLevel, Meta, State, TokenRow, WalletCheck, WalletHolding } from '../shared/types.ts';
+import type { DurabilityLevel, ExitLevel, Meta, State, TokenRow, WalletCheck, WalletHolding } from '../shared/types.ts';
 import { cgUncached, num, sourceMode } from './coingecko.ts';
 import { constants } from './copy/narratives.ts';
 import { format, say, slot, type Slots } from './copy/render.ts';
-import { latestSnapshot, meta, rowsOf } from './store.ts';
+import { heldSince, latestSnapshot, meta, moveChecks, rowsOf } from './store.ts';
+import { durabilityLevel } from './lifecycle/durability.ts';
 import { liveRow, NotFound } from './views/autopsy.ts';
 
 /**
@@ -72,7 +73,7 @@ export { exitLevel };
 type Picked = ReturnType<typeof pickHoldings>;
 
 /** Holding rows from the token rows found for them (snapshot or live), with shares and Exit Capacity. */
-export function holdingRows(picked: Picked, found: Map<string, { row: TokenRow; source: 'snapshot' | 'live' }>, seed: string): WalletHolding[] {
+export function holdingRows(picked: Picked, found: Map<string, { row: TokenRow; source: 'snapshot' | 'live'; durability?: DurabilityLevel }>, seed: string): WalletHolding[] {
   const checkedUsd = picked.toCheck.reduce((sum, t) => sum + t.valueUsd, 0);
   return picked.toCheck.map((t) => {
     const hit = found.get(t.mint);
@@ -88,6 +89,10 @@ export function holdingRows(picked: Picked, found: Map<string, { row: TokenRow; 
       reason: row ? row.reason : say('WALLET_NO_POOL', 'wallet_reason', {}, seed) ?? '',
       reserveUsd: reserve, positionShare, exit,
       exitText: say(`EXIT_${exit.toUpperCase()}`, 'wallet_exit', slots, `${seed}|${t.mint}`) ?? '',
+      // Only a snapshot row has a recorded move; a live read has no history.
+      move: hit?.source === 'snapshot' && row?.previousState && row.changedAt && row.previousState !== 'Unknown' && row.state !== 'Unknown'
+        ? { from: row.previousState, to: row.state, at: row.changedAt } : null,
+      ...(hit?.durability ? { durability: hit.durability } : {}),
     };
   });
 }
@@ -108,20 +113,29 @@ export function summarize(picked: Picked, holdings: WalletHolding[], info: Meta,
   const risk = shareOf(risky);
   const low = shareOf((h) => h.exit === 'Low');
   const live = countOf((h) => h.source === 'live');
+  // Lifecycle moves: holdings whose token changed state within `wallet.movedHours` of the snapshot.
+  const asOf = info.asOf ? Date.parse(info.asOf) : Date.parse(readAt);
+  const movedRecently = (h: WalletHolding) => !!h.move && asOf - Date.parse(h.move.at) <= m.wallet.movedHours * 3600000 && Date.parse(h.move.at) <= asOf;
+  const moved = holdings.filter(movedRecently);
+  const movedShare = shareOf(movedRecently);
   const clear = holdings.length > 0 && holdings.every((h) => (h.state === 'Alive' || h.state === 'Reviving') && (h.exit === 'High' || h.exit === 'Medium'));
 
   const slots: Slots = {
     ...constants, risk_share: slot.pct(risk), low_share: slot.pct(low), checked: slot.count(holdings.length),
+    moved: slot.count(moved.length), moved_share: slot.pct(movedShare), hours: slot.count(m.wallet.movedHours),
     checked_usd: slot.usd(checkedUsd), total_usd: slot.usd(picked.valueUsd), as_of: slot.time(info.asOf), read_at: slot.time(readAt),
   };
-  const headlineCode = !holdings.length ? 'WALLET_HEADLINE_EMPTY' : clear ? 'WALLET_HEADLINE_CLEAR'
+  const headlineCode = !holdings.length ? 'WALLET_HEADLINE_EMPTY' : moved.length ? 'WALLET_HEADLINE_MOVED' : clear ? 'WALLET_HEADLINE_CLEAR'
     : risk > 0 && risk >= low ? 'WALLET_HEADLINE_RISK' : low > 0 ? 'WALLET_HEADLINE_EXIT' : null;
   const headline = (headlineCode && say(headlineCode, 'wallet_headline', slots, seed)) || '';
-  const emphasis = headlineCode === 'WALLET_HEADLINE_RISK' ? slots.risk_share : headlineCode === 'WALLET_HEADLINE_EXIT' ? slots.low_share : null;
+  const emphasis = headlineCode === 'WALLET_HEADLINE_MOVED' ? slots.moved_share : headlineCode === 'WALLET_HEADLINE_RISK' ? slots.risk_share : headlineCode === 'WALLET_HEADLINE_EXIT' ? slots.low_share : null;
   const highlight = emphasis ? format(emphasis) : '';
 
   const largest = holdings[0];
   const points = [
+    ...moved.map((h) => say('WALLET_MOVE', 'wallet_point', {
+      ticker: slot.ticker(h.symbol), from: slot.text(h.move!.from), to: slot.text(h.move!.to), at: slot.time(h.move!.at), share: slot.pct(h.share),
+    }, `${seed}|${h.mint}`)),
     ...[...mix].sort((a, b) => b.share - a.share).map((entry) =>
       say('WALLET_STATE', 'wallet_point', { state: slot.text(entry.state), count: slot.count(entry.count), checked: slot.count(holdings.length), share: slot.pct(entry.share) }, seed)),
     largest && say('WALLET_LARGEST', 'wallet_point', {
@@ -145,6 +159,7 @@ export function summarize(picked: Picked, holdings: WalletHolding[], info: Meta,
     totals: {
       valueUsd: picked.valueUsd, holdings: picked.holdings, read: picked.read, checked: holdings.length, checkedUsd, baseUsd: picked.baseUsd,
       thin: picked.thin, thinUsd: picked.thinUsd, beyond: picked.beyond, beyondUsd: picked.beyondUsd, live,
+      moved: moved.length, movedShare,
     },
     mix, exits,
     narrative: { headline, highlight, body: say('WALLET_BODY', 'wallet_body', slots, seed) ?? '', points, notes },
@@ -196,7 +211,7 @@ export async function walletCheck(address: string): Promise<WalletCheck> {
   const snapshot = await latestSnapshot();
   const info = await meta(snapshot);
   const observed = new Map((snapshot ? await rowsOf(snapshot.id) : []).map((row) => [row.mint, row]));
-  const found = new Map<string, { row: TokenRow; source: 'snapshot' | 'live' }>();
+  const found = new Map<string, { row: TokenRow; source: 'snapshot' | 'live'; durability?: DurabilityLevel }>();
   for (const token of picked.toCheck) {
     const row = observed.get(token.mint);
     if (row) { found.set(token.mint, { row, source: 'snapshot' }); continue; }
@@ -204,6 +219,21 @@ export async function walletCheck(address: string): Promise<WalletCheck> {
       found.set(token.mint, { row: await liveRow(token.mint), source: 'live' });
     } catch (error) {
       if (!(error instanceof NotFound)) throw error;
+    }
+  }
+  // State Durability for holdings read from the snapshot: the same run and churn as Token Screener.
+  if (snapshot) {
+    const mints = [...found].filter(([, hit]) => hit.source === 'snapshot').map(([mint]) => mint);
+    const churnSince = new Date(snapshot.asOf.getTime() - m.durability.churnHours * 3600000);
+    const [runs, checks] = await Promise.all([heldSince(mints, snapshot.asOf), moveChecks(churnSince, snapshot.asOf)]);
+    for (const mint of mints) {
+      const run = runs.get(mint);
+      const hit = found.get(mint)!;
+      hit.durability = durabilityLevel({
+        state: hit.row.state, observed: !!run, snapshots: run?.snapshots ?? 0,
+        hours: run ? (snapshot.asOf.getTime() - Date.parse(run.since)) / 3600000 : null,
+        recentMoves: checks.filter((check) => check.mint === mint).length,
+      });
     }
   }
   const readAt = new Date().toISOString();

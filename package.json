@@ -21,7 +21,9 @@
     "forward:lock": "node scripts/forward-lock.ts",
     "forward:grade": "node --env-file-if-exists=.env scripts/forward-grade.ts",
     "validate:snapshot": "node --env-file-if-exists=.env scripts/audit-snapshot.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "validate:moves": "node scripts/move-check.ts",
+    "validate:controls": "node --env-file-if-exists=.env scripts/controls.ts"
   },
   "dependencies": {
     "@coingecko/coingecko-typescript": "^9.1.0",

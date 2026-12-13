@@ -59,7 +59,7 @@ token-pulse/
 │   ├── invariants.ts               [implemented]  rule oracle from Methodology, row, counter and text checks
 │   └── audit-snapshot.ts           [implemented]  snapshot audit: states, counters, text and extreme tokens (`pnpm validate:snapshot`)
 ├── shared/
-│   ├── methodology.ts              [implemented]  v0.10 thresholds, sample floors, Wallet Check limits and state groups
+│   ├── methodology.ts              [implemented]  v0.11 thresholds, sample floors, Wallet Check limits and state groups
 │   ├── icons.ts                    [implemented]  CoinGecko image host mapping and avatar timeout
 │   ├── share.ts                    [implemented]  X post budget shared by cards and the share dialog
 │   ├── marks.ts                    [implemented]  invisible marks around snapshot values in generated text; plain() for cards and posts
@@ -77,13 +77,18 @@ token-pulse/
 │   ├── exit.ts                     [implemented]  Exit Capacity: exitLevel (the only use of the limits), the reference position, the holder estimate and Exit over time
 │   ├── tracked.ts                  [implemented]  validation mints the snapshot re-reads every time
 │   ├── views/story.ts              [implemented]  Token Autopsy Lifecycle Story: points, moves, before / at / now and generated lines
+│   ├── lifecycle/confirm.ts        [implemented]  move confirmation: held, went back, moved on at the next snapshot
+│   ├── lifecycle/durability.ts     [implemented]  State Durability: level, last move outcome and its move type's base rate
+│   ├── views/feed.ts               [implemented]  Daily Research Lifecycle Feed: newest moves, reasons and outcomes
+│   ├── views/confirm.ts            [implemented]  move confirmation tally and generated lines for Market Pulse and Token Screener
+│   ├── controls.ts                 [implemented]  controls C1: scores recorded pools responses of pre-registered deep markets
 │   ├── forward.ts                  [implemented]  forward test: fade rule, Fisher test, matrix summary, reads validation/forward/
 │   ├── wallet.ts                   [implemented]  Wallet Check: holdings, states, position against pool reserve, summary
 │   ├── icons.ts                    [implemented]  token icons from CoinGecko or onchain metadata, host allowlist, monogram
 │   ├── security.ts                 [implemented]  origin check, rate limits, response headers and page CSP
 │   ├── lifecycle/classify.ts       [implemented]  lifecycle state rules
 │   ├── views/                      [implemented]  Pulse, Screener, Autopsy and Survival
-│   └── media/                      [implemented]  report aggregation and PNG rendering
+│   └── media/                      [implemented]  report aggregation, PNG rendering and unfurling share links (unfurl.ts)
 ├── web/
 │   ├── public/                     [implemented]  brand asset and bundled fonts
 │   └── src/                        [implemented]  screen routes, UI, API query layer and read-only Wallet Standard connection (lib/wallet.ts)
@@ -97,6 +102,8 @@ token-pulse/
 ├── test/methodology.test.ts        [implemented]  cutoffs at their parameters, state rule order, Exit limits, seeded random invariants
 ├── test/watch.test.ts              [implemented]  tokens to watch: Golden conditions, edition ranks, seeded invariants, wording, Screener and Autopsy lens
 ├── test/docs.test.ts               [implemented]  Methodology and the validation ledger match the code: parameters, version, codes, contexts, columns
+├── test/durability.test.ts         [implemented]  State Durability levels at each parameter, run, base rate and wording
+├── test/unfurl.test.ts             [implemented]  share link page: Open Graph and X tags, absolute URLs, escaping
 ├── test/sync.test.ts               [implemented]  Screener row, reads, PNG card and X draft agree on each frozen case; frozen inputs locked
 ├── validation/forward/             [implemented]  forward-test locks, grades and the SHA-256 ledger (bundled with the API by vercel.json)
 ├── validation/cases.lock.json      [implemented]  SHA-256 of each frozen case's inputs
@@ -139,13 +146,15 @@ Short paths in the table are relative to `/onchain/networks/solana`. Keyless mod
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /api/pulse?compare=7&scope=trending` | Snapshot finding, six-state distribution and segments. `scope=all` includes all observed mints. `snapshot` selects a retained snapshot ID. The response includes recent snapshot choices. Survival, cohort flow and recent transitions use full snapshot coverage |
-| `GET /api/tokens` | Latest saved token list, market context and each row’s three-step read and reference-position interpretation. `snapshot` selects a retained snapshot ID and returns 404 when unavailable. `movedSince` adds each token’s latest classified transition from the same window used by the Market Pulse brief. The Screener matches the recorded destination state and preserves snapshot coverage |
+| `GET /api/tokens` | Latest saved token list, market context and each row’s three-step read, reference-position interpretation and State Durability level. `then` (a snapshot ID) with `thenScope` adds each row's state at that earlier snapshot for tokens in that Market Pulse view then, so a State Transition Matrix cell opens exactly the tokens it counts. `snapshot` selects a retained snapshot ID and returns 404 when unavailable. `movedSince` adds each token’s latest classified transition from the same window used by the Market Pulse brief. The Screener matches the recorded destination state and preserves snapshot coverage |
+| `GET /api/feed?scope=trending` | Daily Research Lifecycle Feed: the newest moves between classified states in the last day with reason, metric pairs, state now and the next snapshot's outcome. `scope=all` covers every observed token; `mints` (comma-separated, at most 200) narrows it to the reader's Watchlist and is not stored |
 | `GET /api/tokens/{mint}/chart?pool={pool}` | Hourly candles and saved reserves for Screener |
 | `GET /api/tokens/{mint}` | Main-pool state, wallet concentration, trade patterns, reserve changes, Exit Capacity and evidence links. `snapshot` opens a retained observation. Without it, the API uses the last stored observation if the mint has left the current snapshot. Archived observations omit live holder estimates and trade samples |
 | `GET /api/survival` | Retention and cohort comparisons. Supports `launchpad`, `dex`, `sector`, `days` and `age` |
 | `GET /api/research`, `GET /api/research/{id}` | Latest report and library, or a saved report, each with `update`: what changed since publication |
 | `GET /api/research/{id}/card.png?v=4` | Versioned PNG. Missing report returns 404 and render failure returns 500 |
 | `GET /api/tokens/{mint}/share`, `GET /api/survival/share` | JSON with `post: string[]` and base64 `png: string`. Token shares accept `snapshot` and link back to that Autopsy observation on the public app origin. Survival uses the same filter parameters as the main view |
+| `GET /api/share/token/{mint}`, `GET /api/share/token/{mint}/card.png`, `GET /api/share/research/{id}` | Share links, see [Share links](#share-links) |
 | `GET /api/tokens/{mint}/read` | Detailed read for one snapshot row, including before-and-after metrics for its last move. The Screener preview uses the loaded snapshot ID to add those metrics. No CoinGecko call |
 | `POST /api/wallet` | Body `{"address": "…"}`, an address or an explorer link. Holdings with lifecycle state and Exit Capacity, mixes and generated summary. 400 for an invalid address, 404 for no Solana holdings. The address is not logged, stored or returned |
 | `GET /api/tokens/{mint}/icon` | Token icon: a 302 to an allowed image host, or an SVG monogram when the token has no image. See [Token icons](#token-icons) |
@@ -153,6 +162,10 @@ Short paths in the table are relative to `/onchain/networks/solana`. Keyless mod
 | `POST /api/snapshots/refresh`, `GET /api/cron/snapshot` | Trigger collection. Refresh is local only (403 on a hosted deployment) and limited to 4 an hour. The hosted cron requires `CRON_SECRET` and answers 503 without it |
 
 Write routes accept the app's own origin only. Application responses default to `Cache-Control: no-store`. The report PNG uses `public, max-age=31536000, immutable`. TanStack Query keeps its own client query state and refetch intervals. [Route implementation](../server/app.ts) · [Client queries](../web/src/lib/api.ts)
+
+## Share links
+
+The share dialog copies a public link, `/api/share/token/{mint}?snapshot={id}` or `/api/share/research/{id}`, instead of the screen URL. The link answers with a small HTML page ([unfurl.ts](../server/media/unfurl.ts)) carrying Open Graph and `twitter:card=summary_large_image` tags, so X, Telegram, Slack and Discord unfurl it as the same 1200 × 675 PNG card the dialog exports, with the card headline and the State Durability line as description. A reader is sent on to the Token Autopsy observation or the report with a meta refresh. The token card is rendered once and kept for 10 minutes per mint and snapshot; `card.png` with a snapshot ID is cached for a day. Absolute URLs use `PUBLIC_ORIGIN` when set, else the forwarded host. No script runs on the page (`default-src 'none'`). Unfurling needs a public deployment: a `localhost` link does not unfurl.
 
 ## Token icons
 

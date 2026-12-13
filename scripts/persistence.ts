@@ -32,13 +32,19 @@ const rows = (await database.execute<{ mint: string; snapshot_id: number; as_of:
 // Reclassify each token's history in order, so the previous state also follows the current rules.
 const history = new Map<string, Map<number, State>>();
 let last: { mint: string; state: State; reserveUsd: number | null; metrics: Metrics } | null = null;
+let reserves: { at: number; usd: number }[] = [];
 for (const row of rows) {
-  const previous = last?.mint === row.mint ? { state: last.state, reserveUsd: last.reserveUsd, metrics: last.metrics } : null;
+  const at = new Date(row.as_of).getTime();
+  if ((last as { mint: string } | null)?.mint !== row.mint) reserves = [];
+  reserves = reserves.filter((r) => at - r.at <= methodology.reserveWindowHours * 3600000);
+  const reserveHigh = reserves.length ? Math.max(...reserves.map((r) => r.usd)) : null;
+  const previous = last?.mint === row.mint ? { state: last.state, reserveUsd: last.reserveUsd, reserveHigh, metrics: last.metrics } : null;
   const created = row.pool_created_at ? new Date(row.pool_created_at).toISOString() : null;
   const { state } = classify(row.metrics, previous, created, new Date(row.as_of).getTime());
   if (!history.has(row.mint)) history.set(row.mint, new Map());
   history.get(row.mint)!.set(row.snapshot_id, state);
   last = { mint: row.mint, state, reserveUsd: row.metrics.reserveUsd, metrics: row.metrics };
+  if (row.metrics.reserveUsd != null) reserves.push({ at, usd: row.metrics.reserveUsd });
 }
 
 const iso = (time: number) => new Date(time).toISOString().replace(/:\d\d\.\d+Z$/, ' UTC').replace('T', ' ');

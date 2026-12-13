@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { methodology as m } from '../shared/methodology.ts';
 import { plain } from '../shared/marks.ts';
-import type { Metrics, TokenRow } from '../shared/types.ts';
+import type { Metrics, State, TokenRow } from '../shared/types.ts';
 import { check, forbidden } from '../server/copy/render.ts';
 import { templates } from '../server/copy/templates.ts';
 import { goldenChecks, measures, pickWatch, rankOf, standsOut, watchable, watchCoverage, watchGrade, watchLens, tokenLens } from '../server/copy/watch.ts';
@@ -26,9 +26,9 @@ const golden = (patch: Partial<Metrics> = {}): Metrics => ({
 });
 
 let serial = 0;
-function token(metrics: Metrics, ageHours = 24 * 30, patch: Partial<TokenRow> = {}): TokenRow {
+function token(metrics: Metrics, ageHours = 24 * 30, patch: Partial<TokenRow> = {}, previous: State | null = null): TokenRow {
   const poolCreatedAt = created(ageHours);
-  const result = classify(metrics, null, poolCreatedAt, now, 'seed');
+  const result = classify(metrics, previous ? { state: previous, reserveUsd: metrics.reserveUsd } : null, poolCreatedAt, now, 'seed');
   const mint = `Mint${++serial}`;
   return {
     mint, pool: `Pool${serial}`, symbol: `T${serial}`, name: `Token ${serial}`, image: null, dex: 'raydium', launchpad: 'none',
@@ -83,9 +83,14 @@ describe('Golden conditions', () => {
     expect([checks.wallets, checks.buyers, checks.exit]).toEqual([false, false, false]);
   });
 
+  it('a single read without history is not Reviving on a rising rate alone', () => {
+    const reviving = golden({ volume: { m5: 0, h1: 4000, h6: 24000, h24: 30000 }, wallets: { h1: 300, h6: 900, h24: 2000 }, buyers24h: 600, sellers24h: 700 });
+    expect(token(reviving, 48).state).toBe('Alive');
+  });
+
   it('a Reviving token short of Golden is graded Revival', () => {
     const reviving = golden({ volume: { m5: 0, h1: 4000, h6: 24000, h24: 30000 }, wallets: { h1: 300, h6: 900, h24: 2000 }, buyers24h: 600, sellers24h: 700 });
-    const row = token(reviving, 48);
+    const row = token(reviving, 48, {}, 'Declining');
     expect(row.state).toBe('Reviving');
     expect(watchGrade(row)).toBe('Revival');
   });
@@ -171,7 +176,7 @@ describe('Watch lens on seeded editions', () => {
       buys24h: 1, sells24h: 1,
       wallets: { h1: Math.round(h6 / 4), h6: maybe(h6), h24: maybe(h24) },
       buyers24h: maybe(Math.round(sellers * (0.6 + next() * 0.9))), sellers24h: maybe(sellers),
-    }, pick([6, 30, 24 * 3, 24 * 40, 24 * 300]));
+    }, pick([6, 30, 24 * 3, 24 * 40, 24 * 300]), {}, serial % 3 === 0 ? 'Declining' : null);
   }));
 
   const lenses = editions.flatMap((edition) => edition.filter(watchable).map((row) => ({ row, edition, lens: watchLens(row, edition, asOf) })));

@@ -19,6 +19,7 @@ import { LifecycleReadCard } from '@/components/read';
 import { age, count, date, dateTime, pct, pp, time, usd } from '@/lib/format';
 import { GradeChip, GradeDefinition, GradedAvatar } from '@/components/watch';
 import { ShareDialog } from './ShareDialog';
+import { ControlsCard, MoveConfirmCard } from '@/components/checks';
 
 
 export function DateChip({ asOf }: { asOf: string | null }) {
@@ -484,7 +485,10 @@ function TransitionMatrix({ data }: { data: Pulse }) {
                           <TableCell key={state} className={cn('text-right num', state === row.state && 'font-bold')}
                             style={value ? { background: `color-mix(in oklab, ${stateColor[state]} ${Math.round(8 + weight * 42)}%, transparent)` } : undefined}
                             title={read ? `${count(value)} of ${count(read)} re-read ${row.state} tokens are ${state} now` : undefined}>
-                            {value ? count(value) : '·'}
+                            {value && track?.thenSnapshot
+                              ? <Link className="underline-offset-2 hover:underline focus-visible:underline" to={`/screener?then=${track.thenSnapshot}&thenScope=${data.scope}&thenState=${row.state}&state=${state}${data.meta.snapshotId ? `&snapshot=${data.meta.snapshotId}` : ''}`}
+                                  aria-label={`Open the ${count(value)} tokens that were ${row.state} and are ${state} now in Token Screener`}>{count(value)}</Link>
+                              : value ? count(value) : '·'}
                           </TableCell>
                         );
                       })}
@@ -639,9 +643,12 @@ export function MarketPulse() {
             <ResearchCard data={data} onShare={() => setShare(true)} />
           </div>
           <section id="outcomes" aria-labelledby="outcomes-title" className="scroll-mt-20">
-            <h2 id="outcomes-title" className="mb-2 flex items-center gap-2 px-1 text-[15px] font-semibold">Did yesterday’s calls hold?
-              <InfoTip>Where the states of an earlier snapshot went, and the forward test of states locked before their outcome.</InfoTip></h2>
-            <div className="grid gap-3 min-[1024px]:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+            <h2 id="outcomes-title" className="mb-0.5 flex items-center gap-2 px-1 text-[15px] font-semibold">Did yesterday’s calls hold?
+              <InfoTip>Four checks on the states, each with its own rule in the validation ledger: whether a move survives the next snapshot, whether healthy markets stay quiet, where an earlier snapshot’s states went, and states locked before their outcome.</InfoTip></h2>
+            <p className="mb-2 px-1 text-[12.5px] text-muted-foreground">Move held · controls stay quiet · states a day later · locked before the outcome</p>
+            <div className="grid gap-3 min-[1024px]:grid-cols-2">
+              <MoveConfirmCard confirm={data.confirm} />
+              <ControlsCard controls={data.controls} />
               <TransitionMatrix data={data} />
               <ForwardTest data={data} />
             </div>

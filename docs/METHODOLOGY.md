@@ -6,7 +6,7 @@ How a CoinGecko observation of a Solana pool becomes a lifecycle state, an Exit 
 
 | | |
 | --- | --- |
-| Version | `v0.10`, set in [shared/methodology.ts](../shared/methodology.ts) |
+| Version | `v0.11`, set in [shared/methodology.ts](../shared/methodology.ts) |
 | Calibration | None. Every parameter is a judgment value |
 | Labels | 0 hand labels. 8 frozen real cases replay in `pnpm test`, see [validation ledger](VALIDATION.md#frozen-cases) |
 | Text | Generated on the server from [templates](../server/copy/templates.ts). React adds no findings |
@@ -84,7 +84,7 @@ flowchart TD
   Q4 -- yes --> Z[Zombie · STATE_ZOMBIE]
   Q4 -- no --> Q5{Revival conditions?}
   Q5 -- yes --> R[Reviving · STATE_REVIVING]
-  Q5 -- no --> Q6{Reserve fell reserveDrop?}
+  Q5 -- no --> Q6{Reserve reserveDrop below its 24h high?}
   Q6 -- yes --> DR[Declining · STATE_DECLINING_RESERVE]
   Q6 -- no --> Q7{Volume rate decayed now and at the previous reading?}
   Q7 -- yes --> DV[Declining · STATE_DECLINING_VOLUME]
@@ -96,8 +96,8 @@ flowchart TD
 | State | Exact condition |
 | --- | --- |
 | Unknown, thin reserve | At least one trade in the rolling 24h window and current main-pool reserve below `minLifecycleReserve`. Trade counts can include activity from before the pool emptied |
-| Reviving | Previous state Dormant or Declining, or, without a previous state, pool age ≥ `revivalAgeHours`. 6h hourly rate ≥ `revivalRate` × earlier-18h rate, or volume in the last 6h after an earlier 18h with none (a return from silence, where no ratio exists), 6h wallets ≥ `revivalWallets` of 24h wallets, and age ≥ `revivalAgeHours`. A Dormant pool that trades again has all its 24h volume inside the last 6h, so without the silence clause it could never be Reviving. The reason then names the 6h volume and the silent 18h, never a ratio |
-| Declining, reserve | Reserve ÷ previous reserve − 1 ≤ −`reserveDrop` |
+| Reviving | Previous state Dormant or Declining, or, without a previous state, an earlier 18h with no volume and pool age ≥ `revivalAgeHours` (a rising rate alone does not show the pool was weak). 6h hourly rate ≥ `revivalRate` × earlier-18h rate, or volume in the last 6h after an earlier 18h with none (a return from silence, where no ratio exists), 6h wallets ≥ `revivalWallets` of 24h wallets, and age ≥ `revivalAgeHours`. A Dormant pool that trades again has all its 24h volume inside the last 6h, so without the silence clause it could never be Reviving. The reason then names the 6h volume and the silent 18h, never a ratio |
+| Declining, reserve | Reserve ÷ highest stored reserve over the last `reserveWindowHours` (previous reading included) − 1 ≤ −`reserveDrop` |
 | Declining, volume | Age ≥ `declineAgeHours`, 6h hourly rate ≤ `declineRate` × 24h hourly rate, and either the previous state was Declining or the previous observation met the same rate condition |
 | Declining, no 6h volume | Same rules. A 6h window without volume is written as no volume with the trades and wallets that fell earlier in the 24h window, not as a −100% rate |
 | Declining, hold | Previous state Declining, age ≥ `declineAgeHours` and 6h hourly rate ≤ `declineHoldRate` × 24h hourly rate. Entering takes a 50% slowdown seen twice; leaving takes a recovery to within 25% of the average, so a rate near the cutoff does not flip the state each snapshot |
@@ -132,6 +132,7 @@ The question is the one Autopsy asks of a token, asked of a wallet: which held t
 2. **Base assets.** Native SOL and the mints in `walletBase` (wrapped SOL, USDC, USDT) are counted in the wallet value and get no lifecycle state.
 3. **Trusted price.** A holding whose token has less than `wallet.minReserve` in all pools is left out: its USD value rests on a price that a few dollars can set.
 4. **Checked tokens.** The `wallet.tokensMax` largest remaining tokens are checked. Smaller ones are counted as beyond the limit.
+5. **Moves first.** A holding read from the snapshot whose token's last recorded move between classified states falls within `wallet.movedHours` of the snapshot is a **moved** holding. When any holding moved, the headline gives their share of the checked value (`WALLET_HEADLINE_MOVED`) and one point per move names it with its time; otherwise the headline falls back to the state and Exit Capacity mix. Each snapshot holding also carries its [State Durability](#state-durability) level. Live reads have no history, so they never count as moved.
 5. **State.** A token in the latest snapshot keeps its stored state, rule code, reason and signal count. Any other token is read live from its main pool and classified with the same rules and no previous observation (see [When data is missing](#when-data-is-missing)). A token without a Solana pool gets no state.
 6. **Position.** Position value ÷ main pool reserve, with the levels of [Exit Capacity](#exit-capacity). Here the position is the wallet's own, not the largest holder's.
 7. **Summary.** Shares are of the checked value. The headline names the larger of two shares: value in Zombie, Declining or Dormant tokens, or value in Low Exit positions. When every checked token is Alive or Reviving with High or Medium Exit, it says so. Otherwise, as when every token is Unknown, there is no headline.
@@ -213,7 +214,7 @@ An absent value stays absent: it is not read as zero, a rule that needs it does 
 | No trade sample | Concentration empty, score ≤ 4 | `COV_NEEDS_TRADE_SAMPLE`, `COV_NO_TRADE_SAMPLE` |
 | Wallet holding outside the snapshot | Read live: the first-observation rules apply | `WALLET_LIVE` |
 | Wallet holding with a thin pool or no pool | Left out of the shares, or no state | `WALLET_THIN`, `WALLET_NO_POOL` |
-| First observation of a token | Reviving relies on age. The reserve rule and volume Declining cannot fire: both need a previous reading | Reason omits the previous state |
+| First observation of a token | Reviving needs an earlier 18h without volume. The reserve rule and volume Declining cannot fire: both need a previous reading | Reason omits the previous state |
 | No holder data | Exit Unknown | `EXIT_BASIS_NONE`, `EXIT_UNKNOWN` |
 | Keyless mode | No top holders or liquidity events | `EXIT_BASIS_TOP10`, reserve changes as events |
 | Comparison snapshot too recent | No delta | `COV_FIRST_WEEK`, or the delta clause is left out |
@@ -262,12 +263,17 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `SURV_` | Market Pulse reading of the survival buckets | `SURV_PULSE_DROP` |
 | `UPD_` | Daily Research: what changed after publication | `UPD_ZOMBIE` |
 | `TRACK_` | Market Pulse track record: earlier states read again now | `TRACK_ZOMBIE` |
+| `FEED_` | Daily Research Lifecycle Feed summary | `FEED_SUMMARY` |
+| `DUR_` | Token Autopsy State Durability: the level, the last move's outcome and its move type's base rate | `DUR_SETTLED` |
 | `STORY_` | Token Autopsy Lifecycle Story: how long the state has held since the last move and what the reserve did since | `STORY_SINCE` |
+| `CONF_` | Move confirmation: moves read against each token's next snapshot | `CONF_SUMMARY` |
+| `CTRL_` | Controls C1: deep markets scored against expectations written before scoring | `CTRL_SUMMARY` |
+| `SCR_` | Token Screener header finding | `SCR_HEADLINE` |
 | `FWD_` | Forward test: locked states graded after their horizon, the pre-registered verdict and the fade rule | `FWD_RESULT` |
 | `FLOW_` | Market Pulse cohort flow: migration rate and Unknown reasons | `FLOW_UNKNOWN` |
 | `BRIEF_` | Market Pulse daily brief: lifecycle moves in the 24h before the snapshot | `BRIEF_MOVES` |
 | `COV_` | Missing data | `COV_FIRST_WEEK` |
-| `WALLET_` | Wallet Check summary, points and notes | `WALLET_HEADLINE_RISK` |
+| `WALLET_` | Wallet Check summary, points and notes | `WALLET_HEADLINE_MOVED` |
 | `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION`, `SNAPSHOT` | Study limits, required notices, card lines, data credit and snapshot time | `NOTE_ZOMBIE` |
 | `POST_` | X draft lines: the move or state, why, the position against the reserve, tokens to watch | `POST_WHY` |
 | `PLAIN_`, `READ_` | States in plain words; the three steps of the lifecycle read | `PLAIN_ZOMBIE`, `READ_MKT_POSITION` |
@@ -282,6 +288,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `state_short` | Screener "Why" column | `reason` |
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
 | `exit_basis`, `exit_headline`, `exit_comparison`, `autopsy_exit` | Exit Capacity card above the shared scale, three-step read and Risk line. The reserve comparison explains how the reference and estimated holder grades differ or agree, with explicit fallback for missing inputs. | `exit.holderBasis`, `exit.headline`, `exit.text` |
+| `feed_summary` | Daily Research Lifecycle Feed, line above the moves: how many moved in the window and how many held, went back, moved on or are pending | `text` |
+| `autopsy_durability` | Token Autopsy State Durability, next to Exit Capacity: the level with its run, the last move and what the next snapshot showed, and how often that move type held across the stored history (`COV_DUR_BASE_THIN` below `confirmMin` read again). Token Screener rows show the same level as a chip (`durability`) | `durability.text`, `durability.level` |
 | `autopsy_story` | Token Autopsy Lifecycle Story, right column: snapshots and hours since the last move (or the whole history without a move) and the reserve change since. The block also draws the state per snapshot, reserve, 24h volume, 24h wallets, Zombie signals and the fixed position against the reserve on one time axis, and the server-formatted Before, At move and Now values (`story.compare`) | `story.text`, `story.points`, `story.compare` |
 | `exit_trend` | Autopsy Exit Capacity, Exit over time: the holder estimate (or the $1K reference position without one) against the main pool reserve at the observation before the last move, or the first recorded one, and against the reserve now, with both levels | `exit.trend` |
 | `autopsy_watch` | Lifecycle Story, What would move it next | `summary[2].text` |
@@ -289,6 +297,9 @@ Daily Research counts the Zombie classification within the observed trending sam
 | Stored transition reason | Market Pulse latest transition in the selected universe and brief window | `featuredTransition.reason` |
 | `pulse_brief` | Market Pulse Daily Brief, sentence above the lifecycle-move tiles | `brief.text` |
 | `pulse_track` | Market Pulse Track Record. Tokens in the view at the snapshot nearest to 24h earlier (at least `trackMinHours` old) are read again in this snapshot: Zombie outcomes, the count that kept their state and Zombie flags not read again. The text names the earlier snapshot and the real horizon. The transition matrix (`track.matrix`) counts each earlier classified state against the state now, with tokens not read again apart. States are compared as recorded, so a methodology change inside the horizon is not reapplied; `pnpm validate:persistence` reclassifies instead. | `track` |
+| `pulse_confirm` | Market Pulse, Did yesterday’s calls hold?, Move Confirmation: moves in view since the brief start read again, how many held, went back or moved on, the least stable move with at least `confirmMin` read again, and moves without a later reading | `confirm` |
+| `pulse_controls` | Market Pulse, Controls: the newest stored control result, misses named, and whether any control read Zombie or Dormant | `controls` |
+| `screener_headline` | Token Screener header: tokens in the snapshot that moved in 24h and how many of those moves held at the next snapshot; the same move tally as bars | `context.headline`, `context.confirm` |
 | `pulse_forward` | Market Pulse Track Record, Forward test panel, on the newest snapshot only. The newest graded lock in `validation/forward/`: each pre-registered hypothesis as `k of n` against locked Alive with its verdict, the $1K Exit level change, pools not re-read and the fade rule; or the lock waiting for its grade with the due time. No p-value is printed on screen; the [validation ledger](VALIDATION.md#forward-test) has it. | `forward` |
 | `watch_coverage`, `watch_reason` | Market Pulse Tokens to watch, graded from the selected snapshot’s CoinGecko trending tokens on every tab. Each grade shows its count and highest trending-ranked example with the saved-input watch rule. Watch Grade Track Record reapplies the current watch rules to both snapshots, matches the earlier candidates by mint and counts those that kept or changed grades, fell outside the current watchlist, or were missing or Unknown. | `watch.coverage`, `watch.grades`, `watch.track` |
 | `pulse_flow` | Market Pulse Token Cohort Flow, lines under the diagram: migration rate of the 7-day launchpad cohort and the rule codes behind its Unknown pools | `flowNote` |
@@ -343,6 +354,30 @@ STATE_ZOMBIE, score 3
 
 Token Autopsy opens with the token over time ([story.ts](../server/views/story.ts), API `story`). Every stored observation of the token up to the viewed snapshot is one point; recorded moves are drawn where they happened. The last move is shown with the metrics of the observation before it, at it and now. One position, the holder estimate or else the `positionProbeUsd` reference, is held fixed across all points and drawn against the reserve inside the `exit.high` and `exit.medium` bands, so its change comes from the reserve alone. The text counts snapshots and hours since the last move and the reserve change since. Tokens read only live have one point and no story yet.
 
+## Move confirmation
+
+A recorded move between two classified states is read against the token's next stored observation ([confirm.ts](../server/lifecycle/confirm.ts)): **held** when it keeps the new state, **went back** when it returns to the state the move left, **moved on** when it reaches a third state, **pending** when there is no later observation or it is Unknown. States are taken as recorded, so a methodology change inside the window is not reapplied. Market Pulse counts moves of tokens in view since the brief start; Token Screener counts moves of tokens in the snapshot over 24h, and each row shows how many later snapshots kept the current state (`held`). A held move says the move was not snapshot noise; it does not say the state was right. `pnpm validate:moves` prints the table over the whole stored history.
+
+## Lifecycle Feed
+
+Daily Research opens with the newest moves between classified states ([feed.ts](../server/views/feed.ts), API `GET /api/feed`): up to `feed.limit` moves in the `feed.hours` before the snapshot, newest first, read from at most `feed.scan` recorded moves, each with the reason stored at the move, its before and after metrics, the state now and its outcome at the next snapshot by the [Move confirmation](#move-confirmation) rule. `scope=trending` keeps tokens on the CoinGecko trending list of the latest snapshot; `scope=all` keeps every observed token. The reader's Watchlist filter sends the watched mints with the request (`mints`) and is not stored. The feed draws on the same stored transitions as the State Transition Matrix and the share card, so one move reads the same in all three.
+
+## State Durability
+
+Exit Capacity measures a position against the reserve. State Durability measures the state itself: **can the current reading be relied on, or is it a fresh move that may not hold?** Built in [durability.ts](../server/lifecycle/durability.ts) from stored observations and recorded moves, API `durability` on Token Autopsy and `durability` on each Token Screener row.
+
+The current run starts at the last recorded move into the current state, or at the first observation when the token never moved. Moves count only between classified states.
+
+| Level | Exact condition, in order |
+| --- | --- |
+| Unknown | No stored observation (a live read) or the state is Unknown |
+| Unsettled | At least `durability.churnMoves` moves between classified states in the last `durability.churnHours` |
+| New | The run starts at the newest snapshot: no later reading |
+| Settled | At least `durability.settledSnapshots` later snapshots and `durability.settledHours` hours in the run |
+| Holding | Anything else |
+
+Two counts sit beside the level. The last move's own outcome follows [Move confirmation](#move-confirmation) (held, went back, moved on, pending). The base rate counts every move of the same type over the stored history up to the viewed snapshot, states as recorded, as held at the next snapshot `k of n`; below `confirmMin` moves read again it is withheld. These are counts of snapshots and moves, not a probability that the state will last. States recorded under older versions enter the base rate as recorded, so the rate mixes versions until the history is reclassified.
+
 ## The lifecycle read
 
 Market Pulse, Token Autopsy and Daily Research lead with the same three steps, built in [read.ts](../server/copy/read.ts). Cards and X drafts follow the same order.
@@ -376,7 +411,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Zombie | `expansionAgeHours` | 24h | The 6h and 24h windows only differ once the pool has lived a full day | By definition |
 | Reviving | `revivalRate` | 2× | Hourly rate doubles | No |
 | Reviving | `revivalWallets`, `revivalAgeHours` | 40%, 24h | Recent wallets are a real share. A launch day is not a revival | No |
-| Declining | `reserveDrop` | 30% | Liquidity withdrawn between snapshots | No |
+| Declining | `reserveDrop`, `reserveWindowHours` | 30%, 24h | Liquidity withdrawn from its level of the last day; measured against the 24h high so the state lasts as long as the drop (v0.11) | No |
 | Declining | `declineRate`, `declineAgeHours` | 0.5×, 12h | Recent rate halves, in two consecutive readings. Young pools fade from their launch peak | No |
 | Declining | `declineHoldRate` | 0.75× | Stay Declining until the 6h rate is back within 25% of the 24h average | Checked on 2.2h persistence |
 | Exit Capacity | `exit.high`, `exit.medium` | 10%, 35% | Share of reserve a position may take | No |
@@ -391,6 +426,10 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Daily Brief | `briefVisit.minHours`, `briefVisit.maxDays` | 1h, 7 days | A reload is not a visit; an older visit falls back to the last 24h | No |
 | Daily Research | `reportEditionHours` | 6h | Four editions a day keep the published finding within a quarter day of the market while each link stays stable | No |
 | Track record | `trackMinHours` | 6h | Shortest horizon worth showing while no day-old snapshot exists; the text prints the real horizon | No |
+| State Durability | `durability.settledSnapshots`, `durability.settledHours` | 6, 12h | Half a day across six readings: longer than the 2.2h noise seen in persistence, shorter than the 24h reserve window | No |
+| State Durability | `durability.churnMoves`, `durability.churnHours` | 3, 24h | Three moves in a day means the state did not hold through one market day | No |
+| Lifecycle Feed | `feed.hours`, `feed.limit`, `feed.scan` | 24h, 60 moves, 5000 moves | One market day; enough moves to read without paging; covers a day of recorded moves (about 3,900 on 2026-12-13) | No |
+| Move confirmation | `confirmMin` | 10 | A move type read again fewer than ten times is too thin to call the least stable | No |
 | Forward test | `forward.horizons`, `forward.graceHours` | 24h and 48h, within 12h | One market day and the next; a grade run later than the window could pick its moment. Read only by the grader, so no state moves | By definition |
 | Forward test | `forward.fadeReserveDrop`, `forward.alpha` | 50%, 0.05 | Half the locked reserve gone is a fade no reading noise explains; the usual one-sided test level, fixed before the first lock | No |
 | Watchlist | `watchScore` | ≤ 1 | Alive with at most one signal | No |
@@ -403,6 +442,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Wallet Check | `wallet.holdingsRead` | 100 | One CoinGecko page of holdings, largest first | No |
 | Wallet Check | `wallet.tokensMax` | 20 | Live reads stay within one request's time | No |
 | Wallet Check | `wallet.minReserve` | $1,000 total reserve | Below it a price can be set by a few dollars | No |
+| Wallet Check | `wallet.movedHours` | 24h | One market day: the moves a holder would have missed since yesterday | No |
 | Wallet Check | `walletBase` | Native SOL, wrapped SOL, USDC, USDT | Base and settlement assets have no token lifecycle | By definition |
 
 ## Version history
@@ -421,3 +461,4 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | 2026-12-13 | v0.8 | Market Pulse falls back to the oldest earlier retained comparison when the requested horizon is unavailable and names the largest change in state share | Classification rules and frozen case states are unchanged |
 | 2026-12-13 | v0.9 | [Tokens to watch](#tokens-to-watch) get a grade (Golden, Revival, Clean), a reason with the four Golden conditions and edition ranks on seven measures. Golden rows come first, so the published list can change | Classification and frozen case states unchanged. Edition of 2026-12-13 07:52 UTC, rebuilt: 1 of 4 rows Golden (PENGUIN), 3 Clean. Snapshot 10:15 UTC: 4 of 40 watchlist tokens Golden (Punch, PENGUIN, mihao, AgenC), 0 Reviving. Ordering Golden first applies to new editions |
 | 2026-12-13 | v0.10 | Found by the [snapshot audit](VALIDATION.md#snapshot-audit) and the rule oracle. Reviving accepts volume after an earlier 18h without any, so a Dormant pool that trades again can be Reviving. No new participants stays empty without a pool creation time (`COV_NO_POOL_AGE`). Latest State Transitions keeps to the selected view. A Declining reason with no 6h volume says so; a Golden reason names the four check values | Reclassified history, 74,905 observations: 5 change, Alive → Reviving (first observations of pools at least a day old whose 24h volume all fell in the last 6h). Snapshot 2026-12-13 14:03 UTC: 1,338 of 1,338 states unchanged. Observations without a pool creation time: 0 of 74,905. Frozen case states unchanged |
+| 2026-12-13 | v0.11 | Found by [move confirmation](#move-confirmation) and controls C1. The reserve rule compares the reserve with its highest stored reading over `reserveWindowHours` (24h), not with the previous snapshot alone, so a drop stays Declining while the reserve stays down. Reviving on a first observation needs an earlier 18h without volume; a rising rate alone no longer shows the pool was weak | History reclassified, 81,552 observations, v0.10 → v0.11: moves held at the next snapshot 919 of 1,468 → 1,002 of 1,221, went back 349 → 20; Alive → Declining held 238 of 749 → 561 of 767; Reviving moves 36 → 13. Final states: Alive 3,250 → 3,031, Declining 1,478 → 1,697. Controls C1 7 of 8 → 8 of 8 (ORCA Alive). Frozen case states unchanged |

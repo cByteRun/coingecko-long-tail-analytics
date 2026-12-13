@@ -1,6 +1,6 @@
 /** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/METHODOLOGY.md#parameters. */
 export const methodology = {
-  version: 'v0.10',
+  version: 'v0.11',
   /** Below this reserve, rolling trades cannot establish the current state of an active pool. */
   minLifecycleReserve: 1000,
   /** Fewer trades than this in 24h and the pool is Unknown, not classified. */
@@ -35,8 +35,10 @@ export const methodology = {
   declineHoldRate: 0.75,
   /** The volume-rate Declining rule applies to pools at least this many hours old. */
   declineAgeHours: 12,
-  /** Declining when reserve fell by this share between snapshots. */
+  /** Declining when the reserve is this share or more below its highest stored reading of the last `reserveWindowHours`. */
   reserveDrop: 0.3,
+  /** Window for the reserve high: a drop stays Declining while the reserve stays down, and ends on recovery or once the window holds only the lower level. */
+  reserveWindowHours: 24,
   /** Reviving when the hourly rate of the last 6h exceeds the rate of the earlier 18h by this factor. */
   revivalRate: 2,
   /** Reviving also needs this share of 24h wallets active in the last 6h and a pool at least this old. */
@@ -76,6 +78,18 @@ export const methodology = {
    * of the locked reserve, or below `minLifecycleReserve`. A hypothesis is supported at a one-sided Fisher exact p below `alpha`.
    */
   forward: { horizons: [24, 48], graceHours: 12, fadeReserveDrop: 0.5, alpha: 0.05 },
+  /** Move confirmation: the least stable move is named only with at least this many moves read again. */
+  confirmMin: 10,
+  /**
+   * State Durability, docs/METHODOLOGY.md#state-durability. Unsettled: at least `churnMoves` moves between classified states
+   * in the last `churnHours`. Settled: the state held through at least `settledSnapshots` later snapshots and `settledHours`.
+   */
+  durability: { settledSnapshots: 6, settledHours: 12, churnMoves: 3, churnHours: 24 },
+  /**
+   * Lifecycle Feed on Daily Research: moves in the last `hours` before the snapshot, newest first, at most `limit` after
+   * the scope filter, read from at most `scan` recorded moves.
+   */
+  feed: { hours: 24, limit: 60, scan: 5000 },
   /** Daily Research: a new immutable edition is written when the latest one is at least this many hours older than the snapshot. */
   reportEditionHours: 6,
   /** Watchlist: Alive tokens with at most this many signals. */
@@ -92,7 +106,7 @@ export const methodology = {
    * Wallet Check: holdings read from CoinGecko, largest tokens given a lifecycle state, and the total pool reserve
    * below which a holding's price is not trusted, so its value is left out of the shares.
    */
-  wallet: { holdingsRead: 100, tokensMax: 20, minReserve: 1000 },
+  wallet: { holdingsRead: 100, tokensMax: 20, minReserve: 1000, movedHours: 24 },
   /** Base assets a Wallet Check counts but gives no lifecycle state: native SOL, wrapped SOL, USDC, USDT. */
   walletBase: [
     '11111111111111111111111111111111', 'So11111111111111111111111111111111111111112',

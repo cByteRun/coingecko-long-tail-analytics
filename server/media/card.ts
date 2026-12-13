@@ -216,7 +216,7 @@ const exitZones = () => [
 const lowerFirst = (text: string) => text.replace(/^([⁣]?)([A-Z])(?=[a-z])/, (_, open: string, letter: string) => open + letter.toLowerCase());
 const strip = (text: string | null | undefined) => (text ? text.replace(/\.\s*$/, '') : null);
 
-export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, watch }: Autopsy) {
+export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, watch, durability }: Autopsy) {
   const grade = watch?.grade ?? undefined;
   const golden = grade === 'Golden';
   const ticker = Array.from(token.symbol.trim() || token.mint.slice(0, 8)).slice(0, 18).join('');
@@ -280,6 +280,8 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, w
     subject: { title: `$${ticker}`, sub: mint },
     state: { from: moved?.from ?? null, to: token.state },
     headline,
+    // State Durability, the same line as Token Autopsy and the share link preview.
+    dek: durability?.text[0] ?? null,
     columns: [
       grade && watch ? { title: golden ? 'Why Golden' : 'Golden checks', checks: watch.checks, grade }
         : { title: zombie ? 'Why: Zombie signals that fired' : 'Why this state', lines: whyLines },
@@ -288,7 +290,7 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, w
     ],
     notices: [zombieNote ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, say('NOTE_EXIT', 'notice', {}, seed), say('NOTE_MARKS', 'notice', {}, seed)],
   });
-  return { post, png: png.toString('base64') };
+  return { headline, post, png: png.toString('base64') };
 }
 
 export async function survivalShare({ insight, meta, takeaways, launchpads }: SurvivalStudy, scope: string[]) {

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { Autopsy, Candle, LifecycleRead, Pulse, PulseScope, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck } from '@shared/types';
+import type { Autopsy, Candle, LifecycleFeed, LifecycleRead, Pulse, PulseScope, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck } from '@shared/types';
 
 class ApiError extends Error {
   readonly status: number;
@@ -57,14 +57,15 @@ export const useTokenMove = (mint: string, snapshotId: number | undefined) => us
   queryFn: ({ signal }) => get<{ read: LifecycleRead }>(`/api/tokens/${mint}/read?snapshot=${snapshotId}`, signal),
 });
 
-export const useTokens = (snapshot?: string, movedSince?: string) => useQuery({
-  queryKey: ['tokens', snapshot, movedSince], ...live, placeholderData: undefined, retry: false, networkMode: 'always',
+export const useTokens = (snapshot?: string, movedSince?: string, then?: string) => useQuery({
+  queryKey: ['tokens', snapshot, movedSince, then], ...live, placeholderData: undefined, retry: false, networkMode: 'always',
   queryFn: async ({ signal }) => {
     const timeout = AbortSignal.timeout(tokenLoadTimeoutSeconds * 1000);
     try {
       const params = new URLSearchParams();
       if (snapshot) params.set('snapshot', snapshot);
       if (movedSince) params.set('movedSince', movedSince);
+      if (then) for (const [key, value] of new URLSearchParams(then)) params.set(key, value);
       const data = await get<ScreenerResponse>(`/api/tokens${params.size ? `?${params}` : ''}`, AbortSignal.any([signal, timeout]));
       if (!Array.isArray(data?.tokens) || !data.meta || !data.context) {
         throw new Error('The server returned an invalid token snapshot.');
@@ -89,6 +90,11 @@ export const useSurvival = (params: Record<string, string>) => {
   const query = survivalQuery(params);
   return useQuery({ queryKey: ['survival', query], queryFn: () => get<SurvivalStudy>(`/api/survival?${query}`), ...live });
 };
+export const useFeed = (scope: 'trending' | 'all', mints?: string[]) => useQuery({
+  queryKey: ['feed', scope, mints?.join(',')], ...live, enabled: !mints || mints.length > 0,
+  queryFn: ({ signal }) => get<LifecycleFeed>(`/api/feed?scope=${scope}${mints ? `&mints=${mints.join(',')}` : ''}`, signal),
+});
+
 export const useResearch = (id?: string) => useQuery({
   queryKey: ['research', id ?? 'latest'],
   queryFn: async () => {

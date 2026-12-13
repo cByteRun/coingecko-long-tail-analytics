@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { methodology as m } from '../shared/methodology.ts';
+import type { State } from '../shared/types.ts';
+import { durabilityLevel, stateDurability } from '../server/lifecycle/durability.ts';
+
+/** State Durability, docs/METHODOLOGY.md#state-durability: each cutoff at its parameter and the text names its values. */
+const d = m.durability;
+const hour = 3600000;
+const t0 = Date.parse('2026-12-10T00:00:00Z');
+const at = (h: number) => new Date(t0 + h * hour);
+const plain = (lines: string[]) => lines.join(' ').replace(/[\u2060-\u2064]/g, '');
+const run = (states: State[]) => states.map((state, index) => ({ asOf: at(index), state }));
+
+describe('durabilityLevel', () => {
+  const base = { state: 'Declining' as State, observed: true, snapshots: d.settledSnapshots, hours: d.settledHours, recentMoves: 0 };
+
+  it('is Settled exactly at both cutoffs', () => expect(durabilityLevel(base)).toBe('Settled'));
+  it('is Holding one snapshot short', () => expect(durabilityLevel({ ...base, snapshots: d.settledSnapshots - 1 })).toBe('Holding'));
+  it('is Holding with enough snapshots but too few hours', () => expect(durabilityLevel({ ...base, hours: d.settledHours - 0.1 })).toBe('Holding'));
+  it('is New with no later snapshot', () => expect(durabilityLevel({ ...base, snapshots: 0, hours: 0 })).toBe('New'));
+  it('is Unsettled at churnMoves, whatever the run', () => expect(durabilityLevel({ ...base, recentMoves: d.churnMoves })).toBe('Unsettled'));
+  it('is not Unsettled one move short', () => expect(durabilityLevel({ ...base, recentMoves: d.churnMoves - 1 })).toBe('Settled'));
+  it('is Unknown for an Unknown state or a token without history', () => {
+    expect(durabilityLevel({ ...base, state: 'Unknown' })).toBe('Unknown');
+    expect(durabilityLevel({ ...base, observed: false })).toBe('Unknown');
+  });
+});
+
+describe('stateDurability', () => {
+  it('counts the run from the last move and names the move, its outcome and the base rate', () => {
+    const history = run(['Alive', 'Alive', 'Declining', ...Array(d.settledSnapshots + 6).fill('Declining')]);
+    const moves = [{ from: 'Alive' as State, to: 'Declining' as State, at: at(2).toISOString() }];
+    const result = stateDurability({
+      state: 'Declining', history, moves, asOf: history.at(-1)!.asOf.toISOString(), seed: 'x',
+      base: { held: 561, reverted: 20, onward: 186, pending: 0, since: at(0).toISOString() },
+    });
+    expect(result.level).toBe('Settled');
+    expect(result.snapshots).toBe(d.settledSnapshots + 6);
+    expect(result.move?.check).toBe('held');
+    expect(result.base).toEqual({ held: 561, read: 767, since: at(0).toISOString() });
+    expect(plain(result.text)).toMatch(/Settled: Declining since/);
+    expect(plain(result.text)).toMatch(/held at the next snapshot 561 of 767 times, states as recorded/);
+  });
+
+  it('withholds the base rate below confirmMin moves read again', () => {
+    const history = run(['Alive', 'Zombie', 'Zombie']);
+    const result = stateDurability({
+      state: 'Zombie', history, moves: [{ from: 'Alive', to: 'Zombie', at: at(1).toISOString() }], asOf: at(2).toISOString(), seed: 'x',
+      base: { held: m.confirmMin - 2, reverted: 1, onward: 0, pending: 3, since: at(0).toISOString() },
+    });
+    expect(result.level).toBe('Holding');
+    expect(plain(result.text)).toMatch(/no base rate is given/);
+    expect(plain(result.text)).not.toMatch(/times, states as recorded/);
+  });
+
+  it('calls a token that keeps moving Unsettled and reports a move that went back', () => {
+    const states: State[] = ['Alive', 'Declining', 'Alive', 'Declining'];
+    const history = run(states);
+    const moves = [3, 2, 1].map((index) => ({ from: states[index - 1], to: states[index], at: at(index).toISOString() }));
+    const result = stateDurability({ state: 'Declining', history, moves, asOf: at(3).toISOString(), seed: 'x', base: { held: 0, reverted: 0, onward: 0, pending: 0, since: null } });
+    expect(result.recentMoves).toBe(3);
+    expect(result.level).toBe(d.churnMoves <= 3 ? 'Unsettled' : 'New');
+    // The newest move has no later reading, so it stays pending and gets no outcome line.
+    expect(result.move?.check).toBe('pending');
+    expect(result.text.some((line) => /went back/.test(line))).toBe(false);
+  });
+
+  it('ignores moves older than churnHours and moves through Unknown', () => {
+    const history = run(['Alive', 'Unknown', 'Alive', ...Array(d.churnHours + 2).fill('Alive')]);
+    const moves = [
+      { from: 'Unknown' as State, to: 'Alive' as State, at: at(2).toISOString() },
+      { from: 'Alive' as State, to: 'Unknown' as State, at: at(1).toISOString() },
+    ];
+    const result = stateDurability({ state: 'Alive', history, moves, asOf: history.at(-1)!.asOf.toISOString(), seed: 'x', base: null });
+    expect(result.recentMoves).toBe(0);
+    expect(result.move).toBeNull();
+    expect(result.level).toBe('Settled');
+  });
+
+  it('runs from the first observation when the token never moved, and is Unknown without history', () => {
+    const history = run(['Alive', 'Alive', 'Alive']);
+    const result = stateDurability({ state: 'Alive', history, moves: [], asOf: at(2).toISOString(), seed: 'x', base: null });
+    expect(result.since).toBe(at(0).toISOString());
+    expect(result.snapshots).toBe(2);
+    expect(result.hours).toBe(2);
+    const live = stateDurability({ state: 'Alive', history: [], moves: [], asOf: null, seed: 'x', base: null });
+    expect(live.level).toBe('Unknown');
+    expect(plain(live.text)).toMatch(/No durability yet/);
+  });
+});
