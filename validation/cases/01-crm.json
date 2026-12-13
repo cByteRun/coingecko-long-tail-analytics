@@ -2323,7 +2323,7 @@
       "holderBasis": "Top holder with 2.3% of supply",
       "shareOfReserve": 0.014669703926334425,
       "headline": "Position is 1.5% of the reserve, within the 10% High limit.",
-      "text": "Top holder with 2.3% of supply: about $1.5K against a $99.1K reserve. Estimate by reserve, not an execution simulation."
+      "text": "Both positions land in the same reserve band at their respective sizes. $1K reference: High. About $1.5K at holder size: High. Estimate by reserve, not an execution simulation."
     }
   }
 }

@@ -4,7 +4,7 @@
  */
 export type Context =
   | 'signal' | 'state_reason' | 'state_short' | 'transition'
-  | 'autopsy_why' | 'autopsy_exit' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
+  | 'autopsy_why' | 'autopsy_exit' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
@@ -106,13 +106,19 @@ export const templates: Template[] = [
   t('EXIT_MEDIUM', 'exit_headline', 'Position is {{share}} of the reserve, above the {{exit_high}} High limit.'),
   t('EXIT_LOW', 'exit_headline', 'Position is {{share}} of the reserve, above the {{exit_medium}} Medium limit.'),
   t('EXIT_UNKNOWN', 'exit_headline', 'Exit Capacity is Unknown.'),
-  t('EXIT_HIGH', 'autopsy_exit',
-    '{{basis}}: about {{holder_usd}} against a {{reserve_usd}} reserve. Estimate by reserve, not an execution simulation.'),
-  t('EXIT_MEDIUM', 'autopsy_exit',
-    '{{basis}}: about {{holder_usd}} against a {{reserve_usd}} reserve, so a sale of that size moves the price. Estimate by reserve, not an execution simulation.'),
-  t('EXIT_LOW', 'autopsy_exit',
-    '{{basis}}: about {{holder_usd}} against a {{reserve_usd}} reserve, more than the pool can absorb without a large price move. Estimate by reserve, not an execution simulation.'),
-  t('EXIT_UNKNOWN', 'autopsy_exit', 'Holder positions or the pool reserve are unavailable, so there is no estimate by reserve.'),
+  t('EXIT_COMPARE_TIGHTER_HIGH', 'exit_comparison',
+    'The Screener reference uses a small share of this pool. The holder-sized position faces tighter reserve coverage, so use its own grade to assess liquidity at that size.'),
+  t('EXIT_COMPARE_TIGHTER', 'exit_comparison',
+    'Reserve coverage is tighter at holder size than at the Screener reference size.'),
+  t('EXIT_COMPARE_LOOSER', 'exit_comparison',
+    'The estimated holder position has more room against the reserve than the Screener reference.'),
+  t('EXIT_COMPARE_SAME', 'exit_comparison',
+    'Both positions land in the same reserve band at their respective sizes.'),
+  t('EXIT_COMPARE_VALUES', 'autopsy_exit',
+    '{{probe_usd}} reference: {{probe_level}}. About {{holder_usd}} at holder size: {{holder_level}}. Estimate by reserve, not an execution simulation.'),
+  t('EXIT_COMPARE_REFERENCE_ONLY', 'autopsy_exit',
+    'Only the {{probe_usd}} reference can be sized against this reserve ({{probe_level}}). Holder inputs are unavailable for a position comparison. Estimate by reserve, not an execution simulation.'),
+  t('EXIT_UNKNOWN', 'autopsy_exit', 'The main pool reserve is unavailable for a position comparison. An estimate by reserve needs a positive reserve.'),
 
   t('STATE_ZOMBIE', 'autopsy_watch',
     'Leaves Zombie when fewer than {{zombie_score}} signals fire. The strongest is {{signal}} at {{signal_ratio}} its threshold.'),
@@ -317,7 +323,7 @@ export const templates: Template[] = [
   t('WALLET_NO_POOL', 'wallet_reason', 'CoinGecko lists no Solana pool for this token.'),
   t('EXIT_HIGH', 'wallet_exit', 'Position is {{share}} of the {{reserve_usd}} main pool reserve.'),
   t('EXIT_MEDIUM', 'wallet_exit', 'Position is {{share}} of the {{reserve_usd}} main pool reserve.'),
-  t('EXIT_LOW', 'wallet_exit', 'Position is {{share}} of the {{reserve_usd}} main pool reserve, more than it can absorb without a large price move.'),
+  t('EXIT_LOW', 'wallet_exit', 'Position is {{share}} of the {{reserve_usd}} main pool reserve.'),
   t('EXIT_UNKNOWN', 'wallet_exit', 'No main pool reserve to compare with.'),
   t('WALLET_NOTE_EXIT', 'wallet_note',
     'Each position is compared with its main pool reserve: High up to {{exit_high}}, Medium up to {{exit_medium}}, Low above. An estimate by reserve, not an execution simulation.'),

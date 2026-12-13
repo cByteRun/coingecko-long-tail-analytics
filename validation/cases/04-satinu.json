@@ -1400,7 +1400,7 @@
       "holderBasis": "Top holder with 63% of supply",
       "shareOfReserve": 1.0442154599028157,
       "headline": "Position is 104% of the reserve, above the 35% Medium limit.",
-      "text": "Top holder with 63% of supply: about $15.2 against a $14.5 reserve, more than the pool can absorb without a large price move. Estimate by reserve, not an execution simulation."
+      "text": "Both positions land in the same reserve band at their respective sizes. $1K reference: Low. About $15.2 at holder size: Low. Estimate by reserve, not an execution simulation."
     }
   }
 }

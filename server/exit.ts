@@ -1,7 +1,7 @@
 import { methodology } from '../shared/methodology.ts';
 import type { Autopsy, ExitLevel } from '../shared/types.ts';
 import { constants } from './copy/narratives.ts';
-import { say, slot, type Slots } from './copy/render.ts';
+import { join, say, slot, type Slots } from './copy/render.ts';
 
 /** Exit Capacity level of a position given as a share of the main pool reserve. The only place the limits are applied. */
 export const exitLevel = (share: number | null): ExitLevel =>
@@ -9,7 +9,7 @@ export const exitLevel = (share: number | null): ExitLevel =>
 
 /** The reference position (`positionProbeUsd`) against a main pool reserve: the Exit Capacity every screen shows without holder data. */
 export function probeExit(reserve: number | null) {
-  const share = reserve != null && reserve > 0 ? methodology.positionProbeUsd / reserve : null;
+  const share = reserve != null && Number.isFinite(reserve) && reserve > 0 ? methodology.positionProbeUsd / reserve : null;
   return { usd: methodology.positionProbeUsd, share, level: exitLevel(share) };
 }
 
@@ -39,10 +39,18 @@ export function exitEstimate(input: HolderInput, reserve: number | null, seed: s
     holderValue = (input.top10Percent / 100) * cap / 10;
     holderBasis = say('EXIT_BASIS_TOP10', 'exit_basis', { supply_share: slot.pct(input.top10Percent / 100) }, seed) ?? holderBasis;
   }
-  const ratio = holderValue != null && reserve ? holderValue / reserve : null;
+  const probe = probeExit(reserve);
+  const ratio = holderValue != null && reserve != null && probe.share != null ? holderValue / reserve : null;
   const level = exitLevel(ratio);
-  const slots: Slots = { ...constants, share: slot.pct(ratio), basis: slot.text(holderBasis), holder_usd: slot.usd(holderValue), reserve_usd: slot.usd(reserve) };
+  const slots: Slots = { ...constants, share: slot.pct(ratio), holder_usd: slot.usd(holderValue), reserve_usd: slot.usd(reserve),
+    probe_level: slot.text(probe.level), holder_level: slot.text(level) };
   const code = `EXIT_${level.toUpperCase()}`;
+  const comparison = level === probe.level ? 'EXIT_COMPARE_SAME'
+    : holderValue != null && holderValue > probe.usd ? (probe.level === 'High' ? 'EXIT_COMPARE_TIGHTER_HIGH' : 'EXIT_COMPARE_TIGHTER')
+    : 'EXIT_COMPARE_LOOSER';
+  const text = probe.level === 'Unknown' ? say('EXIT_UNKNOWN', 'autopsy_exit', slots, seed)
+    : level === 'Unknown' ? say('EXIT_COMPARE_REFERENCE_ONLY', 'autopsy_exit', slots, seed)
+    : join([say(comparison, 'exit_comparison', slots, seed), say('EXIT_COMPARE_VALUES', 'autopsy_exit', slots, seed)]);
   return {
     level, reserveUsd: reserve, holderValueUsd: holderValue, holderBasis, shareOfReserve: ratio,
     positionBands: reserve != null && Number.isFinite(reserve) && reserve > 0
@@ -50,6 +58,6 @@ export function exitEstimate(input: HolderInput, reserve: number | null, seed: s
       : null,
     buffer2x: holderValue != null ? holderValue * 2 : null,
     headline: say(code, 'exit_headline', slots, seed) ?? '',
-    text: say(code, 'autopsy_exit', slots, seed) ?? say('EXIT_UNKNOWN', 'autopsy_exit', slots, seed) ?? '',
+    text: text ?? '',
   };
 }

@@ -183,6 +183,21 @@ describe('Exit Capacity', () => {
     expect(exit.text).toMatch(/estimate by reserve/i);
   });
 
+  it('explains why the reference grade does not carry over to a holder-sized position', () => {
+    const reserve = 859195;
+    const exit = exitEstimate({
+      top: [{ value: 517774, percentage: 22, label: null }],
+      top10Percent: null, marketCapUsd: null, fdvUsd: null,
+    }, reserve, 'illustrative-exit-comparison');
+    expect(probeExit(reserve).level).toBe('High');
+    expect(exit.level).toBe('Low');
+    expect(exit.shareOfReserve).toBeCloseTo(0.603, 3);
+    expect(plain(exit.text)).toContain('$1K reference: High. About $517.8K at holder size: Low.');
+    expect(plain(exit.text)).toContain('use its own grade to assess liquidity at that size');
+    expect(exit.text).toMatch(/estimate by reserve/i);
+    expect(exit.text).not.toMatch(/price move|price impact/i);
+  });
+
   it('is Unknown with no holder input and says so', () => {
     const exit = exitEstimate({ top: null, top10Percent: null, marketCapUsd: null, fdvUsd: null }, 50000, 's');
     expect(exit.level).toBe('Unknown');

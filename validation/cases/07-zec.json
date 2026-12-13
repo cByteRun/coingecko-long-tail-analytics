@@ -2319,7 +2319,7 @@
       "holderBasis": "Top holder with 6.7% of supply",
       "shareOfReserve": 1.6636181247203108,
       "headline": "Position is 166% of the reserve, above the 35% Medium limit.",
-      "text": "Top holder with 6.7% of supply: about $5.1M against a $3.1M reserve, more than the pool can absorb without a large price move. Estimate by reserve, not an execution simulation."
+      "text": "The Screener reference uses a small share of this pool. The holder-sized position faces tighter reserve coverage, so use its own grade to assess liquidity at that size. $1K reference: High. About $5.1M at holder size: Low. Estimate by reserve, not an execution simulation."
     }
   }
 }

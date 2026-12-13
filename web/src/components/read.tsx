@@ -140,15 +140,18 @@ export function ExitPositionScale({ exit, reserve, holderUsd, bands }: {
               <strong className="rounded-full border border-current px-1.5 py-0.5" style={{ color: levelColor[level] }}>{level}</strong>
             </span>
           </div>
-          <div aria-hidden="true" className="relative flex h-2 rounded-full">
-            <span className="rounded-l-full bg-alive/35" style={{ width: `${axis(exit.high)}%` }} />
-            <span className="bg-declining/35" style={{ width: `${axis(exit.medium - exit.high)}%` }} />
-            <span className="flex-1 rounded-r-full bg-zombie/35" />
-            {share != null && <span className="absolute -top-1 grid size-4 -translate-x-1/2 place-items-center rounded-full border border-background text-[9px] font-bold text-background" style={{ left: `${axis(share)}%`, background: levelColor[level] }}>{marker}</span>}
-          </div>
         </div>
       ))}
-      <div className="relative h-4 text-[10px] text-muted-foreground num" aria-label={`High through ${percent(exit.high)}, Medium through ${percent(exit.medium)}, Low above`}>
+      {rows.some((row) => row.share != null) && <div aria-hidden="true" className="relative flex h-2 rounded-full">
+        <span className="rounded-l-full bg-alive/35" style={{ width: `${axis(exit.high)}%` }} />
+        <span className="bg-declining/35" style={{ width: `${axis(exit.medium - exit.high)}%` }} />
+        <span className="flex-1 rounded-r-full bg-zombie/35" />
+        {rows.map(({ share, level, marker }) => share != null && (
+          <span key={marker} className={cn('absolute grid size-4 -translate-x-1/2 place-items-center rounded-full border border-background text-[9px] font-bold text-background', marker === 'A' ? '-top-2.5' : 'top-1')}
+            style={{ left: `${axis(share)}%`, background: levelColor[level] }}>{marker}</span>
+        ))}
+      </div>}
+      <div className="relative mt-5 h-4 text-[10px] text-muted-foreground num" aria-label={`High through ${percent(exit.high)}, Medium through ${percent(exit.medium)}, Low above`}>
         <span className="absolute left-0">0%</span>
         <span className="absolute -translate-x-1/2" style={{ left: `${axis(exit.high)}%` }}>{percent(exit.high)}</span>
         <span className="absolute -translate-x-1/2" style={{ left: `${axis(exit.medium)}%` }}>{percent(exit.medium)}</span>

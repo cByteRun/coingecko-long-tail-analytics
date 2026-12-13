@@ -142,6 +142,8 @@ Liquid-reference false alarms, v0.1: Zombie 0 of 2, Exit Low 2 of 2 (BOME, ZEC).
 
 ### Format check
 
+On v0.9, SLC passed 15 of 15 checks through the running API on the 2026-12-13 13:00 UTC snapshot. Autopsy showed the $1K reference at High and the live holder estimate of about $514.8K at Low against the same $859.2K reserve. The post retained the holder level and reserve notice, and the PNG rendered.
+
 On v0.8, after the share card and X draft rework, BEAT (Declining) and CONCENTRIC (Zombie) each passed 15 of 15 checks through the running API on the 2026-12-13 08:07 UTC snapshot. The checks compare plain text, without the on-screen value marks.
 
 On v0.7, BEAT passed 15 of 15 checks through the running API on the 2026-12-12 22:06 UTC snapshot.
@@ -295,6 +297,8 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 | 2026-12-12 19:29 UTC | 1,330 | v0.3 | 575 | 70 | 46 | 325 | 4 | 310 |
 
 ## Log
+
+- 2026-12-13. Replayed the eight frozen cases after replacing price-movement wording with a comparison of the Screener reference and holder estimate. The cases retain their prior states, scores, Exit Capacity levels and shares. Updated expected text names both bands and keeps the estimate-by-reserve notice.
 
 | Date | Version | Entry | Scoreboard before → after |
 | --- | --- | --- | --- |

@@ -274,7 +274,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `transition` | Market Pulse transition details and Autopsy Evidence Log | `transitions[].detail`, `evidence[].detail` |
 | `state_short` | Screener "Why" column | `reason` |
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
-| `exit_basis`, `exit_headline`, `autopsy_exit` | Exit Capacity card, Risk line | `exit.holderBasis`, `exit.headline`, `exit.text` |
+| `exit_basis`, `exit_headline`, `exit_comparison`, `autopsy_exit` | Exit Capacity card above the shared scale, three-step read and Risk line. The reserve comparison explains how the reference and estimated holder grades differ or agree, with explicit fallback for missing inputs. | `exit.holderBasis`, `exit.headline`, `exit.text` |
 | `autopsy_watch` | Analyst Summary, What to watch | `summary[2].text` |
 | `pulse_headline`, `pulse_body`, `pulse_point`, `pulse_matters` | Market Pulse Daily Brief headline and body, Why It Matters | `narrative` |
 | Stored transition reason | Market Pulse latest transition in the selected universe and brief window | `featuredTransition.reason` |

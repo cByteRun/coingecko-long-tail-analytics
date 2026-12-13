@@ -268,15 +268,15 @@ function Repeating({ data }: { data: AutopsyData }) {
 }
 
 function ExitGauge({ data }: { data: AutopsyData }) {
-  const { level, reserveUsd, holderValueUsd, holderBasis, headline, text, positionBands } = data.exit;
+  const { level, reserveUsd, holderValueUsd, holderBasis, text, positionBands } = data.exit;
   const positionScale = data.read.visual.exit;
   return (
     <Card id="exit-capacity" tabIndex={-1} className="h-full scroll-mt-16 focus-visible:outline-2 focus-visible:outline-primary">
       <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>Holder estimate and Token Screener reference position against the same pool reserve.</CardDescription></CardHeader>
       <CardContent className="mt-1">
+        <Finding kind={level === 'Unknown' ? 'caveat' : level === 'High' ? 'finding' : 'risk'} size="sm" label="What this means for position size" className="mb-3"><Marked text={text} /></Finding>
         {positionScale && <ExitPositionScale exit={positionScale} reserve={reserveUsd} holderUsd={holderValueUsd} bands={positionBands} />}
         <p className="mt-2 text-xs text-muted-foreground"><Marked text={holderBasis} /></p>
-        <Finding kind={level === 'Unknown' ? 'caveat' : level === 'High' ? 'finding' : 'risk'} size="sm" label="Position vs. reserve" className="mt-2"><b><Marked text={headline} /></b> <Marked text={text} /></Finding>
       </CardContent>
     </Card>
   );

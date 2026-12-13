@@ -2320,7 +2320,7 @@
       "holderBasis": "Top holder with 3.0% of supply",
       "shareOfReserve": 0.17740857369279833,
       "headline": "Position is 18% of the reserve, above the 10% High limit.",
-      "text": "Top holder with 3.0% of supply: about $43.5K against a $245.4K reserve, so a sale of that size moves the price. Estimate by reserve, not an execution simulation."
+      "text": "The Screener reference uses a small share of this pool. The holder-sized position faces tighter reserve coverage, so use its own grade to assess liquidity at that size. $1K reference: High. About $43.5K at holder size: Medium. Estimate by reserve, not an execution simulation."
     }
   }
 }

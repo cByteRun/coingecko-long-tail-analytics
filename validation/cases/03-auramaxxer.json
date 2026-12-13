@@ -278,7 +278,7 @@
       "holderBasis": "Top holder with 0.5% of supply",
       "shareOfReserve": 0.006507437228040827,
       "headline": "Position is 0.7% of the reserve, within the 10% High limit.",
-      "text": "Top holder with 0.5% of supply: about $8.6 against a $1.3K reserve. Estimate by reserve, not an execution simulation."
+      "text": "The estimated holder position has more room against the reserve than the Screener reference. $1K reference: Low. About $8.6 at holder size: High. Estimate by reserve, not an execution simulation."
     }
   }
 }
