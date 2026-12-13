@@ -1,6 +1,6 @@
 /** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/METHODOLOGY.md#parameters. */
 export const methodology = {
-  version: 'v0.8',
+  version: 'v0.9',
   /** Below this reserve, rolling trades cannot establish the current state of an active pool. */
   minLifecycleReserve: 1000,
   /** Fewer trades than this in 24h and the pool is Unknown, not classified. */
@@ -73,6 +73,12 @@ export const methodology = {
   reportEditionHours: 6,
   /** Watchlist: Alive tokens with at most this many signals. */
   watchScore: 1,
+  /**
+   * Tokens to watch. Golden: no more than `goldenScore` Zombie signals, a `positionProbeUsd` position at Exit High,
+   * at least `goldenWallets` wallets in 24h and at least `goldenBuyerRatio` buyers per seller.
+   * A metric stands out when the token ranks within the top `standoutShare` of the edition's trending tokens.
+   */
+  watch: { rows: 4, goldenScore: 0, goldenWallets: 1000, goldenBuyerRatio: 1, standoutShare: 0.25, standoutsMax: 3 },
   /** An active pool stands for the token only with at least this share of the token's largest pool reserve. */
   mainPoolActiveShare: 0.05,
   /**

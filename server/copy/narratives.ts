@@ -20,6 +20,10 @@ export const constants: Slots = {
   curve_min: slot.count(m.curveMin),
   d1_min: slot.count(m.d1Min),
   version: slot.text(m.version),
+  probe_usd: slot.usd(m.positionProbeUsd),
+  golden_wallets: slot.count(m.watch.goldenWallets),
+  golden_score: slot.count(m.watch.goldenScore),
+  standout_share: slot.pct(m.watch.standoutShare),
 };
 
 /** Volume rates and wallet shares that the lifecycle rules read. */

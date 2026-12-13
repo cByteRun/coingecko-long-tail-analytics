@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+import { methodology as m } from '../shared/methodology.ts';
+import { plain } from '../shared/marks.ts';
+import type { Metrics, TokenRow } from '../shared/types.ts';
+import { check, forbidden } from '../server/copy/render.ts';
+import { templates } from '../server/copy/templates.ts';
+import { goldenChecks, measures, pickWatch, rankOf, standsOut, watchable, watchGrade, watchLens } from '../server/copy/watch.ts';
+import { classify } from '../server/lifecycle/classify.ts';
+
+/**
+ * Tokens to watch (docs/METHODOLOGY.md#tokens-to-watch): the grade, the Golden conditions at their parameters,
+ * the edition ranks behind "what makes it interesting", and the generated text. All metrics are synthetic.
+ */
+
+const asOf = new Date('2026-12-13T00:00:00Z');
+const now = asOf.getTime();
+const created = (hours: number) => new Date(now - hours * 3600000).toISOString();
+
+/** A synthetic pool that meets every Golden condition. */
+const golden = (patch: Partial<Metrics> = {}): Metrics => ({
+  priceUsd: 0.01, pricePath: [], priceChange24h: 12, marketCapUsd: 1e6, fdvUsd: 1e6, reserveUsd: 200000,
+  volume: { m5: 100, h1: 2000, h6: 12000, h24: 48000 }, trades: { h1: 40, h6: 400, h24: 2400 },
+  buys24h: 1300, sells24h: 1100, wallets: { h1: 300, h6: 600, h24: m.watch.goldenWallets + 500 },
+  buyers24h: 800, sellers24h: 700,
+  ...patch,
+});
+
+let serial = 0;
+function token(metrics: Metrics, ageHours = 24 * 30, patch: Partial<TokenRow> = {}): TokenRow {
+  const poolCreatedAt = created(ageHours);
+  const result = classify(metrics, null, poolCreatedAt, now, 'seed');
+  const mint = `Mint${++serial}`;
+  return {
+    mint, pool: `Pool${serial}`, symbol: `T${serial}`, name: `Token ${serial}`, image: null, dex: 'raydium', launchpad: 'none',
+    sector: 'Meme', poolCreatedAt, firstSeenAt: poolCreatedAt, sources: ['trending'], trendingRank: serial,
+    metrics, state: result.state, previousState: null, changedAt: null, score: result.score, signals: result.signals,
+    code: result.code, why: result.why, reason: result.why, ...patch,
+  };
+}
+
+const issues = (text: string) => check(plain(text), []).filter((problem) => problem !== 'number not traced to a slot');
+
+describe('Golden conditions', () => {
+  it('a pool meeting every condition is Alive and Golden', () => {
+    const row = token(golden());
+    expect(row.state).toBe('Alive');
+    expect(goldenChecks(row)).toEqual({ signals: true, exit: true, wallets: true, buyers: true });
+    expect(watchGrade(row)).toBe('Golden');
+  });
+
+  it('wallets: goldenWallets passes, one fewer fails', () => {
+    const at = token(golden({ wallets: { h1: 300, h6: 600, h24: m.watch.goldenWallets } }));
+    const below = token(golden({ wallets: { h1: 300, h6: 600, h24: m.watch.goldenWallets - 1 } }));
+    expect(goldenChecks(at).wallets).toBe(true);
+    expect(goldenChecks(below).wallets).toBe(false);
+    expect(watchGrade(below)).toBe('Clean');
+  });
+
+  it('buyers: goldenBuyerRatio buyers per seller passes, one seller more fails', () => {
+    const sellers = 700;
+    const at = token(golden({ buyers24h: sellers * m.watch.goldenBuyerRatio, sellers24h: sellers }));
+    const below = token(golden({ buyers24h: sellers * m.watch.goldenBuyerRatio, sellers24h: sellers + 1 }));
+    expect(goldenChecks(at).buyers).toBe(true);
+    expect(goldenChecks(below).buyers).toBe(false);
+  });
+
+  it('exit: the probe at exit.high of the reserve passes, a thinner reserve fails', () => {
+    const reserve = m.positionProbeUsd / m.exit.high;
+    expect(goldenChecks(token(golden({ reserveUsd: reserve }))).exit).toBe(true);
+    expect(goldenChecks(token(golden({ reserveUsd: reserve - 1 }))).exit).toBe(false);
+  });
+
+  it('signals: more than goldenScore fired signals fails', () => {
+    const row = token(golden({ volume: { m5: 0, h1: 0, h6: 12000 * 40, h24: 200000 * m.signals.turnover } }));
+    expect(row.score).toBe(m.watch.goldenScore + 1);
+    expect(goldenChecks(row).signals).toBe(false);
+    expect(watchGrade(row)).toBe('Clean');
+  });
+
+  it('missing inputs never meet a condition', () => {
+    const row = token(golden({ wallets: { h1: null, h6: null, h24: null }, buyers24h: null, sellers24h: null, reserveUsd: null }));
+    const checks = goldenChecks(row);
+    expect([checks.wallets, checks.buyers, checks.exit]).toEqual([false, false, false]);
+  });
+
+  it('a Reviving token short of Golden is graded Revival', () => {
+    const reviving = golden({ volume: { m5: 0, h1: 4000, h6: 24000, h24: 30000 }, wallets: { h1: 300, h6: 900, h24: 2000 }, buyers24h: 600, sellers24h: 700 });
+    const row = token(reviving, 48);
+    expect(row.state).toBe('Reviving');
+    expect(watchGrade(row)).toBe('Revival');
+  });
+});
+
+describe('Watchlist selection', () => {
+  it('lists only Reviving or Alive tokens with at most watchScore signals, Golden first, at most watch.rows', () => {
+    const rows = [
+      token(golden({ wallets: { h1: 1, h6: 600, h24: 900 }, priceChange24h: 90 })),
+      token(golden({ priceChange24h: 5 })),
+      token(golden({ priceChange24h: 50 })),
+      token(golden({ reserveUsd: 500 })),
+      token(golden({ priceChange24h: 70, buyers24h: 10, sellers24h: 700 })),
+      token(golden({ priceChange24h: 60, wallets: { h1: 1, h6: 600, h24: 950 } })),
+    ];
+    const picked = pickWatch(rows);
+    expect(picked.length).toBeLessThanOrEqual(m.watch.rows);
+    expect(picked.every(watchable)).toBe(true);
+    const grades = picked.map(watchGrade);
+    expect(grades.slice(0, 2)).toEqual(['Golden', 'Golden']);
+    expect(picked[0].metrics.priceChange24h).toBe(50);
+    expect(grades.indexOf('Clean')).toBeGreaterThan(grades.lastIndexOf('Golden'));
+    expect(picked.some((row) => row.state === 'Unknown')).toBe(false);
+  });
+});
+
+describe('Edition ranks', () => {
+  it('rank 1 is the largest value; ties share a rank; missing values are not counted', () => {
+    expect(rankOf(10, [10, 5, null, 10, 1])).toEqual({ rank: 1, of: 4 });
+    expect(rankOf(5, [10, 5, null, 10, 1])).toEqual({ rank: 3, of: 4 });
+    expect(rankOf(null, [1, 2])).toBeNull();
+    expect(rankOf(1, [null])).toBeNull();
+  });
+
+  it('a rank stands out within the top standoutShare, and never rounds to zero places', () => {
+    const of = 40;
+    const cut = Math.floor(of * m.watch.standoutShare);
+    expect(standsOut({ rank: cut, of })).toBe(true);
+    expect(standsOut({ rank: cut + 1, of })).toBe(false);
+    expect(standsOut({ rank: 1, of: 2 })).toBe(true);
+  });
+
+  it('recent wallet share is not ranked for pools younger than expansionAgeHours', () => {
+    const fresh = measures.find((measure) => measure.key === 'fresh')!;
+    expect(fresh.value(token(golden(), m.expansionAgeHours - 1), now)).toBeNull();
+    expect(fresh.value(token(golden(), m.expansionAgeHours + 1), now)).toBeCloseTo(600 / (m.watch.goldenWallets + 500));
+  });
+});
+
+/** mulberry32: seeded, so every run reads the same editions. */
+function random(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let value = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe('Watch lens on seeded editions', () => {
+  const next = random(20261213);
+  const pick = <T,>(options: T[]) => options[Math.floor(next() * options.length)];
+  const maybe = (value: number) => (next() < 0.08 ? null : value);
+  const editions = Array.from({ length: 25 }, () => Array.from({ length: 40 }, () => {
+    const h24 = Math.round(50 + next() * 3000);
+    const h6 = Math.round(h24 * (0.1 + next() * 0.8));
+    const volume24 = 1000 + next() * 2e6;
+    const sellers = Math.round(h24 * (0.3 + next() * 0.5));
+    return token({
+      priceUsd: 0.01, pricePath: [], priceChange24h: maybe(-80 + next() * 400), marketCapUsd: 1e6, fdvUsd: 1e6,
+      reserveUsd: maybe(1500 + next() * 2e6),
+      volume: { m5: 0, h1: volume24 / 30, h6: volume24 * pick([0.1, 0.25, 0.4, 0.7]), h24: volume24 },
+      trades: { h1: 10, h6: 100, h24: Math.round(h24 * (1 + next() * 4)) },
+      buys24h: 1, sells24h: 1,
+      wallets: { h1: Math.round(h6 / 4), h6: maybe(h6), h24: maybe(h24) },
+      buyers24h: maybe(Math.round(sellers * (0.6 + next() * 0.9))), sellers24h: maybe(sellers),
+    }, pick([6, 30, 24 * 3, 24 * 40, 24 * 300]));
+  }));
+
+  const lenses = editions.flatMap((edition) => edition.filter(watchable).map((row) => ({ row, edition, lens: watchLens(row, edition, asOf) })));
+
+  it('covers every grade', () => {
+    expect(new Set(lenses.map(({ lens }) => lens.grade))).toEqual(new Set(['Golden', 'Revival', 'Clean']));
+  });
+
+  it('the grade follows the rule, and Golden exactly when every check is met', () => {
+    for (const { row, lens } of lenses) {
+      expect(lens.grade).toBe(watchGrade(row));
+      expect(lens.checks.every((item) => item.met)).toBe(lens.grade === 'Golden');
+      expect(Object.fromEntries(lens.checks.map((item) => [item.key, item.met]))).toEqual(goldenChecks(row));
+    }
+  });
+
+  it('the reason is never empty and counts the missed conditions', () => {
+    for (const { lens } of lenses) {
+      expect(lens.reason.length).toBeGreaterThan(0);
+      const missed = lens.checks.filter((item) => !item.met).length;
+      const said = /Short of Golden on \D*(\d+)\D* of \D*(\d+)/.exec(plain(lens.reason));
+      if (lens.grade === 'Golden') expect(said).toBeNull();
+      else expect(said && [Number(said[1]), Number(said[2])]).toEqual([missed, lens.checks.length]);
+    }
+  });
+
+  it('standouts are real edition ranks within the top share, best first, at most standoutsMax', () => {
+    for (const { row, edition, lens } of lenses) {
+      expect(lens.standouts.length).toBeLessThanOrEqual(m.watch.standoutsMax);
+      const shares = lens.standouts.map((item) => item.rank / item.of);
+      expect([...shares].sort((a, b) => a - b)).toEqual(shares);
+      for (const item of lens.standouts) {
+        const measure = measures.find((entry) => entry.key === item.key)!;
+        expect(rankOf(measure.value(row, now), edition.map((peer) => measure.value(peer, now)))).toEqual({ rank: item.rank, of: item.of });
+        expect(standsOut(item)).toBe(true);
+        expect(plain(item.text)).toContain(`#${item.rank} of ${item.of}`);
+      }
+    }
+  });
+
+  it('the interest line counts every standout measure, or says none stands out', () => {
+    for (const { row, edition, lens } of lenses) {
+      const all = measures.filter((measure) => {
+        const place = rankOf(measure.value(row, now), edition.map((peer) => measure.value(peer, now)));
+        return place && standsOut(place);
+      }).length;
+      const text = plain(lens.interest);
+      if (all === 0) expect(text).toMatch(/^No measure ranks/);
+      else expect(text).toContain(`on ${all} of ${measures.length} measures`);
+    }
+  });
+
+  it('all text passes the wording checks and renders the same twice', () => {
+    for (const { row, edition, lens } of lenses) {
+      for (const text of [lens.reason, lens.interest, ...lens.checks.map((item) => item.text), ...lens.standouts.map((item) => item.text)]) {
+        expect(text).not.toBe('');
+        expect(issues(text)).toEqual([]);
+        expect(forbidden.test(plain(text))).toBe(false);
+      }
+      expect(watchLens(row, edition, asOf)).toEqual(lens);
+    }
+  });
+});
+
+describe('Watch templates', () => {
+  const has = (code: string, context: string) => templates.some((entry) => entry.code === code && entry.context === context);
+  it('every measure has a tag, a standout line and a meaning', () => {
+    for (const { key } of measures) for (const context of ['watch_tag', 'watch_standout', 'watch_meaning']) expect(has(`STAND_${key.toUpperCase()}`, context), `${key} ${context}`).toBe(true);
+  });
+  it('every Golden condition has a check line and a name', () => {
+    for (const key of ['SIGNALS', 'EXIT', 'WALLETS', 'BUYERS']) for (const context of ['watch_check', 'watch_condition']) expect(has(`WATCH_CHECK_${key}`, context)).toBe(true);
+  });
+});

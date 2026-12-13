@@ -287,7 +287,7 @@ const kpiChange = (kpi: ResearchReport['kpis'][number]) => (kpi.change == null ?
 /** X draft for a Daily Research edition, from its stored text: the finding, one evidence line and the tokens to watch. */
 export function researchPost(report: ResearchReport): string[] {
   const seed = `${report.id}|post`;
-  const tokens = report.watch.slice(0, 2).map((token) => `$${token.symbol} (${token.state})`).join(', ');
+  const tokens = report.watch.slice(0, 2).map((token) => `$${token.symbol} (${token.lens?.grade === 'Golden' ? 'Golden, ' : ''}${token.state})`).join(', ');
   return fitPost([
     { text: say('POST_RESEARCH', 'x_post', { finding: slot.text(report.title.replace(/\.?$/, '.')) }, seed), required: true },
     { text: tokens ? say('POST_WATCH', 'x_post', { tokens: slot.text(tokens) }, seed) : null, required: false },

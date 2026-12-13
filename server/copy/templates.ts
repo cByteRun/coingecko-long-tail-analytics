@@ -9,6 +9,7 @@ export type Context =
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
+  | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
   | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position' | 'read_tag'
   | 'card_dek' | 'x_post' | 'notice';
 
@@ -169,6 +170,53 @@ export const templates: Template[] = [
   t('UPD_WATCH', 'report_update', '{{kept}} of {{n}} tokens to watch keep the state the report gave them.'),
   t('UPD_NONE', 'report_update', 'No snapshot newer than this report is stored yet.'),
   t('WATCH_ROW', 'report_watch', '{{wallets_24h}} wallets, {{score}} of {{signals_total}} Zombie signals'),
+
+  // Tokens to watch: why the token is on the list (its grade) and the Golden conditions it meets or misses.
+  t('WATCH_GOLDEN', 'watch_reason',
+    'Meets all {{conditions}} Golden conditions: clean trading, a deep pool for a {{probe_usd}} position, a broad wallet base and more buyers than sellers.',
+    'Clean and broad at once: no Zombie signal, a pool deep enough for a {{probe_usd}} position, a wide wallet base and more buyers than sellers.'),
+  t('WATCH_REVIVAL', 'watch_reason',
+    'Reviving: the 6h hourly volume rate is {{rate_ratio}} the rate of the earlier 18h, and {{wallet_share}} of 24h wallets traded in the last 6h.',
+    'Reviving: the 6h hourly volume rate is {{rate_ratio}} the rate of the earlier 18h.'),
+  t('WATCH_CLEAN', 'watch_reason',
+    'Alive with {{score}} of {{signals_total}} Zombie signals ({{fired}}).',
+    'Alive with {{score}} of {{signals_total}} Zombie signals.'),
+  t('WATCH_GAP', 'watch_reason', 'Short of Golden on {{missed}} of {{conditions}}: {{missing}}.'),
+  t('WATCH_CHECK_SIGNALS', 'watch_condition', 'Zombie signals'),
+  t('WATCH_CHECK_EXIT', 'watch_condition', 'pool depth'),
+  t('WATCH_CHECK_WALLETS', 'watch_condition', 'wallet count'),
+  t('WATCH_CHECK_BUYERS', 'watch_condition', 'buyer balance'),
+  t('WATCH_CHECK_SIGNALS', 'watch_check', '{{score}} of {{signals_total}} Zombie signals, Golden allows {{golden_score}}'),
+  t('WATCH_CHECK_EXIT', 'watch_check', '{{probe_usd}} position: Exit {{level}}, {{probe_share}} of reserve, Golden needs High', '{{probe_usd}} position: no reserve to size it'),
+  t('WATCH_CHECK_WALLETS', 'watch_check', '{{wallets_24h}} wallets in 24h, Golden needs {{golden_wallets}}', 'No 24h wallet count'),
+  t('WATCH_CHECK_BUYERS', 'watch_check', '{{buyers}} buyers, {{sellers}} sellers in 24h, Golden needs at least as many buyers', 'No 24h buyer and seller counts'),
+
+  // Tokens to watch: what makes the token interesting, by its rank among the edition's trending tokens.
+  t('STAND_LEAD', 'watch_interest', 'Top {{standout_share}} of {{n}} trending tokens on {{count}} of {{measures}} measures.'),
+  t('STAND_NONE', 'watch_interest',
+    'No measure ranks in the top {{standout_share}} of {{n}} trending tokens. It is listed for its clean state, not for size or activity.'),
+  t('STAND_WALLETS', 'watch_standout', '{{wallets_24h}} wallets traded it in 24h, #{{rank}} of {{n}}'),
+  t('STAND_VOLUME', 'watch_standout', '{{volume_usd}} traded in 24h, #{{rank}} of {{n}}'),
+  t('STAND_RESERVE', 'watch_standout', '{{reserve_usd}} in the pool reserve, #{{rank}} of {{n}}'),
+  t('STAND_MOVE', 'watch_standout', 'Price {{change}} in 24h, #{{rank}} of {{n}}'),
+  t('STAND_FRESH', 'watch_standout', '{{share}} of 24h wallets traded in the last 6h, #{{rank}} of {{n}}'),
+  t('STAND_BUYERS', 'watch_standout', '{{ratio}} buyers per seller in 24h, #{{rank}} of {{n}}'),
+  t('STAND_AGE', 'watch_standout', 'Pool open {{age_days}} days and still trading, #{{rank}} of {{n}} by age'),
+  t('STAND_WALLETS', 'watch_tag', 'Wide wallet base'),
+  t('STAND_VOLUME', 'watch_tag', 'Heavy volume'),
+  t('STAND_RESERVE', 'watch_tag', 'Deep pool'),
+  t('STAND_MOVE', 'watch_tag', 'Strong 24h move'),
+  t('STAND_FRESH', 'watch_tag', 'Fresh activity'),
+  t('STAND_BUYERS', 'watch_tag', 'Buyer-led flow'),
+  t('STAND_AGE', 'watch_tag', 'Long-lived'),
+  // What a standout means, in one sentence. The rank and value sit on the bar under it.
+  t('STAND_WALLETS', 'watch_meaning', 'One of the widest wallet bases in this edition: many separate wallets traded it in 24h.'),
+  t('STAND_VOLUME', 'watch_meaning', 'One of the most traded tokens in this edition by 24h volume.'),
+  t('STAND_RESERVE', 'watch_meaning', 'One of the deepest pools in this edition, so a position is small against the reserve.'),
+  t('STAND_MOVE', 'watch_meaning', 'Among the largest 24h price moves in this edition.'),
+  t('STAND_FRESH', 'watch_meaning', 'Many of the day\'s wallets traded in the last 6h, so the crowd is still active rather than left over from earlier in the day.'),
+  t('STAND_BUYERS', 'watch_meaning', 'More wallets bought than sold over 24h, a wider buyer side than most of this edition.'),
+  t('STAND_AGE', 'watch_meaning', 'Its pool has kept trading for longer than most in this edition.'),
 
   // Market Pulse.
   t('MKT_PULSE_HEADLINE', 'pulse_headline', '{{highlight}} observed Solana tokens are classified Zombie.'),

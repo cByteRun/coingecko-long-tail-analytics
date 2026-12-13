@@ -6,7 +6,7 @@ How a CoinGecko observation of a Solana pool becomes a lifecycle state, an Exit 
 
 | | |
 | --- | --- |
-| Version | `v0.8`, set in [shared/methodology.ts](../shared/methodology.ts) |
+| Version | `v0.9`, set in [shared/methodology.ts](../shared/methodology.ts) |
 | Calibration | None. Every parameter is a judgment value |
 | Labels | 0 hand labels. 8 frozen real cases replay in `pnpm test`, see [validation ledger](VALIDATION.md#frozen-cases) |
 | Text | Generated on the server from [templates](../server/copy/templates.ts). React adds no findings |
@@ -146,9 +146,48 @@ Blind spots. The wallet value uses CoinGecko prices, which may lag a fast pool. 
 | D1 survival | not Dormant ÷ classified cohort tokens aged 1–2 days | ≥ `d1Min` tokens | Daily Research |
 | Sector alive rate | active ÷ classified tokens of a sector, Unclassified excluded. The text names the classified count | ≥ `sectorMin.report` in reports, ≥ `sectorMin.study` elsewhere | All research screens |
 | Trending turnover | Σ 24h volume ÷ Σ reserve | Any trending token | Daily Research |
-| Watchlist | Reviving, or Alive with score ≤ `watchScore`, by 24h price change | Top 4 | Daily Research |
+| Watchlist | Reviving, or Alive with score ≤ `watchScore`. Golden first, then by 24h price change. See [Tokens to watch](#tokens-to-watch) | Top `watch.rows` | Daily Research |
 
 Report framing switches at `zombieShareHigh`. Cohort figures belong to Token Pulse's own sample and snapshot. They sit next to the [CoinGecko Pump.fun study](CONCEPT.md#research-baseline), never inside it.
+
+### Tokens to watch
+
+Each Daily Research edition lists up to `watch.rows` tokens. Each row answers two separate questions. Why to watch asks which rule put the token on the list and what keeps it short of Golden. What makes it interesting asks where the token stands against the other trending tokens in the same snapshot. The code is in [watch.ts](../server/copy/watch.ts).
+
+**Grade.** Only watchlist tokens are graded: Reviving, or Alive with at most `watchScore` Zombie signals.
+
+| Grade | Condition | Mark |
+| --- | --- | --- |
+| Golden | All four conditions below are met | Gold ring and corner mark on the avatar, row tinted |
+| Revival | Reviving and not Golden | Reviving-colored ring |
+| Clean | Alive and not Golden | Alive-colored ring |
+
+| Golden condition | Met when | Missing input |
+| --- | --- | --- |
+| Zombie signals | score ≤ `watch.goldenScore` | Signals without a value do not fire, as in the Zombie Detector |
+| Pool depth | A `positionProbeUsd` position is at Exit High against the main pool reserve (`probeExit`, the same figure as the Token Screener Exit column) | No reserve: not met |
+| Wallet count | 24h wallets ≥ `watch.goldenWallets` | Not met |
+| Buyer balance | 24h buyers ≥ `watch.goldenBuyerRatio` × 24h sellers, with at least one buyer | Either count missing: not met |
+
+Golden is a grade within the watchlist, not a forecast or a recommendation. It says the token cleared four observed conditions in one snapshot. Its persistence is checked with the rest of the edition in "Since publication".
+
+**Why to watch** (`watch_reason`, `watch_check`, `watch_condition`). Golden gets `WATCH_GOLDEN`, Revival gets `WATCH_REVIVAL` with the 6h-to-earlier-18h rate ratio and the recent wallet share, and Clean gets `WATCH_CLEAN` with the score and the names of the fired signals. A token that is not Golden adds `WATCH_GAP`: how many of the four conditions it misses and their names. Under the reason, each condition is listed with its value and requirement, marked met or not.
+
+**What makes it interesting** (`watch_interest`, `watch_standout`, `watch_tag`, `watch_meaning`). The token is ranked on seven measures against every trending token in the same snapshot. Rank 1 is the largest value, tied values share a rank, and tokens without a value are left out of the count.
+
+| Measure | Value | Skipped when |
+| --- | --- | --- |
+| `wallets` | 24h wallets | Missing |
+| `volume` | 24h volume | Missing |
+| `reserve` | Main pool reserve | Missing |
+| `move` | 24h price change | Missing |
+| `fresh` | 6h wallets ÷ 24h wallets | Pool younger than `expansionAgeHours`, where every wallet is recent by construction |
+| `buyers` | 24h buyers ÷ 24h sellers | Either count missing, or no sellers |
+| `age` | Days since the pool opened | No pool creation time |
+
+A measure stands out when its rank is within the top `watch.standoutShare` of the ranked tokens (at least rank 1). The text gives the meaning of the two strongest standouts (`STAND_*` in `watch_meaning`), then `STAND_LEAD` with the number of standout measures. The screen draws up to `watch.standoutsMax` standouts as rank bars with their value and `#rank of n`. With no standout, `STAND_NONE` says the token is listed for its clean state only. A rank compares tokens within one edition, not against the whole market.
+
+Editions written before v0.9 stored no grade. On read, the grade and both texts are rebuilt from that edition's own snapshot. The rows and their order stay as published.
 
 ## When data is missing
 
@@ -208,7 +247,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `AUTOPSY_` | Clauses from the trade sample | `AUTOPSY_REPEATING` |
 | `MKT_` | Observed-market and trending-subset findings | `MKT_PULSE_HEADLINE` |
 | `COH_` | Cohort or segment finding | `COH_SECTOR_LEADS` |
-| `EV_`, `PT_`, `WATCH_` | Report evidence, Pulse points, watchlist rows | `EV_TURNOVER` |
+| `EV_`, `PT_`, `WATCH_` | Report evidence, Pulse points, watchlist rows: grade reasons, Golden conditions and what a token misses | `WATCH_GAP` |
+| `STAND_` | Tokens to watch: a measure where the token ranks in the edition's top share, its tag, its meaning and the summary line | `STAND_FRESH` |
 | `SURV_` | Market Pulse reading of the survival buckets | `SURV_PULSE_DROP` |
 | `UPD_` | Daily Research: what changed after publication | `UPD_ZOMBIE` |
 | `TRACK_` | Market Pulse track record: earlier states read again now | `TRACK_ZOMBIE` |
@@ -239,6 +279,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `pulse_survival` | Market Pulse Survival Distribution, lines under the chart. A bucket with fewer than `curveMin` tokens adds no clause. The D90+ line states that the group is sampled from megafilter pages of pools about 90 days old and from tokens first seen on trending lists, so its rate is not compared with D1. | `survivalNote` |
 | `pulse_segment` | Market Pulse Sector / Launchpad Comparison, line under the bars. It sets the two segments with the most classified tokens (at least `sectorMin.study`) side by side by active rate (Alive, Declining or Reviving) and Zombie rate without ranking them; segments below the minimum are dimmed. | `segmentNote.sector`, `segmentNote.launchpad` |
 | `report_*` | Daily Research | report fields |
+| `watch_reason`, `watch_check`, `watch_condition` | Daily Research Tokens to watch, "Why to watch" column: the grade reason, what keeps it short of Golden and the four conditions | `watch[].lens.reason`, `watch[].lens.checks` |
+| `watch_interest`, `watch_standout`, `watch_tag`, `watch_meaning` | Daily Research Tokens to watch, "What makes it interesting" column: the meaning of the strongest standouts, the standout count and the rank bars | `watch[].lens.interest`, `watch[].lens.standouts` |
 | `report_update` | Daily Research "Since publication" panel; first line on the Market Pulse Daily Research card. Trending Zombie count then and now, tokens that reached or left Zombie (read in both snapshots), tokens to watch that kept their state | `update.text`, `research.updateLine` |
 | `survival_*` | Survival Study insight, takeaways, week, limits. Each takeaway is `{ text, kind }`: a `COV_` code reads as a caveat, other codes as a finding (`lineKind` in render.ts) | `narrative`, `takeaways`, `week`, `limits` |
 | `wallet_headline`, `wallet_body`, `wallet_point`, `wallet_note` | Wallet Check summary and How to read this | `narrative` |
@@ -326,6 +368,11 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Daily Research | `reportEditionHours` | 6h | Four editions a day keep the published finding within a quarter day of the market while each link stays stable | No |
 | Track record | `trackMinHours` | 6h | Shortest horizon worth showing while no day-old snapshot exists; the text prints the real horizon | No |
 | Watchlist | `watchScore` | ≤ 1 | Alive with at most one signal | No |
+| Watchlist | `watch.rows` | 4 | One screen of rows with full text | By definition |
+| Golden | `watch.goldenScore` | 0 signals | Golden means no Zombie signal at all; one signal is still Clean | No |
+| Golden | `watch.goldenWallets` | 1,000 wallets in 24h | Activity spread across many wallets. In the 2026-12-13 10:15 UTC snapshot, 9 of 25 Alive trending tokens with no signal met it | No |
+| Golden | `watch.goldenBuyerRatio` | 1 buyer per seller | At least as many wallets bought as sold in 24h | No |
+| Tokens to watch | `watch.standoutShare`, `watch.standoutsMax` | 25%, 3 | Top quarter of the edition stands out; three bars fit a row | No |
 | Main pool | `mainPoolActiveShare` | 5% of the largest reserve | An active pool smaller than this is dust, not the token's market | Checked on 2 wallets |
 | Wallet Check | `wallet.holdingsRead` | 100 | One CoinGecko page of holdings, largest first | No |
 | Wallet Check | `wallet.tokensMax` | 20 | Live reads stay within one request's time | No |
@@ -346,3 +393,4 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | 2026-12-13 | v0.6 | Market Pulse adds CoinGecko Trending as the default scope and retains All Observed as an option. The finding, state distribution, comparisons and segment rates use the selected scope | Classification rules and frozen case states are unchanged |
 | 2026-12-13 | v0.7 | Market Pulse can open retained snapshots. State-card comparisons require history at least as old as the selected horizon and show the actual comparison age | Classification rules and frozen case states are unchanged |
 | 2026-12-13 | v0.8 | Market Pulse falls back to the oldest earlier retained comparison when the requested horizon is unavailable and names the largest change in state share | Classification rules and frozen case states are unchanged |
+| 2026-12-13 | v0.9 | [Tokens to watch](#tokens-to-watch) get a grade (Golden, Revival, Clean), a reason with the four Golden conditions and edition ranks on seven measures. Golden rows come first, so the published list can change | Classification and frozen case states unchanged. Edition of 2026-12-13 07:52 UTC, rebuilt: 1 of 4 rows Golden (PENGUIN), 3 Clean. Snapshot 10:15 UTC: 4 of 40 watchlist tokens Golden (Punch, PENGUIN, mihao, AgenC), 0 Reviving. Ordering Golden first applies to new editions |

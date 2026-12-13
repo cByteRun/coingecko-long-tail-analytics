@@ -317,6 +317,31 @@ export interface ResearchUpdate {
   text: string[];
 }
 
+/** Grade of a token to watch: Golden meets every condition in `methodology.watch`, Revival is Reviving, Clean is Alive with few signals. */
+export type WatchGrade = 'Golden' | 'Revival' | 'Clean';
+export type StandoutKey = 'wallets' | 'volume' | 'reserve' | 'move' | 'fresh' | 'buyers' | 'age';
+
+/** Why a token is on the watchlist and what stands out about it, generated on the server from one snapshot. */
+export interface WatchLens {
+  grade: WatchGrade;
+  /** Why to watch: the rule it met, and what keeps it short of Golden. */
+  reason: string;
+  /** The Golden conditions with this token's values. */
+  checks: { key: 'signals' | 'exit' | 'wallets' | 'buyers'; text: string; met: boolean }[];
+  /** What makes it interesting: one summary line over the standouts. */
+  interest: string;
+  /** Metrics where the token ranks within the top `standoutShare` of the edition, best first. */
+  standouts: { key: StandoutKey; tag: string; text: string; rank: number; of: number }[];
+}
+
+export interface WatchRow {
+  mint: string; symbol: string; name: string; image: string | null; state: State; change: number | null;
+  /** Short line stored with editions before v0.9. */
+  why: string;
+  /** Stored with the edition from v0.9; earlier editions get it from their own snapshot on read. */
+  lens?: WatchLens;
+}
+
 export interface ResearchReport extends ResearchSummary {
   update?: ResearchUpdate;
   readMinutes: number;
@@ -325,7 +350,7 @@ export interface ResearchReport extends ResearchSummary {
   whatHappened: string;
   whyItMatters: string;
   evidence: { label: string; text: string }[];
-  watch: { mint: string; symbol: string; name: string; image: string | null; state: State; change: number | null; why: string }[];
+  watch: WatchRow[];
   bottomLine: string;
   post: string;
   /** Market read stored with the edition; editions written before it have none. */

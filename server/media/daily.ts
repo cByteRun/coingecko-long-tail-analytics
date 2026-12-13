@@ -8,6 +8,7 @@ import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { db } from '../db/client.ts';
 import { reports } from '../db/schema.ts';
 import { latestSnapshot, lifecycleMoves, recentTransitions, rowsOf, snapshotAt, snapshotNear, trendingSeries } from '../store.ts';
+import { pickWatch, watchLens, watchRow } from '../copy/watch.ts';
 import { ageDays, day, launchCohort, segmentRates, share } from '../views/common.ts';
 
 const sum = (rows: TokenRow[], pick: (row: TokenRow) => number | null) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
@@ -80,13 +81,8 @@ export async function buildReport(): Promise<ResearchReport | null> {
   const evidenceLine = (code: string, extra: Slots = {}) => say(code, 'report_evidence', { ...slots, ...extra }, seed);
   const change = (now: number, before: number | undefined) => (before ? now / before - 1 : null);
 
-  const watch = today.trending.filter((row) => row.state === 'Reviving' || (row.state === 'Alive' && row.score <= m.watchScore))
-    .sort((a, b) => (b.metrics.priceChange24h ?? -Infinity) - (a.metrics.priceChange24h ?? -Infinity)).slice(0, 4)
-    .map((row) => ({
-      mint: row.mint, symbol: row.symbol, name: row.name, image: row.image, state: row.state,
-      change: row.metrics.priceChange24h == null ? null : row.metrics.priceChange24h / 100,
-      why: say('WATCH_ROW', 'report_watch', { ...constants, wallets_24h: slot.count(row.metrics.wallets.h24), score: slot.count(row.score) }, `${row.mint}|${seed}`) ?? row.reason,
-    }));
+  const watch = pickWatch(today.trending).map((row) => watchRow(row, today.trending, snapshot.asOf,
+    say('WATCH_ROW', 'report_watch', { ...constants, wallets_24h: slot.count(row.metrics.wallets.h24), score: slot.count(row.score) }, `${row.mint}|${seed}`) ?? row.reason));
 
   const whatHappened = join([
     sentence([say('MKT_WHAT', 'report_body', slots, seed), say('MKT_TOP_SIGNAL', 'report_body', slots, seed)]),
@@ -224,7 +220,26 @@ export async function readReport(id?: string, until?: Date): Promise<ResearchRep
   const [row] = id
     ? await database.select().from(reports).where(eq(reports.id, id))
     : await database.select().from(reports).where(until ? sql`${reports.asOf} <= ${until}` : undefined).orderBy(desc(reports.asOf)).limit(1);
-  return row ? correctArchivedCopy(row.payload as ResearchReport) : null;
+  return row ? withLens(correctArchivedCopy(row.payload as ResearchReport)) : null;
+}
+
+/**
+ * Editions written before v0.9 stored no watch lens. It is rebuilt from the edition's own snapshot, so the rows,
+ * their order and the snapshot stay as published; a token missing from that snapshot keeps no lens.
+ */
+async function withLens(report: ResearchReport): Promise<ResearchReport> {
+  if (report.watch.every((row) => row.lens)) return report;
+  const snapshot = await snapshotAt(new Date(report.asOf));
+  if (!snapshot) return report;
+  const trending = (await rowsOf(snapshot.id)).filter((row) => row.trendingRank != null);
+  const byMint = new Map(trending.map((row) => [row.mint, row]));
+  return {
+    ...report,
+    watch: report.watch.map((row) => {
+      const token = byMint.get(row.mint);
+      return row.lens || !token ? row : { ...row, lens: watchLens(token, trending, snapshot.asOf) };
+    }),
+  };
 }
 
 /** Correct the original report wording while keeping its snapshot, counts and public link. */

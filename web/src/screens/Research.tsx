@@ -7,13 +7,14 @@ import type { ResearchReport, ResearchSummary, ResearchUpdate } from '@shared/ty
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ShareDialog } from './ShareDialog';
-import { Attribution, Emphasis, Empty, Finding, Findings, PageHeader, StateBadge, TokenAvatar, Marked } from '@/components/common';
+import { Attribution, Emphasis, Empty, Finding, Findings, PageHeader, TokenAvatar, Marked } from '@/components/common';
 import { PulseLogo } from '@/components/shell';
 import { useResearch } from '@/lib/api';
 import { methodology } from '@shared/methodology';
 import { ago, count, date, dateTime, day, pct, pp, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { LifecycleReadCard } from '@/components/read';
+import { WatchTable } from '@/components/watch';
 
 const value = (kpi: ResearchReport['kpis'][number]) => (kpi.format === 'usd' ? usd(kpi.value, 2) : kpi.format === 'pct' ? pct(kpi.value) : count(kpi.value));
 const change = (kpi: ResearchReport['kpis'][number]) => (kpi.change == null ? '—' : kpi.changeFormat === 'pp' ? pp(kpi.change) : signedPct(kpi.change));
@@ -79,25 +80,12 @@ function Article({ report }: { report: ResearchReport }) {
         <div className="flex min-w-0 flex-col gap-4">
           <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><Search className="size-5 text-primary" /> Evidence</h3>
             <ul className="mt-1.5 space-y-1.5 text-[13.5px] leading-snug">{report.evidence.map((item) => <li key={item.label} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-primary" /><span><b>{item.label}</b> <Marked text={item.text} /></span></li>)}</ul></section>
-          <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><Layers className="size-5 text-primary" /> Tokens to watch</h3>
-            {report.watch.length === 0 ? <Empty className="mt-2">No Reviving or clean Alive tokens in this snapshot.</Empty> : (
-              <div className="mt-2 overflow-x-auto scrollbar-thin"><table className="w-full min-w-[380px] table-fixed text-[12.5px]">
-                <colgroup><col className="w-[30%]" /><col className="w-[19%]" />{now && <col className="w-[19%]" />}<col className="w-[13%]" /><col /></colgroup>
-                <thead><tr className="border-b text-left text-[11.5px] whitespace-nowrap text-muted-foreground"><th className="py-2 font-medium">Token</th><th className="font-medium">In report</th>{now && <th className="font-medium">Now</th>}<th className="font-medium">24h</th><th className="font-medium">Why it's interesting</th></tr></thead>
-                <tbody>{report.watch.map((row) => (
-                  <tr key={row.mint} className="border-b border-border/50 last:border-0">
-                    <td className="py-2 pr-2"><Link to={`/autopsy/${row.mint}`} className="flex min-w-0 items-center gap-2 hover:text-primary"><TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} /><span className="min-w-0 leading-tight"><b className="block truncate">{row.symbol.toUpperCase()}</b><span className="block truncate text-[11px] text-muted-foreground">{row.name}</span></span></Link></td>
-                    <td><StateBadge state={row.state} /></td>
-                    {now && <td>{now[row.mint] ? <StateBadge state={now[row.mint]!} /> : <span className="text-[11.5px] text-muted-foreground">not re-read</span>}</td>}
-                    <td className={cn('font-semibold whitespace-nowrap num', (row.change ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(row.change)}</td>
-                    <td className="py-2 text-[11.5px] leading-snug text-foreground/85"><Marked text={row.why} /></td>
-                  </tr>
-                ))}</tbody>
-              </table></div>
-            )}
-          </section>
         </div>
       </div>
+      <section className="mt-6 border-t pt-4">
+        <h3 className="flex items-center gap-2 text-[19px] font-semibold"><Layers className="size-5 text-primary" /> Tokens to watch</h3>
+        {report.watch.length === 0 ? <Empty className="mt-2">No Reviving or clean Alive tokens in this snapshot.</Empty> : <WatchTable watch={report.watch} now={now} />}
+      </section>
     </Card>
   );
 }
