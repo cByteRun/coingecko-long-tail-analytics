@@ -65,7 +65,7 @@ export function pickHoldings(input: Balances) {
   };
 }
 
-import { exitLevel } from './copy/read.ts';
+import { exitLevel } from './exit.ts';
 
 export { exitLevel };
 

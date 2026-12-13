@@ -319,6 +319,7 @@
     background: #fff;
     box-shadow: 0 0 8px #ffffffa0;
   }
+  .read-marker-probe { background: #ffffff70; box-shadow: none; height: 12px; top: -1px; }
   .read-notice {
     display: inline-flex;
     align-items: center;

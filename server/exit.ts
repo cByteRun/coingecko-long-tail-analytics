@@ -1,7 +1,17 @@
 import { methodology } from '../shared/methodology.ts';
-import type { Autopsy } from '../shared/types.ts';
+import type { Autopsy, ExitLevel } from '../shared/types.ts';
 import { constants } from './copy/narratives.ts';
 import { say, slot, type Slots } from './copy/render.ts';
+
+/** Exit Capacity level of a position given as a share of the main pool reserve. The only place the limits are applied. */
+export const exitLevel = (share: number | null): ExitLevel =>
+  share == null || !Number.isFinite(share) || share < 0 ? 'Unknown' : share <= methodology.exit.high ? 'High' : share <= methodology.exit.medium ? 'Medium' : 'Low';
+
+/** The reference position (`positionProbeUsd`) against a main pool reserve: the Exit Capacity every screen shows without holder data. */
+export function probeExit(reserve: number | null) {
+  const share = reserve != null && reserve > 0 ? methodology.positionProbeUsd / reserve : null;
+  return { usd: methodology.positionProbeUsd, share, level: exitLevel(share) };
+}
 
 /** Holder inputs for Exit Capacity, as read from CoinGecko. Stored with validation cases so the estimate can be replayed. */
 export interface HolderInput {
@@ -30,7 +40,7 @@ export function exitEstimate(input: HolderInput, reserve: number | null, seed: s
     holderBasis = say('EXIT_BASIS_TOP10', 'exit_basis', { supply_share: slot.pct(input.top10Percent / 100) }, seed) ?? holderBasis;
   }
   const ratio = holderValue != null && reserve ? holderValue / reserve : null;
-  const level = ratio == null ? 'Unknown' : ratio <= methodology.exit.high ? 'High' : ratio <= methodology.exit.medium ? 'Medium' : 'Low';
+  const level = exitLevel(ratio);
   const slots: Slots = { ...constants, share: slot.pct(ratio), basis: slot.text(holderBasis), holder_usd: slot.usd(holderValue), reserve_usd: slot.usd(reserve) };
   const code = `EXIT_${level.toUpperCase()}`;
   return {

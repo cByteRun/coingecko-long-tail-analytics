@@ -74,7 +74,9 @@ export const templates: Template[] = [
     'Still slowing after Declining: hourly volume of the last 6h is {{rate_change}} against the 24h average, and the state holds until it is less than {{decline_hold}} below.'),
   t('STATE_ALIVE', 'state_reason',
     '{{trades_24h}} trades from {{wallets_24h}} wallets in 24h, {{score}} of {{signals_total}} Zombie signals.',
-    '{{wallets_24h}} wallets made {{trades_24h}} trades in 24h. {{score}} of {{signals_total}} Zombie signals fired.'),
+    '{{wallets_24h}} wallets made {{trades_24h}} trades in 24h. {{score}} of {{signals_total}} Zombie signals fired.',
+    // CoinGecko may return trades without a wallet count.
+    '{{trades_24h}} trades in 24h, {{score}} of {{signals_total}} Zombie signals. No 24h wallet count in this snapshot.'),
 
   // Short reason for the Screener row.
   t('STATE_UNKNOWN_NO_DATA', 'state_short', 'No reserve or trade counts'),
@@ -85,7 +87,7 @@ export const templates: Template[] = [
   t('STATE_DECLINING_RESERVE', 'state_short', 'Reserve {{reserve_change}} between snapshots'),
   t('STATE_DECLINING_HOLD', 'state_short', 'Still slowing: 6h volume rate {{rate_change}} vs 24h, {{wallets_24h}} wallets'),
   t('STATE_DECLINING_VOLUME', 'state_short', '6h volume rate {{rate_change}} vs 24h, {{wallets_24h}} wallets'),
-  t('STATE_ALIVE', 'state_short', '{{trades_24h}} trades from {{wallets_24h}} wallets in 24h'),
+  t('STATE_ALIVE', 'state_short', '{{trades_24h}} trades from {{wallets_24h}} wallets in 24h', '{{trades_24h}} trades in 24h'),
 
   // Token Autopsy.
   t('AUTOPSY_STATE', 'autopsy_why', '{{ticker}} is {{state}} at the {{as_of}} snapshot.', '{{ticker}} reads {{state}} in the {{as_of}} snapshot.'),
@@ -290,7 +292,7 @@ export const templates: Template[] = [
   t('COV_READ_POSITION', 'read_position', 'No Zombie pools in this view to size a position against.'),
   // Token read without holder data (Token Screener): a reference position against the reserve.
   t('READ_TOKEN_PROBE', 'read_position',
-    'A {{probe_usd}} position is {{probe_share}} of the {{reserve_usd}} main pool reserve: {{level}} Exit Capacity. Token Autopsy sizes the top holder. Estimate by reserve, not an execution simulation.'),
+    'A {{probe_usd}} position is {{probe_share}} of the {{reserve_usd}} main pool reserve: {{level}} Exit Capacity. Token Autopsy compares an estimated holder position with this reference size. Estimate by reserve, not an execution simulation.'),
   t('COV_TOKEN_PROBE', 'read_position', 'No main pool reserve to size a position against.'),
   // One short label per step of the read.
   t('READ_TAG_MOVE', 'read_tag', '{{from_state}} → {{state}}'),
@@ -299,7 +301,9 @@ export const templates: Template[] = [
   t('READ_TAG_SIGNALS', 'read_tag', '{{score}} of {{signals_total}} Zombie signals'),
   t('READ_TAG_RULE', 'read_tag', '{{rule}}'),
   t('READ_TAG_TOP_SIGNAL', 'read_tag', '{{signal}} in {{n}} of {{zombies}}'),
-  t('READ_TAG_EXIT', 'read_tag', 'Exit Capacity {{level}}'),
+  // The tag names whose position it sizes: the top holder (Token Autopsy) or the reference position (Screener).
+  t('READ_TAG_EXIT', 'read_tag', 'Top holder: Exit {{level}}'),
+  t('READ_TAG_PROBE', 'read_tag', '{{probe_usd}} position: Exit {{level}}'),
   t('READ_TAG_POOLS', 'read_tag', '{{n_thin}} of {{zombies}} Zombie pools thin for {{probe_usd}}'),
   t('COV_TAG_EXIT', 'read_tag', 'No reserve to compare'),
 

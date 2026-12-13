@@ -8,8 +8,10 @@ Token Pulse publishes heuristic findings, so it owes the reader four answers. Is
 | --- | --- | --- | --- |
 | Is the state right? | Blind hand labels against the model | [`validation/labels.csv`](../validation/labels.csv) | 0 hand labels. 8 frozen cases reviewed by an agent, not counted as labels |
 | Does a finding reproduce? | Real observations frozen with their inputs and replayed | [`validation/cases/`](../validation/cases/), [cases.test.ts](../test/cases.test.ts) | 8 of 8 cases replay in `pnpm test` |
+| Do the rules do what Methodology says? | Each cutoff tested at its parameter and just below it, the state rules in their documented order, and 3,000 seeded random observations checked for invariants | [methodology.test.ts](../test/methodology.test.ts) | 31 tests in `pnpm test`. Synthetic inputs |
+| Does Methodology describe the code? | Parameters with values, version, code families, contexts, signal rows and labels.csv columns compared with the code | [docs.test.ts](../test/docs.test.ts) | 12 tests in `pnpm test` |
 | Does the text match the data? | Automatic checks on every generated clause | [render.ts](../server/copy/render.ts), [copy.test.ts](../test/copy.test.ts) | Running on every request and in `pnpm test` |
-| Does one finding read the same everywhere? | Screener, Autopsy, Market Pulse, X draft and PNG compared for a token | [check-formats.ts](../scripts/check-formats.ts) | 8 of 8 cases pass 15 of 15 checks, v0.3, snapshot 2026-12-12 19:29 UTC |
+| Does one finding read the same everywhere? | Screener row, its preview read, the Autopsy read, PNG card and X draft built from each frozen case without a network; the running API compared by the format check | [sync.test.ts](../test/sync.test.ts), [check-formats.ts](../scripts/check-formats.ts) | 8 of 8 cases agree on state, score and both Exit levels in `pnpm test`, v0.8. Running API: 8 of 8 cases pass 15 of 15 checks, v0.3, snapshot 2026-12-12 19:29 UTC |
 | Does the state last? | Each token's history reclassified under the current version and compared N hours later. Validation tokens are re-read every snapshot | [persistence.ts](../scripts/persistence.ts), `labels.csv` and case `d7` | 2.2h read, v0.2: 474 of 497 unchanged, Declining 21 of 27. Seven-day read: history covers 3.5h so far |
 
 Rates are written as `k of n`, never as a bare percentage, and always with the methodology version they belong to.
@@ -184,6 +186,9 @@ Result on 2026-12-12, local API on a copy of the snapshot database: v0.1, all 7 
 | 17 | Wallet Check, public exchange wallet | The largest-reserve pool of 3 held tokens had 0 trades in 24h while smaller pools traded 64–157 times | Live reads called active tokens Dormant | The main pool is the largest pool that traded in 24h. 0 of 287 discovery-list tokens change | Fixed in v0.3 |
 | 18 | Wallet Check | A wallet's position is compared with one pool, and the active pool can be the smaller one | 1 position read as 1,146% of a $9.5K pool while idle pools held $98.6K | Same as 7: reserve of the token's top pools | Open |
 | 19 | Wallet Check, Pump.fun multisig | Preferring any active pool chose a $0.1 pool with a few trades over a $3.9K idle pool | Exit read 227,242% of the reserve | An active pool must hold at least `mainPoolActiveShare` of the largest reserve | Fixed in v0.3 |
+| 20 | Token Screener and Token Autopsy, BSP on the 2026-12-13 08:38 UTC snapshot | The Screener column read Exit Medium, Autopsy read Exit High | Both were right about different positions: a $1K reference position is 13.4% of the $7.5K reserve, the top holder 7.5%. Both were labeled "Exit Capacity" | Labels name the position; Autopsy shows both markers; one `exitLevel` and `probeExit` for every screen; [sync.test.ts](../test/sync.test.ts) pins it | Fixed |
+| 21 | Random observations in [methodology.test.ts](../test/methodology.test.ts) | An Alive pool with trades but no 24h wallet count got an empty reason | Screens showed a state with no reason | A `STATE_ALIVE` variant without the wallet count | Fixed. Frozen cases unchanged |
+| 22 | 03 in [sync.test.ts](../test/sync.test.ts) | A Reviving X draft with its required why line was 5 characters over the budget with a page link | The share dialog would drop the link | The exit line falls back to a shorter variant until the required lines fit | Fixed |
 
 ### Demo case
 
@@ -248,7 +253,8 @@ Every generated clause passes `check()` in [render.ts](../server/copy/render.ts)
 | Required notices | Zombie reasons say "Manipulation not proven". Exit text says "estimate by reserve". Posts carry CoinGecko attribution and the snapshot time | Tests, format check | Active |
 | Stable wording | Same code, slots and seed give the same sentence | Tests, frozen cases | Active |
 | Length limit | A post fits 280 characters with the footer and a link, required lines first | `fitPost`, format check | Active for X posts. Screen elements are not measured |
-| Card and screen agree | A card, its X draft and its screens show the same state, reason, values and time | Format check | Active on frozen cases. Not run in CI, it needs a running API |
+| Card and screen agree | A card, its X draft and its screens show the same state, reason, values and time | [sync.test.ts](../test/sync.test.ts) on frozen cases, format check on the running API | Active in `pnpm test` without a network |
+| Frozen inputs unchanged | Each case's inputs (all but `expected`) hash to the SHA-256 in [`validation/cases.lock.json`](../validation/cases.lock.json) | Tests | Active. A newly frozen case adds its line |
 
 ## Scoreboard
 
@@ -290,6 +296,7 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 
 | Date | Version | Entry | Scoreboard before → after |
 | --- | --- | --- | --- |
+| 2026-12-13 | v0.8 | Added rule, documentation and cross-surface tests (Discrepancies 20 to 22). The documentation test found the At a glance version still at v0.3 and the Version history out of order; both corrected. `pnpm test` 178 of 178. Agent work, no labels | 0 → 0 blind labels |
 | 2026-12-13 | v0.8 | With 7D selected on the 22:37 UTC snapshot, Market Pulse compared against the retained 15:58 UTC snapshot. Trending Alive share rose by 9.3 pp over about seven hours. All six deltas were present in the API. Frozen case states are unchanged | 0 → 0 blind labels |
 | 2026-12-13 | v0.7 | Selected a retained Market Pulse snapshot and opened its 11 Zombie results in Screener. The 30-day comparison reported insufficient history. Verified Watchlist add and remove and selection of two saved share drafts in Chrome. Frozen case states are unchanged | 0 → 0 blind labels |
 | 2026-12-13 | v0.6 | On the 21:49 UTC snapshot, the default CoinGecko Trending view counted 11 Zombie among 92 mints. All Observed counted 14 among 1,332. All six counts in each view matched the Screener API. Frozen case states are unchanged | 0 → 0 blind labels |

@@ -368,7 +368,8 @@ export interface ReadVisual {
   /** Market: the most common signal among Zombie tokens. */
   topSignal?: { key: Signal['key']; label: string; count: number; of: number };
   /** Token: a position against the main pool reserve, with the level limits. */
-  exit?: { share: number | null; level: ExitLevel; high: number; medium: number; basis: 'holder' | 'probe' };
+  /** `share`/`level` size the top holder (basis holder) or the reference position (basis probe); `probe` is the reference position on every screen. */
+  exit?: { share: number | null; level: ExitLevel; high: number; medium: number; basis: 'holder' | 'probe'; probe: { usd: number; share: number | null; level: ExitLevel } };
   /** Market: the exit level of a reference position in every Zombie pool. */
   pools?: { probeUsd: number; levels: ExitLevel[] };
 }

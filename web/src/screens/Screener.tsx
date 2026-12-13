@@ -462,7 +462,7 @@ export function Screener() {
               ) : (
                 <Table className="text-[11.5px]">
                   <TableHeader><TableRow>
-                    {([['#', 'pl-4'], ['Token'], ['Status'], ['Why flagged'], ['Anomaly\nScore'], ['Exit\nCapacity'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX'], ['Last\nTransition', 'hidden 2xl:table-cell pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
+                    {([['#', 'pl-4'], ['Token'], ['Status'], ['Why flagged'], ['Anomaly\nScore'], [`Exit · ${usd(methodology.positionProbeUsd)}\nposition`], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX'], ['Last\nTransition', 'hidden 2xl:table-cell pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (

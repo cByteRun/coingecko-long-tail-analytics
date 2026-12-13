@@ -1,6 +1,6 @@
 import type { LifecycleRead, ScreenerResponse } from '../../shared/types.ts';
-import { exitLevel, tokenRead } from '../copy/read.ts';
-import { methodology as m } from '../../shared/methodology.ts';
+import { tokenRead } from '../copy/read.ts';
+import { probeExit } from '../exit.ts';
 import { latestSnapshot, meta, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
 import { ageDays, day } from './common.ts';
 
@@ -39,8 +39,8 @@ export async function screener(snapshotId?: number): Promise<ScreenerResponse> {
     meta: info,
     // Same rule as the read: a reference position against each main pool reserve.
     tokens: tokens.map((row) => {
-      const share = row.metrics.reserveUsd ? m.positionProbeUsd / row.metrics.reserveUsd : null;
-      return { ...row, probe: { share, level: exitLevel(share) } };
+      const { share, level } = probeExit(row.metrics.reserveUsd);
+      return { ...row, probe: { share, level } };
     }),
     context: {
       volume24h,

@@ -70,7 +70,7 @@ token-pulse/
 │   ├── universe/pools.ts           [implemented]  pool normalization and labels
 │   ├── copy/                       [implemented]  template registry, slot formatter, checks, narratives and the lifecycle read (read.ts)
 │   ├── detectors/zombie.ts         [implemented]  signal calculations
-│   ├── exit.ts                     [implemented]  Exit Capacity estimate from holder data and reserve
+│   ├── exit.ts                     [implemented]  Exit Capacity: exitLevel (the only use of the limits), the reference position and the holder estimate
 │   ├── tracked.ts                  [implemented]  validation mints the snapshot re-reads every time
 │   ├── wallet.ts                   [implemented]  Wallet Check: holdings, states, position against pool reserve, summary
 │   ├── icons.ts                    [implemented]  token icons from CoinGecko or onchain metadata, host allowlist, monogram
@@ -86,6 +86,10 @@ token-pulse/
 ├── test/wallet.test.ts             [implemented]  Wallet Check selection, Exit levels and text checks on synthetic holdings
 ├── test/security.test.ts           [implemented]  key, privacy, origin, rate-limit, header and icon-host invariants
 ├── test/pools.test.ts              [implemented]  main pool choice
+├── test/methodology.test.ts        [implemented]  cutoffs at their parameters, state rule order, Exit limits, seeded random invariants
+├── test/docs.test.ts               [implemented]  Methodology and the validation ledger match the code: parameters, version, codes, contexts, columns
+├── test/sync.test.ts               [implemented]  Screener row, reads, PNG card and X draft agree on each frozen case; frozen inputs locked
+├── validation/cases.lock.json      [implemented]  SHA-256 of each frozen case's inputs
 ├── validation/labels.csv           [implemented]  hand-label ledger, header only, 0 labels
 └── validation/cases/               [implemented]  8 frozen real cases with inputs, evidence links and expected output
 ```

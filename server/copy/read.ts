@@ -2,12 +2,12 @@ import { methodology as m } from '../../shared/methodology.ts';
 import type { Autopsy, ExitLevel, LifecycleRead, LineKind, ReadVisual, State, StateGlossary, TokenRow, Transition } from '../../shared/types.ts';
 import { constants, strongestHits } from './narratives.ts';
 import { say, slot, type Slots } from './render.ts';
+import { exitLevel, probeExit } from '../exit.ts';
+
+export { exitLevel, probeExit };
 
 const states: State[] = ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown'];
 
-/** Exit Capacity level of a position share of the main pool reserve. */
-export const exitLevel = (share: number | null): ExitLevel =>
-  share == null ? 'Unknown' : share <= m.exit.high ? 'High' : share <= m.exit.medium ? 'Medium' : 'Low';
 
 /** Plain-language tag and definition of every state, with methodology parameters in place of numbers. */
 export function stateGlossary(seed: string): StateGlossary {
@@ -51,9 +51,11 @@ export function tokenRead({ token, lastMove, asOf, exit }: TokenInput): Lifecycl
   const fired = token.signals.filter((signal) => signal.hit).length;
 
   const reserve = token.metrics.reserveUsd;
-  const probeShare = reserve ? m.positionProbeUsd / reserve : null;
+  // The reference position is the same on every screen; Token Autopsy adds the top holder on top of it.
+  const probe = probeExit(reserve);
+  const probeShare = probe.share;
   const share = exit ? exit.shareOfReserve : probeShare;
-  const level = exit ? exit.level : exitLevel(probeShare);
+  const level = exit ? exit.level : probe.level;
   const position = exit
     ? exit.text || exit.headline || null
     : reserve
@@ -74,7 +76,8 @@ export function tokenRead({ token, lastMove, asOf, exit }: TokenInput): Lifecycl
       what: moved ? tag('READ_TAG_MOVE', { from_state: slot.text(moved.from), state: slot.text(token.state) }, seed) : tag('READ_TAG_STATE', { state: slot.text(token.state) }, seed),
       why: token.state === 'Unknown' ? glossary.Unknown.tag
         : zombie ? tag('READ_TAG_SIGNALS', { ...constants, score: slot.count(token.score) }, seed) : tag('READ_TAG_RULE', { rule: slot.text(glossary[token.state].tag) }, seed),
-      position: level === 'Unknown' ? tag('COV_TAG_EXIT', {}, seed) : tag('READ_TAG_EXIT', { level: slot.text(level) }, seed),
+      position: level === 'Unknown' ? tag('COV_TAG_EXIT', {}, seed)
+        : exit ? tag('READ_TAG_EXIT', { level: slot.text(level) }, seed) : tag('READ_TAG_PROBE', { level: slot.text(level), probe_usd: slot.usd(probe.usd) }, seed),
     },
     notices: notices(zombie || token.score >= m.zombieScore, level !== 'Unknown', seed),
     visual: {
@@ -83,7 +86,7 @@ export function tokenRead({ token, lastMove, asOf, exit }: TokenInput): Lifecycl
         fired, total: m.signalCount, needed: m.zombieScore,
         items: token.signals.map((signal) => ({ key: signal.key, label: signal.label, hit: signal.hit })),
       },
-      exit: { share, level, high: m.exit.high, medium: m.exit.medium, basis: exit ? 'holder' : 'probe' },
+      exit: { share, level, high: m.exit.high, medium: m.exit.medium, basis: exit ? 'holder' : 'probe', probe },
     },
   };
 }
@@ -118,7 +121,7 @@ export function marketRead(rows: TokenRow[], moves: Transition[], counted: { min
   }, seed));
 
   const reserves = zombies.map((row) => row.metrics.reserveUsd).filter((value): value is number => value != null && value > 0);
-  const levels = reserves.map((reserve) => exitLevel(m.positionProbeUsd / reserve));
+  const levels = reserves.map((reserve) => probeExit(reserve).level);
   const thin = levels.filter((level) => level !== 'High').length;
   const poolSlots: Slots = {
     ...constants, probe_usd: slot.usd(m.positionProbeUsd), zombies: slot.count(reserves.length),

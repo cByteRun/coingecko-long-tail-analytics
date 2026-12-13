@@ -6,7 +6,7 @@ How a CoinGecko observation of a Solana pool becomes a lifecycle state, an Exit 
 
 | | |
 | --- | --- |
-| Version | `v0.3`, set in [shared/methodology.ts](../shared/methodology.ts) |
+| Version | `v0.8`, set in [shared/methodology.ts](../shared/methodology.ts) |
 | Calibration | None. Every parameter is a judgment value |
 | Labels | 0 hand labels. 8 frozen real cases replay in `pnpm test`, see [validation ledger](VALIDATION.md#frozen-cases) |
 | Text | Generated on the server from [templates](../server/copy/templates.ts). React adds no findings |
@@ -108,11 +108,11 @@ The question is how large a holder position is next to the main pool reserve.
 
 1. **Position.** With an Analyst key: the largest top holder whose label does not match `poolAccountLabel` (LP, pool, liquidity, AMM, bonding curve, vault), valued in USD or as share of supply × market cap (FDV when market cap is missing). A liquidity account holds the reserve itself, so it is never the position. Otherwise: top-10 share × market cap ÷ 10, the average top-10 position.
 2. **Ratio.** Position ÷ main pool reserve.
-3. **Level.** High up to `exit.high`, Medium up to `exit.medium`, Low above it, Unknown without a position or reserve.
+3. **Level.** High up to `exit.high`, Medium up to `exit.medium`, Low above it, Unknown without a position or reserve, or for a ratio that is negative or not finite.
 
 The level compares sizes. It does not simulate a sale: routing, fees and other pools change a real outcome, and every Exit text says it is an estimate by reserve.
 
-**Reference position.** The Token Screener column (`probe` on each row) and its preview read size a `positionProbeUsd` position against the main pool reserve with the same limits.
+**Two positions, one rule.** Token Autopsy sizes the top holder. The Token Screener column (`probe` on each row), its preview read and a second marker in Autopsy size a reference position of `positionProbeUsd` (`probeExit` in [exit.ts](../server/exit.ts)). Both use `exitLevel`, the only place the limits are applied. The Autopsy Exit Capacity card displays both positions on aligned reserve scales with the same thresholds and shows the source of the holder estimate. They can differ for one token: a top holder worth less than the reference position reads better, a larger one reads worse. So every label names its position: `READ_TAG_EXIT` "Top holder: Exit …", `READ_TAG_PROBE` "$1K position: Exit …", and the Screener column header names the position size.
 
 **Market level.** The read on Market Pulse and Daily Research sizes a reference position of `positionProbeUsd` against every Zombie reserve in the view and counts how many pass `exit.high` and `exit.medium`, with the median Zombie reserve. It describes the pools, not any holder.
 
@@ -334,13 +334,13 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 
 | Date | Version | What changed | Validation |
 | --- | --- | --- | --- |
-| 2026-12-13 | v0.6 | Market Pulse adds CoinGecko Trending as the default scope and retains All Observed as an option. The finding, state distribution, comparisons and segment rates use the selected scope | Classification rules and frozen case states are unchanged |
-| 2026-12-13 | v0.7 | Market Pulse can open retained snapshots. State-card comparisons require history at least as old as the selected horizon and show the actual comparison age | Classification rules and frozen case states are unchanged |
-| 2026-12-13 | v0.8 | Market Pulse falls back to the oldest earlier retained comparison when the requested horizon is unavailable and names the largest change in state share | Classification rules and frozen case states are unchanged |
-| 2026-12-13 | v0.5 | Market Pulse uses all observed mints in each snapshot and displays Unknown alongside the other states. Daily Research retains the trending subset | Classification rules and the eight frozen case states are unchanged |
-| 2026-12-13 | v0.4 | Thin reserves with rolling trades are Unknown. Transition comparisons show the two dated observations. Daily Research describes detector groups and their limits | Frozen SATINU Alive → Unknown. Seven other frozen states unchanged. No blind labels |
 | 2026-12-12 | v0 | First written methodology with judgment values | No labels |
 | 2026-12-12 | v0 | Rule codes, template registry and text checks. Inline cutoffs moved to `shared/methodology.ts` with unchanged values. An absent 6h volume no longer reads as zero in the volume-decay rule. Daily Research sector rates exclude Unknown like the other screens. Deltas require a comparison snapshot of matching age | No labels |
 | 2026-12-12 | v0.1 | Found by [frozen cases](VALIDATION.md#discrepancies). No new participants needs a pool at least `expansionAgeHours` old. Exit skips liquidity accounts (`poolAccountLabel`). Cards name the rule reason and use the snapshot score | Snapshot 2026-12-12 18:53 UTC, 1,339 tokens: Zombie 170 → 50, Alive 462 → 570, Declining 92 → 104. Frozen cases with Exit from an LP account: 4 of 7 → 0 of 7 |
 | 2026-12-12 | v0.2 | Volume Declining needs the decay in the previous reading too, and a Declining token holds while the 6h rate stays at most `declineHoldRate` of the 24h rate (`STATE_DECLINING_HOLD`). The reason names both readings | Snapshot 2026-12-12 19:29 UTC, 1,330 tokens: Declining 87 → 70, Alive 558 → 575. Declining unchanged after 2.2h: 12 of 24 → 21 of 27. Frozen case 02 Declining → Alive (unconfirmed); case 08 Declining |
 | 2026-12-12 | v0.3 | The main pool is the largest pool that traded in 24h and holds at least `mainPoolActiveShare` of the largest reserve, not the largest reserve overall. Wallet Check added | Discovery lists 2026-12-12: main pool changed for 0 of 287 and 0 of 279 tokens. Frozen cases unchanged. A public exchange wallet: 3 of 20 live-read tokens moved from Dormant (idle pool, 0 trades) to Alive (active pool, 64–157 trades in 24h). The Pump.fun multisig: without the share floor 1 token read a $0.1 dust pool (Exit 227,242%); with it the $3.9K pool (3.2%) |
+| 2026-12-13 | v0.4 | Thin reserves with rolling trades are Unknown. Transition comparisons show the two dated observations. Daily Research describes detector groups and their limits | Frozen SATINU Alive → Unknown. Seven other frozen states unchanged. No blind labels |
+| 2026-12-13 | v0.5 | Market Pulse uses all observed mints in each snapshot and displays Unknown alongside the other states. Daily Research retains the trending subset | Classification rules and the eight frozen case states are unchanged |
+| 2026-12-13 | v0.6 | Market Pulse adds CoinGecko Trending as the default scope and retains All Observed as an option. The finding, state distribution, comparisons and segment rates use the selected scope | Classification rules and frozen case states are unchanged |
+| 2026-12-13 | v0.7 | Market Pulse can open retained snapshots. State-card comparisons require history at least as old as the selected horizon and show the actual comparison age | Classification rules and frozen case states are unchanged |
+| 2026-12-13 | v0.8 | Market Pulse falls back to the oldest earlier retained comparison when the requested horizon is unavailable and names the largest change in state share | Classification rules and frozen case states are unchanged |

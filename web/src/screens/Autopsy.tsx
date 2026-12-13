@@ -12,7 +12,7 @@ import { Attribution, Empty, Finding, InfoTip, PageHeader, TokenAvatar, stateCol
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { LifecycleReadCard } from '@/components/read';
+import { ExitPositionScale, LifecycleReadCard } from '@/components/read';
 import { ShareDialog, TokenShareDialog } from './ShareDialog';
 import { useResearch } from '@/lib/api';
 
@@ -247,33 +247,14 @@ function LiquidityEvents({ data }: { data: AutopsyData }) {
 }
 
 function ExitGauge({ data }: { data: AutopsyData }) {
-  const { level, reserveUsd, holderValueUsd, shareOfReserve, buffer2x, holderBasis, headline, text } = data.exit;
-  const color = { High: '#27e38a', Medium: '#e9b53c', Low: '#f0566b', Unknown: '#7d8c85' }[level];
-  const fill = { High: 0.85, Medium: 0.5, Low: 0.22, Unknown: 0 }[level];
-  const arc = (from: number, to: number) => {
-    const point = (value: number) => [80 - 62 * Math.cos(Math.PI * value), 78 - 62 * Math.sin(Math.PI * value)];
-    const [x1, y1] = point(from);
-    const [x2, y2] = point(to);
-    return `M${x1} ${y1} A62 62 0 0 1 ${x2} ${y2}`;
-  };
+  const { level, reserveUsd, holderValueUsd, holderBasis, headline, text } = data.exit;
+  const positionScale = data.read.visual.exit;
   return (
     <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>How large is a holder position against the pool reserve?</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>Holder estimate and Token Screener reference position against the same pool reserve.</CardDescription></CardHeader>
       <CardContent className="mt-1">
-        <div className="grid items-center gap-3 min-[480px]:grid-cols-[minmax(130px,0.9fr)_minmax(0,1fr)]">
-          <svg viewBox="0 0 160 90" className="w-[170px]">
-            <path d={arc(0, 1)} stroke="#1d3328" strokeWidth={16} fill="none" strokeLinecap="round" />
-            {fill > 0 && <path d={arc(0, fill)} stroke={color} strokeWidth={16} fill="none" strokeLinecap="round" />}
-            <text x="80" y="70" textAnchor="middle" fill={color} fontSize="21" fontWeight="700">{level}</text>
-            <text x="80" y="86" textAnchor="middle" fill="#cfdcd5" fontSize="10.5">Exit Capacity</text>
-          </svg>
-          <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-[13px]">
-            <dt>Liquidity (current)</dt><dd className="text-right font-semibold num">{usd(reserveUsd)}</dd>
-            <dt title={holderBasis}>Est. holder value</dt><dd className="text-right font-semibold num">{usd(holderValueUsd)}</dd>
-            <dt>% of liquidity</dt><dd className="text-right font-semibold num">{pct(shareOfReserve)}</dd>
-            <dt>A 2× safety buffer</dt><dd className="text-right font-semibold num">{usd(buffer2x)}</dd>
-          </dl>
-        </div>
+        {positionScale && <ExitPositionScale exit={positionScale} reserve={reserveUsd} holderUsd={holderValueUsd} />}
+        <p className="mt-2 text-xs text-muted-foreground"><Marked text={holderBasis} /></p>
         <Finding kind={level === 'Unknown' ? 'caveat' : level === 'High' ? 'finding' : 'risk'} size="sm" label="Position vs. reserve" className="mt-2"><b><Marked text={headline} /></b> <Marked text={text} /></Finding>
       </CardContent>
     </Card>

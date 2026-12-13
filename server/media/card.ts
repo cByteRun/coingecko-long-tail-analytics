@@ -216,7 +216,9 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove }:
   const why = say('POST_WHY', 'x_post', slots, seed);
   const stamp = say('SNAPSHOT', 'x_post', slots, seed);
   const fullExit = say('POST_EXIT', 'x_post', slots, seed);
-  const exitLine = fitsPost([head, zombie ? null : why, fullExit, zombieNote, stamp]) ? fullExit : say('POST_EXIT_SHORT', 'x_post', slots, seed);
+  // Shorter exit lines, in order, until the required lines, the footer and a page link fit one post.
+  const exitLines = [fullExit, say('POST_EXIT_SHORT', 'x_post', slots, seed), say('POST_EXIT_SHORT', 'x_post', { ...slots, reserve_usd: null }, seed)];
+  const exitLine = exitLines.find((line) => fitsPost([head, zombie ? null : why, line, zombieNote, stamp])) ?? exitLines.at(-1);
   const post = fitPost([
     { text: head, required: true },
     { text: why, required: !zombie },
@@ -234,7 +236,7 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove }:
     columns: [
       { title: zombie ? 'Why: Zombie signals that fired' : 'Why this state', lines: whyLines },
       ...(changes.length ? [{ title: 'What changed at the move', pairs: changes }] : []),
-      { title: 'Exit Capacity', meter: { value: exit.shareOfReserve, text: exit.headline, zones: exitZones() } },
+      { title: 'Exit Capacity · top holder', meter: { value: exit.shareOfReserve, text: exit.headline, zones: exitZones() } },
     ],
     notices: [zombieNote ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, say('NOTE_EXIT', 'notice', {}, seed), say('NOTE_MARKS', 'notice', {}, seed)],
   });

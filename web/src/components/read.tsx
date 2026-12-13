@@ -106,23 +106,51 @@ function TopSignalVisual({ top }: { top: NonNullable<ReadVisual['topSignal']> })
   );
 }
 
-function ExitVisual({ exit }: { exit: NonNullable<ReadVisual['exit']> }) {
-  const max = Math.max(exit.medium * 1.6, 0.5, (exit.share ?? 0) * 1.1);
-  const at = exit.share == null ? null : Math.min(100, (exit.share / max) * 100);
+export function ExitPositionScale({ exit, reserve, holderUsd }: {
+  exit: NonNullable<ReadVisual['exit']>;
+  reserve?: number | null;
+  holderUsd?: number | null;
+}) {
+  const rows = [
+    { label: 'Screener reference', ...exit.probe, marker: 'A' },
+    ...(exit.basis === 'holder' ? [{ label: 'Estimated holder', usd: holderUsd, share: exit.share, level: exit.level, marker: 'B' }] : []),
+  ];
+  const max = Math.max(exit.medium * 1.5, ...rows.map((row) => (row.share ?? 0) * 1.08));
+  const axis = (ratio: number) => ratio / max * 100;
+  const percent = (ratio: number) => new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 }).format(ratio);
+  const dollars = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
+
   return (
-    <div className="read-visual">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[22px] leading-none font-bold num" style={{ color: levelColor[exit.level] }}>{exit.share == null ? '—' : `${(exit.share * 100).toFixed(exit.share < 0.1 ? 1 : 0)}%`}</span>
-        <span className="text-[11.5px] text-muted-foreground">{exit.basis === 'holder' ? 'top holder' : 'reference position'} ÷ pool reserve</span>
+    <div className="read-visual space-y-3" role="group" aria-label="Exit Capacity by position size">
+      <div className="flex flex-wrap justify-between gap-x-2 text-xs text-muted-foreground">
+        <span>Position as % of main pool reserve</span>
+        {reserve != null && <strong className="num text-foreground">{dollars(reserve)} reserve</strong>}
       </div>
-      <div className="relative mt-2 flex h-2.5 overflow-hidden rounded-full">
-        <span style={{ width: `${(exit.high / max) * 100}%`, background: 'color-mix(in srgb, var(--alive) 55%, transparent)' }} />
-        <span style={{ width: `${((exit.medium - exit.high) / max) * 100}%`, background: 'color-mix(in srgb, var(--declining) 55%, transparent)' }} />
-        <span className="flex-1" style={{ background: 'color-mix(in srgb, var(--zombie) 55%, transparent)' }} />
-        {at != null && <span className="read-marker" style={{ left: `calc(${at}% - 2px)` }} />}
-      </div>
-      <div className="mt-1 flex text-[10.5px] text-muted-foreground">
-        <span style={{ width: `${(exit.high / max) * 100}%` }}>High</span><span style={{ width: `${((exit.medium - exit.high) / max) * 100}%` }}>Medium</span><span>Low</span>
+      {rows.map(({ label, usd, share, level, marker }) => (
+        <div key={marker} className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span aria-hidden="true" className="grid size-4 place-items-center rounded-full bg-white/10 text-[10px]">{marker}</span>
+              {label}
+              {usd != null && <strong className="num">{marker === 'B' ? '≈' : ''}{dollars(usd)}</strong>}
+            </span>
+            <span className="flex items-center gap-1.5">
+              {share != null && <span className="num text-muted-foreground">{percent(share)}</span>}
+              <strong className="rounded-full border border-current px-1.5 py-0.5" style={{ color: levelColor[level] }}>{level}</strong>
+            </span>
+          </div>
+          <div aria-hidden="true" className="relative flex h-2 rounded-full">
+            <span className="rounded-l-full bg-alive/35" style={{ width: `${axis(exit.high)}%` }} />
+            <span className="bg-declining/35" style={{ width: `${axis(exit.medium - exit.high)}%` }} />
+            <span className="flex-1 rounded-r-full bg-zombie/35" />
+            {share != null && <span className="absolute -top-1 grid size-4 -translate-x-1/2 place-items-center rounded-full border border-background text-[9px] font-bold text-background" style={{ left: `${axis(share)}%`, background: levelColor[level] }}>{marker}</span>}
+          </div>
+        </div>
+      ))}
+      <div className="relative h-4 text-[10px] text-muted-foreground num" aria-label={`High through ${percent(exit.high)}, Medium through ${percent(exit.medium)}, Low above`}>
+        <span className="absolute left-0">0%</span>
+        <span className="absolute -translate-x-1/2" style={{ left: `${axis(exit.high)}%` }}>{percent(exit.high)}</span>
+        <span className="absolute -translate-x-1/2" style={{ left: `${axis(exit.medium)}%` }}>{percent(exit.medium)}</span>
       </div>
     </div>
   );
@@ -203,7 +231,7 @@ export function LifecycleReadCard({ read, title = 'The read', question, classNam
         <li className="read-step">
           <span className="read-step-n">3</span>
           <p className="read-step-title">What it means for a position <StepTag text={read.tags.position} /></p>
-          {visual.exit && <ExitVisual exit={visual.exit} />}
+          {visual.exit && <ExitPositionScale exit={visual.exit} />}
           {visual.pools && visual.pools.levels.length > 0 && <PoolsVisual pools={visual.pools} />}
           {read.position
             ? <Finding kind={read.positionKind} size="sm" label={read.positionKind === 'caveat' ? 'Not enough data' : read.positionKind === 'risk' ? 'Exit risk' : 'Exit room'}>{read.position}</Finding>
