@@ -2,7 +2,7 @@ import { methodology as m, states as allStates } from '../../shared/methodology.
 import type { Narrative, Pulse, PulseScope, ResearchSummary, SegmentRate, State, StateCount, SurvivalBucket, TokenRow } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
-import { readReport } from '../media/daily.ts';
+import { readReport, reportUpdate } from '../media/daily.ts';
 import { lifecycleMoves, meta, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
 import { isBondingCurve } from '../universe/pools.ts';
 import { ageDays, compareLabel, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
@@ -96,11 +96,13 @@ function narrative(rows: TokenRow[], scope: PulseScope, previousShare: number | 
   };
 }
 
-export async function latestResearch(until?: Date): Promise<ResearchSummary | null> {
+/** `live` adds the first line of what changed since publication, for the newest snapshot only. */
+export async function latestResearch(until?: Date, live = false): Promise<ResearchSummary | null> {
   const report = await readReport(undefined, until);
   if (!report) return null;
   const { id, asOf, title, highlight, dek, tags } = report;
-  return { id, asOf, title, highlight, dek, tags };
+  const updateLine = live ? (await reportUpdate(report))?.text[0] : undefined;
+  return { id, asOf, title, highlight, dek, tags, ...(updateLine ? { updateLine } : {}) };
 }
 
 /** What became of the states recorded about a day earlier: Zombie outcomes and the share of states that held. */
@@ -238,7 +240,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     sectors,
     launchpads,
     transitions: await recentTransitions(5, new Date(now - day), undefined, snapshot.asOf, true),
-    research: await latestResearch(snapshot.asOf),
+    research: await latestResearch(snapshot.asOf, snapshot.id === history[0]?.id),
   };
 }
 

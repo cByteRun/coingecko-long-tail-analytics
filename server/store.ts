@@ -35,6 +35,16 @@ export async function snapshotNear(target: Date, reference: Date, minAgeMs = 360
   return row ? { id: row.id, asOf: new Date(row.as_of), source: row.source } : null;
 }
 
+/** The snapshot taken at an exact time, and how many snapshots were stored after it. */
+export async function snapshotAt(asOf: Date) {
+  const database = await db();
+  const result = await database.execute<{ id: number; as_of: string; source: string; later: number }>(sql`
+    select id, as_of, source, (select count(*)::int from snapshots later where later.as_of > snapshots.as_of) as later
+    from snapshots where as_of = ${asOf} limit 1`);
+  const row = result.rows[0];
+  return row ? { id: row.id, asOf: new Date(row.as_of), source: row.source, later: Number(row.later) } : null;
+}
+
 export async function meta(snapshot: SnapshotRef | null): Promise<Meta> {
   const database = await db();
   const [{ count }] = await database.select({ count: sql<number>`count(*)::int` }).from(snapshots);

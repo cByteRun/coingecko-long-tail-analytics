@@ -1,16 +1,17 @@
 import { LoadingPanel } from '@/components/loading';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { BadgeCheck, BarChart3, Bookmark, Check, FileText, Layers, MoreHorizontal, Search, Share2, Target, Zap } from 'lucide-react';
+import { ArrowRight, BadgeCheck, BarChart3, Bookmark, Check, FileText, Layers, MoreHorizontal, RefreshCw, Search, Share2, Target, Zap } from 'lucide-react';
 import { Bar, ComposedChart, Line, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
-import type { ResearchReport, ResearchSummary } from '@shared/types';
+import type { ResearchReport, ResearchSummary, ResearchUpdate } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ShareDialog } from './ShareDialog';
 import { Attribution, Empty, PageHeader, StateBadge, TokenAvatar } from '@/components/common';
 import { PulseLogo } from '@/components/shell';
 import { useResearch } from '@/lib/api';
-import { count, date, dateTime, day, pct, pp, signedPct, usd } from '@/lib/format';
+import { methodology } from '@shared/methodology';
+import { ago, count, date, dateTime, day, pct, pp, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const value = (kpi: ResearchReport['kpis'][number]) => (kpi.format === 'usd' ? usd(kpi.value, 2) : kpi.format === 'pct' ? pct(kpi.value) : count(kpi.value));
@@ -22,6 +23,7 @@ function Title({ report, className }: { report: ResearchSummary; className?: str
 }
 
 function Article({ report }: { report: ResearchReport }) {
+  const now = report.update?.snapshots ? report.update.watch : null;
   const [lead, ...rest] = report.kpis;
   return (
     <Card className="p-4">
@@ -38,7 +40,7 @@ function Article({ report }: { report: ResearchReport }) {
         <span className="grid size-9 place-items-center rounded-full border border-primary/40 bg-primary/10"><PulseLogo className="h-5 w-6" /></span>
         <b className="text-[14px]">Token Pulse Research</b><BadgeCheck className="size-4 text-primary" />
         <span>{date(report.asOf)}</span><span>· {report.readMinutes} min read</span>
-        <span className="ml-auto text-foreground/80">Snapshot {dateTime(report.asOf)} UTC · immutable</span>
+        <span className="ml-auto text-foreground/80">Edition of {dateTime(report.asOf)} UTC · published as is</span>
       </div>
       <div className="mt-4 grid gap-5 rounded-xl border bg-background/30 p-4 2xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
         <div className="min-w-0 2xl:border-r 2xl:pr-5">
@@ -80,12 +82,13 @@ function Article({ report }: { report: ResearchReport }) {
           <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><Layers className="size-5 text-primary" /> Tokens to watch</h3>
             {report.watch.length === 0 ? <Empty className="mt-2">No Reviving or clean Alive tokens in this snapshot.</Empty> : (
               <div className="mt-2 overflow-x-auto scrollbar-thin"><table className="w-full min-w-[380px] table-fixed text-[12.5px]">
-                <colgroup><col className="w-[34%]" /><col className="w-[19%]" /><col className="w-[17%]" /><col /></colgroup>
-                <thead><tr className="border-b text-left text-[11.5px] whitespace-nowrap text-muted-foreground"><th className="py-2 font-medium">Token</th><th className="font-medium">Lifecycle</th><th className="font-medium">24h</th><th className="font-medium">Why it's interesting</th></tr></thead>
+                <colgroup><col className="w-[30%]" /><col className="w-[19%]" />{now && <col className="w-[19%]" />}<col className="w-[13%]" /><col /></colgroup>
+                <thead><tr className="border-b text-left text-[11.5px] whitespace-nowrap text-muted-foreground"><th className="py-2 font-medium">Token</th><th className="font-medium">In report</th>{now && <th className="font-medium">Now</th>}<th className="font-medium">24h</th><th className="font-medium">Why it's interesting</th></tr></thead>
                 <tbody>{report.watch.map((row) => (
                   <tr key={row.mint} className="border-b border-border/50 last:border-0">
                     <td className="py-2 pr-2"><Link to={`/autopsy/${row.mint}`} className="flex min-w-0 items-center gap-2 hover:text-primary"><TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} /><span className="min-w-0 leading-tight"><b className="block truncate">{row.symbol.toUpperCase()}</b><span className="block truncate text-[11px] text-muted-foreground">{row.name}</span></span></Link></td>
                     <td><StateBadge state={row.state} /></td>
+                    {now && <td>{now[row.mint] ? <StateBadge state={now[row.mint]!} /> : <span className="text-[11.5px] text-muted-foreground">not re-read</span>}</td>}
                     <td className={cn('font-semibold whitespace-nowrap num', (row.change ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(row.change)}</td>
                     <td className="py-2 text-[11.5px] leading-snug text-foreground/85">{row.why}</td>
                   </tr>
@@ -99,18 +102,59 @@ function Article({ report }: { report: ResearchReport }) {
   );
 }
 
+/** What changed after publication. The report above stays as published; this panel follows the newest snapshot. */
+function LiveUpdate({ update }: { update: ResearchUpdate }) {
+  const chips = (items: { mint: string; symbol: string; image: string | null; now?: string }[]) => (
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
+      {items.slice(0, 8).map((item) => (
+        <Link key={item.mint} to={`/autopsy/${item.mint}`} className="flex items-center gap-1.5 rounded-full border bg-background/60 py-0.5 pr-2.5 pl-0.5 text-[12px] hover:border-primary/50">
+          <TokenAvatar image={item.image} mint={item.mint} symbol={item.symbol} size={20} />{item.symbol.toUpperCase()}{item.now && <span className="text-muted-foreground">→ {item.now}</span>}
+        </Link>
+      ))}
+      {items.length > 8 && <span className="self-center text-[12px] text-muted-foreground">+{items.length - 8} more</span>}
+    </div>
+  );
+  return (
+    <Card className="border-ring/40 p-4" aria-labelledby="live-update">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 id="live-update" className="flex items-center gap-2 text-[16px] font-semibold"><RefreshCw className="size-4 text-ring" /> Since publication</h3>
+        <span className="rounded-full border border-ring/40 bg-ring/10 px-2 py-0.5 text-[11.5px]">{count(update.snapshots)} newer snapshots · latest {dateTime(update.asOf)} UTC ({ago(update.asOf)})</span>
+        {update.newer && <Link to={`/research/${update.newer.id}`} className="ml-auto flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline">Newer edition, {dateTime(update.newer.asOf)} UTC <ArrowRight className="size-3.5" /></Link>}
+      </div>
+      {update.snapshots > 0 && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-lg border bg-background/40 px-3 py-2">
+            <p className="text-[11.5px] text-muted-foreground">Trending Zombie count</p>
+            <p className="text-[22px] font-bold num">{count(update.zombies.before)} <span className="text-muted-foreground">→</span> <span className="text-zombie">{count(update.zombies.after)}</span></p>
+            <p className="text-[11px] text-muted-foreground num">of {count(update.zombies.beforeN)} → of {count(update.zombies.afterN)} tokens</p>
+          </div>
+          <div className="rounded-lg border bg-background/40 px-3 py-2 sm:col-span-2">
+            <p className="text-[11.5px] text-muted-foreground">Reached Zombie since ({count(update.entered.length)})</p>
+            {update.entered.length ? chips(update.entered) : <p className="mt-1 text-[12px] text-muted-foreground">None</p>}
+            <p className="mt-2 text-[11.5px] text-muted-foreground">No longer Zombie ({count(update.left.length)})</p>
+            {update.left.length ? chips(update.left) : <p className="mt-1 text-[12px] text-muted-foreground">None</p>}
+          </div>
+        </div>
+      )}
+      <div className="mt-3 space-y-1 text-[13px] leading-snug">
+        {update.text.map((text, index) => <p key={text} className={index ? 'text-foreground/80' : 'text-foreground'}>{text}</p>)}
+      </div>
+    </Card>
+  );
+}
+
 function Library({ items, current }: { items: ResearchSummary[]; current: string }) {
   return (
     <Card id="library" className="scroll-mt-16">
       <CardHeader><CardTitle className="text-[18px]"><Layers className="size-5 text-primary" /> Research Library</CardTitle><Link to="/research" className="text-[12.5px] text-primary underline underline-offset-2">Latest →</Link></CardHeader>
-      <p className="px-4 text-[12.5px] text-foreground/80">Your published briefs, one immutable report per snapshot day.</p>
+      <p className="px-4 text-[12.5px] text-foreground/80">Published editions. A new one is written every {methodology.reportEditionHours}h of snapshots; each stays as published.</p>
       <CardContent className="mt-2 flex flex-col divide-y divide-border/60">
         {items.map((item, index) => (
           <Link key={item.id} to={`/research/${item.id}`} className={cn('flex items-center gap-3 py-2.5 text-[13px] hover:text-primary', item.id === current && 'text-primary')}>
             <FileText className="size-5 shrink-0" />
             <span className="min-w-0 flex-1 truncate font-medium">{item.title}</span>
             <span className={cn('rounded px-1.5 py-0.5 text-[11px]', index === 0 ? 'bg-alive/20 text-alive' : 'bg-secondary')}>{index === 0 ? 'Latest' : 'Published'}</span>
-            <span className="w-[88px] text-right text-[12px] text-foreground/80">{date(item.asOf)}</span>
+            <span className="w-[104px] text-right text-[12px] text-foreground/80">{dateTime(item.asOf)}</span>
           </Link>
         ))}
       </CardContent>
@@ -134,7 +178,10 @@ export function Research() {
       {data && !data.report && <Empty className="h-[300px]">The first report is written right after the first snapshot.</Empty>}
       {data?.report && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 xl:grid-cols-[minmax(0,1fr)_410px]">
-          <Article report={data.report} />
+          <div className="flex min-w-0 flex-col gap-3">
+            {data.report.update && <LiveUpdate update={data.report.update} />}
+            <Article report={data.report} />
+          </div>
           <div className="flex min-w-0 flex-col gap-3">
             <Library items={data.library} current={data.report.id} />
           </div>

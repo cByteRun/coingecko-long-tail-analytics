@@ -9,6 +9,7 @@ export type Context =
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
+  | 'report_update'
   | 'card_dek' | 'x_post' | 'notice';
 
 export interface Template {
@@ -159,6 +160,12 @@ export const templates: Template[] = [
     'The Zombie threshold was reached by {{zombies}} of {{trending}} trending tokens.'),
   t('MKT_ZOMBIE_SHARE_LOW', 'report_bottom_line',
     'The Zombie threshold was reached by {{zombies}} of {{trending}} trending tokens.'),
+  t('UPD_ZOMBIE', 'report_update',
+    'Since this report, {{snapshots}} snapshots were stored. The trending Zombie count went from {{before}} of {{before_n}} to {{after}} of {{after_n}} at {{now}}.'),
+  t('UPD_MOVES', 'report_update',
+    '{{entered}} trending tokens are Zombie now and were not at the report snapshot; {{left}} tokens the report counted as Zombie are no longer Zombie.'),
+  t('UPD_WATCH', 'report_update', '{{kept}} of {{n}} tokens to watch keep the state the report gave them.'),
+  t('UPD_NONE', 'report_update', 'No snapshot newer than this report is stored yet.'),
   t('WATCH_ROW', 'report_watch', '{{wallets_24h}} wallets, {{score}} of {{signals_total}} Zombie signals'),
 
   // Market Pulse.

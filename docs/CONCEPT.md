@@ -41,7 +41,7 @@ The secondary user is a **crypto analyst or writer** who needs a timely finding 
 | Token Autopsy | Investigate the token’s state using trade and wallet evidence, reserve trend, Exit Capacity and explorer links |
 | Wallet Check | Paste an address or connect a wallet read-only. See each held token's lifecycle state and how large the position is against its main pool reserve, then open its Autopsy |
 | Survival Study | Compare retention and launchpad, DEX and sector outcomes for observed launch cohorts. Export the selected scope |
-| Daily Research | Open an immutable saved report or latest report and prepare its PNG and X draft |
+| Daily Research | Open an immutable edition (a new one every 6h of snapshots), see what changed since it was published, and prepare its PNG and X draft |
 
 The demo follows **Market Pulse → Token Screener → Token Autopsy → share card**. Wallet Check runs the same analysis from the other end: from what a user holds to the token evidence. Adjacent workflows include checking whether a token revived, comparing launchpads and publishing a daily market finding from Daily Research.
 

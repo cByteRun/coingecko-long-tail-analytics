@@ -1,8 +1,9 @@
+import type { ResearchReport } from '../shared/types.ts';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { CoinGeckoError } from './coingecko.ts';
 import { renderCard, survivalShare, tokenShare } from './media/card.ts';
-import { createReport, listReports, readReport } from './media/daily.ts';
+import { createReport, listReports, readReport, reportUpdate } from './media/daily.ts';
 import { takeSnapshot } from './snapshot.ts';
 import { autopsy, NotFound, tokenChart } from './views/autopsy.ts';
 import { pulse } from './views/pulse.ts';
@@ -73,9 +74,11 @@ app.get('/api/survival/share', async (c) => {
     .filter((value): value is string => !!value).map((value) => value.slice(0, 32));
   return c.json(await survivalShare(await survival(filters), scope));
 });
-app.get('/api/research', async (c) => c.json({ report: await readReport(), library: await listReports() }));
+/** A report as published plus what changed since, read from the newer snapshots. */
+const withUpdate = async (report: ResearchReport | null) => (report ? { ...report, update: await reportUpdate(report) ?? undefined } : null);
+app.get('/api/research', async (c) => c.json({ report: await withUpdate(await readReport()), library: await listReports() }));
 app.get('/api/research/:id', async (c) => {
-  const report = await readReport(uuid.parse(c.req.param('id')));
+  const report = await withUpdate(await readReport(uuid.parse(c.req.param('id'))));
   return report ? c.json(report) : c.json({ error: 'Report not found.' }, 404);
 });
 app.get('/api/research/:id/card.png', async (c) => {

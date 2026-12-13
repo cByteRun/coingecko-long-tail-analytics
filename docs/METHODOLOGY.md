@@ -179,7 +179,8 @@ An absent value stays absent: it is not read as zero, a rule that needs it does 
 | --- | --- | --- |
 | Signal evidence, state reason, rule code | `token_states` | At the snapshot |
 | Transition reason | `transitions` | At the snapshot |
-| Daily Research with post and card text | `reports.payload` | Once, immutable |
+| Daily Research with post and card text | `reports.payload` | Once per edition, immutable. A new edition follows when the latest is `reportEditionHours` older than the newest snapshot; one edition per snapshot |
+| Daily Research "Since publication" | Not kept | On request: the report's snapshot against the newest one. Seed is report id + newest snapshot time |
 | Screener reason, Market Pulse, Survival Study, Autopsy, token and cohort cards | Not kept | On request from the stored snapshot. Autopsy adds the live trade sample. The seed is subject + snapshot time, so a repeat request reads the same |
 
 Observations saved before rule codes existed get a code from `legacyCode()` and a fresh reason when read. Their reserve-drop reason keeps the stored wording, because the previous reserve is not available.
@@ -203,6 +204,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `COH_` | Cohort or segment finding | `COH_SECTOR_LEADS` |
 | `EV_`, `PT_`, `WATCH_` | Report evidence, Pulse points, watchlist rows | `EV_TURNOVER` |
 | `SURV_` | Market Pulse reading of the survival buckets | `SURV_PULSE_DROP` |
+| `UPD_` | Daily Research: what changed after publication | `UPD_ZOMBIE` |
 | `TRACK_` | Market Pulse track record: earlier states read again now | `TRACK_ZOMBIE` |
 | `FLOW_` | Market Pulse cohort flow: migration rate and Unknown reasons | `FLOW_UNKNOWN` |
 | `BRIEF_` | Market Pulse daily brief: lifecycle moves in the 24h before the snapshot | `BRIEF_MOVES` |
@@ -229,6 +231,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `pulse_survival` | Market Pulse Survival Distribution, lines under the chart. A bucket with fewer than `curveMin` tokens adds no clause. The D90+ line states that the group is sampled from megafilter pages of pools about 90 days old and from tokens first seen on trending lists, so its rate is not compared with D1. | `survivalNote` |
 | `pulse_segment` | Market Pulse Sector / Launchpad Comparison, line under the bars. It sets the two segments with the most classified tokens (at least `sectorMin.study`) side by side by active rate (Alive, Declining or Reviving) and Zombie rate without ranking them; segments below the minimum are dimmed. | `segmentNote.sector`, `segmentNote.launchpad` |
 | `report_*` | Daily Research | report fields |
+| `report_update` | Daily Research "Since publication" panel; first line on the Market Pulse Daily Research card. Trending Zombie count then and now, tokens that reached or left Zombie (read in both snapshots), tokens to watch that kept their state | `update.text`, `research.updateLine` |
 | `survival_*` | Survival Study insight, takeaways, week, limits | `narrative`, `takeaways`, `week`, `limits` |
 | `wallet_headline`, `wallet_body`, `wallet_point`, `wallet_note` | Wallet Check summary and How to read this | `narrative` |
 | `wallet_reason`, `wallet_exit` | Wallet Check holdings, Why and Exit Capacity columns | `holdings[].reason`, `holdings[].exitText` |
@@ -285,6 +288,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Framing | `zombieShareHigh` | 25% | A quarter of the list on a narrow base | No |
 | Comparisons | `compareDayHours`, `compareWeekDays` | 20h, 6 days | A delta must be as old as its label | By definition |
 | Daily Brief | `briefVisit.minHours`, `briefVisit.maxDays` | 1h, 7 days | A reload is not a visit; an older visit falls back to the last 24h | No |
+| Daily Research | `reportEditionHours` | 6h | Four editions a day keep the published finding within a quarter day of the market while each link stays stable | No |
 | Track record | `trackMinHours` | 6h | Shortest horizon worth showing while no day-old snapshot exists; the text prints the real horizon | No |
 | Watchlist | `watchScore` | ≤ 1 | Alive with at most one signal | No |
 | Main pool | `mainPoolActiveShare` | 5% of the largest reserve | An active pool smaller than this is dust, not the token's market | Checked on 2 wallets |

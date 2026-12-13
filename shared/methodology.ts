@@ -67,6 +67,8 @@ export const methodology = {
   briefVisit: { minHours: 1, maxDays: 7 },
   /** Market Pulse track record: compares with the snapshot nearest to 24h earlier that is at least this many hours old. */
   trackMinHours: 6,
+  /** Daily Research: a new immutable edition is written when the latest one is at least this many hours older than the snapshot. */
+  reportEditionHours: 6,
   /** Watchlist: Alive tokens with at most this many signals. */
   watchScore: 1,
   /** An active pool stands for the token only with at least this share of the token's largest pool reserve. */

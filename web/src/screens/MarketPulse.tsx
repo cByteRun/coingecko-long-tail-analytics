@@ -347,7 +347,11 @@ function ResearchCard({ data, onShare }: { data: Pulse; onShare: () => void }) {
               <h3 className="flex-1 text-[17px] leading-snug font-bold">{report.title}</h3>
               <div className="h-[56px] w-[100px] shrink-0 rounded-md border bg-[radial-gradient(circle_at_70%_40%,rgba(155,123,240,.6),transparent_60%),linear-gradient(135deg,#0d2a1d,#0a1712)]"><SolanaMark className="m-auto mt-4 h-6 w-8" /></div>
             </div>
-            <p className="mt-2 flex-1 text-[13.5px] leading-snug text-foreground/85">{report.dek}</p>
+            <p className="mt-2 text-[13.5px] leading-snug text-foreground/85">{report.dek}</p>
+            {report.updateLine && (
+              <p className="mt-3 rounded-lg border border-ring/35 bg-ring/10 px-3 py-2 text-[12.5px] leading-snug"><span className="mr-1.5 font-semibold text-ring">Since publication</span>{report.updateLine}</p>
+            )}
+            <span className="flex-1" />
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild><Link to={`/research/${report.id}`}>Read Full Research <ArrowRight /></Link></Button>
               <Button variant="outline" onClick={onShare}><Share2 /> Share</Button>

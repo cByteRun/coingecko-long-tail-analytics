@@ -96,7 +96,7 @@ token-pulse/
 3. The lifecycle rules use pool metrics and previous observations for state, score and explanation. A changed state creates a transition row. The collector prunes token state rows older than 35 days.
 4. Market Pulse, Token Screener and Survival Study aggregate saved data. Autopsy loads recent trades, candles and metadata on demand, with additional holder and liquidity evidence when available.
 5. Wallet Check reads a wallet's balances on request, takes the state of each held token from the latest snapshot or a live read of its pools, and returns the summary without storing the address.
-6. The first eligible snapshot supports a daily report. A report UUID refers to a stored payload, from which PNG artwork is rendered. Token and cohort cards produce both their text and artwork from the same current analysis.
+6. After each snapshot the collector writes a new Daily Research edition when the latest is `reportEditionHours` (6h) older; a snapshot gets at most one edition. Reading a report adds a "Since publication" block computed from the snapshots stored after it, never saved with the report. A report UUID refers to a stored payload, from which PNG artwork is rendered. Token and cohort cards produce both their text and artwork from the same current analysis.
 
 The local scheduler uses a default 15-minute interval. It checks frequently and skips a snapshot if the last one is recent. Vercel triggers `/api/cron/snapshot` hourly. Concurrent collection calls in one process reuse the active snapshot task.
 
@@ -128,12 +128,12 @@ Short paths in the table are relative to `/onchain/networks/solana`. Keyless mod
 | `GET /api/tokens/{mint}/chart?pool={pool}` | Hourly candles and saved reserves for Screener |
 | `GET /api/tokens/{mint}` | Main-pool state, wallet concentration, trade patterns, reserve changes, Exit Capacity and evidence links |
 | `GET /api/survival` | Retention and cohort comparisons. Supports `launchpad`, `dex`, `sector`, `days` and `age` |
-| `GET /api/research`, `GET /api/research/{id}` | Latest report and library, or a saved report |
+| `GET /api/research`, `GET /api/research/{id}` | Latest report and library, or a saved report, each with `update`: what changed since publication |
 | `GET /api/research/{id}/card.png?v=3` | Versioned PNG. Missing report returns 404 and render failure returns 500 |
 | `GET /api/tokens/{mint}/share`, `GET /api/survival/share` | JSON with `post: string[]` and base64 `png: string`. Survival uses the same filter parameters as the main view |
 | `POST /api/wallet` | Body `{"address": "…"}`, an address or an explorer link. Holdings with lifecycle state and Exit Capacity, mixes and generated summary. 400 for an invalid address, 404 for no Solana holdings. The address is not logged, stored or returned |
 | `GET /api/tokens/{mint}/icon` | Token icon: a 302 to an allowed image host, or an SVG monogram when the token has no image. See [Token icons](#token-icons) |
-| `POST /api/research` | Create a report from the latest snapshot |
+| `POST /api/research` | Create a report from the latest snapshot, or return the edition already written for it |
 | `POST /api/snapshots/refresh`, `GET /api/cron/snapshot` | Trigger collection. Refresh is local only (403 on a hosted deployment) and limited to 4 an hour. The hosted cron requires `CRON_SECRET` and answers 503 without it |
 
 Write routes accept the app's own origin only. Application responses default to `Cache-Control: no-store`. The report PNG uses `public, max-age=31536000, immutable`. TanStack Query keeps its own client query state and refetch intervals. [Route implementation](../server/app.ts) · [Client queries](../web/src/lib/api.ts)

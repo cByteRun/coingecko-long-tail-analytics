@@ -35,7 +35,7 @@
 - **Evidence-led liquidity research.** Open **Token Autopsy** to see which wallets drive volume and how an estimated holder position compares with the pool reserve. This turns raw volume into a question the user can investigate.
 - **Launchpad benchmarking.** Compare observed survival by launchpad, DEX, sector and age in **Survival Study**. Researchers can see where activity persists after launch and which cohorts are still too small or young to assess.
 - **A check of what the user already holds.** **Wallet Check** reads a pasted address or a read-only connected wallet and shows which held tokens are Zombie, Declining or Dormant and which positions exceed what their main pool can absorb. Holders get the lifecycle analysis without searching each token, and each row opens its Autopsy.
-- **A reason to return.** **Market Pulse** tracks lifecycle transitions and **Daily Research** saves a daily finding. Users can revisit the same markets to see which states changed.
+- **A reason to return.** **Market Pulse** tracks lifecycle transitions and **Daily Research** publishes an immutable edition every 6h of snapshots and shows what changed since publication: the Zombie count then and now, tokens that reached or left Zombie and the current state of each token to watch. Users can revisit the same markets to see which states changed.
 - **Distribution for researchers and writers.** Export a token, filtered cohort or market finding as a PNG and an X draft. Each publication can carry the source, snapshot and supporting metrics, turning CoinGecko data into shareable research.
 
 <a id="setup"></a>

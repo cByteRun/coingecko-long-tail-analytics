@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { desc, eq, sql } from 'drizzle-orm';
 import { methodology as m } from '../../shared/methodology.ts';
-import type { ResearchReport, ResearchSummary, TokenRow } from '../../shared/types.ts';
+import type { ResearchReport, ResearchSummary, ResearchUpdate, TokenRow } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { db } from '../db/client.ts';
 import { reports } from '../db/schema.ts';
-import { latestSnapshot, rowsOf, snapshotNear, trendingSeries } from '../store.ts';
+import { latestSnapshot, rowsOf, snapshotAt, snapshotNear, trendingSeries } from '../store.ts';
 import { ageDays, day, launchCohort, segmentRates, share } from '../views/common.ts';
 
 const sum = (rows: TokenRow[], pick: (row: TokenRow) => number | null) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
@@ -134,16 +134,62 @@ export async function createReport() {
   const report = await buildReport();
   if (!report) return null;
   const database = await db();
+  // One edition per snapshot: a second request for the same snapshot returns the edition already written.
+  const [existing] = await database.select().from(reports).where(eq(reports.asOf, new Date(report.asOf))).limit(1);
+  if (existing) return existing.payload as ResearchReport;
   await database.insert(reports).values({ id: report.id, asOf: new Date(report.asOf), payload: report });
   return report;
 }
 
-/** One immutable report per UTC day, written after the first snapshot of the day. */
+/** Immutable editions: a new one is written when the latest is `reportEditionHours` older than the newest snapshot. */
 export async function ensureDailyReport() {
+  const [database, snapshot] = await Promise.all([db(), latestSnapshot()]);
+  if (!snapshot) return null;
+  const [latest] = await database.select({ asOf: reports.asOf }).from(reports).orderBy(desc(reports.asOf)).limit(1);
+  if (latest && snapshot.asOf.getTime() - latest.asOf.getTime() < m.reportEditionHours * 3600000) return null;
+  return createReport();
+}
+
+const tokenRef = (row: TokenRow) => ({ mint: row.mint, symbol: row.symbol, image: row.image });
+
+/**
+ * What changed after publication, read from the snapshots stored since. The report itself stays as published;
+ * this block is rendered on request with the newest snapshot as its seed.
+ */
+export async function reportUpdate(report: ResearchReport): Promise<ResearchUpdate | null> {
+  const [then, latest] = await Promise.all([snapshotAt(new Date(report.asOf)), latestSnapshot()]);
+  if (!then || !latest) return null;
   const database = await db();
-  const [existing] = await database.select({ id: reports.id }).from(reports)
-    .where(sql`${reports.asOf}::date = (now() at time zone 'utc')::date`).limit(1);
-  return existing ? null : createReport();
+  const [newer] = await database.select({ id: reports.id, asOf: reports.asOf }).from(reports)
+    .where(sql`${reports.asOf} > ${then.asOf}`).orderBy(desc(reports.asOf)).limit(1);
+  const base = { newer: newer ? { id: newer.id, asOf: newer.asOf.toISOString() } : null };
+  if (latest.id === then.id || latest.asOf <= then.asOf) {
+    return { asOf: then.asOf.toISOString(), snapshots: 0, zombies: { before: 0, beforeN: 0, after: 0, afterN: 0 }, entered: [], left: [], watch: {},
+      ...base, text: [say('UPD_NONE', 'report_update', {}, report.id) ?? ''].filter(Boolean) };
+  }
+  const [before, after] = await Promise.all([rowsOf(then.id), rowsOf(latest.id, latest.asOf)]);
+  const beforeTrending = before.filter((row) => row.trendingRank != null);
+  const afterTrending = after.filter((row) => row.trendingRank != null);
+  const stateThen = new Map(before.map((row) => [row.mint, row.state]));
+  const stateNow = new Map(after.map((row) => [row.mint, row.state]));
+  const zombieThen = beforeTrending.filter((row) => row.state === 'Zombie');
+  const entered = afterTrending.filter((row) => row.state === 'Zombie' && stateThen.get(row.mint) !== 'Zombie');
+  const left = zombieThen.filter((row) => stateNow.has(row.mint) && stateNow.get(row.mint) !== 'Zombie')
+    .map((row) => ({ ...tokenRef(row), now: stateNow.get(row.mint)! }));
+  const watch = Object.fromEntries(report.watch.map((row) => [row.mint, stateNow.get(row.mint) ?? null]));
+  const reread = report.watch.filter((row) => watch[row.mint] != null);
+  const zombies = { before: zombieThen.length, beforeN: beforeTrending.length, after: afterTrending.filter((row) => row.state === 'Zombie').length, afterN: afterTrending.length };
+  const seed = `${report.id}|${latest.asOf.toISOString()}`;
+  const slots: Slots = {
+    snapshots: slot.count(then.later), now: slot.time(latest.asOf),
+    before: slot.count(zombies.before), before_n: slot.count(zombies.beforeN), after: slot.count(zombies.after), after_n: slot.count(zombies.afterN),
+    entered: slot.count(entered.length), left: slot.count(left.length),
+    kept: slot.count(reread.filter((row) => watch[row.mint] === row.state).length), n: slot.count(reread.length || null),
+  };
+  return {
+    asOf: latest.asOf.toISOString(), snapshots: then.later, zombies, entered: entered.map(tokenRef), left, watch, ...base,
+    text: ['UPD_ZOMBIE', 'UPD_MOVES', 'UPD_WATCH'].map((code) => say(code, 'report_update', slots, seed)).filter((line): line is string => !!line),
+  };
 }
 
 export async function readReport(id?: string, until?: Date): Promise<ResearchReport | null> {
@@ -173,7 +219,10 @@ export function correctArchivedCopy(report: ResearchReport): ResearchReport {
 
 export async function listReports(): Promise<ResearchSummary[]> {
   const database = await db();
-  const rows = await database.select().from(reports).orderBy(desc(reports.asOf)).limit(10);
+  // Earlier builds could write two editions for one snapshot; the library shows the first of each.
+  const rows = (await database.execute<{ payload: ResearchReport }>(sql`
+    select payload from (select distinct on (as_of) as_of, payload from reports order by as_of desc, (payload->>'id')) editions
+    order by as_of desc limit 12`)).rows;
   return rows.map((row) => {
     const { id, asOf, title, highlight, dek, tags } = correctArchivedCopy(row.payload as ResearchReport);
     return { id, asOf, title, highlight, dek, tags };
