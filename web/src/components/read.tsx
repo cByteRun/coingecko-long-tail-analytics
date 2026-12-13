@@ -106,10 +106,11 @@ function TopSignalVisual({ top }: { top: NonNullable<ReadVisual['topSignal']> })
   );
 }
 
-export function ExitPositionScale({ exit, reserve, holderUsd }: {
+export function ExitPositionScale({ exit, reserve, holderUsd, bands }: {
   exit: NonNullable<ReadVisual['exit']>;
   reserve?: number | null;
   holderUsd?: number | null;
+  bands?: { highUsd: number; mediumUsd: number } | null;
 }) {
   const rows = [
     { label: 'Screener reference', ...exit.probe, marker: 'A' },
@@ -152,6 +153,13 @@ export function ExitPositionScale({ exit, reserve, holderUsd }: {
         <span className="absolute -translate-x-1/2" style={{ left: `${axis(exit.high)}%` }}>{percent(exit.high)}</span>
         <span className="absolute -translate-x-1/2" style={{ left: `${axis(exit.medium)}%` }}>{percent(exit.medium)}</span>
       </div>
+      {bands && (
+        <dl className="grid grid-cols-3 gap-2 border-t pt-2 text-[11px]">
+          <div><dt className="font-semibold text-alive">High</dt><dd className="num text-muted-foreground">Up to ≈{dollars(bands.highUsd)}</dd></div>
+          <div><dt className="font-semibold text-declining">Medium</dt><dd className="num text-muted-foreground">Through ≈{dollars(bands.mediumUsd)}</dd></div>
+          <div><dt className="font-semibold text-zombie">Low</dt><dd className="num text-muted-foreground">Above ≈{dollars(bands.mediumUsd)}</dd></div>
+        </dl>
+      )}
     </div>
   );
 }
@@ -179,8 +187,9 @@ function PoolsVisual({ pools }: { pools: NonNullable<ReadVisual['pools']> }) {
  * The read every main screen leads with: what happened, why, and what it means for a position.
  * Text, labels and notices come from the API; the figures are drawn from `read.visual`.
  */
-export function LifecycleReadCard({ read, title = 'The read', question, className, compact }: {
+export function LifecycleReadCard({ read, title = 'The read', question, className, compact, links }: {
   read: LifecycleRead; title?: string; question?: string; className?: string; compact?: boolean;
+  links?: { move: string; evidence: string; position: string };
 }) {
   const tone = read.plain ? stateColor[read.plain.state] : 'var(--primary)';
   const { visual } = read;
@@ -203,6 +212,7 @@ export function LifecycleReadCard({ read, title = 'The read', question, classNam
               {!compact && <p className="mt-1 text-foreground/80">{read.plain.text}</p>}
             </div>
           )}
+          {links && <Link className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline" to={links.move}>View timeline <ArrowRight className="size-3" /></Link>}
         </li>
         <li className="read-step">
           <span className="read-step-n">2</span>
@@ -227,6 +237,7 @@ export function LifecycleReadCard({ read, title = 'The read', question, classNam
               </tbody>
             </table>
           )}
+          {links && <Link className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline" to={links.evidence}>Inspect evidence <ArrowRight className="size-3" /></Link>}
         </li>
         <li className="read-step">
           <span className="read-step-n">3</span>
@@ -236,6 +247,7 @@ export function LifecycleReadCard({ read, title = 'The read', question, classNam
           {read.position
             ? <Finding kind={read.positionKind} size="sm" label={read.positionKind === 'caveat' ? 'Not enough data' : read.positionKind === 'risk' ? 'Exit risk' : 'Exit room'}>{read.position}</Finding>
             : null}
+          {links && <Link className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline" to={links.position}>Compare positions <ArrowRight className="size-3" /></Link>}
         </li>
       </ol>
       {read.notices.length > 0 && (

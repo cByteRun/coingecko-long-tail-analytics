@@ -12,7 +12,7 @@ import { Attribution, Empty, Finding, InfoTip, PageHeader, StateBadge, TokenAvat
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { ExitPositionScale } from '@/components/read';
+import { ExitPositionScale, LifecycleReadCard } from '@/components/read';
 import { ShareDialog, TokenShareDialog } from './ShareDialog';
 import { useResearch } from '@/lib/api';
 
@@ -219,47 +219,14 @@ function Repeating({ data }: { data: AutopsyData }) {
   );
 }
 
-function PositionBands({ data }: { data: AutopsyData }) {
-  const bands = data.exit.positionBands;
-  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
-  return (
-    <Card>
-      <CardHeader className="flex-col items-start gap-0">
-        <CardTitle>Position size by capacity</CardTitle>
-        <CardDescription>Approximate USD boundaries at this main pool reserve.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {bands ? (
-          <dl className="grid gap-2 sm:grid-cols-3">
-            <div className="rounded-lg border border-alive/30 border-t-2 bg-alive/5 px-3 py-2">
-              <dt className="text-xs font-semibold text-alive">High</dt>
-              <dd className="mt-1 text-sm num">Up to {money.format(bands.highUsd)}</dd>
-            </div>
-            <div className="rounded-lg border border-declining/30 border-t-2 bg-declining/5 px-3 py-2">
-              <dt className="text-xs font-semibold text-declining">Medium</dt>
-              <dd className="mt-1 text-sm num">Above {money.format(bands.highUsd)} to {money.format(bands.mediumUsd)}</dd>
-            </div>
-            <div className="rounded-lg border border-zombie/30 border-t-2 bg-zombie/5 px-3 py-2">
-              <dt className="text-xs font-semibold text-zombie">Low</dt>
-              <dd className="mt-1 text-sm num">Above {money.format(bands.mediumUsd)}</dd>
-            </div>
-          </dl>
-        ) : <Empty className="py-4">Main pool reserve is unavailable.</Empty>}
-        <p className="mt-3 text-xs text-muted-foreground">Estimate by reserve.</p>
-
-      </CardContent>
-    </Card>
-  );
-}
-
 function ExitGauge({ data }: { data: AutopsyData }) {
-  const { level, reserveUsd, holderValueUsd, holderBasis, headline, text } = data.exit;
+  const { level, reserveUsd, holderValueUsd, holderBasis, headline, text, positionBands } = data.exit;
   const positionScale = data.read.visual.exit;
   return (
     <Card id="exit-capacity" tabIndex={-1} className="h-full scroll-mt-16 focus-visible:outline-2 focus-visible:outline-primary">
       <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>Holder estimate and Token Screener reference position against the same pool reserve.</CardDescription></CardHeader>
       <CardContent className="mt-1">
-        {positionScale && <ExitPositionScale exit={positionScale} reserve={reserveUsd} holderUsd={holderValueUsd} />}
+        {positionScale && <ExitPositionScale exit={positionScale} reserve={reserveUsd} holderUsd={holderValueUsd} bands={positionBands} />}
         <p className="mt-2 text-xs text-muted-foreground"><Marked text={holderBasis} /></p>
         <Finding kind={level === 'Unknown' ? 'caveat' : level === 'High' ? 'finding' : 'risk'} size="sm" label="Position vs. reserve" className="mt-2"><b><Marked text={headline} /></b> <Marked text={text} /></Finding>
       </CardContent>
@@ -403,11 +370,12 @@ export function Autopsy() {
       {data && (
         <>
           <TokenStrip data={data} />
-          <Summary data={data} />
+          <LifecycleReadCard read={data.read} title={`The read on $${data.token.symbol.toUpperCase()}`}
+            links={{ move: '#status-timeline', evidence: '#token-evidence', position: '#exit-capacity' }} />
           <WhyPanel key={mint} data={data} />
           <div className="grid gap-3 2xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)_minmax(0,1.08fr)]"><Timeline data={data} /><VolumeLiquidity data={data} /><Wallets data={data} /></div>
-          <div className="grid gap-3 xl:grid-cols-2"><ExitGauge data={data} /><PositionBands data={data} /></div>
-          <Repeating data={data} />
+          <div className="grid gap-3 xl:grid-cols-2"><ExitGauge data={data} /><Repeating data={data} /></div>
+          <Summary data={data} />
           <EvidenceLog data={data} />
           <Attribution asOf={data.meta.asOf} />
         </>
