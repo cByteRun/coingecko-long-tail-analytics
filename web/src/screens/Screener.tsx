@@ -4,7 +4,7 @@ import { toggleWatch as updateWatch, useWatchlist } from '@/lib/saved';
 import { Link, useSearchParams } from 'react-router';
 import {
   AlertTriangle, ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Grid2x2, List,
-  Search, Share2, SlidersHorizontal, Sparkles, Star, X, Activity, RefreshCw, Skull, Check,
+  Search, Share2, SlidersHorizontal, Sparkles, Star, X, Activity, RefreshCw, Skull, Check, Droplet,
 } from 'lucide-react';
 import { Area, AreaChart, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { ScreenerResponse, State, TokenRow } from '@shared/types';
@@ -26,9 +26,7 @@ import { TokenShareDialog } from './ShareDialog';
 
 const dexLabel = (id: string) => ({ 'pump-fun': 'Pump.fun', pumpswap: 'PumpSwap', raydium: 'Raydium', 'raydium-clmm': 'Raydium', 'raydium-cp': 'Raydium', 'raydium-launchlab': 'LaunchLab', meteora: 'Meteora', 'meteora-damm-v2': 'Meteora', 'meteora-dbc': 'Meteora DBC', orca: 'Orca' } as Record<string, string>)[id] ?? id;
 
-/** Sell size that moves price about 10% in a constant-product pool: half the reserve is the quote side. */
 const levelTone: Record<ExitLevel, string> = { High: 'text-alive', Medium: 'text-declining', Low: 'text-zombie', Unknown: 'text-muted-foreground' };
-const levelBars: Record<ExitLevel, number> = { High: 3, Medium: 2, Low: 1, Unknown: 0 };
 
 const initial = (state: State) => state[0];
 
@@ -185,14 +183,26 @@ function ScoreCell({ score }: { score: number }) {
   );
 }
 
-/** Exit Capacity level of the reference position, as the server classified it. */
-function ExitCell({ probe }: { probe: TokenRow['probe'] }) {
+function StateEvidence({ row }: { row: TokenRow }) {
+  return <p className="whitespace-normal wrap-anywhere text-xs leading-relaxed text-foreground/85">
+    <Marked text={row.why || row.reason || '—'} />
+  </p>;
+}
+
+function PositionSummary({ probe }: { probe: TokenRow['probe'] }) {
   const level = probe?.level ?? 'Unknown';
   return (
-    <span className="flex flex-col gap-0.5" title={probe?.share == null ? 'No reserve' : `${(probe.share * 100).toFixed(1)}% of the reserve`}>
-      <span className={cn('text-[12px] font-semibold', levelTone[level])}>{level}</span>
-      <span className="flex gap-[2px]">{[0, 1, 2].map((index) => <span key={index} className={cn('h-[5px] w-[9px] rounded-[1px]', index < levelBars[level] ? 'bg-current ' + levelTone[level] : 'bg-white/15')} />)}</span>
-    </span>
+    <div className="min-w-0 rounded-lg border bg-background/65 px-2.5 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+          <Droplet aria-hidden="true" className="size-3 shrink-0" />{usd(methodology.positionProbeUsd)} reference
+        </span>
+        <strong className={cn('rounded-full border border-current px-1.5 py-0.5 text-[11px] leading-none', levelTone[level])}>{level}</strong>
+      </div>
+      <p className="mt-1 whitespace-normal text-xs leading-snug text-muted-foreground">
+        {probe?.share == null ? 'Reserve unavailable' : <><strong className="num text-foreground">{pct(probe.share)}</strong> of pool reserve</>}
+      </p>
+    </div>
   );
 }
 
@@ -263,7 +273,7 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch }: {
   rows: TokenRow[]; columns: 4 | 8; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void;
 }) {
   return <div className="grid gap-3 p-4" style={{
-    gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, max(${columns === 8 ? 7.5 : 9}rem, calc((100% + .75rem) / ${columns} - .75rem))), 1fr))`,
+    gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, max(${columns === 8 ? 10 : 12}rem, calc((100% + .75rem) / ${columns} - .75rem))), 1fr))`,
   }}>
     {rows.map((row) => {
       const { metrics } = row;
@@ -284,8 +294,12 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch }: {
         </div>
         <div className="flex-1 rounded-lg border bg-primary/5 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><StateBadge state={row.state} icon /><ScoreCell score={row.score} /></div>
-          <p className="mt-2 break-words text-xs leading-relaxed"><Marked text={columns === 8 ? row.reason || row.why : row.why || row.reason} /></p>
+          <div className="mt-2">
+            <p className="mb-0.5 text-[11px] font-semibold text-muted-foreground">Why flagged</p>
+            <StateEvidence row={row} />
+          </div>
         </div>
+        <PositionSummary probe={row.probe} />
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] gap-2 text-xs">
           {[["Pool reserve", usd(metrics.reserveUsd)], ["24h volume", usd(metrics.volume.h24)], ["24h wallets", count(metrics.wallets.h24)]].map(([label, value]) => (
             <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold num">{value}</dd></div>
@@ -462,7 +476,7 @@ export function Screener() {
               ) : (
                 <Table className="text-[11.5px]">
                   <TableHeader><TableRow>
-                    {([['#', 'pl-4'], ['Token'], ['Status'], ['Why flagged'], ['Anomaly\nScore'], [`Exit · ${usd(methodology.positionProbeUsd)}\nposition`], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX'], ['Last\nTransition', 'hidden 2xl:table-cell pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
+                    {([['#', 'pl-4'], ['Token'], ['Status'], ['Why flagged'], ['Signals'], ['Position\nvs. reserve'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX'], ['Last\nTransition', 'hidden 2xl:table-cell pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
@@ -471,9 +485,9 @@ export function Screener() {
                         <TableCell className="pl-4 num">{(current - 1) * perPage + index + 1}</TableCell>
                         <TableCell><span className="flex items-center gap-2"><TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[80px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[80px] truncate text-[11px] text-muted-foreground">{row.name}</span></span></span></TableCell>
                         <TableCell><StateBadge state={row.state} icon /></TableCell>
-                        <TableCell className="max-w-[118px] truncate text-[11px] text-foreground/85" title={row.why}><Marked text={row.reason} /></TableCell>
+                        <TableCell className="w-[30%] min-w-[16rem] max-w-[28rem] py-2"><StateEvidence row={row} /></TableCell>
                         <TableCell><ScoreCell score={row.score} /></TableCell>
-                        <TableCell><ExitCell probe={row.probe} /></TableCell>
+                        <TableCell className="min-w-[9.5rem] py-2"><PositionSummary probe={row.probe} /></TableCell>
                         <TableCell className="text-right num">{usd(row.metrics.reserveUsd)}</TableCell>
                         <TableCell className="text-right num">{usd(row.metrics.volume.h24)}</TableCell>
                         <TableCell><Sparkline values={row.metrics.pricePath} color={(row.metrics.priceChange24h ?? 0) >= 0 ? '#27e38a' : '#f0566b'} width={44} height={20} /></TableCell>
