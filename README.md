@@ -93,7 +93,7 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`. The deployment bu
 | Design and demo | The finding comes first, with evidence and export within the same workflow | Run the [three-minute demo](#demo) and view the screenshots |
 | Originality | Lifecycle changes, launchpad survival and wallet-level activity in a single workflow | Compare states in [Market Pulse](http://localhost:5173/pulse) and cohorts in [Launchpad Comparison](http://localhost:5173/survival#launchpads) |
 | Accuracy | Inspectable heuristics, explicit missing data and a documented validation plan | Compare Autopsy evidence with the [detector](server/detectors/zombie.ts) and [thresholds](shared/methodology.ts). Run `pnpm test` to replay 8 frozen real cases and `pnpm validate:formats <mint>` to compare one finding across every format. The [validation ledger](docs/VALIDATION.md) records 0 hand labels, the agent review of the cases and the discrepancies they exposed, among them a fix that removed 120 of 170 Zombie calls on pools under a day old and a Declining rule that no longer flickers at its cutoff |
-| Shareability | 1200 × 675 PNG and X draft for a token, a filtered cohort or the daily report | Use **Create Token Share Card**, **Share Study** or the Daily Research share controls |
+| Shareability | 1200 × 675 PNG and X draft for a token, a filtered cohort or the daily report. Each leads with the finding, then why (fired signals, the move and its metric pairs) and what it means for a position (Exit Capacity bar), with snapshot values highlighted and CoinGecko attribution | Use **Create Token Share Card**, **Share Study** or the Daily Research share controls |
 
 <a id="demo"></a>
 

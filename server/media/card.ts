@@ -1,13 +1,13 @@
-import { plainDeep } from '../../shared/marks.ts';
+import { plain, segments } from '../../shared/marks.ts';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import { methodology } from '../../shared/methodology.ts';
-import { fitPost } from '../../shared/share.ts';
-import type { Autopsy, ResearchReport, SurvivalStudy } from '../../shared/types.ts';
+import { fitPost, fitsPost } from '../../shared/share.ts';
+import type { Autopsy, LineKind, ResearchReport, State, SurvivalStudy } from '../../shared/types.ts';
 import { constants, strongestHits } from '../copy/narratives.ts';
-import { join, say, slot, type Slots } from '../copy/render.ts';
+import { say, slot, type Slots } from '../copy/render.ts';
 
 type Node = { type: string; props: Record<string, unknown> };
 const h = (type: string, style: Record<string, unknown>, ...children: (Node | string | null)[]): Node =>
@@ -31,106 +31,282 @@ const loadFonts = () => (fonts ??= Promise.all(fontFiles().map(async ([weight, p
 
 const format = (value: number | null, kind: 'usd' | 'count' | 'pct' | 'ratio') => {
   if (value == null) return '—';
-  if (kind === 'pct') return `${(value * 100).toFixed(1)}%`;
+  if (kind === 'pct') return `${(value * 100).toFixed(value < 0.1 ? 1 : 0)}%`;
   if (kind === 'ratio') return `${value}/5`;
   const text = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(value);
   return kind === 'usd' ? '$' + text : text;
 };
 
-type Card = Pick<ResearchReport, 'title' | 'dek'> & {
-  asOf: string | null;
-  kpis: { label: string; value: number | null; format: 'usd' | 'count' | 'pct' | 'ratio' }[];
-  subtitle?: string;
-  caveat?: string;
+/** Lifecycle colours, the same hues as the app. */
+const stateHue: Record<State, string> = {
+  Alive: '#14f195', Declining: '#f5b82e', Zombie: '#ff5d6c', Dormant: '#9b7bf0', Reviving: '#38bdf8', Unknown: '#8e90a0',
 };
+const ink = { text: '#f3f5f9', soft: '#c3c7d4', muted: '#8d93a5', line: '#2a2d3d', panel: 'rgba(22,24,36,0.82)' };
+const mark = { background: 'linear-gradient(180deg, transparent 58%, rgba(20,241,149,0.34) 58%, rgba(20,241,149,0.34) 94%, transparent 94%)', color: '#ffffff', fontWeight: 800 };
 
-/** Share card for X: 1200×675 PNG with the finding, three numbers and CoinGecko attribution. */
-export async function renderCard(input: Card): Promise<Buffer> {
-  const report = plainDeep(input);
-  const kpis = report.kpis.slice(0, 3).map((kpi) => h('div', {
-    flexDirection: 'column', padding: '18px 22px', borderRadius: 14, border: '1px solid #1f5a3f', background: 'rgba(10,40,28,0.85)', flex: 1, minWidth: 0,
-  }, h('div', { fontSize: 20, color: '#9fb8ab' }, kpi.label),
-  h('div', { fontSize: 40, fontWeight: 800, color: '#f2f7f4', marginTop: 6 }, format(kpi.value, kpi.format))));
+/**
+ * Generated text with its snapshot values highlighted, as on screen. Satori has no inline layout,
+ * so the text is laid out word by word in a wrapping row; a marked value stays one unbroken piece.
+ */
+function rich(text: string | null | undefined, style: Record<string, unknown>): Node | null {
+  if (!text) return null;
+  const size = Number(style.fontSize ?? 20);
+  const pieces: Node[] = [];
+  for (const part of segments(text)) {
+    if (part.marked) {
+      pieces.push(h('div', { ...mark, marginRight: size * 0.26, padding: '0 2px' }, part.text.trim()));
+      continue;
+    }
+    for (const word of part.text.split(/\s+/).filter(Boolean)) {
+      // Punctuation right after a value sticks to it instead of opening a gap.
+      if (/^[.,;:)%]/.test(word) && pieces.length) {
+        const last = pieces[pieces.length - 1];
+        (last.props.style as Record<string, unknown>).marginRight = 0;
+        pieces.push(h('div', { marginRight: size * 0.26 }, word));
+      } else pieces.push(h('div', { marginRight: size * 0.26 }, word));
+    }
+  }
+  return h('div', { flexWrap: 'wrap', alignItems: 'baseline', rowGap: Math.round(size * 0.18), ...style }, ...pieces);
+}
+
+const pill = (state: State, size = 22) => h('div', {
+  alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 999, fontSize: size, fontWeight: 700,
+  color: stateHue[state], border: `2px solid ${stateHue[state]}88`, background: `${stateHue[state]}1f`,
+}, h('div', { width: 10, height: 10, borderRadius: 10, background: stateHue[state] }), state);
+
+/** A chevron drawn as a shape: the bundled Latin font has no arrow glyph. */
+const chevron = () => h('div', { width: 14, height: 14, borderTop: `3px solid ${ink.muted}`, borderRight: `3px solid ${ink.muted}`, transform: 'rotate(45deg)', margin: '0 6px' });
+
+type Column =
+  | { title: string; lines: (string | { text: string; kind: LineKind })[] }
+  | { title: string; pairs: { label: string; before: string; after: string }[] }
+  | { title: string; meter: { value: number | null; text: string | null; zones: { to: number; label: string; color: string }[] } }
+  | { title: string; stack: { label: string; value: number | null; color: string }[] }
+  | { title: string; kpis: { label: string; value: string; change?: string | null; up?: boolean | null }[] }
+  | { title: string; tokens: { symbol: string; state: State }[] };
+
+interface CardModel {
+  /** Interface label of the screen the card comes from. */
+  label: string;
+  asOf: string | null;
+  subject?: { title: string; sub?: string | null };
+  state?: { from?: State | null; to: State } | null;
+  /** Generated finding, with marks. */
+  headline: string;
+  dek?: string | null;
+  columns: Column[];
+  notices: (string | null)[];
+}
+
+function column(item: Column): Node {
+  const body: (Node | null)[] = [];
+  if ('lines' in item) {
+    item.lines.slice(0, 3).forEach((line) => {
+      // A caveat reads quieter than a finding, as on screen: hollow bullet, muted text.
+      const { text, kind } = typeof line === 'string' ? { text: line, kind: 'finding' as LineKind } : line;
+      const caveat = kind === 'caveat';
+      body.push(h('div', { gap: 10, alignItems: 'flex-start' },
+        h('div', { width: 9, height: 9, borderRadius: 9, marginTop: 9, flexShrink: 0, ...(caveat ? { border: `2px solid ${ink.muted}` } : { background: '#14f195' }) }),
+        rich(text, { fontSize: caveat ? 17 : 19, color: caveat ? ink.muted : ink.soft, lineHeight: 1.3, flex: 1 })));
+    });
+  } else if ('pairs' in item) {
+    item.pairs.slice(0, 3).forEach((pair) => body.push(h('div', { flexDirection: 'column', gap: 2 },
+      h('div', { fontSize: 15, color: ink.muted, textTransform: 'uppercase', letterSpacing: 1 }, pair.label),
+      h('div', { alignItems: 'center', fontSize: 22, fontWeight: 700, color: ink.soft },
+        h('div', { color: ink.muted }, pair.before), chevron(), h('div', { ...mark, padding: '0 3px' }, pair.after)))));
+  } else if ('meter' in item) {
+    const { value, text, zones } = item.meter;
+    const max = Math.max(zones[zones.length - 1].to, (value ?? 0) * 1.15);
+    let from = 0;
+    body.push(h('div', { alignItems: 'baseline', gap: 10 },
+      h('div', { fontSize: 54, fontWeight: 800, color: ink.text, lineHeight: 1 }, value == null ? '—' : format(value, 'pct')),
+      h('div', { fontSize: 16, color: ink.muted }, 'of the pool reserve')));
+    body.push(h('div', { width: '100%', height: 14, borderRadius: 8, overflow: 'hidden', position: 'relative', marginTop: 4 },
+      ...zones.map((zone) => { const width = ((Math.min(zone.to, max) - from) / max) * 100; from = zone.to; return h('div', { width: `${width}%`, height: 14, background: zone.color }); }),
+      value == null ? null : h('div', { position: 'absolute', top: 0, left: `${Math.min(98, (value / max) * 100)}%`, width: 5, height: 14, background: '#ffffff', borderRadius: 3 })));
+    from = 0;
+    body.push(h('div', { width: '100%', fontSize: 13, color: ink.muted },
+      ...zones.map((zone) => { const width = ((Math.min(zone.to, max) - from) / max) * 100; from = zone.to; return h('div', { width: `${width}%` }, zone.label); })));
+    body.push(rich(text, { fontSize: 17, color: ink.soft, lineHeight: 1.3 }));
+  } else if ('stack' in item) {
+    body.push(h('div', { width: '100%', height: 22, borderRadius: 8, overflow: 'hidden' },
+      ...item.stack.filter((part) => (part.value ?? 0) > 0).map((part) => h('div', { width: `${(part.value ?? 0) * 100}%`, height: 22, background: part.color }))));
+    item.stack.forEach((part) => body.push(h('div', { justifyContent: 'space-between', alignItems: 'center', fontSize: 20, color: ink.soft },
+      h('div', { alignItems: 'center', gap: 10 }, h('div', { width: 12, height: 12, borderRadius: 3, background: part.color }), part.label),
+      h('div', { fontWeight: 800, color: ink.text }, part.value == null ? '—' : format(part.value, 'pct')))));
+  } else if ('kpis' in item) {
+    item.kpis.slice(0, 3).forEach((kpi) => body.push(h('div', { justifyContent: 'space-between', alignItems: 'baseline' },
+      h('div', { fontSize: 17, color: ink.muted }, kpi.label),
+      h('div', { alignItems: 'baseline', gap: 10 },
+        h('div', { fontSize: 26, fontWeight: 800, color: ink.text }, kpi.value),
+        kpi.change ? h('div', { fontSize: 16, fontWeight: 700, color: kpi.up == null ? ink.muted : kpi.up ? '#14f195' : '#ff5d6c' }, kpi.change) : null))));
+  } else {
+    item.tokens.slice(0, 4).forEach((token) => body.push(h('div', { justifyContent: 'space-between', alignItems: 'center' },
+      h('div', { fontSize: 21, fontWeight: 700, color: ink.text }, token.symbol), pill(token.state, 15))));
+  }
+  return h('div', {
+    flexDirection: 'column', gap: 12, flex: 1, minWidth: 0, padding: '18px 22px', borderRadius: 18,
+    border: `1px solid ${ink.line}`, background: ink.panel,
+  }, h('div', { fontSize: 14, fontWeight: 700, color: '#7ff5c1', letterSpacing: 2, textTransform: 'uppercase' }, item.title), ...body);
+}
+
+/** Share card for X: 1200×675 PNG that leads with the finding, then why and what it means, with CoinGecko attribution. */
+async function renderModel(model: CardModel): Promise<Buffer> {
+  const accent = model.state ? stateHue[model.state.to] : '#14f195';
+  const time = model.asOf ? `${model.asOf.slice(0, 16).replace('T', ' ')} UTC` : null;
   const tree = h('div', {
-    width: 1200, height: 675, position: 'relative',
-    background: 'linear-gradient(135deg, #04110b 0%, #062417 55%, #0b3a24 100%)', fontFamily: 'Inter', color: '#e9f2ee',
+    width: 1200, height: 675, position: 'relative', fontFamily: 'Inter', color: ink.text,
+    background: 'linear-gradient(140deg, #07080d 0%, #0d0f1a 48%, #14102a 100%)',
   },
-  h('div', { position: 'absolute', top: 56, left: 56, width: 1088, height: 563, flexDirection: 'column', justifyContent: 'space-between' },
-  h('div', { justifyContent: 'space-between', alignItems: 'center' },
-    h('div', { fontSize: 30, fontWeight: 800, color: '#ffffff' }, 'Token Pulse'),
-    h('div', { fontSize: 20, color: '#9fb8ab' }, `${report.subtitle ?? 'Solana Research Brief'}${report.asOf ? ` · ${report.asOf.slice(0, 16).replace('T', ' ')} UTC` : ''}`)),
-  h('div', { flexDirection: 'column' },
-    h('div', { fontSize: 52, fontWeight: 800, lineHeight: 1.15, color: '#ffffff' }, report.title),
-    h('div', { fontSize: 24, color: '#b9cbc2', marginTop: 18, lineHeight: 1.35 }, report.dek)),
-  h('div', { flexDirection: 'column', gap: 16 },
-    h('div', { gap: 18, width: '100%' }, ...kpis),
-    h('div', { justifyContent: 'space-between', gap: 16, fontSize: 18, color: '#aac9b8' },
-      h('div', {}, report.caveat ?? say('NOTE_ZOMBIE', 'notice', {}, '') ?? ''),
-      h('div', {}, 'Powered by CoinGecko API · coingecko.com/en/api')))));
+  h('div', { position: 'absolute', top: -220, right: -160, width: 620, height: 620, borderRadius: 620, background: `radial-gradient(circle, ${accent}30 0%, transparent 65%)` }),
+  h('div', { position: 'absolute', bottom: -260, left: -200, width: 640, height: 640, borderRadius: 640, background: 'radial-gradient(circle, rgba(153,69,255,0.22) 0%, transparent 65%)' }),
+  h('div', { position: 'absolute', top: 0, left: 0, width: 1200, height: 6, background: 'linear-gradient(90deg, #9945ff, #14f195)' }),
+  h('div', { position: 'absolute', top: 42, left: 52, width: 1096, height: 597, flexDirection: 'column', gap: 18 },
+    h('div', { justifyContent: 'space-between', alignItems: 'center' },
+      h('div', { alignItems: 'center', gap: 14 },
+        h('div', { width: 34, height: 34, borderRadius: 10, background: 'linear-gradient(135deg, #9945ff, #14f195)' }),
+        h('div', { fontSize: 26, fontWeight: 800 }, 'Token Pulse'),
+        h('div', { fontSize: 18, color: ink.muted, marginLeft: 6 }, `Solana · ${model.label}`)),
+      time ? h('div', { fontSize: 18, color: ink.muted, padding: '6px 14px', borderRadius: 999, border: `1px solid ${ink.line}` }, `CoinGecko snapshot ${time}`) : null),
+    model.subject ? h('div', { alignItems: 'center', gap: 16 },
+      h('div', { fontSize: 40, fontWeight: 800 }, model.subject.title),
+      model.state?.from && model.state.from !== model.state.to ? pill(model.state.from, 20) : null,
+      model.state?.from && model.state.from !== model.state.to ? chevron() : null,
+      model.state ? pill(model.state.to, 20) : null,
+      model.subject.sub ? h('div', { fontSize: 18, color: ink.muted, marginLeft: 6 }, model.subject.sub) : null) : null,
+    rich(model.headline, { fontSize: model.headline.length > 150 ? 30 : 36, fontWeight: 800, lineHeight: 1.2, color: ink.text }),
+    rich(model.dek, { fontSize: 20, color: ink.soft, lineHeight: 1.35 }),
+    h('div', { gap: 16, marginTop: 'auto' }, ...model.columns.slice(0, 3).map(column)),
+    h('div', { justifyContent: 'space-between', alignItems: 'center', fontSize: 15, color: ink.muted, gap: 16 },
+      h('div', { flex: 1, minWidth: 0 }, model.notices.filter((note): note is string => !!note).join(' · ')),
+      h('div', { color: ink.soft, flexShrink: 0 }, 'Powered by CoinGecko API · coingecko.com/en/api'))));
   const svg = await satori(tree as never, { width: 1200, height: 675, fonts: await loadFonts() });
   return new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } }).render().asPng();
 }
 
-export async function tokenShare({ token, exit, meta, snapshotScore }: Autopsy) {
+const exitZones = () => [
+  { to: methodology.exit.high, label: 'High', color: '#14f19599' },
+  { to: methodology.exit.medium, label: 'Medium', color: '#f5b82e99' },
+  { to: Math.max(methodology.exit.medium * 1.6, 0.5), label: 'Low', color: '#ff5d6c99' },
+];
+const lowerFirst = (text: string) => text.replace(/^([⁣]?)([A-Z])(?=[a-z])/, (_, open: string, letter: string) => open + letter.toLowerCase());
+const strip = (text: string | null | undefined) => (text ? text.replace(/\.\s*$/, '') : null);
+
+export async function tokenShare({ token, exit, meta, snapshotScore, lastMove }: Autopsy) {
   const ticker = Array.from(token.symbol.trim() || token.mint.slice(0, 8)).slice(0, 18).join('');
-  const mint = `${token.mint.slice(0, 6)}…${token.mint.slice(-6)}`;
+  const mint = `${token.mint.slice(0, 4)}…${token.mint.slice(-4)}`;
   const seed = `${token.mint}|${meta.asOf}|card`;
-  const signal = token.state === 'Unknown' ? undefined : strongestHits(token.signals)[0];
+  const hits = token.state === 'Unknown' ? [] : strongestHits(token.signals);
+  const zombie = token.state === 'Zombie';
+  const moved = lastMove && lastMove.to === token.state ? lastMove : null;
   const slots: Slots = {
     ...constants,
     ticker: slot.ticker(ticker), state: slot.text(token.state), score: slot.count(token.state === 'Unknown' ? null : snapshotScore),
     level: slot.text(exit.level), share: slot.pct(exit.shareOfReserve), reserve_usd: slot.usd(exit.reserveUsd),
-    signal: slot.text(signal?.label.toLowerCase()), as_of: slot.time(meta.asOf),
-    reason: slot.text(token.reason ? token.reason.replace(/\.$/, '').replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase()) : null),
+    signal: slot.text(hits[0]?.label.toLowerCase()), as_of: slot.time(meta.asOf),
+    from_state: slot.text(moved?.from), moved_at: slot.time(moved?.at),
+    reason: slot.text(strip(token.reason)),
+    // Zombie: the strongest fired signal. Other states: the rule reason, which names the metric and window.
+    evidence: slot.text(zombie && hits.length ? lowerFirst(strip(hits[0].evidence)!) : strip(token.reason ? lowerFirst(token.reason) : null)),
   };
-  const zombie = token.state === 'Zombie';
-  const [finding, exitFinding, evidence] = [zombie ? 'CARD_TOKEN' : 'CARD_STATE', 'CARD_EXIT', zombie ? 'CARD_SIGNAL' : null]
-    .map((code) => (code ? say(code, 'card_dek', slots, seed) : null));
-  const zombieNote = snapshotScore >= methodology.zombieScore || token.state === 'Zombie' ? say('NOTE_ZOMBIE', 'x_post', {}, seed) : null;
+  const headline = say(zombie ? 'CARD_HEAD_ZOMBIE' : moved ? 'CARD_HEAD_MOVE' : 'CARD_HEAD_STATE', 'card_dek', slots, seed) ?? '';
+  const zombieNote = snapshotScore >= methodology.zombieScore || zombie ? say('NOTE_ZOMBIE', 'x_post', {}, seed) : null;
+  // Zombie posts already count the signals in the first line, so the why line is optional there.
+  const head = say(zombie ? 'POST_TOKEN_ZOMBIE' : 'POST_TOKEN_STATE', 'x_post', slots, seed);
+  const why = say('POST_WHY', 'x_post', slots, seed);
+  const stamp = say('SNAPSHOT', 'x_post', slots, seed);
+  const fullExit = say('POST_EXIT', 'x_post', slots, seed);
+  const exitLine = fitsPost([head, zombie ? null : why, fullExit, zombieNote, stamp]) ? fullExit : say('POST_EXIT_SHORT', 'x_post', slots, seed);
   const post = fitPost([
-    { text: finding, required: true }, { text: exitFinding, required: true }, { text: evidence, required: false },
-    { text: zombieNote, required: true }, { text: say('SNAPSHOT', 'x_post', slots, seed), required: true },
+    { text: head, required: true },
+    { text: why, required: !zombie },
+    { text: exitLine, required: true },
+    { text: zombieNote, required: true },
+    { text: stamp, required: true },
   ]);
-  const png = await renderCard({
-    title: `$${ticker} · ${token.state}`,
-    dek: join([finding, exitFinding, evidence]),
-    asOf: meta.asOf,
-    subtitle: `Solana Token Autopsy · ${mint}`,
-    kpis: [
-      { label: 'Zombie Signals', value: token.state === 'Unknown' ? null : snapshotScore, format: 'ratio' },
-      { label: 'Main Pool Reserve', value: exit.reserveUsd, format: 'usd' },
-      { label: 'Holder Size / Reserve', value: exit.shareOfReserve, format: 'pct' },
+  const whyLines = zombie && hits.length ? hits.slice(0, 3).map((hit) => hit.evidence) : [token.reason].filter((line): line is string => !!line);
+  const changes = (moved?.changes ?? []).filter((pair) => pair.before !== pair.after);
+  const png = await renderModel({
+    label: 'Token Autopsy', asOf: meta.asOf,
+    subject: { title: `$${ticker}`, sub: mint },
+    state: { from: moved?.from ?? null, to: token.state },
+    headline,
+    columns: [
+      { title: zombie ? 'Why: Zombie signals that fired' : 'Why this state', lines: whyLines },
+      ...(changes.length ? [{ title: 'What changed at the move', pairs: changes }] : []),
+      { title: 'Exit Capacity', meter: { value: exit.shareOfReserve, text: exit.headline, zones: exitZones() } },
     ],
+    notices: [zombieNote ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, say('NOTE_EXIT', 'notice', {}, seed), say('NOTE_MARKS', 'notice', {}, seed)],
   });
   return { post, png: png.toString('base64') };
 }
 
-export async function survivalShare({ insight, meta }: SurvivalStudy, scope: string[]) {
+export async function survivalShare({ insight, meta, takeaways, launchpads }: SurvivalStudy, scope: string[]) {
   const { aliveShare, zombieShare, dormantShare, launches, days } = insight;
   const cohort = scope.length ? `Filtered Solana cohort (${days}d)` : `Solana launch cohort (${days}d)`;
   const seed = `${meta.asOf}|${scope.join(',')}|card`;
+  const finding = takeaways.find((line) => line.kind === 'finding')?.text ?? null;
   const slots: Slots = {
     cohort: slot.text(cohort), launches: slot.count(launches), alive_share: slot.pct(aliveShare), zombie_share: slot.pct(zombieShare),
     dormant_share: slot.pct(dormantShare), filters: slot.text(scope.join(', ')), as_of: slot.time(meta.asOf),
+    takeaway: slot.text(finding ? `${strip(finding)}.` : null), days: slot.count(days),
   };
-  const finding = say('CARD_COHORT', 'card_dek', slots, seed);
   const filters = say('CARD_FILTERS', 'card_dek', slots, seed);
-  const caveat = say('NOTE_COHORT', 'notice', {}, seed) ?? '';
   const post = fitPost([
-    { text: finding, required: true }, { text: say('NOTE_COHORT', 'x_post', {}, seed), required: true },
-    { text: filters, required: false }, { text: say('SNAPSHOT', 'x_post', slots, seed), required: true },
+    { text: say('POST_COHORT', 'x_post', slots, seed), required: true },
+    { text: say('POST_TAKEAWAY', 'x_post', slots, seed), required: false },
+    { text: say('NOTE_COHORT', 'x_post', {}, seed), required: true },
+    { text: filters, required: false },
+    { text: say('SNAPSHOT', 'x_post', slots, seed), required: true },
   ]);
-  const png = await renderCard({
-    title: cohort,
-    dek: join([finding, filters]),
-    asOf: meta.asOf,
-    subtitle: 'Survival Study',
-    caveat,
-    kpis: [
-      { label: 'Alive', value: aliveShare, format: 'pct' },
-      { label: 'Zombie', value: zombieShare, format: 'pct' },
-      { label: 'Dormant', value: dormantShare, format: 'pct' },
+  const pads = launchpads.filter((pad) => pad.aliveRate != null).slice(0, 3);
+  const png = await renderModel({
+    label: 'Survival Study', asOf: meta.asOf,
+    subject: { title: cohort, sub: filters ? plain(filters) : null },
+    headline: say('CARD_HEAD_COHORT', 'card_dek', slots, seed) ?? '',
+    columns: [
+      { title: 'Lifecycle of the cohort', stack: [
+        { label: 'Still trading', value: aliveShare, color: stateHue.Alive },
+        { label: 'Zombie signals', value: zombieShare, color: stateHue.Zombie },
+        { label: 'Went quiet', value: dormantShare, color: stateHue.Dormant },
+      ] },
+      { title: 'What it means', lines: [...takeaways].sort((a, b) => Number(a.kind === 'caveat') - Number(b.kind === 'caveat')) },
+      ...(pads.length ? [{ title: 'Still trading by launchpad', kpis: pads.map((pad) => ({ label: `${pad.name} · n=${pad.classified}`, value: format(pad.aliveRate, 'pct') })) }] : []),
     ],
+    notices: [say('NOTE_COHORT', 'notice', {}, seed), say('NOTE_MARKS', 'notice', {}, seed)],
   });
   return { post, png: png.toString('base64') };
+}
+
+const kpiFormat = (kpi: ResearchReport['kpis'][number]) => format(kpi.value, kpi.format);
+const kpiChange = (kpi: ResearchReport['kpis'][number]) => (kpi.change == null ? null
+  : kpi.changeFormat === 'pp' ? `${kpi.change >= 0 ? '+' : '−'}${Math.abs(kpi.change).toFixed(1)} pp` : `${kpi.change >= 0 ? '+' : '−'}${Math.abs(kpi.change * 100).toFixed(0)}%`);
+
+/** X draft for a Daily Research edition, from its stored text: the finding, one evidence line and the tokens to watch. */
+export function researchPost(report: ResearchReport): string[] {
+  const seed = `${report.id}|post`;
+  const tokens = report.watch.slice(0, 2).map((token) => `$${token.symbol} (${token.state})`).join(', ');
+  return fitPost([
+    { text: say('POST_RESEARCH', 'x_post', { finding: slot.text(report.title.replace(/\.?$/, '.')) }, seed), required: true },
+    { text: tokens ? say('POST_WATCH', 'x_post', { tokens: slot.text(tokens) }, seed) : null, required: false },
+    { text: report.evidence[1] ? say('POST_TAKEAWAY', 'x_post', { takeaway: slot.text(`${report.evidence[1].label} ${lowerFirst(report.evidence[1].text)}`) }, seed) : null, required: false },
+    { text: say('NOTE_ZOMBIE', 'x_post', {}, seed), required: true },
+    { text: say('SNAPSHOT', 'x_post', { as_of: slot.time(report.asOf) }, seed), required: true },
+  ]);
+}
+
+/** PNG for a Daily Research edition. */
+export async function researchCard(report: ResearchReport): Promise<Buffer> {
+  const seed = `${report.id}|card`;
+  return renderModel({
+    label: 'Daily Research', asOf: report.asOf,
+    headline: report.title,
+    dek: report.dek,
+    columns: [
+      { title: 'Market today', kpis: report.kpis.slice(0, 3).map((kpi) => ({ label: kpi.label.replace(/ \(.*\)$/, ''), value: kpiFormat(kpi), change: kpiChange(kpi), up: kpi.change == null ? null : kpi.change >= 0 })) },
+      ...(report.evidence[0] ? [{ title: 'Evidence', lines: report.evidence.slice(0, 2).map((item) => `${item.label} ${item.text}`) }] : []),
+      ...(report.watch.length ? [{ title: 'Tokens to watch', tokens: report.watch.slice(0, 4).map((token) => ({ symbol: `$${token.symbol}`, state: token.state })) }] : []),
+    ],
+    notices: [say('NOTE_ZOMBIE', 'notice', {}, seed), say('NOTE_MARKS', 'notice', {}, seed)],
+  });
 }

@@ -139,6 +139,8 @@ Liquid-reference false alarms, v0.1: Zombie 0 of 2, Exit Low 2 of 2 (BOME, ZEC).
 
 ### Format check
 
+On v0.8, after the share card and X draft rework, BEAT (Declining) and CONCENTRIC (Zombie) each passed 15 of 15 checks through the running API on the 2026-12-13 08:07 UTC snapshot. The checks compare plain text, without the on-screen value marks.
+
 On v0.7, BEAT passed 15 of 15 checks through the running API on the 2026-12-12 22:06 UTC snapshot.
 
 On v0.4, BEAT passed 15 of 15 checks on the 2026-12-12 21:33 UTC snapshot. FAUCAT's live Autopsy returned `STATE_UNKNOWN_THIN_RESERVE` and its historical Declining → Alive comparison showed $0.0058 on both sides. The full FAUCAT format check requires a Screener row and could not run when FAUCAT was outside the latest snapshot. The archived Daily Research summary at 18:36 UTC now shows 11 of 92 with Zombie signals and 81 outside the Zombie group.

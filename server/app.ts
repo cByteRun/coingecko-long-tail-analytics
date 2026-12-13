@@ -2,7 +2,7 @@ import type { ResearchReport } from '../shared/types.ts';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { CoinGeckoError } from './coingecko.ts';
-import { renderCard, survivalShare, tokenShare } from './media/card.ts';
+import { researchCard, researchPost, survivalShare, tokenShare } from './media/card.ts';
 import { createReport, listReports, readReport, reportUpdate } from './media/daily.ts';
 import { takeSnapshot } from './snapshot.ts';
 import { autopsy, NotFound, tokenChart } from './views/autopsy.ts';
@@ -75,7 +75,7 @@ app.get('/api/survival/share', async (c) => {
   return c.json(await survivalShare(await survival(filters), scope));
 });
 /** A report as published plus what changed since, read from the newer snapshots. */
-const withUpdate = async (report: ResearchReport | null) => (report ? { ...report, update: await reportUpdate(report) ?? undefined } : null);
+const withUpdate = async (report: ResearchReport | null) => (report ? { ...report, share: researchPost(report), update: await reportUpdate(report) ?? undefined } : null);
 app.get('/api/research', async (c) => c.json({ report: await withUpdate(await readReport()), library: await listReports() }));
 app.get('/api/research/:id', async (c) => {
   const report = await withUpdate(await readReport(uuid.parse(c.req.param('id'))));
@@ -85,7 +85,7 @@ app.get('/api/research/:id/card.png', async (c) => {
   const report = await readReport(uuid.parse(c.req.param('id')));
   if (!report) return c.json({ error: 'Report not found.' }, 404);
   try {
-    const png = await renderCard(report);
+    const png = await researchCard(report);
     return c.body(new Uint8Array(png), 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' });
   } catch (error) {
     console.error('Research PNG rendering failed:', report.id, error);

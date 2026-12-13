@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { LoadingPanel } from '@/components/loading';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { get } from '@/lib/api';
+import { xLength, xLimit } from '@shared/share';
 import { attributedPost, researchPng, researchPost } from '@/lib/format';
 
 const timeoutMs = 10_000;
@@ -104,7 +105,7 @@ export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogP
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{live?.title ?? 'Share this research'}</DialogTitle>
-          <DialogDescription>Open a text draft on X or download the PNG card based on the same CoinGecko data.</DialogDescription>
+          <DialogDescription>The card and the post lead with the finding, then why and what it means for a position. Both read the same CoinGecko snapshot, and the link opens the evidence behind them.</DialogDescription>
         </DialogHeader>
         {previewUrl
           ? <img src={previewUrl} alt="Share card" className="w-full rounded-lg border" />
@@ -112,7 +113,16 @@ export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogP
             ? <ShareStatus error={liveCard.isFetching ? null : liveCard.error} label="share card and post text" wait="25 seconds" retry={() => void liveCard.refetch()} />
             : <ShareStatus error={card.isFetching ? null : card.error} label="PNG preview" wait="21 seconds" retry={() => void card.refetch()} />}
         {text
-          ? <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg border bg-background/60 p-3 font-sans text-[13px]">{text}</pre>
+          ? (
+            <div className="rounded-lg border bg-background/60 p-3">
+              <div className="mb-2 flex items-center justify-between text-[11px] font-semibold tracking-[.12em] text-muted-foreground uppercase">
+                <span>Post draft</span><span className="num normal-case tracking-normal">{xLength(text)} / {xLimit}</span>
+              </div>
+              <div className="flex flex-col gap-1 text-[13.5px] leading-snug [overflow-wrap:anywhere]">
+                {text.split('\n').map((line, index) => <p key={index} className={index === 0 ? 'font-semibold text-foreground' : /^https?:/.test(line) ? 'text-ring' : 'text-foreground/80'}>{line}</p>)}
+              </div>
+            </div>
+          )
           : !live && <ShareStatus error={report.isFetching ? null : report.error} label="post text" retry={() => void report.refetch()} />}
         <div className="flex flex-wrap gap-2">
           {text && <Button asChild><a href={intent} target="_blank" rel="noreferrer"><ExternalLink /> Open X draft</a></Button>}

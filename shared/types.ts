@@ -320,6 +320,8 @@ export interface ResearchReport extends ResearchSummary {
   watch: { mint: string; symbol: string; name: string; image: string | null; state: State; change: number | null; why: string }[];
   bottomLine: string;
   post: string;
+  /** X draft lines built on the server from the stored edition; the share dialog adds the footer and link. */
+  share?: string[];
   url: string;
 }
 

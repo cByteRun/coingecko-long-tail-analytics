@@ -1,3 +1,4 @@
+import { plainDeep } from '../shared/marks.ts';
 /**
  * One finding, every format: Screener row, Token Autopsy, X draft and PNG card must agree for a token.
  *   node scripts/check-formats.ts <mint> [apiBase]   (default http://127.0.0.1:8787)
@@ -17,9 +18,10 @@ const get = async <T>(path: string): Promise<T> => {
 };
 
 const [list, autopsy, share, pulse] = await Promise.all([
-  get<ScreenerResponse>('/api/tokens'), get<Autopsy>(`/api/tokens/${mint}`), get<LiveShareCard>(`/api/tokens/${mint}/share`), get<Pulse>('/api/pulse'),
+  get<ScreenerResponse>('/api/tokens'), get<Autopsy>(`/api/tokens/${mint}`).then(plainDeep), get<LiveShareCard>(`/api/tokens/${mint}/share`), get<Pulse>('/api/pulse'),
 ]);
-const row = list.tokens.find((token) => token.mint === mint);
+// Compare plain text: marks only highlight snapshot values on screen.
+const row = plainDeep(list.tokens.find((token) => token.mint === mint));
 if (!row) throw new Error('Token is not in the latest snapshot.');
 const post = share.post.join(' ');
 // The text the share dialog opens on X: server lines, CoinGecko footer and a public page link.

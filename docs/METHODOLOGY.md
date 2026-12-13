@@ -211,6 +211,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `COV_` | Missing data | `COV_FIRST_WEEK` |
 | `WALLET_` | Wallet Check summary, points and notes | `WALLET_HEADLINE_RISK` |
 | `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION`, `SNAPSHOT` | Study limits, required notices, card lines, data credit and snapshot time | `NOTE_ZOMBIE` |
+| `POST_` | X draft lines: the move or state, why, the position against the reserve, tokens to watch | `POST_WHY` |
 
 ### Where each text appears
 
@@ -237,7 +238,14 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `wallet_reason`, `wallet_exit` | Wallet Check holdings, Why and Exit Capacity columns | `holdings[].reason`, `holdings[].exitText` |
 | `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
 
-A token card opens with `CARD_TOKEN` (Zombie: signal count) or `CARD_STATE` (other states: the `state_short` reason with its window), then `CARD_EXIT`, the Zombie notice and `SNAPSHOT`. `fitPost` in [share.ts](../shared/share.ts) keeps these required lines and adds the optional `CARD_SIGNAL` only while the post, the CoinGecko footer and a page link fit one X post. The share dialog adds the footer and never drops a server line.
+Cards and posts follow the three product questions in order: how the token or cohort changed, which signals explain it, and what the pool says about a position.
+
+- **Token card** (`tokenShare` in [card.ts](../server/media/card.ts)). The headline is `CARD_HEAD_ZOMBIE` (signal count and reserve), `CARD_HEAD_MOVE` (the last move into the current state, with its reason) or `CARD_HEAD_STATE`. Under it: the state pills of the move, up to three fired signals (their `evidence` text), the metric pairs before and after the move, and an Exit Capacity bar with the `exit.high` and `exit.medium` zones and the generated `exit.headline`.
+- **Token post.** `POST_TOKEN_ZOMBIE` (state, signal count and the state before the move) or `POST_TOKEN_STATE`; `POST_WHY` (required outside Zombie: the rule reason; optional for Zombie: the strongest fired signal); `POST_EXIT` with "estimate by reserve", or `POST_EXIT_SHORT` when the full line would leave no room for the page link; the Zombie notice; `SNAPSHOT`. The PNG carries the full position figures.
+- **Survival card and post.** `CARD_HEAD_COHORT`, a stacked bar of the three shares, the takeaways with caveats drawn quieter, and the alive rate by launchpad with its classified n. The post is `POST_COHORT`, optional `POST_TAKEAWAY` (first finding), `NOTE_COHORT`, optional filters and `SNAPSHOT`.
+- **Daily Research card and post.** The stored title and dek, three KPIs with their change, evidence lines and tokens to watch. The post (`researchPost`, served as `share` on `/api/research/:id`) is `POST_RESEARCH`, optional `POST_WATCH` and one evidence line, the Zombie notice and `SNAPSHOT`.
+
+Cards draw marked snapshot values highlighted, as on screen, and carry `NOTE_MARKS`. Posts are plain text. `fitPost` in [share.ts](../shared/share.ts) keeps required lines and adds optional ones only while the post, the CoinGecko footer and a page link fit one X post. The share dialog adds the footer and never drops a server line.
 
 ### Wording rules
 

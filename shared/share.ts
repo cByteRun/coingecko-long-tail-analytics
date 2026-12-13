@@ -6,6 +6,9 @@ export const xFooter = 'Powered by CoinGecko API @coingecko_api\nhttps://www.coi
 export const xLength = (text: string) => text.replace(/https?:\/\/\S+/g, 'x'.repeat(23)).replace(/[^\x00-\x7F]/gu, 'xx').length;
 const linkRoom = 24;
 
+/** Whether these lines, the CoinGecko footer and a page link fit one X post. */
+export const fitsPost = (lines: (string | null | undefined)[]) => xLength([...lines.filter(Boolean).map((line) => plain(line!)), xFooter].join('\n')) + linkRoom <= xLimit;
+
 /**
  * Keep every required line and add optional lines while the post, footer and a page link still fit.
  * Required lines carry the finding, the mandatory notices and the snapshot time, so the share dialog never drops one.

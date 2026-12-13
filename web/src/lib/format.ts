@@ -5,38 +5,22 @@ import type { ResearchReport } from '@shared/types';
 
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const full = new Intl.NumberFormat('en-US');
-const cardNumber = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 
-export const researchPng = (id: string) => `/api/research/${id}/card.png?v=3`;
+export const researchPng = (id: string) => `/api/research/${id}/card.png?v=4`;
 
+/** Server lines, the CoinGecko footer and, when it still fits, the page link. The server already fitted the lines. */
 export function attributedPost(lines: string[], link: string) {
-  const attribution = xFooter;
   const fits = (text: string) => xLength(text) <= xLimit;
-  const included: string[] = [];
   // Marks highlight snapshot values on screen; a post carries plain text.
-  for (const line of lines.filter(Boolean).map(plain)) {
-    if (fits([...included, line, attribution].join('\n'))) included.push(line);
-  }
-  const text = [...included, attribution].join('\n');
+  const text = [...lines.filter(Boolean).map(plain), xFooter].join('\n');
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(link).hostname);
   const linked = `${text}\n${link}`;
   return !isLocal && fits(linked) ? linked : text;
 }
 
+/** The server builds the research post; editions stored before that carry only `post`. */
 export function researchPost(report: ResearchReport, link: string) {
-  const finding = plain(report.post).replace(
-    /^(\d+ of \d+) trending Solana tokens are trading like zombies today \((\d+%)\)\.[\s\S]*$/,
-    'Token Pulse: $1 trending Solana tokens ($2) showed at least 3 of 5 zombie signals. Heuristic, manipulation not proven.',
-  );
-  const metrics = ['Trending Liquidity', 'Trending Volume (24h)', 'Active Wallets (24h, by pool)']
-    .map((label) => report.kpis.find((kpi) => kpi.label === label)?.value);
-  const [liquidity, volume, wallets] = metrics;
-  const figures = [
-    liquidity == null ? '' : `$${cardNumber.format(liquidity)} liquidity`,
-    volume == null ? '' : `$${cardNumber.format(volume)} vol (24h)`,
-    wallets == null ? '' : `${cardNumber.format(wallets)} pool wallets (24h)`,
-  ].filter(Boolean).join(', ');
-  return attributedPost([finding, figures && `${figures}.`], link);
+  return attributedPost(report.share?.length ? report.share : [plain(report.post)], link);
 }
 
 export const usd = (value: number | null | undefined, digits = 1) => {
