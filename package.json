@@ -18,6 +18,7 @@
     "validate:replay": "node scripts/replay-cases.ts",
     "validate:formats": "node scripts/check-formats.ts",
     "validate:persistence": "node scripts/persistence.ts",
+    "validate:snapshot": "node --env-file-if-exists=.env scripts/audit-snapshot.ts",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {

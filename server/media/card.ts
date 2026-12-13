@@ -225,7 +225,7 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, w
   const hits = token.state === 'Unknown' ? [] : strongestHits(token.signals);
   const zombie = token.state === 'Zombie';
   const moved = lastMove && lastMove.to === token.state ? lastMove : null;
-  const { rateRatio, walletShare } = rates(token.metrics);
+  const { rateRatio, walletShare, quietEarlier } = rates(token.metrics);
   const gaps = watch?.checks.filter((check) => !check.met) ?? [];
   const gapNames = gaps.map((check) => say(`WATCH_CHECK_${check.key.toUpperCase()}`, 'watch_condition', {}, seed))
     .filter((name): name is string => !!name).map(lowerFirst);
@@ -237,7 +237,7 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, w
     from_state: slot.text(moved?.from), moved_at: slot.time(moved?.at),
     reason: slot.text(strip(token.reason)),
     grade: slot.text(grade), gaps: slot.text(gapNames.join(', ')), missed: slot.count(gaps.length),
-    rate_ratio: slot.x(rateRatio), wallet_share: slot.pct(walletShare),
+    rate_ratio: slot.x(rateRatio), wallet_share: slot.pct(walletShare), volume_6h_quiet: slot.usd(quietEarlier ? token.metrics.volume.h6 : null),
     wallets_24h: slot.count(token.metrics.wallets.h24),
     buyers: slot.count(token.metrics.buyers24h), sellers: slot.count(token.metrics.sellers24h),
     probe_usd: slot.usd(methodology.positionProbeUsd),

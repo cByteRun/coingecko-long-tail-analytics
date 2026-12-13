@@ -284,7 +284,8 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     segmentNote: { sector: segmentNote(sectors, seed), launchpad: segmentNote(launchpads, seed) },
     sectors,
     launchpads,
-    transitions: scope === 'watch' ? windowMoves.slice(0, 5) : await recentTransitions(5, new Date(now - day), undefined, snapshot.asOf, true),
+    // The card names the 24h before the snapshot and sits beside the brief, so it lists the same view's tokens.
+    transitions: (await recentTransitions(400, new Date(now - day), undefined, snapshot.asOf, true)).filter((move) => inView.has(move.mint)).slice(0, 5),
     research: await latestResearch(snapshot.asOf, snapshot.id === history[0]?.id),
   };
 }

@@ -10,6 +10,8 @@ Token Pulse publishes heuristic findings, so it owes the reader four answers. Is
 | Does a finding reproduce? | Real observations frozen with their inputs and replayed | [`validation/cases/`](../validation/cases/), [cases.test.ts](../test/cases.test.ts) | 8 of 8 cases replay in `pnpm test` |
 | Do the rules do what Methodology says? | Each cutoff tested at its parameter and just below it, the state rules in their documented order, and 3,000 seeded random observations checked for invariants | [methodology.test.ts](../test/methodology.test.ts) | 31 tests in `pnpm test`. Synthetic inputs |
 | Are tokens to watch graded by their rule? | Golden conditions at their parameters, edition ranks recomputed, and 1,000 seeded synthetic tokens across 25 editions checked for grade, gap count, standout ranks and wording | [watch.test.ts](../test/watch.test.ts) | 25 tests in `pnpm test`, including the Screener and Autopsy lens for tokens on and off the watchlist. Synthetic inputs |
+| Do the classifier and Methodology agree, at the cutoffs too? | An oracle written from the Methodology tables against the classifier on 6,000 seeded observations placed on, one step below and one step above every cutoff, and on every frozen case. Screener rows built as the server builds them are checked for score, code, floors, reference position, grade and Golden checks | [invariants.ts](../scripts/invariants.ts), [invariants.test.ts](../test/invariants.test.ts) | 19 tests in `pnpm test`, v0.10. Synthetic inputs and 8 frozen cases |
+| Does every screen say what the snapshot says? | Each stored observation reclassified from its inputs and by the oracle; Market Pulse, Daily Brief, Tokens to watch and Snapshot watchlist counts recounted from the rows; every generated string checked; the extreme tokens read again from CoinGecko | [audit-snapshot.ts](../scripts/audit-snapshot.ts), [Snapshot audit](#snapshot-audit) | Snapshot 2026-12-13 14:03 UTC, v0.9 rules: 1,338 of 1,338 states reproduce, all counters and texts pass. Agent run, no labels |
 | Does Methodology describe the code? | Parameters with values, version, code families, contexts, signal rows and labels.csv columns compared with the code | [docs.test.ts](../test/docs.test.ts) | 12 tests in `pnpm test` |
 | Does the text match the data? | Automatic checks on every generated clause | [render.ts](../server/copy/render.ts), [copy.test.ts](../test/copy.test.ts) | Running on every request and in `pnpm test` |
 | Does one finding read the same everywhere? | Screener row, its preview read, the Autopsy read, PNG card and X draft built from each frozen case without a network; the running API compared by the format check | [sync.test.ts](../test/sync.test.ts), [check-formats.ts](../scripts/check-formats.ts) | 8 of 8 cases agree on state, score and both Exit levels in `pnpm test`, v0.8. Running API: 8 of 8 cases pass 15 of 15 checks, v0.3, snapshot 2026-12-12 19:29 UTC |
@@ -198,6 +200,11 @@ Result on 2026-12-12, local API on a copy of the snapshot database: v0.1, all 7 
 | 20 | Token Screener and Token Autopsy, BSP on the 2026-12-13 08:38 UTC snapshot | The Screener column read Exit Medium, Autopsy read Exit High | Both were right about different positions: a $1K reference position is 13.4% of the $7.5K reserve, the top holder 7.5%. Both were labeled "Exit Capacity" | Labels name the position; Autopsy shows both markers; one `exitLevel` and `probeExit` for every screen; [sync.test.ts](../test/sync.test.ts) pins it | Fixed |
 | 21 | Random observations in [methodology.test.ts](../test/methodology.test.ts) | An Alive pool with trades but no 24h wallet count got an empty reason | Screens showed a state with no reason | A `STATE_ALIVE` variant without the wallet count | Fixed. Frozen cases unchanged |
 | 22 | 03 in [sync.test.ts](../test/sync.test.ts) | A Reviving X draft with its required why line was 5 characters over the budget with a page link | The share dialog would drop the link | The exit line falls back to a shorter variant until the required lines fit | Fixed |
+| 23 | Snapshot audit, 13:46 UTC | Latest State Transitions in CoinGecko Trending listed FOOM, CALLOUT, SCAT, PILL and FETCH, which were not in the view; the brief beside it counted only the view | The card contradicted the brief and pointed to tokens the view left out | The card keeps to the view's tokens in the 24h before the snapshot | Fixed in v0.10 |
+| 24 | Snapshot audit, history | A Dormant pool that trades again has all its 24h volume in the last 6h, so the earlier-18h rate is 0 and no ratio exists. Reviving could never fire from Dormant, though Methodology names Dormant as its starting point. History: 0 Dormant → Reviving moves | The return the state exists for was read as Alive | Volume after a silent 18h passes the rate condition; the reason names the 6h volume and the silence. 5 of 74,905 observations change, Alive → Reviving | Fixed in v0.10 |
+| 25 | Rule oracle in [invariants.test.ts](../test/invariants.test.ts) | Without a pool creation time No new participants could fire, while Reviving and Declining read the unknown age as zero | A missing value could add a Zombie signal, against "an absent value stays absent" | The signal stays empty and says why (`COV_NO_POOL_AGE`). 0 of 74,905 stored observations lack a creation time | Fixed in v0.10 |
+| 26 | Snapshot audit, MIGUEL and MYC | A Declining pool with no 6h volume read "−100% against the 24h average" | Correct, but a reader had to decode it | The reason says there was no volume in the last 6h and gives the trades and wallets earlier in the window | Fixed in v0.10 |
+| 27 | Snapshot audit, Punch | The Golden reason said "Met all 4 Golden checks" without a value | Why to watch did not name the evidence | The reason names the signal count, the reference position against the reserve, wallets, buyers and sellers | Fixed in v0.10 |
 
 ### Demo case
 
@@ -209,6 +216,35 @@ Case 08, Jimothy, `Ge87EtsjwRQbHaqQmKRno69RFTwh9bfSsm99XNxTpump`, snapshot 2026-
 4. **Share.** The PNG and X draft repeat the same state, reason, Exit level, snapshot time and CoinGecko attribution.
 
 Two cases show the validation process itself. Version v0 called a 50-minute-old pool a Zombie (case 01), and v0.1 fixed it. Version v0.1 called Jimothy Declining on one reading that crossed the cutoff (case 02), and v0.2 waits for the decay to repeat (case 08). Whether users want to share a card is a separate question, measured by what they do, not by this ledger.
+
+## Snapshot audit
+
+`pnpm validate:snapshot` asks of one stored snapshot whether the dashboard says what the data says. Run it against a copy of the database: `PGLITE_DIR=<copy of data/pglite> pnpm validate:snapshot [--snapshot <id>] [--live]`. It exits with 1 when a check fails.
+
+| Check | Passes when |
+| --- | --- |
+| States reproduce | Every observation, classified again from its stored metrics, previous observation and pool creation time, gives the stored state, rule code and score |
+| Oracle agrees | The oracle in [invariants.ts](../scripts/invariants.ts), written from the [state path](METHODOLOGY.md#lifecycle-states) and the Zombie Detector table, gives the classifier's rule code |
+| Rows follow their rules | Score counts the fired signals; a signal fires exactly at its parameter; the code names the state; classified states clear both floors; the reference position level follows `exit.high` and `exit.medium`; a lens sits on exactly the watchable trending tokens; its grade and its four Golden checks match the rule |
+| Counters equal lists | In each Market Pulse scope (Trending, All Observed, Snapshot watchlist) the total, the Zombie count and every state card equal the rows they count; the Daily Brief total and its tiles equal the classified transitions of the view in its window; Latest State Transitions shows only classified moves of tokens in the view; Tokens to watch counts and examples, candidate coverage and the Snapshot watchlist equal the rule applied to the rows |
+| Text is complete | Every generated string of Market Pulse in three scopes, the Token Screener, the read of every trending token and the latest Daily Research with its update has no empty slot, forbidden wording or broken spacing, and no required field is empty. Token names and symbols are CoinGecko data and are not checked |
+| Reasons name their values | A Zombie reason gives its signal count; an Unknown for few trades gives its trade count |
+| Extremes hold up | The most Zombie, most dead, most Golden, most alive, most declining and most reviving tokens are printed with their metrics, reasons and GeckoTerminal pool links. `--live` reads each pool again through the CoinGecko client and reclassifies it with the same previous observation |
+
+### Results
+
+On the 2026-12-13 14:03 UTC snapshot (v0.9 rules, 1,338 tokens, 94 trending), all 1,338 stored states reproduced from their inputs and agreed with the oracle. The three Market Pulse scopes counted exactly the rows behind them. The brief's 57 Trending moves in 24h matched 57 transitions, and 56 of the 57 tokens were still in the state they moved into. Every generated string passed, including the reads of all 94 trending tokens. Read again from CoinGecko 4 minutes later, all six extreme tokens gave the same state, except Reviving USDT-TRC20, which the first `--live` build compared with its own snapshot reading. The audit now uses the snapshot's previous observation. Agent run, no blind labels.
+
+| Extreme | Token | State and evidence | Pool |
+| --- | --- | --- | --- |
+| Most Zombie | GAS | 3 of 5 signals: 24h volume 256.8× the $4.5K reserve, 72% of wallets on both sides, 7.7 trades per wallet | [GeckoTerminal](https://www.geckoterminal.com/solana/pools/CsTn58M46DZUBofUBwspqkjCQLGvyZSyXdbhxHZcAm5o) |
+| Most Golden | Punch | Alive, 0 signals, $1K position at Exit High, 4,083 wallets, 2,760 buyers to 2,694 sellers | [GeckoTerminal](https://www.geckoterminal.com/solana/pools/A6KHMiFzn9AM7VKBtVP4fZNY9bCo2jP63R9dphaW1vrq) |
+| Most alive | CASH | Alive, 0 signals, 4,545 wallets, Clean: buyer balance is the one Golden gap | [GeckoTerminal](https://www.geckoterminal.com/solana/pools/3wijQvPKm6jHQrAkfPpok5o8WjCWPm1DGG17NmeW8q1w) |
+| Most dead | CYHK | Dormant: no trades in 24h on the largest idle reserve of the snapshot | read with `--live` |
+| Most declining | MYC | Declining by volume: no volume in the last 6h, after the same at the previous snapshot | read with `--live` |
+| Most reviving | USDT-TRC20 | Reviving: 6h rate 3.6× the earlier 18h, 100% of 24h wallets recent | read with `--live` |
+
+GAS, Punch and CASH each passed 16 of 16 format checks on the same snapshot. The Punch X draft kept Golden, the four check values and the holder position against the reserve in 279 of 280 characters with the evidence link. CASH printed its top holder at 3,103% of the $2.7M reserve, an instance of [discrepancy 7](#discrepancies).
 
 ## State persistence
 
@@ -281,6 +317,7 @@ Filled from `labels.csv`, one row per methodology version. Cells stay `—` unti
 | v0.7 | 0 | — | — | — | — | — | — |
 | v0.8 | 0 | — | — | — | — | — | — |
 | v0.9 | 0 | — | — | — | — | — | — |
+| v0.10 | 0 | — | — | — | — | — | — |
 
 Hand label (rows) against model state (columns), for the latest version:
 
@@ -308,6 +345,7 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 
 | Date | Version | Entry | Scoreboard before → after |
 | --- | --- | --- | --- |
+| 2026-12-13 | v0.10 | Added the rule oracle, boundary and business-invariant tests and `pnpm validate:snapshot` (discrepancies 23 to 27). On the 14:03 UTC snapshot: 1,338 of 1,338 states reproduce, all counters and texts pass, GAS, Punch and CASH 16 of 16 format checks. Frozen case states unchanged; only the version field was rewritten by `validate:replay --write`. Agent work, no labels | 0 → 0 blind labels. History reclassified: 5 of 74,905 observations Alive → Reviving |
 | 2026-12-13 | v0.8 | Replaced the standalone Zombie disclaimer with signal counts and observations. Archived evidence displays the original measurements with the retired wording removed. RAGEPROMPT passed 15 of 15 format checks on the 09:11 UTC snapshot. Frozen case results matched. | 0 → 0 blind labels |
 | 2026-12-13 | v0.8 | Added rule, documentation and cross-surface tests (Discrepancies 20 to 22). The documentation test found the At a glance version still at v0.3 and the Version history out of order; both corrected. `pnpm test` 178 of 178. Agent work, no labels | 0 → 0 blind labels |
 | 2026-12-13 | v0.8 | With 7D selected on the 22:37 UTC snapshot, Market Pulse compared against the retained 15:58 UTC snapshot. Trending Alive share rose by 9.3 pp over about seven hours. All six deltas were present in the API. Frozen case states are unchanged | 0 → 0 blind labels |

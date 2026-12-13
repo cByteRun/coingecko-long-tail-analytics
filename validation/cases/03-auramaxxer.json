@@ -262,7 +262,7 @@
     "why": "After Declining, the 6h volume rate is 6.3× the earlier 18h and 71% of 24h wallets are recent."
   },
   "expected": {
-    "methodology": "v0.9",
+    "methodology": "v0.10",
     "state": "Reviving",
     "code": "STATE_REVIVING",
     "score": 2,

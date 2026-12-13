@@ -35,6 +35,8 @@ export function rates(metrics: Metrics) {
   return {
     rate6, rate24, rateEarlier,
     rateRatio: rate6 != null && rateEarlier ? rate6 / rateEarlier : null,
+    /** The earlier 18h had no volume and the last 6h has some: a return from silence, where no ratio exists. */
+    quietEarlier: rateEarlier === 0 && (rate6 ?? 0) > 0,
     rateChange: rate6 != null && rate24 ? rate6 / rate24 - 1 : null,
     walletShare: wallets.h6 != null && wallets.h24 ? wallets.h6 / wallets.h24 : null,
   };
@@ -77,6 +79,9 @@ function stateSlots({ metrics, score, signals, previousState, reserveChange, pre
     reserve_usd: observedReserve(metrics.reserveUsd),
     evidence: slot.text(evidence.join(short ? ', ' : '; ')),
     rate_ratio: slot.x(r.rateRatio),
+    volume_6h_quiet: slot.usd(r.quietEarlier ? metrics.volume.h6 : null),
+    // A 6h window without volume reads as "no volume", not as a −100% rate.
+    silent_trades_24h: slot.count(metrics.volume.h6 === 0 ? metrics.trades.h24 : null),
     rate_change: slot.change(r.rateChange),
     wallet_share: slot.pct(r.walletShare),
     previous_state: slot.text(previousState ?? null),

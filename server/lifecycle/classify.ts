@@ -37,10 +37,11 @@ export function classify(metrics: Metrics, previous: { state: State; reserveUsd:
   if (score >= m.zombieScore) return result('Zombie', 'STATE_ZOMBIE');
 
   const age = hours(poolCreatedAt, now) ?? 0;
-  const { rate6, rateEarlier, walletShare } = rates(metrics);
+  const { rate6, rateEarlier, walletShare, quietEarlier } = rates(metrics);
   const wasWeak = previous ? previous.state === 'Dormant' || previous.state === 'Declining' : age >= m.revivalAgeHours;
-  if (wasWeak && rateEarlier && rate6 != null && rate6 >= m.revivalRate * rateEarlier
-    && (walletShare ?? 0) >= m.revivalWallets && age >= m.revivalAgeHours) {
+  // Volume after an earlier 18h without any counts as a rise: a Dormant pool that trades again has all its volume in the last 6h.
+  const rising = quietEarlier || (!!rateEarlier && rate6 != null && rate6 >= m.revivalRate * rateEarlier);
+  if (wasWeak && rising && (walletShare ?? 0) >= m.revivalWallets && age >= m.revivalAgeHours) {
     return result('Reviving', 'STATE_REVIVING');
   }
   if (reserveChange != null && reserveChange <= -m.reserveDrop) return result('Declining', 'STATE_DECLINING_RESERVE');

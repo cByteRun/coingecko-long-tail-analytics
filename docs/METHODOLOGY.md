@@ -6,10 +6,11 @@ How a CoinGecko observation of a Solana pool becomes a lifecycle state, an Exit 
 
 | | |
 | --- | --- |
-| Version | `v0.9`, set in [shared/methodology.ts](../shared/methodology.ts) |
+| Version | `v0.10`, set in [shared/methodology.ts](../shared/methodology.ts) |
 | Calibration | None. Every parameter is a judgment value |
 | Labels | 0 hand labels. 8 frozen real cases replay in `pnpm test`, see [validation ledger](VALIDATION.md#frozen-cases) |
 | Text | Generated on the server from [templates](../server/copy/templates.ts). React adds no findings |
+| Checked | An oracle restates the state path and Golden rule from this page; `pnpm test` and `pnpm validate:snapshot` compare it with the classifier on boundary inputs and on every stored observation, see [validation ledger](VALIDATION.md#snapshot-audit) |
 | Claims | Signal counts and observed values. No probabilities, forecasts or statements of intent |
 | Wallet Check | The same states and Exit Capacity applied to the tokens a wallet holds. Read-only, the address is not stored |
 
@@ -56,7 +57,7 @@ Five signals ask one question: is the activity coming from a broad market or fro
 | Same wallets buy and sell | (buyers + sellers − wallets) ÷ wallets, 24h | ≥ `signals.cycling` | `SIG_CYCLING` | Active scalping on a genuinely popular token |
 | Top-5 wallets dominate volume | top-5 sender USD ÷ sample USD | ≥ `signals.concentration` | `SIG_CONCENTRATION` | Routers and aggregators appear as one sender |
 | Turnover far above liquidity | 24h volume ÷ reserve | ≥ `signals.turnover` | `SIG_TURNOVER` | The first hours of a small but real launch |
-| No new participants | 6h wallets ÷ 24h wallets, when the pool is at least `expansionAgeHours` old, 24h wallets ≥ `expansionWallets` and 6h volume ≥ `expansionVolume` of 24h | ≥ `signals.noExpansion` | `SIG_NO_EXPANSION` | A fresh burst of demand also crowds the recent window. On a younger pool every wallet sits inside the last 6h, so the signal stays empty |
+| No new participants | 6h wallets ÷ 24h wallets, when the pool has a creation time and is at least `expansionAgeHours` old, 24h wallets ≥ `expansionWallets` and 6h volume ≥ `expansionVolume` of 24h | ≥ `signals.noExpansion` | `SIG_NO_EXPANSION` | A fresh burst of demand also crowds the recent window. On a younger pool every wallet sits inside the last 6h, so the signal stays empty, and so does it without a pool creation time |
 
 Top-5 concentration needs the trade sample, which only Token Autopsy loads. In a snapshot that signal is empty and the score tops out at 4. Autopsy recounts with all five.
 
@@ -95,9 +96,10 @@ flowchart TD
 | State | Exact condition |
 | --- | --- |
 | Unknown, thin reserve | At least one trade in the rolling 24h window and current main-pool reserve below `minLifecycleReserve`. Trade counts can include activity from before the pool emptied |
-| Reviving | Previous state Dormant or Declining, or, without a previous state, pool age ≥ `revivalAgeHours`. 6h hourly rate ≥ `revivalRate` × earlier-18h rate, 6h wallets ≥ `revivalWallets` of 24h wallets, and age ≥ `revivalAgeHours` |
+| Reviving | Previous state Dormant or Declining, or, without a previous state, pool age ≥ `revivalAgeHours`. 6h hourly rate ≥ `revivalRate` × earlier-18h rate, or volume in the last 6h after an earlier 18h with none (a return from silence, where no ratio exists), 6h wallets ≥ `revivalWallets` of 24h wallets, and age ≥ `revivalAgeHours`. A Dormant pool that trades again has all its 24h volume inside the last 6h, so without the silence clause it could never be Reviving. The reason then names the 6h volume and the silent 18h, never a ratio |
 | Declining, reserve | Reserve ÷ previous reserve − 1 ≤ −`reserveDrop` |
 | Declining, volume | Age ≥ `declineAgeHours`, 6h hourly rate ≤ `declineRate` × 24h hourly rate, and either the previous state was Declining or the previous observation met the same rate condition |
+| Declining, no 6h volume | Same rules. A 6h window without volume is written as no volume with the trades and wallets that fell earlier in the 24h window, not as a −100% rate |
 | Declining, hold | Previous state Declining, age ≥ `declineAgeHours` and 6h hourly rate ≤ `declineHoldRate` × 24h hourly rate. Entering takes a 50% slowdown seen twice; leaving takes a recovery to within 25% of the average, so a rate near the cutoff does not flip the state each snapshot |
 
 **Active** means Alive, Reviving or Declining. Alive rates and survival curves count active tokens over tokens whose state is not Unknown.
@@ -205,6 +207,7 @@ An absent value stays absent: it is not read as zero, a rule that needs it does 
 | 1 to `minTrades24h` − 1 trades | Unknown | `STATE_UNKNOWN_FEW_TRADES` |
 | A signal input absent | That signal stays empty | `COV_NO_TRADE_COUNTS`, `COV_NO_BUYERS_SELLERS`, `COV_NO_RESERVE`, `COV_FEW_WALLETS` |
 | Pool younger than `expansionAgeHours` | No new participants stays empty | `COV_YOUNG_POOL` |
+| No pool creation time | No new participants stays empty. Reviving and Declining by volume need an age, so they do not fire | `COV_NO_POOL_AGE` |
 | No trade sample | Concentration empty, score ≤ 4 | `COV_NEEDS_TRADE_SAMPLE`, `COV_NO_TRADE_SAMPLE` |
 | Wallet holding outside the snapshot | Read live: the first-observation rules apply | `WALLET_LIVE` |
 | Wallet holding with a thin pool or no pool | Left out of the shares, or no state | `WALLET_THIN`, `WALLET_NO_POOL` |
@@ -235,7 +238,7 @@ An absent value stays absent: it is not read as zero, a rule that needs it does 
 
 Observations saved before rule codes existed get a code from `legacyCode()` and a fresh reason when read. Their reserve-drop reason keeps the stored wording, because the previous reserve is not available.
 
-The Daily Brief window opens at the reader's previous visit when the browser sends one (`since`, kept in local storage, never on the server) and it lies within `briefVisit`; otherwise it covers the last 24h. Market Pulse counts lifecycle moves between two classified states. A first classification out of Unknown, or a move into Unknown, reflects data coverage rather than a lifecycle change, so the daily brief (`BRIEF_MOVES`, the latest move per token in the 24h before the snapshot, limited to tokens in the selected view), `PT_MOVES`, Latest State Transitions, the header alerts and the Token Screener Market Context transition total leave it out. Token Autopsy keeps every recorded transition.
+The Daily Brief window opens at the reader's previous visit when the browser sends one (`since`, kept in local storage, never on the server) and it lies within `briefVisit`; otherwise it covers the last 24h. Market Pulse counts lifecycle moves between two classified states. A first classification out of Unknown, or a move into Unknown, reflects data coverage rather than a lifecycle change, so the daily brief (`BRIEF_MOVES`, the latest move per token in the 24h before the snapshot, limited to tokens in the selected view), `PT_MOVES`, Latest State Transitions, the header alerts and the Token Screener Market Context transition total leave it out. Token Autopsy keeps every recorded transition. Latest State Transitions lists the newest classified moves in the 24h before the snapshot for tokens in the selected view, the same tokens the brief counts, so the card never shows a token the view leaves out.
 
 Transition details use the stored reason and the metrics at the transition and the token's previous observation. Each side reflects the main pool observed at that time. Historical states remain as recorded. The comparison omits unavailable metric pairs and identifies unavailable observations.
 
@@ -404,3 +407,4 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | 2026-12-13 | v0.7 | Market Pulse can open retained snapshots. State-card comparisons require history at least as old as the selected horizon and show the actual comparison age | Classification rules and frozen case states are unchanged |
 | 2026-12-13 | v0.8 | Market Pulse falls back to the oldest earlier retained comparison when the requested horizon is unavailable and names the largest change in state share | Classification rules and frozen case states are unchanged |
 | 2026-12-13 | v0.9 | [Tokens to watch](#tokens-to-watch) get a grade (Golden, Revival, Clean), a reason with the four Golden conditions and edition ranks on seven measures. Golden rows come first, so the published list can change | Classification and frozen case states unchanged. Edition of 2026-12-13 07:52 UTC, rebuilt: 1 of 4 rows Golden (PENGUIN), 3 Clean. Snapshot 10:15 UTC: 4 of 40 watchlist tokens Golden (Punch, PENGUIN, mihao, AgenC), 0 Reviving. Ordering Golden first applies to new editions |
+| 2026-12-13 | v0.10 | Found by the [snapshot audit](VALIDATION.md#snapshot-audit) and the rule oracle. Reviving accepts volume after an earlier 18h without any, so a Dormant pool that trades again can be Reviving. No new participants stays empty without a pool creation time (`COV_NO_POOL_AGE`). Latest State Transitions keeps to the selected view. A Declining reason with no 6h volume says so; a Golden reason names the four check values | Reclassified history, 74,905 observations: 5 change, Alive → Reviving (first observations of pools at least a day old whose 24h volume all fell in the last 6h). Snapshot 2026-12-13 14:03 UTC: 1,338 of 1,338 states unchanged. Observations without a pool creation time: 0 of 74,905. Frozen case states unchanged |

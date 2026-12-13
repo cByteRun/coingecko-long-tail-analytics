@@ -117,9 +117,11 @@ export function watchLens(row: TokenRow, peers: TokenRow[], asOf: Date): WatchLe
     key, met: met[key], text: say(`WATCH_CHECK_${key.toUpperCase()}`, 'watch_check', base, seed) ?? '',
   }));
   const grade = watchGrade(row);
-  const { rateRatio, walletShare } = rates(row.metrics);
+  const { rateRatio, walletShare, quietEarlier } = rates(row.metrics);
   const lead = grade === 'Golden' ? say('WATCH_GOLDEN', 'watch_reason', { ...base, conditions: slot.count(checks.length) }, seed)
-    : grade === 'Revival' ? say('WATCH_REVIVAL', 'watch_reason', { rate_ratio: slot.x(rateRatio), wallet_share: slot.pct(walletShare) }, seed)
+    : grade === 'Revival' ? say('WATCH_REVIVAL', 'watch_reason', {
+      rate_ratio: slot.x(rateRatio), wallet_share: slot.pct(walletShare), volume_6h_quiet: slot.usd(quietEarlier ? row.metrics.volume.h6 : null),
+    }, seed)
       : say('WATCH_CLEAN', 'watch_reason', { ...base, fired: slot.text(fired.join(', ')) }, seed);
   const missed = checks.filter((check) => !check.met);
   const missing = missed.map((check) => say(`WATCH_CHECK_${check.key.toUpperCase()}`, 'watch_condition', {}, seed))

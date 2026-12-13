@@ -112,6 +112,7 @@ function watch({ state, metrics, code: rule }: TokenRow, signals: Autopsy['token
     signal: slot.text(close?.label.toLowerCase()),
     signal_ratio: slot.x(close ? close.value! / close.threshold : null),
     rate_ratio: slot.x(rates(metrics).rateRatio),
+    volume_6h_quiet: slot.usd(rates(metrics).quietEarlier ? metrics.volume.h6 : null),
     trades_24h: slot.count(metrics.trades.h24),
   };
   const code = rule === 'STATE_UNKNOWN_THIN_RESERVE' ? rule

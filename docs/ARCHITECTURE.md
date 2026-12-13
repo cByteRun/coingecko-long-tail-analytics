@@ -53,9 +53,11 @@ token-pulse/
 │   ├── cases.ts                    [implemented]  case format and offline replay
 │   ├── replay-cases.ts             [implemented]  replays cases, accepts intended changes with --write
 │   ├── check-formats.ts            [implemented]  compares one token across Screener, Autopsy, Pulse, X draft and PNG
-│   └── persistence.ts              [implemented]  state persistence over a horizon, fills seven-day reads
+│   ├── persistence.ts              [implemented]  state persistence over a horizon, fills seven-day reads
+│   ├── invariants.ts               [implemented]  rule oracle from Methodology, row, counter and text checks
+│   └── audit-snapshot.ts           [implemented]  snapshot audit: states, counters, text and extreme tokens (`pnpm validate:snapshot`)
 ├── shared/
-│   ├── methodology.ts              [implemented]  v0.3 thresholds, sample floors, Wallet Check limits and state groups
+│   ├── methodology.ts              [implemented]  v0.10 thresholds, sample floors, Wallet Check limits and state groups
 │   ├── icons.ts                    [implemented]  CoinGecko image host mapping and avatar timeout
 │   ├── share.ts                    [implemented]  X post budget shared by cards and the share dialog
 │   ├── marks.ts                    [implemented]  invisible marks around snapshot values in generated text; plain() for cards and posts
@@ -84,6 +86,7 @@ token-pulse/
 │       └── components/             [implemented]  app shell: screen tabs (shell.tsx), Key insights rail (insights.tsx), snapshot ticker (ticker.tsx)
 ├── test/copy.test.ts               [implemented]  generated-text checks and classifier reasons
 ├── test/cases.test.ts              [implemented]  replays every frozen case
+├── test/invariants.test.ts         [implemented]  classifier against the Methodology oracle at every cutoff, Screener rows, reason wording
 ├── test/wallet.test.ts             [implemented]  Wallet Check selection, Exit levels and text checks on synthetic holdings
 ├── test/security.test.ts           [implemented]  key, privacy, origin, rate-limit, header and icon-host invariants
 ├── test/pools.test.ts              [implemented]  main pool choice

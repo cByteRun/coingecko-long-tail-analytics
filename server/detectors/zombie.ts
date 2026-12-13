@@ -41,8 +41,9 @@ export function zombieSignals(metrics: Metrics, trades?: Trade[], ageHours?: num
   const turnover = ratio(volume.h24, reserveUsd);
   const walletShare = ratio(wallets.h6, wallets.h24);
   const volumeShare = ratio(volume.h6, volume.h24);
+  // An unknown age stays unknown: the signal needs a full day of pool age, so without a creation time it stays empty.
   const young = ageHours != null && ageHours < m.expansionAgeHours;
-  const expansionApplies = !young && walletShare != null && volumeShare != null && (wallets.h24 ?? 0) >= m.expansionWallets;
+  const expansionApplies = ageHours != null && !young && walletShare != null && volumeShare != null && (wallets.h24 ?? 0) >= m.expansionWallets;
   const concentration = trades?.length ? walletConcentration(trades).top5Share : null;
 
   return [
@@ -69,7 +70,7 @@ export function zombieSignals(metrics: Metrics, trades?: Trade[], ageHours?: num
     {
       key: 'noExpansion', label: 'No new participants', value: expansionApplies ? walletShare : null, threshold: m.signals.noExpansion,
       hit: expansionApplies && walletShare! >= m.signals.noExpansion && volumeShare! >= m.expansionVolume,
-      evidence: expansionApplies ? line('SIG_NO_EXPANSION', { share: slot.pct(walletShare) }) : line(young ? 'COV_YOUNG_POOL' : 'COV_FEW_WALLETS', {}),
+      evidence: expansionApplies ? line('SIG_NO_EXPANSION', { share: slot.pct(walletShare) }) : line(ageHours == null ? 'COV_NO_POOL_AGE' : young ? 'COV_YOUNG_POOL' : 'COV_FEW_WALLETS', {}),
     },
   ];
 }
