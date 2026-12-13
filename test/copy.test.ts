@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Metrics } from '../shared/types.ts';
-import { check, say, slot } from '../server/copy/render.ts';
+import { check, parameterSlots, say, slot } from '../server/copy/render.ts';
+import { constants } from '../server/copy/narratives.ts';
+import { markOpen, plain, segments } from '../shared/marks.ts';
 import { templates } from '../server/copy/templates.ts';
 import { classify } from '../server/lifecycle/classify.ts';
 
@@ -55,6 +57,19 @@ describe('say', () => {
   it('never prints empty values', () => {
     const text = say('STATE_ALIVE', 'state_reason', { trades_24h: slot.count(Number.NaN), wallets_24h: slot.count(3), score: slot.count(0), signals_total: slot.count(5) }, 's');
     expect(text).toBeNull();
+  });
+});
+
+describe('snapshot marks', () => {
+  it('marks snapshot values and leaves methodology parameters plain', () => {
+    const text = say('STATE_UNKNOWN_FEW_TRADES', 'state_reason', { trades_24h: slot.count(4), min_trades: slot.count(10) }, 's')!;
+    const marked = segments(text).filter((part) => part.marked).map((part) => part.text);
+    expect(marked).toEqual(['4']);
+    expect(plain(text)).not.toContain(markOpen);
+  });
+
+  it('treats every methodology constant as a parameter', () => {
+    for (const key of Object.keys(constants)) expect(parameterSlots.has(key), key).toBe(true);
   });
 });
 

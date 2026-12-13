@@ -1,3 +1,4 @@
+import { plain } from './marks.ts';
 /** X post budget shared by the server, which assembles the lines, and the share dialog, which adds the footer and page link. */
 export const xLimit = 280;
 export const xFooter = 'Powered by CoinGecko API @coingecko_api\nhttps://www.coingecko.com/en/api';
@@ -9,7 +10,8 @@ const linkRoom = 24;
  * Keep every required line and add optional lines while the post, footer and a page link still fit.
  * Required lines carry the finding, the mandatory notices and the snapshot time, so the share dialog never drops one.
  */
-export function fitPost(lines: { text: string | null | undefined; required: boolean }[]): string[] {
+export function fitPost(input: { text: string | null | undefined; required: boolean }[]): string[] {
+  const lines = input.map((line) => ({ ...line, text: line.text == null ? line.text : plain(line.text) }));
   const kept = lines.filter((line) => line.text && line.required);
   for (const line of lines) {
     if (!line.text || line.required) continue;

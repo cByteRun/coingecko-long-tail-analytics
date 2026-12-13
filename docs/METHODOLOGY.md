@@ -249,7 +249,8 @@ A token card opens with `CARD_TOKEN` (Zombie: signal count) or `CARD_STATE` (oth
 6. **Never written.** Probabilities, forecasts, trading advice, and words of intent such as scam, rug, wash trading or manipulated. The pattern is `forbidden` in [render.ts](../server/copy/render.ts).
 7. **No language model.** Plain TypeScript interpolation.
 8. **The server names the kind of a line.** A screen draws a generated line as a finding, a change, a risk or a caveat. Where the kind depends on the rule, the API sends it with the text; React does not infer it from the wording.
-9. **Interface copy stays in React.** Titles, chart descriptions, metric definitions, empty, loading and error states are not findings.
+9. **Snapshot values are marked.** `say()` wraps every slot value taken from a snapshot in two invisible marks (`shared/marks.ts`). Methodology parameters (`parameterSlots` in render.ts, checked against `constants` by `pnpm test`) stay plain. Screens underline marked values; a value that differs from the previous read on the same screen (another snapshot, edition or a live refresh) gets an amber marker with the earlier value in its tooltip. PNG cards, X drafts, `check()` and frozen-case replays use the plain text. Text stored before marks existed shows without them.
+10. **Interface copy stays in React.** Titles, chart descriptions, metric definitions, empty, loading and error states are not findings.
 
 Illustrative output, synthetic values:
 

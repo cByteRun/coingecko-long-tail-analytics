@@ -1,5 +1,6 @@
 // Relative so scripts/check-formats.ts can run this file under Node without the Vite alias.
 import { xFooter, xLength, xLimit } from '../../../shared/share.ts';
+import { plain } from '../../../shared/marks.ts';
 import type { ResearchReport } from '@shared/types';
 
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
@@ -12,7 +13,8 @@ export function attributedPost(lines: string[], link: string) {
   const attribution = xFooter;
   const fits = (text: string) => xLength(text) <= xLimit;
   const included: string[] = [];
-  for (const line of lines.filter(Boolean)) {
+  // Marks highlight snapshot values on screen; a post carries plain text.
+  for (const line of lines.filter(Boolean).map(plain)) {
     if (fits([...included, line, attribution].join('\n'))) included.push(line);
   }
   const text = [...included, attribution].join('\n');
@@ -22,7 +24,7 @@ export function attributedPost(lines: string[], link: string) {
 }
 
 export function researchPost(report: ResearchReport, link: string) {
-  const finding = report.post.replace(
+  const finding = plain(report.post).replace(
     /^(\d+ of \d+) trending Solana tokens are trading like zombies today \((\d+%)\)\.[\s\S]*$/,
     'Token Pulse: $1 trending Solana tokens ($2) showed at least 3 of 5 zombie signals. Heuristic, manipulation not proven.',
   );

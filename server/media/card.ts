@@ -1,3 +1,4 @@
+import { plainDeep } from '../../shared/marks.ts';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { Resvg } from '@resvg/resvg-js';
@@ -44,7 +45,8 @@ type Card = Pick<ResearchReport, 'title' | 'dek'> & {
 };
 
 /** Share card for X: 1200×675 PNG with the finding, three numbers and CoinGecko attribution. */
-export async function renderCard(report: Card): Promise<Buffer> {
+export async function renderCard(input: Card): Promise<Buffer> {
+  const report = plainDeep(input);
   const kpis = report.kpis.slice(0, 3).map((kpi) => h('div', {
     flexDirection: 'column', padding: '18px 22px', borderRadius: 14, border: '1px solid #1f5a3f', background: 'rgba(10,40,28,0.85)', flex: 1, minWidth: 0,
   }, h('div', { fontSize: 20, color: '#9fb8ab' }, kpi.label),

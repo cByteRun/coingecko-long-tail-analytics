@@ -13,7 +13,7 @@ import { ago, count, pct, time } from '@/lib/format';
 import { useSavedDrafts, useWatchlist } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
-import { SolanaMark, StateBadge, TokenAvatar, Transition } from './common';
+import { MarkLegend, Marked, SolanaMark, StateBadge, TokenAvatar, Transition } from './common';
 
 export function PulseLogo({ className }: { className?: string }) {
   return <img src="/token-pulse.svg" width="36" height="36" className={cn('size-9 shrink-0 object-contain', className)} alt="" />;
@@ -109,7 +109,7 @@ function PulseStrip() {
       <Link to="/screener?trending=1" className={chip}><SolanaMark className="h-3 w-4" /><b className="num">{count(data.insight.total)}</b><span className="text-muted-foreground">trending tokens</span></Link>
       <Link to="/screener?trending=1&state=Zombie" className={chip}><span className="size-2 rounded-full bg-zombie" /><b className="num">{count(data.insight.zombies)}</b><span className="text-muted-foreground">Zombie · {pct(data.insight.share, 1)}</span></Link>
       {data.brief && <Link to="/pulse#transitions" className={chip}><Bell className="size-3.5 text-primary" /><b className="num">{count(data.brief.moved)}</b><span className="text-muted-foreground">moves in 24h</span></Link>}
-      {data.research && <Link to={`/research/${data.research.id}`} className={cn(chip, 'hidden 2xl:flex')}><FileText className="size-3.5 text-ring" /><span className="max-w-[260px] truncate">{data.research.title}</span></Link>}
+      {data.research && <Link to={`/research/${data.research.id}`} className={cn(chip, 'hidden 2xl:flex')}><FileText className="size-3.5 text-ring" /><span className="max-w-[260px] truncate"><Marked text={data.research.title} /></span></Link>}
     </nav>
   );
 }
@@ -231,6 +231,7 @@ function Sidebar() {
           <dt>Methodology</dt><dd className="text-right text-foreground/90">{data?.meta.methodology ?? '—'}</dd>
         </dl>
         <p className="mt-2 border-t pt-2 text-muted-foreground">Zombie counts heuristic signals. Manipulation not proven.</p>
+        <MarkLegend className="mt-2 flex-col items-start border-t pt-2 text-[11px]" />
       </div>
     </aside>
   );

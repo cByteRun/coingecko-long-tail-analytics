@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Attribution, Emphasis, Empty, Finding, InfoTip, PageHeader, stateColor } from '@/components/common';
+import { Attribution, Emphasis, Empty, Finding, InfoTip, PageHeader, stateColor, Marked } from '@/components/common';
 import { survivalQuery, useSurvival, useTokens } from '@/lib/api';
 import { count, pct } from '@/lib/format';
 import { DateChip } from './MarketPulse';
@@ -24,7 +24,7 @@ function Insight({ data, onShare }: { data: SurvivalStudy; onShare: () => void }
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-[14px] font-semibold text-primary"><Sparkles className="size-4" /> Study Insight</p>
         <h2 className="mt-1.5 text-[28px] leading-[1.15] font-bold tracking-tight"><Emphasis text={headline} highlight={highlight} /></h2>
-        <p className="mt-2 max-w-[760px] text-[14.5px] leading-snug text-foreground/85">{body}</p>
+        <p className="mt-2 max-w-[760px] text-[14.5px] leading-snug text-foreground/85"><Marked text={body} /></p>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4 self-stretch border-t pt-4 2xl:flex-nowrap 2xl:border-t-0 2xl:border-l 2xl:pt-0 2xl:pl-6">
         <div className="max-w-[330px]">
@@ -281,7 +281,7 @@ function Week({ data }: { data: SurvivalStudy }) {
       <CardContent className="mt-3 grid flex-1 items-center gap-5 md:grid-cols-[minmax(0,1fr)_200px]">
         <div className="flex gap-4">
           <span className="grid size-14 shrink-0 place-items-center rounded-xl border border-primary/40 bg-primary/10"><TrendingUp className="size-7 text-primary" /></span>
-          <Finding kind="change" label="This week" className="flex-1"><b>{data.week.headline}</b> <span className="text-foreground/80">{data.week.text}</span></Finding>
+          <Finding kind="change" label="This week" className="flex-1"><b><Marked text={data.week.headline} /></b> <span className="text-foreground/80"><Marked text={data.week.text} /></span></Finding>
         </div>
         <div className="flex flex-col gap-2.5 self-stretch border-white/10 md:border-l md:pl-5">
           {data.week.rows.map((row) => (

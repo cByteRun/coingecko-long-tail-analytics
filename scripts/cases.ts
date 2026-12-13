@@ -1,3 +1,4 @@
+import { plainDeep } from '../shared/marks.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { methodology } from '../shared/methodology.ts';
 import type { Autopsy, Metrics, State, StateCode, Trade } from '../shared/types.ts';
@@ -53,5 +54,6 @@ export function replay(c: Case) {
     autopsySignals: signals.filter((signal) => signal.hit).map((signal) => signal.key),
     exit: { level: exit.level, holderBasis: exit.holderBasis, shareOfReserve: exit.shareOfReserve, headline: exit.headline, text: exit.text },
   };
-  return expected;
+  // Marks only highlight snapshot values on screen; frozen cases compare the plain text.
+  return plainDeep(expected);
 }

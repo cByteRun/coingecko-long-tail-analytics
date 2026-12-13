@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Attribution, Delta, Emphasis, Empty, InfoTip, PageHeader, StateBadge, TokenAvatar, stateColor } from '@/components/common';
+import { Attribution, Delta, Emphasis, Empty, InfoTip, PageHeader, StateBadge, TokenAvatar, stateColor, Marked } from '@/components/common';
 import { checkWallet } from '@/lib/api';
 import { pct, shortAddress, signedPct, usd } from '@/lib/format';
 import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
@@ -210,7 +210,7 @@ function Holdings({ data }: { data: WalletCheck }) {
                 <TableCell className="text-right num">{pct(holding.share)}</TableCell>
                 <TableCell className="text-right"><Delta value={holding.priceChange24h == null ? null : holding.priceChange24h / 100} suffix={(value) => signedPct(value)} /></TableCell>
                 <TableCell>{holding.state ? <StateBadge state={holding.state} icon /> : <span className="text-muted-foreground">—</span>}</TableCell>
-                <TableCell className="max-w-[260px] whitespace-normal text-[12.5px] leading-snug text-foreground/85">{holding.reason}</TableCell>
+                <TableCell className="max-w-[260px] whitespace-normal text-[12.5px] leading-snug text-foreground/85"><Marked text={holding.reason} /></TableCell>
                 <TableCell className="text-right num">{holding.score ?? '—'}</TableCell>
                 <TableCell className="min-w-[220px] max-w-[300px] whitespace-normal">
                   <span className={cn('inline-flex rounded-md border px-2 py-[2px] text-[11.5px] font-medium', exitTone[holding.exit])}>{holding.exit}</span>

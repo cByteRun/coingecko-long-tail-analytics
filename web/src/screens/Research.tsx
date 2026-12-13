@@ -7,7 +7,7 @@ import type { ResearchReport, ResearchSummary, ResearchUpdate } from '@shared/ty
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ShareDialog } from './ShareDialog';
-import { Attribution, Empty, Finding, Findings, PageHeader, StateBadge, TokenAvatar } from '@/components/common';
+import { Attribution, Empty, Finding, Findings, PageHeader, StateBadge, TokenAvatar, Marked } from '@/components/common';
 import { PulseLogo } from '@/components/shell';
 import { useResearch } from '@/lib/api';
 import { methodology } from '@shared/methodology';
@@ -35,7 +35,7 @@ function Article({ report }: { report: ResearchReport }) {
         </span>
       </div>
       <Title report={report} className="mt-4 text-[32px] leading-[1.12] font-bold tracking-tight" />
-      <p className="mt-2.5 text-[15.5px] leading-snug text-foreground/85">{report.dek}</p>
+      <p className="mt-2.5 text-[15.5px] leading-snug text-foreground/85"><Marked text={report.dek} /></p>
       <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px]">
         <span className="grid size-9 place-items-center rounded-full border border-primary/40 bg-primary/10"><PulseLogo className="h-5 w-6" /></span>
         <b className="text-[14px]">Token Pulse Research</b><BadgeCheck className="size-4 text-primary" />
@@ -74,11 +74,11 @@ function Article({ report }: { report: ResearchReport }) {
         <div className="flex min-w-0 flex-col gap-4">
           <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><Zap className="size-5 text-primary" /> What happened</h3><p className="mt-1.5 text-[13.5px] leading-relaxed text-foreground/85">{report.whatHappened}</p></section>
           <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><BarChart3 className="size-5 text-primary" /> Why it matters</h3><Finding className="mt-2">{report.whyItMatters}</Finding></section>
-          <Finding size="lg" label={<><Target className="size-3.5" /> Bottom line</>}>{report.bottomLine}</Finding>
+          <Finding size="lg" label={<><Target className="size-3.5" /> Bottom line</>}><Marked text={report.bottomLine} /></Finding>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><Search className="size-5 text-primary" /> Evidence</h3>
-            <ul className="mt-1.5 space-y-1.5 text-[13.5px] leading-snug">{report.evidence.map((item) => <li key={item.label} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-primary" /><span><b>{item.label}</b> {item.text}</span></li>)}</ul></section>
+            <ul className="mt-1.5 space-y-1.5 text-[13.5px] leading-snug">{report.evidence.map((item) => <li key={item.label} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-primary" /><span><b>{item.label}</b> <Marked text={item.text} /></span></li>)}</ul></section>
           <section><h3 className="flex items-center gap-2 text-[19px] font-semibold"><Layers className="size-5 text-primary" /> Tokens to watch</h3>
             {report.watch.length === 0 ? <Empty className="mt-2">No Reviving or clean Alive tokens in this snapshot.</Empty> : (
               <div className="mt-2 overflow-x-auto scrollbar-thin"><table className="w-full min-w-[380px] table-fixed text-[12.5px]">
@@ -90,7 +90,7 @@ function Article({ report }: { report: ResearchReport }) {
                     <td><StateBadge state={row.state} /></td>
                     {now && <td>{now[row.mint] ? <StateBadge state={now[row.mint]!} /> : <span className="text-[11.5px] text-muted-foreground">not re-read</span>}</td>}
                     <td className={cn('font-semibold whitespace-nowrap num', (row.change ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(row.change)}</td>
-                    <td className="py-2 text-[11.5px] leading-snug text-foreground/85">{row.why}</td>
+                    <td className="py-2 text-[11.5px] leading-snug text-foreground/85"><Marked text={row.why} /></td>
                   </tr>
                 ))}</tbody>
               </table></div>
@@ -150,7 +150,7 @@ function Library({ items, current }: { items: ResearchSummary[]; current: string
         {items.map((item, index) => (
           <Link key={item.id} to={`/research/${item.id}`} className={cn('flex items-center gap-3 py-2.5 text-[13px] hover:text-primary', item.id === current && 'text-primary')}>
             <FileText className="size-5 shrink-0" />
-            <span className="min-w-0 flex-1 truncate font-medium">{item.title}</span>
+            <span className="min-w-0 flex-1 truncate font-medium"><Marked text={item.title} /></span>
             <span className={cn('rounded px-1.5 py-0.5 text-[11px]', index === 0 ? 'bg-alive/20 text-alive' : 'bg-secondary')}>{index === 0 ? 'Latest' : 'Published'}</span>
             <span className="w-[104px] text-right text-[12px] text-foreground/80">{dateTime(item.asOf)}</span>
           </Link>

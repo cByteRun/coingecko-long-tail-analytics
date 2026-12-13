@@ -192,6 +192,24 @@
     background-clip: text;
     color: transparent;
   }
+  /* Snapshot values inside generated text: a soft highlighter stroke under the value, not a fill. */
+  .snap-mark {
+    color: inherit;
+    font-weight: 600;
+    padding: 0 .12em;
+    margin: 0 -.04em;
+    border-radius: .2em;
+    background: linear-gradient(transparent 64%, #14f1952e 64%, #14f1952e 92%, transparent 92%);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  .snap-mark-changed {
+    color: #ffe29a;
+    background: linear-gradient(transparent 44%, #f5b82e66 44%, #f5b82e66 96%, transparent 96%);
+    animation: snap-changed 2.4s ease-out 1;
+    cursor: help;
+  }
+  .snap-mark-static { animation: none; cursor: default; }
   .ecosystem-pill {
     border: 1px solid transparent;
     background:
@@ -361,6 +379,11 @@
   94% { left: 96%; opacity: .95; color: #7ff5c1; border-color: #14f19560; transform: scale(.75); }
   100% { left: 100%; opacity: 0; transform: scale(.4); }
 }
+@keyframes snap-changed {
+  0% { box-shadow: 0 0 0 0 #f5c84a00; background-color: #f5c84a40; }
+  25% { box-shadow: 0 0 16px 2px #f5c84a55; }
+  100% { box-shadow: 0 0 0 0 #f5c84a00; background-color: transparent; }
+}
 @keyframes ia-prism {
   0%, 100% { opacity: .55; }
   50% { opacity: 1; }
@@ -398,7 +421,7 @@
   .insight-art { inset-inline-start: 30%; opacity: .35; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ia-stream i, .ia-prism, .ia-card, .ia-card b, .signal-enter, .workspace-ambient, .live-dot, .finding, .finding::after { animation: none; }
+  .snap-mark-changed, .ia-stream i, .ia-prism, .ia-card, .ia-card b, .signal-enter, .workspace-ambient, .live-dot, .finding, .finding::after { animation: none; }
   .screen-jump svg, .signal-card { transition: none; }
   .screen-jump:hover svg { transform: none; }
 }

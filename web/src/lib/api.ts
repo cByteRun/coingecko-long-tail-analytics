@@ -32,7 +32,8 @@ export const usePulse = (compare: string, scope: PulseScope = 'trending', snapsh
   ...live,
   queryKey: ['pulse', compare, scope, snapshot, since],
   queryFn: ({ signal }) => get<Pulse>(`/api/pulse?compare=${compare}&scope=${scope}${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}${since ? `&since=${encodeURIComponent(since)}` : ''}`, signal),
-  placeholderData: (previous, query) => previous?.scope === scope && query?.queryKey[3] === snapshot ? previous : undefined,
+  // Keep the previous snapshot on screen while the next one loads, so marked values can show what changed.
+  placeholderData: (previous) => (previous?.scope === scope ? previous : undefined),
 });
 export const tokenLoadTimeoutSeconds = 15;
 

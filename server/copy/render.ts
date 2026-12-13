@@ -1,4 +1,15 @@
+import { markClose, markOpen, plain } from '../../shared/marks.ts';
 import { templates, type Context } from './templates.ts';
+
+/**
+ * Slots that hold methodology parameters. They do not change between snapshots, so they are not marked.
+ * Every key of `constants` in narratives.ts belongs here (checked in copy.test.ts).
+ */
+export const parameterSlots = new Set([
+  'signals_total', 'zombie_score', 'min_trades', 'min_lifecycle_reserve', 'min_wallets', 'expansion_age', 'revival_rate',
+  'decline_hold', 'wallet_min_reserve', 'exit_high', 'exit_medium', 'zombie_share_high', 'watch_score', 'curve_min', 'd1_min',
+  'version', 'sector_min', 'segment_min', 'track_hours', 'day_hours',
+]);
 
 /** A typed value for a template slot. `null` means the input is missing and the clause that needs it is dropped. */
 export type Kind = 'usd' | 'pct' | 'pp' | 'points' | 'change' | 'count' | 'x' | 'num' | 'text' | 'ticker' | 'time';
@@ -83,7 +94,10 @@ export function check(text: string, values: string[]): string[] {
   return problems;
 }
 
-const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const upperFirst = (text: string) => {
+  const index = text.startsWith(markOpen) ? 1 : 0;
+  return text.slice(0, index) + text.charAt(index).toUpperCase() + text.slice(index + 1);
+};
 
 /**
  * Render one code in one context. The richest variant whose slots are all present is chosen,
@@ -100,9 +114,14 @@ export function say(code: string, context: Context, slots: Slots, seed: string):
   const total = pool.reduce((sum, variant) => sum + (variant.weight ?? 1), 0);
   let pick = hash(`${code}|${context}|${seed}`) % total;
   const variant = pool.find((candidate) => (pick -= candidate.weight ?? 1) < 0) ?? pool[0];
-  const used = placeholders(variant.text).map((name) => format(slots[name]!));
-  const text = upperFirst(variant.text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => format(slots[name]!)));
-  const problems = check(text, used);
+  const used = placeholders(variant.text).map((name) => plain(format(slots[name]!)));
+  // Snapshot values are marked for the screen; parameters and text that already carries marks are inserted as is.
+  const fill = (name: string) => {
+    const value = format(slots[name]!);
+    return parameterSlots.has(name) || value.includes(markOpen) ? value : `${markOpen}${value}${markClose}`;
+  };
+  const text = upperFirst(variant.text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => fill(name)));
+  const problems = check(plain(text), used);
   if (problems.length) {
     console.warn(`Copy ${code}/${context} dropped: ${problems.join(', ')}: ${text}`);
     return null;
@@ -117,7 +136,8 @@ export const join = (parts: (string | null | undefined)[], separator = ' ') => p
 export function sentence(parts: (string | null | undefined)[]) {
   const [first, ...rest] = parts.filter(Boolean) as string[];
   if (!first) return null;
-  const body = [first.replace(/\.$/, ''), ...rest.map((part) => (/^[A-Z][a-z]/.test(part) ? part.charAt(0).toLowerCase() + part.slice(1) : part).replace(/\.$/, ''))].join(', ');
+  const lower = (part: string) => part.replace(/^([\u2063]?)([A-Z])(?=[a-z])/, (_, mark: string, letter: string) => mark + letter.toLowerCase());
+  const body = [first.replace(/\.$/, ''), ...rest.map((part) => lower(part).replace(/\.$/, ''))].join(', ');
   return `${body}.`;
 }
 

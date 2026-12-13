@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUp, ArrowDown, Info, Skull, TrendingUp, Moon, Activity, RefreshCw, HelpCircle, Sparkles, AlertTriangle, ShieldQuestion } from 'lucide-react';
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { isMarked, plain, segments } from '@shared/marks';
 import { Link, useLocation } from 'react-router';
 import { methodology } from '@shared/methodology';
 import type { LineKind, State } from '@shared/types';
@@ -192,7 +193,60 @@ export function Attribution({ asOf, className }: { asOf: string | null; classNam
 }
 
 /** Generated headline with its key figure emphasized. Text comes from the API. */
+/**
+ * Generated text with its snapshot values marked. The server marks every value it took from the snapshot;
+ * methodology parameters stay plain. A value that differs from the previous render (another snapshot,
+ * or a live refresh) gets a brighter marker and a short glow, with the earlier value in its title.
+ */
+export function Marked({ text, emphasis }: { text: string | null | undefined; emphasis?: string }) {
+  const parts = text ? segments(text) : [];
+  const values = parts.filter((part) => part.marked).map((part) => part.text);
+  const previous = useRef<{ text: string; values: string[] } | null>(null);
+  const [changed, setChanged] = useState<Map<number, string>>(new Map());
+  const key = values.join('\u0000');
+  useEffect(() => {
+    const before = previous.current;
+    if (before && text && before.text !== text && before.values.length === values.length) {
+      const next = new Map<number, string>();
+      values.forEach((value, index) => { if (value !== before.values[index]) next.set(index, before.values[index]); });
+      setChanged(next);
+    } else if (before && before.text !== text) setChanged(new Map());
+    previous.current = text ? { text, values } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, key]);
+  if (!text) return null;
+  if (!isMarked(text)) return <>{text}</>;
+  const strong = emphasis ? plain(emphasis) : '';
+  let index = -1;
+  return (
+    <>
+      {parts.map((part, at) => {
+        if (!part.marked) return <span key={at}>{part.text}</span>;
+        index += 1;
+        const was = changed.get(index);
+        return (
+          <mark key={`${at}-${part.text}`} className={cn('snap-mark', was != null && 'snap-mark-changed', strong && strong.includes(part.text) && 'text-primary')}
+            title={was != null ? `Changed from ${was} at the previous read` : 'Value from this snapshot'}>
+            {part.text}
+          </mark>
+        );
+      })}
+    </>
+  );
+}
+
+/** Key to the two markers in generated text. */
+export function MarkLegend({ className }: { className?: string }) {
+  return (
+    <p className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground', className)}>
+      <span><mark className="snap-mark">42</mark> value from this snapshot</span>
+      <span><mark className="snap-mark snap-mark-changed snap-mark-static">42</mark> changed since the previous read</span>
+    </p>
+  );
+}
+
 export function Emphasis({ text, highlight }: { text: string; highlight: string }) {
+  if (isMarked(text)) return <Marked text={text} emphasis={highlight} />;
   const index = highlight ? text.indexOf(highlight) : -1;
   if (index < 0) return <>{text}</>;
   return <>{text.slice(0, index)}<span className="text-primary">{highlight}</span>{text.slice(index + highlight.length)}</>;
@@ -218,7 +272,7 @@ export function Finding({ kind = 'finding', label, children, className, size = '
   return (
     <div className={cn('finding', `finding-${kind}`, `finding-${size}`, className)} style={delay ? { animationDelay: `${delay}ms, ${delay + 600}ms` } : undefined}>
       <p className="finding-label"><Icon aria-hidden="true" className="size-3.5" />{label ?? fallback}</p>
-      <div className="finding-text">{children}</div>
+      <div className="finding-text">{typeof children === 'string' ? <Marked text={children} /> : children}</div>
     </div>
   );
 }

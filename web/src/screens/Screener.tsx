@@ -14,7 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, TokenAvatar, stateColor } from '@/components/common';
+import { Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, TokenAvatar, stateColor, Marked } from '@/components/common';
 import { tokenLoadTimeoutSeconds, useTokenChart, useTokens } from '@/lib/api';
 import { age, ago, count, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -222,7 +222,7 @@ function SidePanel({ row, onClose, watch, toggleWatch, historical }: { row: Toke
       </div>
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="text-[22px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
       <div className="rounded-lg border border-primary/35 bg-primary/8 p-3 text-[12.5px] leading-snug"><Info className="mr-1.5 inline size-4 text-primary" />
-        {row.previousState ? `Moved ${row.previousState} → ${row.state} ${ago(row.changedAt)}. ` : `Classified ${row.state} in this snapshot. `}{row.why}
+        {row.previousState ? `Moved ${row.previousState} → ${row.state} ${ago(row.changedAt)}. ` : `Classified ${row.state} in this snapshot. `}<Marked text={row.why} />
       </div>
       <div className="rounded-lg border p-3">
         <p className="mb-2 flex items-center gap-2 text-[15px] font-semibold"><BarChart3 className="size-4 text-primary" /> Top Signals</p>
@@ -451,7 +451,7 @@ export function Screener() {
                         <TableCell className="pl-4 num">{(current - 1) * perPage + index + 1}</TableCell>
                         <TableCell><span className="flex items-center gap-2"><TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[80px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[80px] truncate text-[11px] text-muted-foreground">{row.name}</span></span></span></TableCell>
                         <TableCell><StateBadge state={row.state} icon /></TableCell>
-                        <TableCell className="max-w-[118px] truncate text-[11px] text-foreground/85" title={row.why}>{row.reason}</TableCell>
+                        <TableCell className="max-w-[118px] truncate text-[11px] text-foreground/85" title={row.why}><Marked text={row.reason} /></TableCell>
                         <TableCell><ScoreCell score={row.score} /></TableCell>
                         <TableCell><ExitCell reserve={row.metrics.reserveUsd} /></TableCell>
                         <TableCell className="text-right num">{usd(row.metrics.reserveUsd)}</TableCell>

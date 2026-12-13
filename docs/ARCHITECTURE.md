@@ -58,6 +58,7 @@ token-pulse/
 │   ├── methodology.ts              [implemented]  v0.3 thresholds, sample floors, Wallet Check limits and state groups
 │   ├── icons.ts                    [implemented]  CoinGecko image host mapping and avatar timeout
 │   ├── share.ts                    [implemented]  X post budget shared by cards and the share dialog
+│   ├── marks.ts                    [implemented]  invisible marks around snapshot values in generated text; plain() for cards and posts
 │   └── types.ts                    [implemented]  data contracts
 ├── server/
 │   ├── index.ts                    [implemented]  local HTTP server and scheduler

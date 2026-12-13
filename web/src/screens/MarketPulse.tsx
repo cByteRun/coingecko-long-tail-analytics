@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Attribution, Emphasis, Empty, Finding, Findings, InfoTip, InsightArt, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon } from '@/components/common';
+import { Attribution, Emphasis, MarkLegend, Empty, Finding, Findings, InfoTip, InsightArt, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
 import { methodology } from '@shared/methodology';
 import { usePulse } from '@/lib/api';
 import { readLastVisit, writeLastVisit } from '@/lib/saved';
@@ -63,8 +63,8 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
           <span className="rounded-full border border-ring/40 bg-ring/10 px-2 py-0.5 text-[11.5px] text-foreground/90">{data.scope === 'trending' ? `${count(data.insight.total)} CoinGecko trending tokens` : `All ${count(data.insight.total)} observed tokens`}</span>
         </p>
         <h1 id="daily-brief" className="brief-title mt-3"><Emphasis text={headline} highlight={highlight} /></h1>
-        <p className="mt-3 max-w-[78ch] text-[14.5px] leading-relaxed text-foreground/85">{body}</p>
-        {data.brief?.text && <Finding kind="change" label={data.brief.sinceVisit ? 'Since your last visit' : 'Last 24h'} className="mt-4 max-w-[86ch]">{data.brief.text}</Finding>}
+        <p className="mt-3 max-w-[78ch] text-[14.5px] leading-relaxed text-foreground/85"><Marked text={body} /></p>
+        {data.brief?.text && <Finding kind="change" label={data.brief.sinceVisit ? 'Since your last visit' : 'Last 24h'} className="mt-4 max-w-[86ch]"><Marked text={data.brief.text} /></Finding>}
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
           <Button asChild size="lg" className="text-[15px]"><Link to={screenerPath(data.scope, 'Zombie', snapshot)}>Inspect {count(zombies)} Zombie tokens <ArrowRight /></Link></Button>
           {data.research && <Button asChild size="lg" variant="outline"><Link to={`/research/${data.research.id}`}><FileText /> Read Daily Research</Link></Button>}
@@ -301,7 +301,7 @@ function Transitions({ data, snapshot }: { data: Pulse; snapshot?: string }) {
               <TableRow key={move.mint + move.at} className="cursor-pointer">
                 <TableCell className="pl-4"><Link to={`/autopsy/${move.mint}`} className="flex items-center gap-2.5"><TokenAvatar image={move.image} mint={move.mint} symbol={move.symbol} size={28} />
                   <span className="leading-tight"><span className="block font-semibold">{move.symbol.toUpperCase()}</span><span className="block max-w-[90px] truncate text-[11.5px] text-muted-foreground">{move.name}</span></span></Link></TableCell>
-                <TableCell><span className="inline-flex items-center gap-1.5"><StateBadge state={move.from} /><ArrowRight className="size-3.5" /><StateBadge state={move.to} /></span><InfoTip>{move.detail}</InfoTip></TableCell>
+                <TableCell><span className="inline-flex items-center gap-1.5"><StateBadge state={move.from} /><ArrowRight className="size-3.5" /><StateBadge state={move.to} /></span><InfoTip><Marked text={move.detail} /></InfoTip></TableCell>
                 <TableCell className="hidden text-right num 2xl:table-cell">{usd(move.marketCapUsd)}</TableCell>
                 <TableCell className="text-right num">{usd(move.volume24h)}</TableCell>
                 <TableCell className="pr-4 text-right num">{age(move.poolCreatedAt).split(' ')[0]}</TableCell>
@@ -326,11 +326,11 @@ function ResearchCard({ data, onShare }: { data: Pulse; onShare: () => void }) {
         {!report ? <Empty className="h-[200px]">The first daily report is written after the first snapshot.</Empty> : (
           <>
             <div className="flex gap-3">
-              <h3 className="flex-1 text-[17px] leading-snug font-bold">{report.title}</h3>
+              <h3 className="flex-1 text-[17px] leading-snug font-bold"><Marked text={report.title} /></h3>
               <div className="h-[56px] w-[100px] shrink-0 rounded-md border bg-[radial-gradient(circle_at_70%_40%,rgba(155,123,240,.6),transparent_60%),linear-gradient(135deg,#0d2a1d,#0a1712)]"><SolanaMark className="m-auto mt-4 h-6 w-8" /></div>
             </div>
-            <p className="mt-2 text-[13.5px] leading-snug text-foreground/85">{report.dek}</p>
-            {report.updateLine && <Finding kind="change" size="sm" label="Since publication" className="mt-3">{report.updateLine}</Finding>}
+            <p className="mt-2 text-[13.5px] leading-snug text-foreground/85"><Marked text={report.dek} /></p>
+            {report.updateLine && <Finding kind="change" size="sm" label="Since publication" className="mt-3"><Marked text={report.updateLine} /></Finding>}
             <span className="flex-1" />
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild><Link to={`/research/${report.id}`}>Read Full Research <ArrowRight /></Link></Button>
@@ -410,7 +410,7 @@ export function MarketPulse() {
   const [share, setShare] = useState(false);
   const scope: PulseScope = params.get('scope') === 'all' ? 'all' : 'trending';
   const [lastVisit] = useState(readLastVisit);
-  const { data, error, isLoading } = usePulse(compare, scope, snapshot, snapshot ? undefined : lastVisit);
+  const { data, error, isLoading, isPlaceholderData } = usePulse(compare, scope, snapshot, snapshot ? undefined : lastVisit);
   useEffect(() => {
     if (!snapshot && data?.meta.asOf) writeLastVisit(data.meta.asOf);
   }, [snapshot, data?.meta.asOf]);
@@ -427,7 +427,7 @@ export function MarketPulse() {
     setParams(next);
   };
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className={cn('flex flex-col gap-3.5 transition-opacity', isPlaceholderData && 'pointer-events-none opacity-60')} aria-busy={isPlaceholderData}>
       {!data?.meta.asOf && <PageHeader art={{ from: 'CoinGecko snapshot', to: 'Daily brief' }} title="Market Pulse" description="See what changed across the Solana tokens in your selected snapshot." />}
       {data?.meta.asOf && data.insight.total > 0 && <DailyBrief data={data} onShare={() => setShare(true)} snapshot={snapshot} />}
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Market Pulse view">
@@ -436,6 +436,7 @@ export function MarketPulse() {
           <ToggleGroupItem value="all">All Observed</ToggleGroupItem>
         </ToggleGroup>
         <span className="ml-auto" />
+        <MarkLegend className="hidden xl:flex" />
         <SnapshotPicker asOf={data?.meta.asOf ?? null} snapshots={data?.snapshots ?? []} snapshot={snapshot} onSelect={(value) => setOption('snapshot', value, 'latest')} />
       </div>
       {error && <Empty>{(error as Error).message}</Empty>}
@@ -451,7 +452,7 @@ export function MarketPulse() {
                   : 'Unique Solana tokens from trending and new pools, available launch samples, and refreshed known pools in the snapshot.'} Percentage points (pp) compare the shares of two observations; each snapshot uses its own token count.</InfoTip>
                 {data.comparison && <span className="text-xs font-normal text-muted-foreground">vs. {dateTime(data.comparison.asOf)} UTC · {count(data.comparison.tokens)} tokens {data.compareLabel ? `(${data.compareLabel})` : ''}</span>}
               </h2>
-              {data.comparison?.summary && <Finding kind="change" size="sm" label="Lifecycle mix shift" className="mt-2 inline-block">{data.comparison.summary}</Finding>}
+              {data.comparison?.summary && <Finding kind="change" size="sm" label="Lifecycle mix shift" className="mt-2 inline-block"><Marked text={data.comparison.summary} /></Finding>}
               {data.comparison?.shorter && <p className="mt-0.5 text-xs text-muted-foreground">The {compare}-day baseline is unavailable. Showing the longest available comparison.</p>}
               {!data.comparison && <p className="mt-1 text-xs text-muted-foreground">An earlier snapshot in this coverage is needed to show changes.</p>}
             </div>

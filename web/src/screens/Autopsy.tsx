@@ -8,7 +8,7 @@ import type { Autopsy as AutopsyData, Signal, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Attribution, Empty, Finding, InfoTip, PageHeader, TokenAvatar, stateColor, stateIcon } from '@/components/common';
+import { Attribution, Empty, Finding, InfoTip, PageHeader, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -81,7 +81,7 @@ function WhyPanel({ data }: { data: AutopsyData }) {
     <section id="token-evidence" className="signal-enter panel-glow grid scroll-mt-16 gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="min-w-0">
         <h2 className="flex items-center gap-3 text-[25px] leading-tight font-bold"><Sparkles className="size-7 shrink-0 text-primary" /><span>Why is ${token.symbol.toUpperCase()}{token.state === 'Alive' || token.state === 'Unknown' ? ' ' : ' a '}<span style={{ color: stateColor[token.state] }}>{token.state}</span>?</span></h2>
-        <p className="mt-2.5 text-[14.5px] leading-relaxed text-foreground/85">{data.narrative.why}</p>
+        <p className="mt-2.5 text-[14.5px] leading-relaxed text-foreground/85"><Marked text={data.narrative.why} /></p>
       </div>
       <div className="border-white/10 lg:border-l lg:pl-6">
         <p className="mb-2 text-[16px] font-semibold">Key Evidence</p>
@@ -90,7 +90,7 @@ function WhyPanel({ data }: { data: AutopsyData }) {
             const Icon = signalIcon[signal.key];
             return (
               <div key={signal.key} className={cn('signal-enter signal-card flex min-h-[52px] items-center gap-2.5 rounded-lg border px-3 py-2 text-[13px] leading-snug font-medium', signal.hit ? signalTone[index % signalTone.length] : 'border-border bg-background/40')} title={signal.evidence}>
-                <Icon className="size-5 shrink-0" />{signal.evidence}
+                <Icon className="size-5 shrink-0" /><span><Marked text={signal.evidence} /></span>
               </div>
             );
           })}
@@ -133,7 +133,7 @@ function Timeline({ data }: { data: AutopsyData }) {
                 </tbody>
               </table>
             )}
-            {data.lastMove.reason && <Finding kind="change" size="sm" label={`Why it moved to ${data.lastMove.to}`} className="mt-2">{data.lastMove.reason}</Finding>}
+            {data.lastMove.reason && <Finding kind="change" size="sm" label={`Why it moved to ${data.lastMove.to}`} className="mt-2"><Marked text={data.lastMove.reason} /></Finding>}
           </div>
         )}
       </CardContent>
@@ -276,7 +276,7 @@ function ExitGauge({ data }: { data: AutopsyData }) {
             <dt>A 2× safety buffer</dt><dd className="text-right font-semibold num">{usd(buffer2x)}</dd>
           </dl>
         </div>
-        <Finding kind={level === 'Unknown' ? 'caveat' : level === 'High' ? 'finding' : 'risk'} size="sm" label="Position vs. reserve" className="mt-2"><b>{headline}</b> {text}</Finding>
+        <Finding kind={level === 'Unknown' ? 'caveat' : level === 'High' ? 'finding' : 'risk'} size="sm" label="Position vs. reserve" className="mt-2"><b><Marked text={headline} /></b> <Marked text={text} /></Finding>
       </CardContent>
     </Card>
   );
@@ -298,7 +298,7 @@ function EvidenceLog({ data }: { data: AutopsyData }) {
               <TableRow key={index}>
                 <TableCell>{dateTime(item.at)}</TableCell>
                 <TableCell><span className={cn('rounded px-2 py-0.5 text-[11.5px] font-medium', tone[item.kind])}>{item.kind}</span></TableCell>
-                <TableCell className={item.kind === 'State Transition' ? 'min-w-[220px] whitespace-normal leading-relaxed' : 'max-w-[300px] truncate'} title={item.detail}>{item.detail}</TableCell>
+                <TableCell className={item.kind === 'State Transition' ? 'min-w-[220px] whitespace-normal leading-relaxed' : 'max-w-[300px] truncate'} title={item.detail}><Marked text={item.detail} /></TableCell>
                 <TableCell>{item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-primary">{item.source} <ArrowUpRight className="size-3.5" /></a> : <span className="inline-flex items-center gap-1"><Activity className="size-3.5 text-primary" />{item.source}</span>}</TableCell>
               </TableRow>
             ))}
@@ -315,7 +315,7 @@ function Summary({ data }: { data: AutopsyData }) {
       <CardHeader><CardTitle className="text-[18px]"><FileText className="size-5 text-primary" /> Analyst Summary – What This Means</CardTitle></CardHeader>
       <CardContent className="mt-3 flex flex-col gap-3.5">
         {data.summary.map((item, index) => (
-          <Finding key={item.title} kind={index === 1 ? 'risk' : 'finding'} label={item.title.replace(/[:.]$/, '')} delay={index * 90}>{item.text}</Finding>
+          <Finding key={item.title} kind={index === 1 ? 'risk' : 'finding'} label={item.title.replace(/[:.]$/, '')} delay={index * 90}><Marked text={item.text} /></Finding>
         ))}
       </CardContent>
     </Card>
