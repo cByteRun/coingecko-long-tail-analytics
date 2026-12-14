@@ -50,6 +50,8 @@
   --dormant: #9b7bf0;
   --reviving: #36d7a0;
   --unknown: #a7aab8;
+  --inflow: #46c6e8;
+  --outflow: #f08a3c;
 }
 
 @theme inline {
@@ -89,6 +91,8 @@
   --color-dormant: var(--dormant);
   --color-reviving: var(--reviving);
   --color-unknown: var(--unknown);
+  --color-inflow: var(--inflow);
+  --color-outflow: var(--outflow);
 }
 
 @layer base {

@@ -1,4 +1,5 @@
 import { methodology as m } from '../../shared/methodology.ts';
+import { liquidityTrack } from './liquidity.ts';
 import type { State, SurvivalStudy, TokenRow } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
 import { format, join, lineKind, say, slot, type Slots } from '../copy/render.ts';
@@ -153,6 +154,7 @@ export async function survival(filter: CohortFilter): Promise<SurvivalStudy> {
     ages: byAge(rows, now),
     launchpadAges: launchpads.slice(0, 4).map((row) => ({ name: row.name, ages: byAge(rows.filter((token) => token.launchpad === row.name), now) })),
     breakdown: combos,
+    markers: snapshot ? await liquidityTrack(snapshot.asOf, await rowsOf(snapshot.id)) : null,
     flow: {
       launchpads: [...tally(lp)].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
       dexes: [...tally(dx)].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),

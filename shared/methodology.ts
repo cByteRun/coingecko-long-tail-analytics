@@ -61,6 +61,17 @@ export const methodology = {
   repeatBand: 0.05,
   /** Keyless liquidity events: reserve changes of at least this share between snapshots. */
   liquidityEvent: 0.1,
+  /**
+   * Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: the main-pool reserve against the same pool's reading `hours`
+   * earlier (the stored snapshot nearest that time, at most `toleranceHours` off). Inflow at a change of at least `move`,
+   * Outflow at −`move` or below, Steady between. On a constant-product pool (`liquidityPools`) the change is split into the
+   * part the price move explains and the depth part; depth beyond ±`lpMove` reads as liquidity added or removed.
+   * Market Pulse lists at most `rows` tokens each way. Its track record reads the flows of `outcomeHours` ago against the
+   * state now. A read for the reader: no state rule reads it. Uncalibrated.
+   */
+  liquidityFlow: { hours: 6, toleranceHours: 1, move: 0.1, lpMove: 0.05, outcomeHours: 12, rows: 6 },
+  /** CoinGecko DEX ids of constant-product pools, where the reserve splits into a price part and a depth part. */
+  liquidityPools: ['pumpswap', 'raydium', 'raydium-cp'],
   /** Smallest sample for a survival point, D1 survival and a sector rate. */
   curveMin: 3,
   /** Survival Study by age: launches at least each age old, and the least launches per cell before a share is shown. */

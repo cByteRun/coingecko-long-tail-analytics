@@ -7,6 +7,7 @@ import { heldSince, latestSnapshot, lifecycleMoves, meta, moveChecks, recentTran
 import { ageDays, day } from './common.ts';
 import { confirmation } from './confirm.ts';
 import { say, slot } from '../copy/render.ts';
+import { flowsOf, flowWindowOk } from '../lifecycle/liquidity.ts';
 
 /** Token read for the Token Screener preview, from one snapshot row and its last move. */
 export async function rowRead(mint: string, snapshotId?: number): Promise<{ read: LifecycleRead } | null> {
@@ -35,6 +36,11 @@ export async function screener(snapshotId?: number, movedSince?: Date, then?: { 
     screenerTransitionCounts(new Date(now - 2 * day), snapshot.asOf),
     movedSince ? lifecycleMoves(movedSince, snapshot.asOf) : [],
   ]);
+  // Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: the same pools `liquidityFlow.hours` earlier.
+  const flowAt = await snapshotNear(new Date(now - methodology.liquidityFlow.hours * 3600000), snapshot.asOf,
+    (methodology.liquidityFlow.hours - methodology.liquidityFlow.toleranceHours) * 3600000);
+  const flowBefore = flowAt && flowWindowOk(snapshot.asOf, flowAt.asOf) ? { asOf: flowAt.asOf, rows: await rowsOf(flowAt.id) } : null;
+  const flows = flowsOf(tokens, flowBefore, snapshot.asOf);
   const thenRows = (then ? await rowsOf(then.id) : []).filter((row) => then?.scope === 'all'
     || (row.trendingRank != null && (then?.scope !== 'watch' || watchable(row))));
   const thenState = new Map(thenRows.map((row) => [row.mint, row.state]));
@@ -85,7 +91,7 @@ export async function screener(snapshotId?: number, movedSince?: Date, then?: { 
         ? { from: row.previousState, to: transitionTo, at: row.changedAt } : null;
       const lens = row.trendingRank != null && watchable(row) ? tokenLens(row, trending, snapshot.asOf) : undefined;
       const golden = goldenStage(row, `${row.mint}|${asOf}|golden`, row.state === 'Golden' ? row.changedAt : null);
-      return { ...row, ...(golden ? { golden } : {}), probe: { share, level, impact }, read: tokenRead({ token: row, lastMove, asOf }), briefMove: briefByMint.get(row.mint), ...(held.has(row.mint) ? { held: held.get(row.mint) } : {}), durability: durabilityOf(row), ...(lastCheck.has(row.mint) ? { moveCheck: (({ from, to, at, check }) => ({ from, to, at, check }))(lastCheck.get(row.mint)!) } : {}), ...(thenState.has(row.mint) ? { thenState: thenState.get(row.mint) } : {}), ...(lens ? { lens } : {}) };
+      return { ...row, ...(golden ? { golden } : {}), liquidity: flows.get(row.mint), probe: { share, level, impact }, read: tokenRead({ token: row, lastMove, asOf }), briefMove: briefByMint.get(row.mint), ...(held.has(row.mint) ? { held: held.get(row.mint) } : {}), durability: durabilityOf(row), ...(lastCheck.has(row.mint) ? { moveCheck: (({ from, to, at, check }) => ({ from, to, at, check }))(lastCheck.get(row.mint)!) } : {}), ...(thenState.has(row.mint) ? { thenState: thenState.get(row.mint) } : {}), ...(lens ? { lens } : {}) };
     }),
     context: {
       volume24h,

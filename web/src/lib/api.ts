@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { Autopsy, Candle, LifecycleFeed, LifecycleRead, Pulse, PulseScope, ResearchNow, ResearchReport, ResearchSummary, ScreenerPage, SurvivalStudy, WalletCheck } from '@shared/types';
+import type { Autopsy, Candle, LifecycleFeed, LifecycleRead, LiquidityMap, Pulse, PulseScope, ResearchNow, ResearchReport, ResearchSummary, ScreenerPage, SurvivalStudy, WalletCheck } from '@shared/types';
 
 class ApiError extends Error {
   readonly status: number;
@@ -114,4 +114,10 @@ export const useResearch = (id?: string) => useQuery({
 export const useTokenChart = (mint: string | undefined, pool: string | undefined) => useQuery({
   queryKey: ['chart', mint, pool], enabled: !!mint && !!pool, refetchInterval: 120000,
   queryFn: ({ signal }) => get<{ candles: Candle[]; reserveHistory: { t: number; reserve: number }[] }>(`/api/tokens/${mint}/chart?pool=${pool}`, signal),
+});
+
+/** Liquidity map of the newest snapshot, or of a pinned one. docs/METHODOLOGY.md#liquidity-flow. */
+export const useLiquidity = (snapshot?: string | number) => useQuery({
+  queryKey: ['liquidity', snapshot == null ? undefined : String(snapshot)], ...live, refetchInterval: snapshot == null ? live.refetchInterval : false,
+  queryFn: ({ signal }) => get<LiquidityMap>(`/api/liquidity${snapshot != null ? `?snapshot=${snapshot}` : ''}`, signal),
 });

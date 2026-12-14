@@ -8,6 +8,7 @@ import { signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { plain } from '@shared/marks';
+import { FlowBadge, LpChip, useFlowMap } from '@/components/liquidity';
 
 type Row = ResearchReport['watch'][number];
 
@@ -175,6 +176,7 @@ function InterestCell({ row }: { row: Row }) {
 
 /** Tokens to watch in a Daily Research edition: the grade mark, why the token is listed and what makes it interesting. */
 export function WatchTable({ watch, now, snapshotId }: { watch: Row[]; now: Record<string, State | null> | null; snapshotId?: number }) {
+  const flows = useFlowMap();
   return (
     <div className="mt-2 space-y-3">
       <GradeLegend />
@@ -182,7 +184,8 @@ export function WatchTable({ watch, now, snapshotId }: { watch: Row[]; now: Reco
       <div className="grid gap-2">
         {watch.map((row) => (
           <article key={row.mint} aria-label={row.symbol} className={cn('grid min-w-0 gap-3 rounded-lg border p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.5fr)]', row.lens?.grade === 'Golden' && 'border-[#f5c84c]/35 bg-[#f5c84c]/[0.04]')}>
-            <TokenCell row={row} now={now ? now[row.mint] : undefined} snapshotId={snapshotId} />
+            <div className="min-w-0 space-y-2"><TokenCell row={row} now={now ? now[row.mint] : undefined} snapshotId={snapshotId} />
+              {flows.get(row.mint) && flows.get(row.mint)!.level !== 'Unknown' && <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground" title="Liquidity Flow in the newest snapshot, not at publication">Liquidity now <FlowBadge flow={flows.get(row.mint)!} /><LpChip lp={flows.get(row.mint)!.lp} /></p>}</div>
             <section><h4 className="mb-1 text-xs font-semibold text-muted-foreground">Why to watch</h4><WhyCell row={row} /></section>
             <section><h4 className="mb-1 text-xs font-semibold text-muted-foreground">Standout measures</h4><InterestCell row={row} /></section>
           </article>

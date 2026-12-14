@@ -2,13 +2,14 @@ import { createHash } from 'node:crypto';
 import { isAddress } from '@solana/kit';
 import { LRUCache } from 'lru-cache';
 import { methodology as m, states } from '../shared/methodology.ts';
-import type { DurabilityLevel, ExitLevel, Meta, State, TokenRow, WalletCheck, WalletHolding } from '../shared/types.ts';
+import type { DurabilityLevel, ExitLevel, GoldenStage, LiquidityFlow, Meta, State, TokenRow, WalletCheck, WalletHolding } from '../shared/types.ts';
 import { cgUncached, num, sourceMode } from './coingecko.ts';
 import { constants } from './copy/narratives.ts';
 import { format, say, slot, type Slots } from './copy/render.ts';
 import { heldSince, latestSnapshot, meta, moveChecks, rowsOf } from './store.ts';
 import { durabilityLevel } from './lifecycle/durability.ts';
 import { liveRow, NotFound } from './views/autopsy.ts';
+import { cachedScreener } from './views/cached.ts';
 
 /**
  * Wallet Check: a wallet's Solana holdings, each token's lifecycle state and the position's Exit Capacity.
@@ -73,7 +74,10 @@ export { exitLevel };
 type Picked = ReturnType<typeof pickHoldings>;
 
 /** Holding rows from the token rows found for them (snapshot or live), with shares and Exit Capacity. */
-export function holdingRows(picked: Picked, found: Map<string, { row: TokenRow; source: 'snapshot' | 'live'; durability?: DurabilityLevel }>, seed: string): WalletHolding[] {
+/** A holding's token as read: its row, where it came from, and what the snapshot adds to it. */
+type Found = { row: TokenRow; source: 'snapshot' | 'live'; durability?: DurabilityLevel; liquidity?: LiquidityFlow; golden?: GoldenStage['stage'] };
+
+export function holdingRows(picked: Picked, found: Map<string, Found>, seed: string): WalletHolding[] {
   const checkedUsd = picked.toCheck.reduce((sum, t) => sum + t.valueUsd, 0);
   return picked.toCheck.map((t) => {
     const hit = found.get(t.mint);
@@ -93,6 +97,8 @@ export function holdingRows(picked: Picked, found: Map<string, { row: TokenRow; 
       move: hit?.source === 'snapshot' && row?.previousState && row.changedAt && row.previousState !== 'Unknown' && row.state !== 'Unknown'
         ? { from: row.previousState, to: row.state, at: row.changedAt } : null,
       ...(hit?.durability ? { durability: hit.durability } : {}),
+      ...(hit?.liquidity ? { liquidity: hit.liquidity } : {}),
+      ...(hit?.golden ? { golden: hit.golden } : {}),
     };
   });
 }
@@ -211,10 +217,13 @@ export async function walletCheck(address: string): Promise<WalletCheck> {
   const snapshot = await latestSnapshot();
   const info = await meta(snapshot);
   const observed = new Map((snapshot ? await rowsOf(snapshot.id) : []).map((row) => [row.mint, row]));
-  const found = new Map<string, { row: TokenRow; source: 'snapshot' | 'live'; durability?: DurabilityLevel }>();
+  const found = new Map<string, Found>();
+  // Liquidity Flow and the Golden stage of snapshot rows, from the Token Screener read of the same snapshot.
+  const screened = snapshot ? new Map((await cachedScreener()).tokens.map((row) => [row.mint, row])) : new Map<string, TokenRow>();
   for (const token of picked.toCheck) {
     const row = observed.get(token.mint);
-    if (row) { found.set(token.mint, { row, source: 'snapshot' }); continue; }
+    const screen = screened.get(token.mint);
+    if (row) { found.set(token.mint, { row, source: 'snapshot', liquidity: screen?.liquidity, golden: screen?.golden?.stage }); continue; }
     try {
       found.set(token.mint, { row: await liveRow(token.mint), source: 'live' });
     } catch (error) {

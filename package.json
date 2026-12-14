@@ -23,6 +23,7 @@
     "validate:snapshot": "node --env-file-if-exists=.env scripts/audit-snapshot.ts",
     "db:generate": "drizzle-kit generate",
     "validate:moves": "node scripts/move-check.ts",
+    "validate:flows": "node scripts/flow-check.ts",
     "validate:controls": "node --env-file-if-exists=.env scripts/controls.ts"
   },
   "dependencies": {

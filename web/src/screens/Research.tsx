@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ShareDialog } from './ShareDialog';
 import { screenQuestion, Attribution, Emphasis, Empty, Finding, PageHeader, StateBadge, TokenAvatar, Marked } from '@/components/common';
-import { useResearch } from '@/lib/api';
+import { useLiquidity, useResearch } from '@/lib/api';
+import { LiquidityMapPanel } from '@/components/liquidity';
 import { methodology } from '@shared/methodology';
 import { ago, count, dateTime, day, pct, pp, signedPct, usd, researchBrief, researchThread } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -247,6 +248,7 @@ export function Research() {
   const [threadCopied, setThreadCopied] = useState(false);
   const [briefCopied, setBriefCopied] = useState(false);
   const { data, error, isLoading } = useResearch(id);
+  const liquidity = useLiquidity();
   return (
     <div className="flex flex-col gap-3">
       <PageHeader question={screenQuestion.research} art={{ from: 'Snapshots', to: 'Edition' }} title="Daily Research" description="A dated onchain research edition written by rules from the snapshot: the finding, its evidence and launchpad survival, ready to post as an X thread or a research brief."
@@ -270,6 +272,7 @@ export function Research() {
       {data && !data.report && <Empty className="h-[300px]">The first report is written right after the first snapshot.</Empty>}
       {/* The current read follows the newest snapshot; the published edition below stays as published. */}
       {!id && data?.now && <CurrentRead now={data.now} />}
+      {!id && liquidity.data?.meta.asOf && <LiquidityMapPanel id="liquidity-map" data={liquidity.data} />}
       {data?.report && (
         <div className="grid min-w-0 gap-3">
           {!id && data.now && <h2 className="flex items-center gap-2 px-1 pt-1 text-[15px] font-semibold"><FileText className="size-4 text-primary" /> Published edition <span className="text-[12px] font-normal text-muted-foreground">Fixed at its snapshot, shared as published</span></h2>}

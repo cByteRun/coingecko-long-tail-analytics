@@ -8,7 +8,7 @@ import { templates, type Context } from './templates.ts';
 export const parameterSlots = new Set([
   'signals_total', 'zombie_score', 'min_trades', 'min_lifecycle_reserve', 'min_wallets', 'expansion_age', 'revival_rate',
   'decline_hold', 'wallet_min_reserve', 'exit_high', 'exit_medium', 'zombie_share_high', 'watch_score', 'curve_min', 'd1_min',
-  'version', 'sector_min', 'segment_min', 'track_hours', 'day_hours', 'probe_usd',
+  'version', 'sector_min', 'segment_min', 'track_hours', 'day_hours', 'probe_usd', 'flow_move', 'flow_hours', 'outcome_hours',
   'golden_signals', 'golden_reserve', 'flow_edge', 'flow_hours', 'max_two_way', 'entry_share', 'min_entries', 'hold_conviction',
   'holder_growth', 'holder_hours', 'golden_reserve_drop', 'standout_share', 'fade_drop', 'reserve_window', 'window_hours', 'change_min',
 ]);

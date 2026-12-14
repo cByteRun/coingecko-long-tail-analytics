@@ -35,6 +35,8 @@ import { TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradeLegend, GradedAvatar, LensChecks, LensStandouts, StandoutTags } from '@/components/watch';
 import { GoldenLadder, GoldenMeter, GoldenStageChip } from '@/components/golden-stage';
 import { walletSides } from '@shared/participants';
+import { FlowBadge, FlowCell, FlowDetail, LpChip, flowDefinition } from '@/components/liquidity';
+import { ArrowDownRight, ArrowUpRight, Unplug } from 'lucide-react';
 
 const dexLabel = (id: string) => ({ 'pump-fun': 'Pump.fun', pumpswap: 'PumpSwap', raydium: 'Raydium', 'raydium-clmm': 'Raydium', 'raydium-cp': 'Raydium', 'raydium-launchlab': 'LaunchLab', meteora: 'Meteora', 'meteora-damm-v2': 'Meteora', 'meteora-dbc': 'Meteora DBC', orca: 'Orca' } as Record<string, string>)[id] ?? id;
 
@@ -61,6 +63,11 @@ const presetGroups: { question: string; presets: Preset[] }[] = [
     { label: 'Accumulation', detail: `Bought-only ≥ ${pct(methodology.accumulation.buyOnly, 0)} of 24h wallets, ≥ ${methodology.accumulation.ratio}× sold-only`, icon: TrendingUp, apply: { pattern: 'Accumulation', sort: 'wallets' } },
     { label: 'Zombie evidence', detail: 'Repeat trades, two-way wallets, turnover', icon: Repeat, apply: { state: 'Zombie', sort: 'score' } },
     { label: 'Golden candidates', detail: 'Read for Golden, short of a setup', icon: Users, apply: { golden: 'candidate', sort: 'golden' } },
+  ] },
+  { question: 'Where is liquidity moving?', presets: [
+    { label: 'Liquidity inflow', detail: `Reserve +${pct(methodology.liquidityFlow.move, 0)} or more in ${methodology.liquidityFlow.hours}h`, icon: ArrowUpRight, apply: { flow: 'Inflow', sort: 'flow' } },
+    { label: 'Liquidity outflow', detail: `Reserve −${pct(methodology.liquidityFlow.move, 0)} or more in ${methodology.liquidityFlow.hours}h`, icon: ArrowDownRight, apply: { flow: 'Outflow', sort: 'outflow' } },
+    { label: 'LP removed', detail: 'Depth fell beyond the price move', icon: Unplug, apply: { lp: 'removed', sort: 'outflow' } },
   ] },
 ];
 
@@ -111,6 +118,8 @@ function filterRows(data: ScreenerResponse, params: URLSearchParams, watch: Set<
       && (!exit || row.probe?.level === exit)
       && (params.get('pattern') !== 'Accumulation' || isAccumulation(row))
       && (!params.get('golden') || row.golden?.stage === params.get('golden'))
+      && (!params.get('flow') || row.liquidity?.level === params.get('flow'))
+      && (!params.get('lp') || row.liquidity?.lp === params.get('lp'))
       && (!params.get('check') || row.moveCheck?.check === params.get('check'))
       && (!params.get('trap') || ((row.metrics.reserveUsd ?? 0) < 20000 && (row.metrics.volume.h24 ?? 0) > 5 * (row.metrics.reserveUsd ?? Infinity)))
       && (!params.get('watch') || watch.has(row.mint))
@@ -129,6 +138,9 @@ function filterRows(data: ScreenerResponse, params: URLSearchParams, watch: Set<
       held: (row) => (row.held?.snapshots ?? 0) * 1e6 + (row.golden ? stageRank[row.golden.stage] : 0),
       golden: (row) => (row.golden ? stageRank[row.golden.stage] * 100 + row.golden.met : 0) * 1e12 + (row.metrics.volume.h24 ?? 0),
       newest: (row) => (row.poolCreatedAt ? Date.parse(row.poolCreatedAt) : 0),
+      // Liquidity Flow: largest reserve rise first, or largest fall first; tokens without a reading last.
+      flow: (row) => row.liquidity?.change ?? -1e9,
+      outflow: (row) => (row.liquidity?.change == null ? -1e9 : -row.liquidity.change),
     };
     rows = [...rows].sort((a, b) => (key[sort] ?? key.score)(b) - (key[sort] ?? key.score)(a));
     return rows;
@@ -153,6 +165,8 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
   if (movedSince && Number.isFinite(Date.parse(movedSince))) chips.push(['movedSince', `${movedTo ? `Moved to ${movedTo}` : 'Lifecycle moves'} since ${dateTime(movedSince)} UTC`]);
   if (params.get('exit')) chips.push(['exit', 'Exit Capacity: ' + params.get('exit')]);
   if (params.get('pattern')) chips.push(['pattern', 'Trading pattern: ' + params.get('pattern')]);
+  if (params.get('flow')) chips.push(['flow', `Liquidity Flow: ${params.get('flow')}`]);
+  if (params.get('lp')) chips.push(['lp', `LP ${params.get('lp')}`]);
   if (params.get('golden')) chips.push(['golden', 'Golden: ' + (goldenLabel[params.get('golden') as keyof typeof goldenLabel] ?? params.get('golden'))]);
   if (params.get('check')) chips.push(['check', 'Next snapshot: ' + (checkLabel[params.get('check') as keyof typeof checkLabel] ?? params.get('check'))]);
   if (params.get('trap')) chips.push(['trap', 'Low-liquidity traps']);
@@ -177,6 +191,7 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
     { key: 'minLiq', label: 'Min liquidity', icon: Droplet, values: ['1000', '10000', '50000', '100000'] },
     { key: 'maxAge', label: 'Max age (hours)', icon: Clock, values: ['1', '24', '48', '168', '720'] },
     { key: 'exit', label: 'Exit Capacity', icon: BarChart3, values: ['High', 'Medium', 'Low', 'Unknown'] },
+    { key: 'flow', label: `Liquidity Flow (${methodology.liquidityFlow.hours}h)`, icon: Droplet, values: ['Inflow', 'Steady', 'Outflow', 'Unknown'] },
     { key: 'pattern', label: 'Trading pattern', icon: TrendingUp, values: ['Accumulation'] },
   ] as { key: string; label: string; icon: typeof Activity; values: string[]; names?: Record<string, string> }[];
   return (
@@ -465,6 +480,7 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: {
         {row.golden && <GoldenLadder golden={row.golden} compact={row.golden.stage === 'candidate'} />}
         {read ? <LifecycleReadCard compact read={read} title={`The read on $${row.symbol.toUpperCase()}`} traders={<ParticipantBreakdown metrics={row.metrics} state={row.state} />} />
           : <ParticipantBreakdown metrics={row.metrics} state={row.state} />}
+        {row.liquidity && <FlowDetail flow={row.liquidity} />}
         {row.lens && <WatchCard row={row} />}
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t pt-2"><span className="text-[12px] text-muted-foreground">Price</span><span className="text-[18px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
         {!historical && <div className="rounded-lg border p-3">
@@ -516,8 +532,9 @@ function WatchCard({ row }: { row: TokenRow }) {
   );
 }
 
-function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshotId, now }: {
+function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshotId, now, onShare }: {
   rows: TokenRow[]; columns: 4 | 8; now: number; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void; snapshotId?: number;
+  onShare?: (row: TokenRow) => void;
 }) {
   return <div className="grid gap-3 p-4" style={{
     gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, max(${columns === 8 ? 10 : 12}rem, calc((100% + .75rem) / ${columns} - .75rem))), 1fr))`,
@@ -553,6 +570,7 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshot
         </div>
         {row.golden && <div className="flex items-center gap-2"><GoldenStageChip golden={row.golden} /><GoldenMeter golden={row.golden} className="flex-1" /></div>}
         <div className="flex flex-wrap items-start justify-between gap-2"><HoldCell row={row} /><SidesCell row={row} /></div>
+        {row.liquidity && row.liquidity.level !== 'Unknown' && <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground"><FlowBadge flow={row.liquidity} /><LpChip lp={row.liquidity.lp} /><span className="num">{usd(row.liquidity.reserveBefore)} → {usd(row.liquidity.reserveNow)}</span></div>}
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] gap-2 text-xs">
           {[["Pool reserve", usd(metrics.reserveUsd)], ["Exit (" + usd(methodology.positionProbeUsd) + ")", row.probe?.level ?? 'Unknown'], ["24h volume", usd(metrics.volume.h24)]].map(([label, value]) => (
             <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold num">{value}</dd></div>
@@ -562,6 +580,7 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshot
           <LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="text-xs" />
           <div className="flex gap-1.5">
             <Button variant="ghost" size="sm" asChild><Link to={(row.briefMove ?? row.moveCheck) && snapshotId != null ? findingPath(row.mint, snapshotId, (row.briefMove ?? row.moveCheck)!.at) : `/autopsy/${row.mint}`} aria-label={`Open Autopsy for ${symbol}`}>Autopsy</Link></Button>
+            {onShare && <Button variant="ghost" size="sm" aria-label={`Share ${symbol} card`} onClick={() => onShare(row)}><Share2 /> Share</Button>}
           </div>
         </div>
       </article>;
@@ -592,6 +611,8 @@ export function Screener() {
     } catch { return []; }
   });
   const [queryNotice, setQueryNotice] = useState('');
+  // Token card opened from a table row or a grid card, the same dialog as the side panel.
+  const [share, setShare] = useState<TokenRow>();
   const grid = params.get('layout') === 'grid';
   const columns = params.get('columns') === '8' ? 8 : 4;
   const rows = useFiltered(data, params, watch);
@@ -629,9 +650,9 @@ export function Screener() {
     } catch { setQueryNotice('Could not save this query in this browser.'); }
   };
   const exportCsv = () => {
-    const header = ['mint', 'symbol', 'state', 'score', 'reserve_usd', 'volume_24h', 'wallets_24h', 'exit_capacity', 'probe_share_of_reserve', 'pool_created_at', 'launchpad', 'dex', 'why', 'watch_grade', 'why_to_watch'];
+    const header = ['mint', 'symbol', 'state', 'score', 'reserve_usd', 'volume_24h', 'wallets_24h', 'exit_capacity', 'probe_share_of_reserve', 'pool_created_at', 'launchpad', 'dex', 'why', 'watch_grade', 'why_to_watch', 'liquidity_flow', 'reserve_change_6h', 'lp'];
     // CSV carries plain text: marks only highlight snapshot values on screen.
-    const lines = rows.map((row) => [row.mint, row.symbol, row.state, row.score, row.metrics.reserveUsd, row.metrics.volume.h24, row.metrics.wallets.h24, row.probe?.level, row.probe?.share, row.poolCreatedAt, row.launchpad, row.dex, plain(row.why), row.lens?.grade, row.lens ? plain(row.lens.reason) : null]
+    const lines = rows.map((row) => [row.mint, row.symbol, row.state, row.score, row.metrics.reserveUsd, row.metrics.volume.h24, row.metrics.wallets.h24, row.probe?.level, row.probe?.share, row.poolCreatedAt, row.launchpad, row.dex, plain(row.why), row.lens?.grade, row.lens ? plain(row.lens.reason) : null, row.liquidity?.level, row.liquidity?.change, row.liquidity?.lp]
       .map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(','));
     const url = URL.createObjectURL(new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv' }));
     Object.assign(document.createElement('a'), { href: url, download: `token-pulse-${data?.meta.asOf?.slice(0, 16) ?? 'tokens'}.csv` }).click();
@@ -697,7 +718,7 @@ export function Screener() {
             {segment && <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>}
             {!segment && <section className="rounded-xl border bg-card p-3" aria-label="Research presets">
               <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Research presets <span className="font-normal text-muted-foreground">· tokens in this snapshot</span></h2>
-              <div className="grid gap-3 lg:grid-cols-3">
+              <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
                 {presetGroups.map(({ question, presets }) => (
                   <div key={question} className="min-w-0">
                     <p className="mb-1.5 text-[11.5px] font-semibold text-muted-foreground">{question}</p>
@@ -709,7 +730,7 @@ export function Screener() {
                         const n = presetCount(data, apply, watch);
                         return <button key={label} type="button" aria-pressed={current} onClick={() => applyPreset(apply)}
                           className={cn('flex cursor-pointer items-center gap-2.5 rounded-lg border bg-background/55 px-2.5 py-2 text-left hover:border-primary/55', current && 'border-primary/55 bg-primary/10', !n && 'opacity-60')}>
-                          <Icon className={cn('size-4 shrink-0', apply.golden ? 'text-golden' : 'text-primary')} />
+                          <Icon className={cn('size-4 shrink-0', apply.golden ? 'text-golden' : apply.flow === 'Inflow' ? 'text-inflow' : apply.flow || apply.lp ? 'text-outflow' : 'text-primary')} />
                           <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold leading-tight">{label}</span><span className="block truncate text-[11px] text-muted-foreground" title={detail}>{detail}</span></span>
                           <span className="shrink-0 rounded-md bg-white/5 px-1.5 text-[12px] font-semibold num">{count(n)}</span>
                           {current && <Check className="size-4 shrink-0 text-primary" />}
@@ -730,11 +751,11 @@ export function Screener() {
             </details>
             <Card className="min-w-0">
               <CardHeader className="pb-2">
-                <CardTitle>Tokens <span className="font-normal num">({count(rows.length)})</span> <InfoTip>Anomaly Score counts zombie signals out of 5. Exit Capacity is the level of a {usd(methodology.positionProbeUsd)} position against the main pool reserve: High up to {Math.round(methodology.exit.high * 100)}%, Medium up to {Math.round(methodology.exit.medium * 100)}%, Low above. Estimate by reserve, not an execution simulation.</InfoTip></CardTitle>
+                <CardTitle>Tokens <span className="font-normal num">({count(rows.length)})</span> <InfoTip>Anomaly Score counts zombie signals out of 5. Exit Capacity is the level of a {usd(methodology.positionProbeUsd)} position against the main pool reserve: High up to {Math.round(methodology.exit.high * 100)}%, Medium up to {Math.round(methodology.exit.medium * 100)}%, Low above. Estimate by reserve, not an execution simulation. {flowDefinition}</InfoTip></CardTitle>
                 <div className="flex flex-wrap items-center gap-2">
                   <Select value={params.get('sort') ?? 'score'} onValueChange={(value) => { const next = new URLSearchParams(params); next.set('sort', value); update(next); }}>
                     <SelectTrigger className="h-8 text-[12.5px]"><span className="text-muted-foreground">Sort by:</span> <SelectValue /></SelectTrigger>
-                    <SelectContent>{[['changed', 'Last Transition'], ['held', 'Held longest'], ['golden', 'Golden stage'], ['grade', 'Watch grade'], ['score', 'Anomaly Score'], ['volume', 'Volume 24h'], ['liquidity', 'Liquidity'], ['wallets', 'Unique Wallets'], ['newest', 'Newest']].map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+                    <SelectContent>{[['changed', 'Last Transition'], ['held', 'Held longest'], ['golden', 'Golden stage'], ['grade', 'Watch grade'], ['score', 'Anomaly Score'], ['volume', 'Volume 24h'], ['liquidity', 'Liquidity'], ['flow', 'Liquidity inflow'], ['outflow', 'Liquidity outflow'], ['wallets', 'Unique Wallets'], ['newest', 'Newest']].map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
                   </Select>
                   <ToggleGroup type="single" value={grid ? 'grid' : 'table'} aria-label="Token layout" onValueChange={(value) => {
                     if (!value) return;
@@ -762,11 +783,11 @@ export function Screener() {
                 <p className="text-[11.5px] text-muted-foreground">Trending tokens that are Reviving, or Alive with at most {methodology.watchScore} Zombie signal: the Daily Research rule applied to this snapshot. Ranks compare each token with the snapshot's trending tokens.</p>
               </CardContent>}
               {rows.length === 0 ? <CardContent><Empty className="h-[200px]">No tokens match these filters in the current snapshot.</Empty></CardContent> : grid ? (
-                <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} snapshotId={data?.snapshotId} now={now} />
+                <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} snapshotId={data?.snapshotId} now={now} onShare={snapshot ? undefined : setShare} />
               ) : (
                 <Table className="text-[11.5px]">
                   <TableHeader><TableRow>
-                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'Move in\nwindow' : 'Lifecycle\nmove'], ['Rule · why'], ['Did it\nhold?'], ['Whose trading\n(24h sides)'], ['Zombie\nsignals'], ['Liquidity\n· exit', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Age', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
+                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'Move in\nwindow' : 'Lifecycle\nmove'], ['Rule · why'], ['Did it\nhold?'], ['Whose trading\n(24h sides)'], [`Liquidity flow\n(${methodology.liquidityFlow.hours}h)`], ['Zombie\nsignals'], ['Liquidity\n· exit', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Age', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
@@ -781,11 +802,13 @@ export function Screener() {
                         </TableCell>
                         <TableCell className="py-2"><HoldCell row={row} /></TableCell>
                         <TableCell className="py-2"><SidesCell row={row} /></TableCell>
+                        <TableCell className="py-2"><FlowCell flow={row.liquidity} /></TableCell>
                         <TableCell><ScoreCell score={row.score} /></TableCell>
                         <TableCell className="text-right"><LiquidityCell row={row} /></TableCell>
                         <TableCell className="text-right num">{usd(row.metrics.volume.h24)}</TableCell>
                         <TableCell><Sparkline values={row.metrics.pricePath} color={(row.metrics.priceChange24h ?? 0) >= 0 ? '#27e38a' : '#f0566b'} width={44} height={20} /></TableCell>
-                        <TableCell className="pr-4 num">{age(row.poolCreatedAt, now).split(' ')[0]}</TableCell>
+                        <TableCell className="pr-4"><span className="flex items-center gap-1"><span className="num">{age(row.poolCreatedAt, now).split(' ')[0]}</span>
+                          {!snapshot && <Button variant="ghost" size="icon" className="size-7" aria-label={`Share ${row.symbol.toUpperCase()} card`} title="Share Token Card" onClick={(event) => { event.stopPropagation(); setShare(row); }}><Share2 /></Button>}</span></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -806,6 +829,7 @@ export function Screener() {
               </div>
             </Card>
             <Attribution asOf={data.meta.asOf} />
+            {share && <TokenShareDialog mint={share.mint} symbol={share.symbol} snapshotId={data.snapshotId} move={(share.briefMove ?? share.moveCheck)?.at} open onOpenChange={(open) => { if (!open) setShare(undefined); }} />}
           </div>
           {active && <div ref={panel} className="min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[70px]">
             <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} snapshot={snapshot} snapshotId={data?.snapshotId} />

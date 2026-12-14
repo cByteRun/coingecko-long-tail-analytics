@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import type { Autopsy } from '@shared/types';
 import { methodology } from '@shared/methodology';
-import { useAutopsy, usePulse } from '@/lib/api';
+import { useAutopsy, useLiquidity, usePulse } from '@/lib/api';
 import { Marked, stateColor } from '@/components/common';
 import { DurabilityChip, durabilityTone } from '@/components/durability';
 import { count, usd } from '@/lib/format';
@@ -144,6 +144,8 @@ export function InsightRail() {
   const params = new URLSearchParams(location.search);
   const tokenView = useAutopsy(tokenMint, params.get('snapshot') || undefined, params.get('move') || undefined);
   const latest = pulse.data?.latestMove;
+  const liquidity = useLiquidity();
+  const flow = liquidity.data;
   return (
     <aside className="insight-rail sticky top-[60px] hidden h-[calc(100vh-60px-var(--ticker-h))] w-[232px] shrink-0 flex-col overflow-y-auto border-r bg-background/90 px-2 py-3 scrollbar-thin lg:flex">
       <nav aria-label="Key insights" className="flex flex-col gap-3 pb-3">
@@ -193,6 +195,18 @@ export function InsightRail() {
           </RailLink>
         </div>}
 
+        {!onToken && flow && flow.read > 0 && <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
+          <p className={group}>Liquidity · last {flow.hours}h</p>
+          <RailLink to="/pulse#liquidity-map" icon={Droplet} title="Where liquidity moved" hint={<Marked text={flow.text[0] ?? 'Reserve now against the same pool earlier'} />}>
+            {(['Inflow', 'Outflow'] as const).map((level) => (
+              <MiniChip key={level} to={`/screener?flow=${level}&sort=${level === 'Inflow' ? 'flow' : 'outflow'}`} label={level} value={flow.counts[level]}
+                tone={level === 'Inflow' ? 'border-inflow/45 text-inflow' : 'border-outflow/45 text-outflow'} title={`Classified tokens with liquidity ${level} over ${flow.hours}h`} />
+            ))}
+            {flow.removed.length > 0 && <MiniChip to="/screener?lp=removed&sort=outflow" label="LP removed" value={flow.removed.length} tone="border-zombie/45 text-zombie" title="Constant-product pools where depth fell beyond the price move" />}
+          </RailLink>
+          <RailLink to="/survival#markers" icon={Skull} title="Signals before fading" hint={flow.track ? <Marked text={flow.track.text.at(-1) ?? flow.track.text[0] ?? ''} /> : 'Flows, Golden and exit, read again later'} />
+        </div>}
+
         {anchors.length > 0 && (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
             <p className={cn(group, 'flex items-center gap-1.5')}><ListTree className="size-3" /> On this screen</p>
@@ -206,7 +220,7 @@ export function InsightRail() {
           <RailLink to="/saved" icon={Bookmark} title="Saved drafts" badge={drafts.length} />
         </div>
       </nav>
-      <p className="mt-auto flex items-center gap-1.5 px-3 pt-2 text-[10.5px] leading-snug text-muted-foreground"><Droplet className="size-3 shrink-0" />Exit Capacity is an estimate by reserve.</p>
+      <p className="mt-auto flex items-center gap-1.5 px-3 pt-2 text-[10.5px] leading-snug text-muted-foreground"><Droplet className="size-3 shrink-0" />Exit Capacity is an estimate by reserve. Liquidity Flow names where USD entered or left a pool, not why.</p>
     </aside>
   );
 }

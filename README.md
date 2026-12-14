@@ -125,10 +125,10 @@ Known limit: a reserve hovering near the 30% drop cutoff can flip a token betwee
 | Market Pulse | `/pulse` | Which tokens changed state, by which rule, and did earlier signals hold? |
 | Token Autopsy | `/autopsy/{mint}` | Why did this token move, who traded around it, and did the move hold? |
 | Wallet Check | `/wallet` | Have the tokens I hold or watch slipped into Zombie or Low Exit Capacity? |
-| Lifecycle Feed | `/feed` | What moved since my last read, and did earlier moves hold? |
+| Lifecycle Feed | `/feed` | What moved since my last read, where is liquidity leaving, and did earlier moves hold? |
 | Daily Research | `/research` | What is today’s publishable finding, with its evidence and outcome? A fixed edition every 6h, plus a read of the newest snapshot |
-| Token Screener | `/screener` | Which tokens sit in each state, and who is trading them? |
-| Survival Study | `/survival` | Which launchpads give launches a real chance to stay active? |
+| Token Screener | `/screener` | Which tokens sit in each state, who is trading them, and where is liquidity moving? |
+| Survival Study | `/survival` | Which launches stay active, and which signals came before a token faded? |
 
 What each figure means and why two of them can differ (a published edition against the newest snapshot, the next snapshot against a day later) is in the [Reading guide](docs/READING_GUIDE.md).
 

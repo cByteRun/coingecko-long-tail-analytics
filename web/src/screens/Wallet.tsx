@@ -9,10 +9,14 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { screenQuestion, Attribution, Delta, Emphasis, Empty, InfoTip, PageHeader, StateBadge, TokenAvatar, stateColor, Marked } from '@/components/common';
+import { FlowCell, flowDefinition } from '@/components/liquidity';
+import { GradedAvatar } from '@/components/watch';
+import { screenQuestion, Attribution, Delta, Emphasis, Empty, InfoTip, PageHeader, StateBadge, stateColor, Marked } from '@/components/common';
 import { checkWallet, useTokens } from '@/lib/api';
 import { useWatchlist } from '@/lib/saved';
 import { ago, pct, shortAddress, signedPct, usd } from '@/lib/format';
+
+const goldenStageLabel = { confirmed: 'Golden', setup: 'Golden setup', lost: 'Golden lost', candidate: 'Golden candidate' } as const;
 import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
 import { cn } from '@/lib/utils';
 import { DurabilityChip } from '@/components/durability';
@@ -237,49 +241,66 @@ function Mixes({ data }: { data: WalletCheck }) {
   );
 }
 
+/** A holding that needs a look: past its active phase, a Low exit, or liquidity leaving its pool. Same states as the risk share. */
+const holdingFlagged = (holding: WalletHolding) => (holding.state != null && flaggedStates.has(holding.state)) || holding.exit === 'Low'
+  || holding.liquidity?.level === 'Outflow' || holding.liquidity?.lp === 'removed';
+
+/**
+ * Each holding as a lifecycle row: the token with its Golden mark, value and weight, its state and how it got there,
+ * where liquidity moved in its pool, and the position against the reserve. Every sentence is the server's.
+ */
 function Holdings({ data }: { data: WalletCheck }) {
+  const max = Math.max(...data.holdings.map((holding) => holding.share), 0.0001);
   return (
     <Card className="overflow-hidden p-0">
       <CardHeader className="flex-col items-start gap-0 px-4 pt-4">
-        <CardTitle>Checked Holdings <InfoTip>Snapshot: state from the latest Token Pulse snapshot. Live: read now from the main pool, without a previous observation.</InfoTip></CardTitle>
-        <CardDescription>Largest first. Open a token for its full Autopsy.</CardDescription>
+        <CardTitle>Checked Holdings <InfoTip>Snapshot: state, Liquidity Flow and Golden stage from the latest Token Pulse snapshot. Live: read now from the main pool, without a previous observation, so it has no Liquidity Flow. {flowDefinition}</InfoTip></CardTitle>
+        <CardDescription>Largest first. Flagged rows: Zombie, Declining or Dormant, Low Exit Capacity, liquidity Outflow or LP removed. Open a token for its full Autopsy.</CardDescription>
       </CardHeader>
       <div className="mt-3 overflow-x-auto">
-        <Table>
+        <Table className="text-[12px]">
           <TableHeader>
             <TableRow>
-              {([['Token', 'pl-4'], ['Value', 'text-right'], ['Share', 'text-right'], ['24h', 'text-right'], ['State'], ['Why'], ['Anomaly\nScore', 'text-right'], ['Exit Capacity'], ['Source', 'pr-4']] as [string, string?][])
+              {([['Token', 'pl-4'], ['Value · weight'], ['24h', 'text-right'], ['Lifecycle state'], [`Liquidity flow\n(${methodology.liquidityFlow.hours}h)`], ['Exit Capacity\n(your position)'], ['Why this state'], ['Source', 'pr-4']] as [string, string?][])
                 .map(([label, extra]) => <TableHead key={label} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.holdings.map((holding) => (
-              <TableRow key={holding.mint}>
-                <TableCell className="pl-4">
-                  <Link to={`/autopsy/${holding.mint}`} className="flex items-center gap-2.5 hover:text-primary">
-                    <TokenAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} size={26} />
-                    <span className="min-w-0"><span className="block font-semibold">{holding.symbol}</span><span className="block max-w-[140px] truncate text-[11.5px] text-muted-foreground">{holding.name}</span></span>
-                    <ArrowUpRight className="size-3.5 text-muted-foreground" />
-                  </Link>
-                  <a href={`https://solscan.io/token/${holding.mint}`} target="_blank" rel="noreferrer" className="mt-0.5 ml-[36px] inline-flex items-center text-[11px] text-muted-foreground hover:text-primary">Solscan<ArrowUpRight className="size-3" /></a>
-                </TableCell>
-                <TableCell className="text-right num">{usd(holding.valueUsd)}</TableCell>
-                <TableCell className="text-right num">{pct(holding.share)}</TableCell>
-                <TableCell className="text-right"><Delta value={holding.priceChange24h == null ? null : holding.priceChange24h / 100} suffix={(value) => signedPct(value)} /></TableCell>
-                <TableCell>
-                  {holding.state ? <StateBadge state={holding.state} icon /> : <span className="text-muted-foreground">—</span>}
-                  {holding.move && <p className="mt-1 text-[11px] text-muted-foreground">from {holding.move.from}</p>}
-                  {holding.durability && holding.durability !== 'Unknown' && <div className="mt-1"><DurabilityChip level={holding.durability} /></div>}
-                </TableCell>
-                <TableCell className="max-w-[260px] whitespace-normal text-[12.5px] leading-snug text-foreground/85"><Marked text={holding.reason} /></TableCell>
-                <TableCell className="text-right num">{holding.score ?? '—'}</TableCell>
-                <TableCell className="min-w-[220px] max-w-[300px] whitespace-normal">
-                  <span className={cn('inline-flex rounded-md border px-2 py-[2px] text-[11.5px] font-medium', exitTone[holding.exit])}>{holding.exit}</span>
-                  <p className="mt-1 text-[12px] leading-snug text-foreground/80"><Marked text={holding.exitText} /></p>
-                </TableCell>
-                <TableCell className="pr-4 text-[12px] text-muted-foreground capitalize">{holding.source === 'none' ? 'No pool' : holding.source}</TableCell>
-              </TableRow>
-            ))}
+            {data.holdings.map((holding) => {
+              const flagged = holdingFlagged(holding);
+              return (
+                <TableRow key={holding.mint} className={cn(flagged && 'bg-zombie/[0.045]', holding.state === 'Golden' && 'bg-golden/[0.05]')}>
+                  <TableCell className="pl-4">
+                    <Link to={`/autopsy/${holding.mint}`} className="flex items-center gap-2.5 hover:text-primary">
+                      <GradedAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} grade={holding.state === 'Golden' ? 'Golden' : null} size={32} />
+                      <span className="min-w-0"><span className="flex items-center gap-1 font-semibold">{flagged ? <AlertTriangle className="size-3.5 text-zombie" aria-label="Flagged" /> : holding.state && <CheckCircle2 className="size-3.5 text-alive" aria-label="Not flagged" />}${holding.symbol.toUpperCase()}</span><span className="block max-w-[140px] truncate text-[11.5px] text-muted-foreground">{holding.name}</span></span>
+                    </Link>
+                    <a href={`https://solscan.io/token/${holding.mint}`} target="_blank" rel="noreferrer" className="mt-0.5 ml-[42px] inline-flex items-center text-[11px] text-muted-foreground hover:text-primary">Solscan<ArrowUpRight className="size-3" /></a>
+                  </TableCell>
+                  <TableCell className="min-w-[120px]">
+                    <span className="block font-semibold num">{usd(holding.valueUsd)}</span>
+                    <span className="mt-1 flex items-center gap-1.5"><span className="h-1.5 w-16 overflow-hidden rounded-full bg-white/[0.07]"><span className="block h-full rounded-full bg-primary" style={{ width: `${(holding.share / max) * 100}%` }} /></span><span className="text-[11px] text-muted-foreground num">{pct(holding.share)}</span></span>
+                  </TableCell>
+                  <TableCell className="text-right"><Delta value={holding.priceChange24h == null ? null : holding.priceChange24h / 100} suffix={(value) => signedPct(value)} /></TableCell>
+                  <TableCell>
+                    <span className="flex flex-wrap items-center gap-1">{holding.state ? <StateBadge state={holding.state} icon /> : <span className="text-muted-foreground">—</span>}
+                      {holding.golden && holding.golden !== 'confirmed' && <span className="rounded-md border border-golden/40 bg-golden/10 px-1.5 py-[1px] text-[10.5px] font-semibold text-golden">{goldenStageLabel[holding.golden]}</span>}</span>
+                    {holding.move && <p className="mt-1 text-[11px] text-muted-foreground">from {holding.move.from} · {ago(holding.move.at)}</p>}
+                    <span className="mt-1 flex flex-wrap items-center gap-1">{holding.durability && holding.durability !== 'Unknown' && <DurabilityChip level={holding.durability} />}
+                      {holding.score != null && <span className={cn('rounded-md border px-1.5 py-[1px] text-[10.5px] num', holding.score >= methodology.zombieScore ? 'border-zombie/45 text-zombie' : 'text-muted-foreground')}>{holding.score}/{methodology.signalCount} signals</span>}</span>
+                  </TableCell>
+                  <TableCell>{holding.liquidity ? <FlowCell flow={holding.liquidity} /> : <span className="text-[11px] text-muted-foreground">{holding.source === 'live' ? 'Live read: no earlier reading' : '—'}</span>}</TableCell>
+                  <TableCell className="min-w-[200px] max-w-[280px] whitespace-normal">
+                    <span className="flex items-center gap-2"><span className={cn('inline-flex rounded-md border px-2 py-[2px] text-[11.5px] font-semibold', exitTone[holding.exit])}>{holding.exit}</span>
+                      {holding.positionShare != null && <span className="text-[11px] text-muted-foreground num">{pct(holding.positionShare)} of reserve</span>}</span>
+                    {holding.positionShare != null && <span className="mt-1 block h-1.5 w-full max-w-[180px] overflow-hidden rounded-full bg-white/[0.07]" aria-hidden><span className={cn('block h-full rounded-full', holding.exit === 'High' ? 'bg-alive' : holding.exit === 'Medium' ? 'bg-declining' : 'bg-zombie')} style={{ width: `${Math.min(100, (holding.positionShare / methodology.exit.medium) * 100)}%` }} /></span>}
+                    <p className="mt-1 text-[11.5px] leading-snug text-foreground/80"><Marked text={holding.exitText} /></p>
+                  </TableCell>
+                  <TableCell className="max-w-[260px] whitespace-normal text-[12px] leading-snug text-foreground/85"><Marked text={holding.reason} /></TableCell>
+                  <TableCell className="pr-4 text-[12px] text-muted-foreground capitalize">{holding.source === 'none' ? 'No pool' : holding.source}</TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
         {!data.holdings.length && <Empty className="m-4">No token in this wallet has a pool deep enough to check.</Empty>}
@@ -318,27 +339,28 @@ function WatchlistCheck() {
     );
   }
   const rows = (tokens.data?.tokens ?? []).filter((row) => watch.includes(row.mint));
-  const flagged = rows.filter((row) => flaggedStates.has(row.state) || row.probe?.level === 'Low');
+  const flagged = rows.filter((row) => flaggedStates.has(row.state) || row.probe?.level === 'Low' || row.liquidity?.level === 'Outflow' || row.liquidity?.lp === 'removed');
   const missing = watch.length - rows.length;
   return (
     <Card id="watchlist-check" className="scroll-mt-16">
       <CardHeader className="flex-col items-start gap-0">
         <CardTitle className="flex items-center gap-2"><Star className="size-4 text-primary" /> Your watchlist
-          <InfoTip>Tokens saved in this browser, read from the latest snapshot. Flagged: Zombie, Declining or Dormant, or a {usd(methodology.positionProbeUsd)} position at Low Exit Capacity (above {pct(methodology.exit.medium, 0)} of the main pool reserve). The list never leaves this browser.</InfoTip></CardTitle>
-        <CardDescription>{tokens.isLoading ? 'Reading the snapshot…' : `${rows.length} of ${watch.length} watched tokens in the snapshot · ${flagged.length} flagged for Zombie, Declining, Dormant or Low Exit`}</CardDescription>
+          <InfoTip>Tokens saved in this browser, read from the latest snapshot. Flagged: Zombie, Declining or Dormant, liquidity Outflow or LP removed, or a {usd(methodology.positionProbeUsd)} position at Low Exit Capacity (above {pct(methodology.exit.medium, 0)} of the main pool reserve). The list never leaves this browser.</InfoTip></CardTitle>
+        <CardDescription>{tokens.isLoading ? 'Reading the snapshot…' : `${rows.length} of ${watch.length} watched tokens in the snapshot · ${flagged.length} flagged for Zombie, Declining, Dormant, Outflow or Low Exit`}</CardDescription>
       </CardHeader>
       <CardContent className="mt-2">
         {rows.length > 0 && (
           <Table>
-            <TableHeader><TableRow><TableHead>Token</TableHead><TableHead>State</TableHead><TableHead>Last move</TableHead><TableHead>{usd(methodology.positionProbeUsd)} Exit</TableHead><TableHead className="min-w-[260px]">Why this state</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Token</TableHead><TableHead>State</TableHead><TableHead>Last move</TableHead><TableHead>Liquidity flow ({methodology.liquidityFlow.hours}h)</TableHead><TableHead>{usd(methodology.positionProbeUsd)} Exit</TableHead><TableHead className="min-w-[260px]">Why this state</TableHead></TableRow></TableHeader>
             <TableBody>
               {[...rows].sort((a, b) => Number(flagged.includes(b)) - Number(flagged.includes(a))).map((row) => (
                 <TableRow key={row.mint} className={cn(flagged.includes(row) && 'bg-zombie/[0.05]')}>
                   <TableCell><Link to={`/autopsy/${row.mint}`} className="flex items-center gap-2 font-semibold hover:text-primary">
                     {flagged.includes(row) ? <AlertTriangle className="size-3.5 shrink-0 text-zombie" aria-label="Flagged" /> : <CheckCircle2 className="size-3.5 shrink-0 text-alive" aria-label="Not flagged" />}
-                    <TokenAvatar image={row.image} symbol={row.symbol} mint={row.mint} size={24} />${row.symbol.toUpperCase()}</Link></TableCell>
-                  <TableCell><StateBadge state={row.state} icon /></TableCell>
+                    <GradedAvatar image={row.image} symbol={row.symbol} mint={row.mint} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} />${row.symbol.toUpperCase()}</Link></TableCell>
+                  <TableCell><span className="flex flex-wrap items-center gap-1"><StateBadge state={row.state} icon />{row.golden && row.golden.stage !== 'confirmed' && <span className="rounded-md border border-golden/40 bg-golden/10 px-1.5 py-[1px] text-[10.5px] font-semibold text-golden">{goldenStageLabel[row.golden.stage]}</span>}</span></TableCell>
                   <TableCell className="text-[12.5px] text-muted-foreground">{row.previousState && row.changedAt ? <>{row.previousState} → {row.state} · {ago(row.changedAt)}</> : 'No recorded move'}</TableCell>
+                  <TableCell><FlowCell flow={row.liquidity} /></TableCell>
                   <TableCell>{row.probe ? <span className={cn('rounded-full border px-2 py-0.5 text-[12px] font-semibold', exitTone[row.probe.level])}>{row.probe.level}</span> : '—'}</TableCell>
                   <TableCell className="whitespace-normal text-[12.5px] leading-snug"><Marked text={row.reason} /></TableCell>
                 </TableRow>

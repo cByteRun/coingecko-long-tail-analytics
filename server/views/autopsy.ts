@@ -16,6 +16,7 @@ import { goldenHistory } from '../lifecycle/golden.ts';
 import { poolActivity, type PoolInput } from '../lifecycle/pools.ts';
 import { stateMargins } from '../lifecycle/margins.ts';
 import { liquidityEventsRead, moveQuestions } from '../lifecycle/questions.ts';
+import { flowWindowOk, liquidityFlow } from '../lifecycle/liquidity.ts';
 import { tally } from '../lifecycle/confirm.ts';
 import { classify, reserveBaseOf } from '../lifecycle/classify.ts';
 import { tokenLens, withSample } from '../copy/watch.ts';
@@ -449,9 +450,17 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     seed,
   });
 
+  // Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: the stored reading nearest `liquidityFlow.hours` before this one.
+  const flowTarget = until.getTime() - methodology.liquidityFlow.hours * 3600000;
+  const flowThen = history.filter((row) => row.asOf < until)
+    .sort((a, b) => Math.abs(a.asOf.getTime() - flowTarget) - Math.abs(b.asOf.getTime() - flowTarget))[0];
+  const flow = liquidityFlow(token, flowThen && snapshot && flowWindowOk(until, flowThen.asOf)
+    ? { pool: token.pool, dex: token.dex, metrics: flowThen.metrics as Metrics, asOf: flowThen.asOf } : null, until, `${mint}|${until.toISOString()}|liquidity`);
+
   return {
     meta: info,
     answer,
+    liquidityFlow: flow,
     questions,
     story,
     durability,

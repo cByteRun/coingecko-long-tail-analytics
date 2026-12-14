@@ -7,6 +7,7 @@ export type Context =
   | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'autopsy_structure' | 'autopsy_traders' | 'autopsy_golden' | 'golden_fail' | 'golden_stage' | 'autopsy_pools' | 'golden_hold' | 'autopsy_margins' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_confirm' | 'pulse_controls' | 'screener_headline' | 'pulse_forward' | 'pulse_flow'
+  | 'liquidity_flow' | 'liquidity_tag' | 'liquidity_map' | 'liquidity_track'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
   | 'watch_coverage' | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
@@ -619,6 +620,37 @@ export const templates: Template[] = [
   t('SCR_HEADLINE', 'screener_headline',
     '{{moved}} of {{total}} observed tokens moved between lifecycle states in 24h, and {{held}} of {{read}} moves read again held at the next snapshot.'),
   t('SCR_HEADLINE_QUIET', 'screener_headline', 'No observed token moved between classified states in 24h. {{total}} tokens are classified in this snapshot.'),
+  // Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: two reserve readings of the same main pool. Names where USD
+  // entered or left, never why, and no state rule reads it.
+  t('LIQ_INFLOW', 'liquidity_flow', 'Inflow: the main-pool reserve rose {{change}} over {{window}}, {{before}} → {{after}}.'),
+  t('LIQ_OUTFLOW', 'liquidity_flow', 'Outflow: the main-pool reserve fell {{change}} over {{window}}, {{before}} → {{after}}.'),
+  t('LIQ_STEADY', 'liquidity_flow', 'Steady: the main-pool reserve moved {{change}} over {{window}}, within {{flow_move}} either way.'),
+  t('LIQ_UNKNOWN', 'liquidity_flow', 'No reading of the same pool about {{flow_hours}} earlier, so the flow is not read.'),
+  t('LIQ_SPLIT', 'liquidity_flow', 'The price move accounts for {{price}} of the reserve, pool depth for {{depth}}.'),
+  t('LIQ_LP_REMOVED', 'liquidity_flow', 'Depth fell {{depth}} beyond what the price move explains: liquidity was removed from the pool.'),
+  t('LIQ_LP_ADDED', 'liquidity_flow', 'Depth rose {{depth}} beyond what the price move explains: liquidity was added to the pool.'),
+  t('COV_LIQ_NO_SPLIT', 'liquidity_flow', 'Not split into price and depth: the pool is not constant-product.'),
+  t('LIQ_SIDES', 'liquidity_flow', '{{buyers}} wallets bought and {{sellers}} sold in 24h.'),
+  t('LIQ_ENTRIES', 'liquidity_flow', '{{held}} of {{of}} large entries of the Golden read still hold.'),
+  t('LIQ_INFLOW', 'liquidity_tag', 'Inflow {{change}}'),
+  t('LIQ_OUTFLOW', 'liquidity_tag', 'Outflow {{change}}'),
+  t('LIQ_STEADY', 'liquidity_tag', 'Steady {{change}}'),
+  t('LIQ_UNKNOWN', 'liquidity_tag', 'Not read'),
+  t('LIQ_MAP', 'liquidity_map',
+    'Over {{window}}, {{inflow}} of {{read}} classified tokens took in liquidity and {{outflow}} lost it; {{steady}} held within {{flow_move}}.'),
+  t('LIQ_MAP_NONE', 'liquidity_map', 'No classified token has a reading of its pool about {{flow_hours}} earlier yet.'),
+  t('LIQ_MAP_DEX', 'liquidity_map', 'By DEX, {{gain}} added the most reserve ({{gain_usd}}) and {{loss}} lost the most ({{loss_usd}}).'),
+  t('LIQ_MAP_DEX_GAIN', 'liquidity_map', 'By DEX, {{gain}} added the most reserve ({{gain_usd}}).'),
+  t('LIQ_MAP_DEX_LOSS', 'liquidity_map', 'By DEX, {{loss}} lost the most reserve ({{loss_usd}}).'),
+  t('LIQ_MAP_STATE', 'liquidity_map', 'Among {{state}} tokens, {{outflow}} of {{tokens}} lost liquidity.'),
+  t('LIQ_MAP_REMOVED', 'liquidity_map', 'In {{pools}} constant-product pools the depth fell beyond the price move: liquidity was removed.'),
+  t('LIQ_TRACK', 'liquidity_track',
+    'Of tokens with {{level}} at {{at}}, {{faded}} of {{read}} read again had faded to Declining, Zombie or Dormant by {{outcome}}.'),
+  t('LIQ_TRACK_BASE', 'liquidity_track', 'Of Steady tokens, {{faded}} of {{read}}.'),
+  t('LIQ_MARKER_HIGH', 'liquidity_track', 'Tokens marked {{marker}} faded most often within {{outcome_hours}} hours: {{faded}} of {{read}} read again.'),
+  t('LIQ_MARKER_LOW', 'liquidity_track', 'Tokens marked {{marker}} faded least often: {{faded}} of {{read}}.'),
+  t('LIQ_TRACK_NONE', 'liquidity_track', 'No snapshot about {{outcome_hours}} hours old with a reading before it yet, so earlier flows are not graded.'),
+  t('NOTE_LIQUIDITY', 'notice', 'Liquidity Flow compares two reserve readings: where USD entered or left a pool, not why'),
   // Forward test, docs/VALIDATION.md#forward-test: states locked in the repository before their outcome, graded later.
   t('FWD_RESULT', 'pulse_forward',
     '{{id}}: {{k}} of {{n}} tokens locked {{state}} at {{then}} had faded {{hours}}h later, against {{base_k}} of {{base_n}} tokens locked Alive.'),
@@ -823,6 +855,12 @@ export const templates: Template[] = [
   t('POST_TAKEAWAY', 'x_post', '🔎 {{takeaway}}'),
   t('POST_RESEARCH', 'x_post', '📊 {{finding}}'),
   t('POST_WATCH', 'x_post', '👀 Tokens to watch: {{tokens}}.'),
+  t('POST_LIQ_MAP', 'x_post', '💧 Solana liquidity map: {{finding}}'),
+  t('POST_LIQUIDITY', 'x_post', '💧 Liquidity {{level}}: pool reserve {{change}} over {{window}}, {{before}} → {{after}}.'),
+  t('POST_LIQUIDITY_LP', 'x_post', '💧 Liquidity {{level}}: pool reserve {{change}} over {{window}}; depth fell {{depth}} beyond the price move.'),
+  t('POST_LIQ_IN', 'x_post', 'Inflow: {{tokens}}.'),
+  t('POST_LIQ_OUT', 'x_post', 'Outflow: {{tokens}}.'),
+  t('POST_LIQ_TRACK', 'x_post', '📏 Track record: {{finding}}'),
   t('NOTE_EXIT', 'notice', 'Estimate by reserve, not an execution simulation'),
   t('NOTE_MARKS', 'notice', 'Highlighted values come from the CoinGecko snapshot'),
   t('CARD_COHORT', 'card_dek', '{{cohort}}: {{launches}} launches, {{alive_share}} alive, {{zombie_share}} zombie, {{dormant_share}} dormant.'),

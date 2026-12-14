@@ -25,6 +25,9 @@ import { MoveVerdict, SectionLabel, poolsMatter } from '@/components/verdict';
 import { TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
 import { GoldenLadder, GoldenStageChip } from '@/components/golden-stage';
+import { FlowBadge, FlowDetail, LpChip } from '@/components/liquidity';
+import { DurabilityChip } from '@/components/durability';
+import { Share2, ShieldCheck } from 'lucide-react';
 
 const signalIcon: Record<Signal['key'], typeof Repeat> = { repetition: Repeat, cycling: Activity, concentration: Users, turnover: Droplet, noExpansion: BarChart3 };
 const signalTone = ['border-alive/40 bg-alive/10', 'border-zombie/40 bg-zombie/10', 'border-alive/40 bg-alive/10', 'border-declining/40 bg-declining/10', 'border-dormant/40 bg-dormant/10'];
@@ -68,40 +71,62 @@ function HoldersCard({ data }: { data: AutopsyData }) {
   );
 }
 
-function TokenStrip({ data }: { data: AutopsyData }) {
+const exitTone = { High: 'border-alive/40 bg-alive/10 text-alive', Medium: 'border-declining/40 bg-declining/10 text-declining', Low: 'border-zombie/45 bg-zombie/10 text-zombie', Unknown: 'border-border text-muted-foreground' } as const;
+
+/**
+ * The token at a glance, above the answers: who it is, its state with the rule's short reason, the Golden stage, where
+ * liquidity moved, Exit Capacity and how long the state has held, then the market figures. Share sits with it.
+ */
+function TokenStrip({ data, onShare }: { data: AutopsyData; onShare?: () => void }) {
   const { token } = data;
   const [copied, setCopied] = useState(false);
   const Icon = stateIcon[token.state];
+  const flow = data.liquidityFlow;
   return (
-    <section className="panel flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 xl:flex-nowrap">
-      <GradedAvatar image={token.image} mint={token.mint} symbol={token.symbol} grade={data.watch?.grade} size={56} />
-      <div className="min-w-0">
-        <p className="flex items-center gap-3"><span className="truncate text-[24px] leading-tight font-bold">{token.name.slice(0, 18)}</span>
-          <button type="button" className="flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[14px] font-semibold cursor-pointer" onClick={async () => { await navigator.clipboard.writeText(token.mint); setCopied(true); setTimeout(() => setCopied(false), 1200); }}>
-            ${token.symbol.toUpperCase()} <Copy className="size-3.5" />{copied && <span className="text-[11px] text-primary">copied</span>}
-          </button></p>
-        <p className="mt-1 text-[12.5px] text-foreground/75">{token.sector === 'Unclassified' ? 'Token' : token.sector === 'Meme' ? 'Memecoin' : token.sector} · Launched {date(token.poolCreatedAt)} ({age(token.poolCreatedAt).split(' ')[0]} ago)</p>
+    <section aria-label="Token" className="panel-glow relative overflow-hidden px-4 py-4">
+      <span aria-hidden className="pointer-events-none absolute -top-16 -left-16 size-56 rounded-full opacity-25 blur-3xl" style={{ background: stateColor[token.state] }} />
+      <div className="relative flex flex-wrap items-start gap-x-5 gap-y-3">
+        <GradedAvatar image={token.image} mint={token.mint} symbol={token.symbol} grade={data.watch?.grade ?? (token.state === 'Golden' ? 'Golden' : null)} size={64} />
+        <div className="min-w-0 flex-1 basis-[260px]">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="truncate text-[26px] leading-tight font-bold" title={token.name}>{token.name.slice(0, 28)}</span>
+            <button type="button" className="flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[14px] font-semibold cursor-pointer" title="Copy mint address" onClick={async () => { await navigator.clipboard.writeText(token.mint); setCopied(true); setTimeout(() => setCopied(false), 1200); }}>
+              ${token.symbol.toUpperCase()} <Copy className="size-3.5" />{copied && <span className="text-[11px] text-primary">copied</span>}
+            </button></p>
+          <p className="mt-1 text-[12.5px] text-foreground/75">{token.sector === 'Unclassified' ? 'Token' : token.sector === 'Meme' ? 'Memecoin' : token.sector} · Launched {date(token.poolCreatedAt)} ({age(token.poolCreatedAt).split(' ')[0]} ago) · {token.launchpad}</p>
+          {/* The lifecycle marks first: state, Golden stage, liquidity, exit and durability, each with its own evidence below. */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[14px] font-semibold" style={{ borderColor: `color-mix(in srgb, ${stateColor[token.state]} 55%, transparent)`, background: `color-mix(in srgb, ${stateColor[token.state]} 12%, transparent)`, color: stateColor[token.state] }}>
+              <Icon className="size-4" />{token.state}
+            </span>
+            {data.golden && data.golden.stage !== 'confirmed' ? <GoldenStageChip golden={data.golden} /> : data.watch?.grade && <GradeChip grade={data.watch.grade} />}
+            <a href="#liquidity-flow"><FlowBadge flow={flow} className="py-[3px]" /></a>
+            <LpChip lp={flow.lp} />
+            <a href="#exit-capacity" className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-[2px] text-[11px] font-semibold', exitTone[data.exit.level])} title="Exit Capacity, estimate by reserve"><ShieldCheck className="size-3" />Exit {data.exit.level}</a>
+            {data.durability.level !== 'Unknown' && <DurabilityChip level={data.durability.level} />}
+          </div>
+          <p className="mt-2 max-w-[70ch] text-[13px] leading-relaxed text-foreground/90" title={data.glossary[token.state].text}><span className="font-semibold">{data.glossary[token.state].tag}.</span> <Marked text={token.reason || token.why} /></p>
+        </div>
+        <div className="flex shrink-0 flex-col items-stretch gap-2">
+          {onShare && <Button onClick={onShare}><Share2 /> Share Token Card</Button>}
+          <div className="hidden h-[64px] w-[190px] 2xl:block">
+            <p className="text-[12px] text-foreground/80">Price (7D)</p>
+            <ResponsiveContainer width="100%" height={50}>
+              <AreaChart data={data.candles}>
+                <defs><linearGradient id="p7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={(data.priceChange7d ?? 0) >= 0 ? '#27e38a' : '#f0566b'} stopOpacity={0.4} /><stop offset="1" stopColor="#f0566b" stopOpacity={0} /></linearGradient></defs>
+                <YAxis hide domain={['auto', 'auto']} />
+                <Area isAnimationActive={false} dataKey="c" stroke={(data.priceChange7d ?? 0) >= 0 ? '#27e38a' : '#f0566b'} fill="url(#p7)" strokeWidth={1.5} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2.5 rounded-lg border px-3 py-2" style={{ borderColor: `color-mix(in srgb, ${stateColor[token.state]} 50%, transparent)`, background: `color-mix(in srgb, ${stateColor[token.state]} 10%, transparent)` }}>
-        <Icon className="size-5" style={{ color: stateColor[token.state] }} />
-        <span><span className="flex items-center gap-1.5 text-[15px] font-semibold">{token.state}{data.golden && data.golden.stage !== 'confirmed' ? <GoldenStageChip golden={data.golden} /> : data.watch?.grade && <GradeChip grade={data.watch.grade} />}</span><span className="block text-[12px] text-foreground/80" title={data.glossary[token.state].text}>{data.glossary[token.state].tag}</span></span>
-      </div>
-      <div className="grid min-w-0 basis-full grid-cols-2 gap-x-4 gap-y-3 border-white/10 sm:grid-cols-5 2xl:flex-1 2xl:border-l 2xl:pl-5">
+      <div className="relative mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/10 pt-3 sm:grid-cols-3 lg:grid-cols-6">
         <Metric label="Price" value={price(token.metrics.priceUsd)} change={data.priceChange7d} suffix="(7D)" />
         <Metric label="Market Cap" value={usd(token.metrics.marketCapUsd ?? token.metrics.fdvUsd)} change={data.marketCapChange7d} suffix="(7D)" />
         <Metric label="24h Volume" value={usd(token.metrics.volume.h24)} change={data.volumeChange} suffix={data.volumePrior24h == null ? undefined : `vs ${usd(data.volumePrior24h)} prev. 24h`} />
         <Metric label="Liquidity" value={usd(token.metrics.reserveUsd)} change={data.reserveChange} />
+        <Metric label={`Liquidity Flow (${methodology.liquidityFlow.hours}h)`} value={flow.level} change={flow.change} suffix={flow.reserveBefore != null ? `from ${usd(flow.reserveBefore)}` : undefined} />
         <Metric label="Holders" value={count(data.holdersHistory.at(-1)?.holders ?? data.info.holders)} change={data.holdersChange} suffix={data.holdersChange == null ? undefined : "(24h)"} />
-      </div>
-      <div className="hidden h-[64px] w-[170px] shrink-0 2xl:block">
-        <p className="text-[12px] text-foreground/80">Price (7D)</p>
-        <ResponsiveContainer width="100%" height={50}>
-          <AreaChart data={data.candles}>
-            <defs><linearGradient id="p7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={(data.priceChange7d ?? 0) >= 0 ? '#27e38a' : '#f0566b'} stopOpacity={0.4} /><stop offset="1" stopColor="#f0566b" stopOpacity={0} /></linearGradient></defs>
-            <YAxis hide domain={['auto', 'auto']} />
-            <Area isAnimationActive={false} dataKey="c" stroke={(data.priceChange7d ?? 0) >= 0 ? '#27e38a' : '#f0566b'} fill="url(#p7)" strokeWidth={1.5} />
-          </AreaChart>
-        </ResponsiveContainer>
       </div>
     </section>
   );
@@ -421,7 +446,7 @@ export function Autopsy() {
         <>
           {/* With a move the page opens on the event: which move, why the rule fired, what later readings showed.
               Price, market cap and the token profile move to Supporting context; without a move they lead. */}
-          {!data.lastMove && <TokenStrip data={data} />}
+          <TokenStrip data={data} onShare={() => setTokenShareMint(mint)} />
           {data.pin && <PinBar pin={data.pin} mint={data.token.mint} />}
           {/* The answer: does the state hold and what is it made of, joined on the server from the blocks below. */}
           <AnswerCards data={data} />
@@ -446,9 +471,9 @@ export function Autopsy() {
           <WhyPanel key={mint} data={data} />
           {data.golden && <div id="golden-stage" className="scroll-mt-16"><GoldenLadder golden={data.golden} className="panel border-0 p-4" /></div>}
           {/* 4. Supporting context: Exit Capacity stays in view; the rest opens on request. */}
-          <SectionLabel step={data.questions ? '5' : '4'} id="supporting-context" title="Supporting context" hint={data.lastMove ? 'Token profile · distance to the next state · Exit Capacity · more evidence on request' : 'Distance to the next state · Exit Capacity · more evidence on request'} />
-          {data.lastMove && <TokenStrip data={data} />}
-          <div className="grid gap-3 xl:grid-cols-2"><MarginsCard margins={data.margins} /><ExitGauge data={data} /></div>
+          <SectionLabel step={data.questions ? '5' : '4'} id="supporting-context" title="Supporting context" hint={data.lastMove ? 'Distance to the next state · Exit Capacity · more evidence on request' : 'Distance to the next state · Exit Capacity · more evidence on request'} />
+          <div className="grid gap-3 xl:grid-cols-2"><MarginsCard margins={data.margins} /><div id="exit-capacity" className="scroll-mt-16"><ExitGauge data={data} /></div></div>
+          <div id="liquidity-flow" className="scroll-mt-16"><FlowDetail flow={data.liquidityFlow} className="panel border-0 p-4" /></div>
           {data.holdersHistory.length > 1 && <div id="holders" className="scroll-mt-16"><HoldersCard data={data} /></div>}
           <MoreSection title="More evidence" hint="Watch grade and Golden checks · wallets · repeated trades · volume against liquidity · evidence log"
             anchors={['#watch-grade']}>

@@ -14,7 +14,7 @@ import { lifecycleFeed } from './views/feed.ts';
 import { screener, rowRead } from './views/screener.ts';
 import { survival } from './views/survival.ts';
 import { cachedCard, unfurlHtml } from './media/unfurl.ts';
-import { cachedAutopsy, cachedFeed, cachedPulse, cachedResearchNow, cachedScreener, syncReads, warmReads } from './views/cached.ts';
+import { cachedAutopsy, cachedFeed, cachedLiquidity, cachedPulse, cachedResearchNow, cachedScreener, syncReads, warmReads } from './views/cached.ts';
 import { walletAddress, walletCheck, WalletUnavailable } from './wallet.ts';
 import { iconFor, monogram, storedSymbol } from './icons.ts';
 import { clientKey, limiters, limits, sameOrigin, securityHeaders } from './security.ts';
@@ -26,7 +26,7 @@ const readAutopsy = cachedAutopsy;
 /** `/api/tokens` without each row's signal evidence: Token Autopsy sends it, and each row's read says which signals fired. */
 const screenerPage = (data: ScreenerResponse): ScreenerPage => ({ ...data, tokens: data.tokens.map(({ signals: _signals, ...row }) => row) });
 /** Snapshot reads the browser may keep and revalidate with an ETag; everything else stays `no-store`. */
-const revalidated = /^\/api\/(pulse|tokens|feed|survival|research)(\/|$)/;
+const revalidated = /^\/api\/(pulse|tokens|feed|survival|research|liquidity)(\/|$)/;
 
 export const app = new Hono();
 
@@ -89,6 +89,11 @@ app.get('/api/tokens', async (c) => {
     console.error('Token snapshot read failed:', error);
     return c.json({ error: 'The server could not read the saved token snapshot.' }, 503);
   }
+});
+app.get('/api/liquidity', async (c) => {
+  const selected = snapshotId.safeParse(c.req.query('snapshot'));
+  if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
+  return c.json(await cachedLiquidity(selected.data));
 });
 app.get('/api/tokens/:mint/chart', async (c) => {
   const pool = c.req.query('pool');

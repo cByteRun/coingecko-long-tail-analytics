@@ -106,6 +106,79 @@ export interface TokenRow {
   lens?: TokenLens;
   /** Token Screener only: the token's stage on the way to Golden, when it was read as a candidate or holds a Golden stage. */
   golden?: GoldenStage;
+  /** Token Screener only: Liquidity Flow of the main pool over `liquidityFlow.hours`, docs/METHODOLOGY.md#liquidity-flow. */
+  liquidity?: LiquidityFlow;
+}
+
+/** Liquidity Flow level: where USD entered or left the main pool between two reserve readings. */
+export type FlowLevel = 'Inflow' | 'Outflow' | 'Steady' | 'Unknown';
+
+/** The main-pool reserve against its reading `liquidityFlow.hours` earlier. Evidence for the reader: no state rule reads it. */
+export interface LiquidityFlow {
+  level: FlowLevel;
+  /** Time of the earlier reading and the hours between the two. */
+  from: string | null;
+  hours: number | null;
+  reserveBefore: number | null;
+  reserveNow: number | null;
+  /** Reserve now ÷ reserve then − 1. */
+  change: number | null;
+  /** Constant-product pools only: the part a price move explains (√ of the price ratio − 1) and the depth part. */
+  price: number | null;
+  depth: number | null;
+  /** Depth beyond ±`liquidityFlow.lpMove`: liquidity added to or removed from the pool. */
+  lp: 'added' | 'removed' | null;
+  /** 24h buyer and seller counts of the main pool. */
+  buyers: number | null;
+  sellers: number | null;
+  /** Large entries of the Golden read and how many still hold (Analyst key, Golden candidates only). */
+  entries: { held: number; of: number } | null;
+  /** Generated: a short tag and the sentence behind it. */
+  tag: string;
+  text: string[];
+}
+
+/** A token in the Liquidity map. */
+export interface FlowRow {
+  mint: string; symbol: string; name: string; image: string | null; state: State; trending: boolean;
+  dex: string; launchpad: string;
+  flow: LiquidityFlow;
+  golden: GoldenStage['stage'] | null;
+  durability: DurabilityLevel | null;
+}
+
+/** A marker read on a token at the earlier snapshot of a track record. */
+export type MarkerKey = 'golden' | 'setup' | 'inflow' | 'steady' | 'outflow' | 'lpRemoved' | 'exitHigh' | 'exitMedium' | 'exitLow';
+
+/** What became of the tokens read in each flow level `liquidityFlow.outcomeHours` earlier. */
+export interface FlowTrack {
+  at: string; outcomeAt: string; hours: number;
+  rows: { level: Exclude<FlowLevel, 'Unknown'>; n: number; active: number; faded: number; unread: number; to: Partial<Record<State, number>> }[];
+  /** The same outcome by marker at the earlier snapshot: Golden stage, Liquidity Flow and Exit Capacity of the reference position. */
+  markers: { key: MarkerKey; group: 'Golden' | 'Liquidity Flow' | 'Exit Capacity'; label: string; n: number; active: number; faded: number; unread: number }[];
+  text: string[];
+}
+
+/** GET /api/liquidity: where liquidity entered and left in the snapshot, by token, DEX and state, and what earlier flows became. */
+export interface LiquidityMap {
+  meta: Meta;
+  snapshotId: number | null;
+  hours: number;
+  /** Classified tokens with a reading in both snapshots. */
+  read: number;
+  counts: Record<FlowLevel, number>;
+  inflow: FlowRow[];
+  outflow: FlowRow[];
+  /** Pools where depth changed beyond the price move: liquidity removed, largest first. */
+  removed: FlowRow[];
+  byDex: { dex: string; tokens: number; inflow: number; outflow: number; before: number; now: number }[];
+  byState: { state: State; tokens: number; inflow: number; outflow: number; before: number; now: number }[];
+  track: FlowTrack | null;
+  /** Generated: the headline, then where the USD went by DEX and state. */
+  text: string[];
+  notices: string[];
+  /** X draft lines, plain text, with CoinGecko attribution and the snapshot time. */
+  post: string[];
 }
 
 export interface Transition {
@@ -311,6 +384,9 @@ export interface WalletHolding {
   move?: { from: State; to: State; at: string } | null;
   /** State Durability level of the snapshot row, see docs/METHODOLOGY.md#state-durability. */
   durability?: DurabilityLevel;
+  /** Snapshot rows only: Liquidity Flow of the main pool and the Golden stage, as on Token Screener. */
+  liquidity?: LiquidityFlow;
+  golden?: GoldenStage['stage'];
 }
 
 /** POST /api/wallet. The address is not returned or stored. */
@@ -718,6 +794,8 @@ export interface AutopsyAnswer {
 
 export interface Autopsy {
   meta: Meta;
+  /** Liquidity Flow of the main pool at this observation, docs/METHODOLOGY.md#liquidity-flow. */
+  liquidityFlow: LiquidityFlow;
   /** The two answer cards at the top of the page. */
   answer: AutopsyAnswer;
   /** Set when the page was opened from a finding with `?snapshot=&move=`. */
@@ -984,6 +1062,8 @@ export interface SurvivalStudy {
   ages: { days: number; n: number; active: number; enough: boolean }[];
   launchpadAges: { name: string; ages: { days: number; n: number; active: number; enough: boolean }[] }[];
   breakdown: (SegmentRate & { launchpad: string; sector: string })[];
+  /** Which markers came before fading: every classified token of the snapshot `liquidityFlow.outcomeHours` earlier, read again now. */
+  markers: FlowTrack | null;
   flow: {
     launchpads: { name: string; count: number }[];
     dexes: { name: string; count: number }[];

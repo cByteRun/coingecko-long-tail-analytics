@@ -230,7 +230,7 @@ const firstClause = (text: string | null | undefined) => (text ? firstSentence(t
  * move share is read from a later snapshot's metrics. Without a move the finding is the state, its grade or its signals.
  * Exit Capacity is supporting context on both: the holder estimate, else the reference position, never an empty meter.
  */
-export function tokenShareModel({ token, exit, meta, snapshotScore, lastMove, watch, durability, pin, questions }: Autopsy) {
+export function tokenShareModel({ token, exit, meta, snapshotScore, lastMove, watch, durability, pin, questions, liquidityFlow }: Autopsy) {
   const moved = pin?.move ?? (lastMove && lastMove.to === token.state ? lastMove : null);
   const past = !!moved && moved.to !== token.state;
   const after = pin?.newer[0] ?? null;
@@ -279,6 +279,12 @@ export function tokenShareModel({ token, exit, meta, snapshotScore, lastMove, wa
   const zombieNote = zombie || (!moved && snapshotScore >= methodology.zombieScore) || (atSnapshot && snapshotScore >= methodology.zombieScore)
     ? say('NOTE_ZOMBIE', 'x_post', {}, seed) : null;
   const stamp = say('SNAPSHOT', 'x_post', slots, seed);
+  // Liquidity Flow of the main pool at the snapshot shown, docs/METHODOLOGY.md#liquidity-flow. Optional: added when it fits.
+  const flow = !past && liquidityFlow && liquidityFlow.level !== 'Unknown' ? liquidityFlow : null;
+  const liquidityLine = flow ? say(flow.lp === 'removed' ? 'POST_LIQUIDITY_LP' : 'POST_LIQUIDITY', 'x_post', {
+    level: slot.text(flow.level), change: slot.change(flow.change), window: slot.text(flow.hours == null ? null : `${Math.round(flow.hours)}h`),
+    before: slot.usd(flow.reserveBefore), after: slot.usd(flow.reserveNow), depth: slot.pct(flow.depth == null ? null : Math.abs(flow.depth)),
+  }, seed) : null;
   // Exit lines, longest first. Without holder data the reference position is sized instead of printing Unknown.
   const holderKnown = exit.level !== 'Unknown';
   const exitLines = (holderKnown
@@ -324,6 +330,7 @@ export function tokenShareModel({ token, exit, meta, snapshotScore, lastMove, wa
       { text: outcome, required: true },
       { text: marketLine, required: false },
       { text: exitLines.find((line) => fitsPost([...required(why), marketLine, line]) || fitsPost([...required(why), line])) ?? null, required: false },
+      { text: liquidityLine, required: false },
       { text: zombieNote, required: true },
       { text: stamp, required: true },
     ]);
@@ -368,6 +375,7 @@ export function tokenShareModel({ token, exit, meta, snapshotScore, lastMove, wa
     { text: head, required: true },
     { text: compact?.reasonLine ?? shortWhy ?? why, required: !zombie },
     { text: compact?.line ?? stateExit.at(-1), required: true },
+    { text: liquidityLine, required: false },
     { text: zombieNote, required: true },
     { text: stamp, required: true },
   ]);

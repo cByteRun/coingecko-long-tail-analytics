@@ -167,11 +167,11 @@ export function InsightArt({ from = 'Market data', to = 'Finding', className }: 
  */
 export const screenQuestion = {
   pulse: 'Which tokens changed state, by which rule, and did earlier signals hold?',
-  feed: 'What moved since my last read, and did earlier moves hold?',
-  screener: 'Which tokens sit in each state, and who is trading them?',
+  feed: 'What moved since my last read, where is liquidity leaving, and did earlier moves hold?',
+  screener: 'Which tokens sit in each state, who is trading them, and where is liquidity moving?',
   autopsy: 'Why did this token move, who traded around it, and did the move hold?',
   wallet: 'Have the tokens I hold or watch slipped into Zombie or Low Exit Capacity?',
-  survival: 'Which launchpads give launches a real chance to stay active?',
+  survival: 'Which launches stay active, and which signals came before a token faded?',
   research: 'What is today’s publishable finding, with its evidence and outcome?',
 } as const;
 

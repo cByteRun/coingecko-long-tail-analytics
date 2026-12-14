@@ -10,6 +10,8 @@ import { readFeedRead, useWatchlist, writeFeedRead } from '@/lib/saved';
 import { ago, count, dateTime, time } from '@/lib/format';
 import type { MoveEvent, MoveOutcome, MoveTally } from '@shared/types';
 import { cn } from '@/lib/utils';
+import { FlowBadge, LpChip, useFlowMap } from '@/components/liquidity';
+import type { LiquidityFlow } from '@shared/types';
 
 /** Outcome of a move at its first later read; the same chip on Lifecycle Feed and on Daily Research. */
 export const outcome = {
@@ -48,9 +50,9 @@ export function OutcomeBar({ tally }: { tally: MoveTally }) {
 type Filter = 'trending' | 'all' | 'watch';
 
 /** One move in the feed: token and move, reason with its metrics, and the outcome; what is new since the last read is marked. */
-function FeedRow({ item, snapshotId, now }: { item: MoveEvent; snapshotId?: number; now: number }) {
+function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?: number; now: number; flow?: LiquidityFlow }) {
   return (
-    <li className={cn('grid gap-1.5 rounded-lg border bg-background/50 px-3 py-2.5 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto] sm:items-start sm:gap-3',
+    <li style={{ borderLeft: `3px solid ${stateColor[item.to]}` }} className={cn('grid gap-1.5 rounded-lg border bg-background/50 px-3 py-2.5 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto] sm:items-start sm:gap-3',
       item.sinceRead === 'move' && 'border-primary/45', item.sinceRead === 'outcome' && 'border-[#a78bfa]/45')}>
       <Link to={findingPath(item.mint, snapshotId, item.at, '#state-durability')} className="flex min-w-0 items-center gap-2 hover:text-primary">
         <TokenAvatar image={item.image} mint={item.mint} symbol={item.symbol} size={26} />
@@ -78,6 +80,7 @@ function FeedRow({ item, snapshotId, now }: { item: MoveEvent; snapshotId?: numb
           {ago(item.at, now)}
         </span>
         <span className={cn(item.sinceRead === 'outcome' && 'rounded-md ring-1 ring-[#a78bfa]/70 ring-offset-2 ring-offset-background')}><OutcomeChip check={item.check} at={item.checkedAt} /></span>
+        {flow && flow.level !== 'Unknown' && <span className="flex items-center gap-1"><FlowBadge flow={flow} /><LpChip lp={flow.lp} /></span>}
         {item.stateNow && item.stateNow !== item.to && <span className="flex items-center gap-1 text-[11px] text-muted-foreground">now <StateBadge state={item.stateNow} /></span>}
       </div>
     </li>
@@ -99,6 +102,7 @@ export function LifecycleFeed() {
   const seen = data?.snapshot?.at;
   useEffect(() => { if (seen) writeFeedRead(seen); }, [seen]);
   const items = data?.items ?? [];
+  const flows = useFlowMap();
   const fresh = data?.sinceRead;
   // Ages read against the clock, like the shell's snapshot age, so both say the same.
   const now = Date.now();
@@ -132,7 +136,7 @@ export function LifecycleFeed() {
             </div>
             {fresh.text && <Findings lines={[fresh.text]} kinds={['change']} />}
             {fresh.outcomes.held + fresh.outcomes.reverted + fresh.outcomes.onward > 0 && <OutcomeBar tally={fresh.outcomes} />}
-            {fresh.items.length > 0 && <ol className="grid gap-2">{fresh.items.map((item) => <FeedRow key={`${item.mint}|${item.at}`} item={item} snapshotId={data?.meta.snapshotId} now={now} />)}</ol>}
+            {fresh.items.length > 0 && <ol className="grid gap-2">{fresh.items.map((item) => <FeedRow key={`${item.mint}|${item.at}`} item={item} snapshotId={data?.meta.snapshotId} now={now} flow={flows.get(item.mint)} />)}</ol>}
           </section>
         )}
 
@@ -153,7 +157,7 @@ export function LifecycleFeed() {
         )}
         {data && !items.length && <Empty className="h-[120px]">{filter === 'watch' ? 'No token on your Watchlist moved in this window.' : 'No move in this window.'}</Empty>}
         <ol className="grid gap-2">
-          {items.map((item) => <FeedRow key={`${item.mint}|${item.at}`} item={item} snapshotId={data?.meta.snapshotId} now={now} />)}
+          {items.map((item) => <FeedRow key={`${item.mint}|${item.at}`} item={item} snapshotId={data?.meta.snapshotId} now={now} flow={flows.get(item.mint)} />)}
         </ol>
       </CardContent>
     </Card>

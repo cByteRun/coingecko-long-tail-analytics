@@ -15,6 +15,7 @@ import { survivalQuery, useSurvival, useTokens } from '@/lib/api';
 import { count, pct } from '@/lib/format';
 import { DateChip } from './MarketPulse';
 import { ShareDialog } from './ShareDialog';
+import { MarkerSurvival } from '@/components/markers';
 
 const curveColors: Record<string, string> = { all: '#27e38a', ai: '#9b7bf0', meme: '#e8d13a' };
 
@@ -392,7 +393,7 @@ export function Survival() {
   };
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader question={screenQuestion.survival} art={{ from: 'Launch cohort', to: 'Who still trades' }} title="Survival Study" description="What share of observed launches is still active at a chosen age, and where it lasts longer."
+      <PageHeader question={screenQuestion.survival} art={{ from: 'Launch cohort', to: 'Who still trades' }} title="Survival Study" description="What share of observed launches is still active at a chosen age, where it lasts longer, and which Golden, liquidity and exit signals came before a token faded."
         jump={data?.meta.asOf ? { to: '#launchpads', label: 'Compare launchpads' } : undefined}>
         <DateChip asOf={data?.meta.asOf ?? null} />
       </PageHeader>
@@ -401,6 +402,7 @@ export function Survival() {
       {data && (
         <>
           <ActiveAtAge data={data} age={age} onAge={setAge} />
+          <MarkerSurvival track={data.markers} />
           <Filters key={JSON.stringify(filters)} value={filters} onApply={setFilters} options={options} />
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><LaunchpadComparison data={data} age={age} filters={filters} /><Curve data={data} /></div>
           <Insight data={data} onShare={() => setShare(true)} />

@@ -16,7 +16,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { screenQuestion, MoreSection, Attribution, Emphasis, MarkLegend, Empty, Finding, Findings, InfoTip, InsightArt, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
 import { methodology } from '@shared/methodology';
-import { usePulse } from '@/lib/api';
+import { useLiquidity, usePulse } from '@/lib/api';
+import { FlowBadge, LiquidityMapPanel, useFlowMap } from '@/components/liquidity';
 import { readLastVisit, writeLastVisit } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 import { LifecycleReadCard } from '@/components/read';
@@ -363,6 +364,7 @@ function ResearchCard({ data, onShare }: { data: Pulse; onShare: () => void }) {
 
 /** Did the flags hold? The states recorded about a day earlier, read again in this snapshot. Text from the API. */
 function WatchSnapshot({ watch, snapshot }: { watch: NonNullable<Pulse['watch']>; snapshot?: string }) {
+  const flows = useFlowMap();
   const total = watch.grades.reduce((sum, group) => sum + group.count, 0);
   return (
     <section aria-labelledby="watch-snapshot" className="panel min-w-0 scroll-mt-20 space-y-3 p-4">
@@ -383,6 +385,7 @@ function WatchSnapshot({ watch, snapshot }: { watch: NonNullable<Pulse['watch']>
                 <GradedAvatar image={example.image} mint={example.mint} symbol={example.symbol} grade={grade} size={26} />
                 <span className="min-w-0 break-words">{example.symbol.toUpperCase()} <span className="text-xs text-muted-foreground">{example.name}</span></span>
                 <StateBadge state={example.state} />
+                {!snapshot && flows.get(example.mint) && flows.get(example.mint)!.level !== 'Unknown' && <FlowBadge flow={flows.get(example.mint)!} />}
               </Link>
               {example.lens?.reason && <p className="mt-2 text-xs leading-relaxed"><Marked text={example.lens.reason} /></p>}
             </div>}
@@ -555,6 +558,7 @@ export function MarketPulse() {
   const compare = ['1', '7', '30', '90'].includes(requestedCompare) ? requestedCompare : '7';
   const snapshot = params.get('snapshot') || undefined;
   const [share, setShare] = useState(false);
+  const liquidity = useLiquidity(snapshot);
   const requestedScope = params.get('scope');
   const scope: PulseScope = requestedScope === 'all' || requestedScope === 'watch' ? requestedScope : 'trending';
   const [lastVisit] = useState(readLastVisit);
@@ -617,6 +621,7 @@ export function MarketPulse() {
               <ForwardTest data={data} />
             </div>
           </section>
+          {data.scope !== 'watch' && liquidity.data?.meta.asOf && <LiquidityMapPanel id="liquidity-map" data={liquidity.data} />}
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-1 pt-1" role="status">
             <div className="min-w-0">
               <h2 id="lifecycle-mix" className="flex scroll-mt-20 flex-wrap items-center gap-x-2 text-[15px] font-semibold">Lifecycle mix
