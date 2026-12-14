@@ -7,9 +7,9 @@ export type Context =
   | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'autopsy_structure' | 'autopsy_traders' | 'autopsy_golden' | 'golden_fail' | 'golden_stage' | 'autopsy_pools' | 'golden_hold' | 'autopsy_margins' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_confirm' | 'pulse_controls' | 'screener_headline' | 'pulse_forward' | 'pulse_flow'
-  | 'liquidity_flow' | 'liquidity_tag' | 'liquidity_map' | 'liquidity_track'
+  | 'liquidity_flow' | 'liquidity_tag' | 'liquidity_map' | 'liquidity_track' | 'liquidity_pools'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
-  | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note' | 'wallet_flag' | 'wallet_grade'
+  | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note' | 'wallet_flag' | 'wallet_grade' | 'wallet_liquidity'
   | 'watch_coverage' | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
   | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position' | 'read_tag'
   | 'card_dek' | 'x_post' | 'notice' | 'feed_summary' | 'research_now' | 'autopsy_source' | 'autopsy_pin' | 'autopsy_evidence' | 'autopsy_event' | 'autopsy_revisit' | 'autopsy_questions' | 'autopsy_answer';
@@ -644,6 +644,14 @@ export const templates: Template[] = [
   t('LIQ_MAP_DEX_LOSS', 'liquidity_map', 'By DEX, {{loss}} lost the most reserve ({{loss_usd}}).'),
   t('LIQ_MAP_STATE', 'liquidity_map', 'Among {{state}} tokens, {{outflow}} of {{tokens}} lost liquidity.'),
   t('LIQ_MAP_REMOVED', 'liquidity_map', 'In {{pools}} constant-product pools the depth fell beyond the price move: liquidity was removed.'),
+  // Survival Study, Liquidity between pools: reserve by venue and launchpad, and main-pool switches.
+  t('LIQ_POOLS', 'liquidity_pools', 'The {{read}} classified pools read twice across {{venues}} venues held {{before}} about {{window}} earlier and {{now}} now.'),
+  t('LIQ_POOLS_NONE', 'liquidity_pools', 'No classified token has a reading of its pool about {{flow_hours}} earlier yet.'),
+  t('LIQ_POOLS_GAIN', 'liquidity_pools', '{{venue}} pools gained the most reserve, {{usd}} across {{tokens}} tokens; {{inflow}} of them rose {{flow_move}} or more.', '{{venue}} pools gained the most reserve: {{usd}} across {{tokens}} tokens, {{inflow}} of them up {{flow_move}} or more.'),
+  t('LIQ_POOLS_LOSS', 'liquidity_pools', '{{venue}} pools lost the most reserve, {{usd}} across {{tokens}} tokens; {{outflow}} of them fell {{flow_move}} or more.', '{{venue}} pools lost the most reserve: {{usd}} across {{tokens}} tokens, {{outflow}} of them down {{flow_move}} or more.'),
+  t('LIQ_POOLS_LAUNCHPAD', 'liquidity_pools', 'By launchpad, {{launchpad}} pools lost liquidity most often: {{outflow}} of {{tokens}} fell {{flow_move}} or more.'),
+  t('LIQ_POOLS_SWITCH', 'liquidity_pools', '{{count}} tokens changed their main pool within {{window}}, most into {{venue}} ({{into}}). Their flow is read pool to pool here, not as one Liquidity Flow.'),
+  t('LIQ_POOLS_NO_SWITCH', 'liquidity_pools', 'No token changed its main pool between the two readings.'),
   t('LIQ_TRACK', 'liquidity_track',
     'Of tokens with {{level}} at {{at}}, {{faded}} of {{read}} read again had faded to Declining, Zombie or Dormant by {{outcome}}.'),
   t('LIQ_TRACK_BASE', 'liquidity_track', 'Of Steady tokens, {{faded}} of {{read}}.'),
@@ -663,6 +671,8 @@ export const templates: Template[] = [
   t('FWD_UNREAD', 'pulse_forward', '{{unread}} locked pools were not read again.'),
   t('FWD_FLOW_RESULT', 'pulse_forward',
     '{{id}}: {{k}} of {{n}} tokens locked with a Liquidity Flow {{level}} at {{then}} had faded {{hours}}h later, against {{base_k}} of {{base_n}} locked Steady.'),
+  t('FWD_MARKER_RESULT', 'pulse_forward',
+    '{{id}}: {{k}} of {{n}} tokens locked as {{label}} at {{then}} had faded {{hours}}h later, against {{base_k}} of {{base_n}} locked as {{against}}.'),
   t('COV_FORWARD_FLOW_PENDING', 'pulse_forward',
     'The lock also holds each token\'s Liquidity Flow: {{inflow}} Inflow, {{outflow}} Outflow and {{steady}} Steady, graded against the same fade rule.'),
   t('COV_FORWARD_PENDING', 'pulse_forward',
@@ -731,6 +741,15 @@ export const templates: Template[] = [
   t('WALLET_BEYOND', 'wallet_point', 'Smaller tokens beyond the {{checked}} checked: {{count}}, {{value_usd}}.'),
   t('WALLET_BASE', 'wallet_point', '{{value_usd}} in SOL, USDC and USDT is counted in the wallet but has no lifecycle state.'),
   t('WALLET_NO_POOL', 'wallet_reason', 'CoinGecko lists no Solana pool for this token.'),
+  // Wallet Check, Liquidity risk to your holdings: each holding's Liquidity Flow against this position.
+  t('WALLET_LIQ_OUT', 'wallet_liquidity', '{{share}} of the checked value ({{value}}) sits in {{count}} pools whose reserve fell {{flow_move}} or more in about {{flow_hours}}.'),
+  t('WALLET_LIQ_NO_OUT', 'wallet_liquidity', 'No holding\'s pool lost {{flow_move}} or more of its reserve in about {{flow_hours}}; {{read}} of {{of}} holdings have a reading.'),
+  t('WALLET_LIQ_NONE', 'wallet_liquidity', 'None of the {{of}} checked pools has a stored reading about {{flow_hours}} earlier, so no flow is read.'),
+  t('WALLET_LIQ_LP', 'wallet_liquidity', 'LP removed in {{count}} holding pools: depth fell beyond the price move. They carry {{share}} of the checked value.'),
+  t('WALLET_LIQ_NARROWED', 'wallet_liquidity', 'For {{count}} holdings the same position is a larger share of the pool than {{flow_hours}} earlier and its Exit Capacity level fell ({{share}} of the checked value).'),
+  t('WALLET_LIQ_IN', 'wallet_liquidity', '{{count}} holding pools gained {{flow_move}} or more of reserve ({{share}} of the checked value). A reserve rise is not a verdict on the token.'),
+  t('WALLET_LIQ_UNREAD', 'wallet_liquidity', '{{unread}} holdings have no reading of their pool about {{flow_hours}} earlier.'),
+  t('WALLET_LIQ_ROW', 'wallet_liquidity', 'Position {{before}} → {{now}} of the pool reserve · Exit {{exit_before}} → {{exit_now}}'),
   // Wallet grade, docs/METHODOLOGY.md#wallet-check: one short reading per flag, then one line per grade group.
   t('WFLAG_ZOMBIE', 'wallet_flag', 'Zombie: {{score}} of {{signals_total}} signals fired'),
   t('WFLAG_DECLINING', 'wallet_flag', 'Declining by its rule'),

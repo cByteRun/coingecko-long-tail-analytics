@@ -15,7 +15,8 @@ Token Pulse publishes heuristic findings, so it owes the reader four answers. Is
 | Does Methodology describe the code? | Parameters with values, version, code families, contexts, signal rows and labels.csv columns compared with the code | [docs.test.ts](../test/docs.test.ts) | 12 tests in `pnpm test` |
 | Does the text match the data? | Automatic checks on every generated clause | [render.ts](../server/copy/render.ts), [copy.test.ts](../test/copy.test.ts) | Running on every request and in `pnpm test` |
 | Does one finding read the same everywhere? | Screener row, its preview read, the Autopsy read, PNG card and X draft built from each frozen case without a network; the running API compared by the format check | [sync.test.ts](../test/sync.test.ts), [check-formats.ts](../scripts/check-formats.ts) | 8 of 8 cases agree on state, score and both Exit levels in `pnpm test`, v0.8. Running API: 8 of 8 cases pass 15 of 15 checks, v0.3, snapshot 2026-12-12 19:29 UTC |
-| Does a state tell what comes next? | States locked in the repository before their outcome, graded 24h and 48h later by pre-registered rules F1 | [`validation/forward/`](../validation/forward/), [forward.ts](../server/forward.ts), [forward.test.ts](../test/forward.test.ts) | 2 locks. F2 lock of 859 states and their Liquidity Flow, 2026-12-14 19:49 UTC, v0.14, H3 and H4 added, not yet graded. F1 lock of 727 states, 2026-12-13 14:21 UTC, v0.10 (graded under F1 as locked), OpenTimestamps proof 16:05 UTC. 24h graded: Zombie faded 6 of 13 against Alive 181 of 273 (H1 p 0.96), Declining 82 of 141 (H2 p 0.96), neither supported. 48h due 2026-12-15 14:21 UTC |
+| Does a state tell what comes next? | States locked in the repository before their outcome, graded 24h and 48h later by pre-registered rules F1, F2 and F3 | [`validation/forward/`](../validation/forward/), [forward.ts](../server/forward.ts), [forward.test.ts](../test/forward.test.ts) | 2 locks. F2 lock of 859 states and their Liquidity Flow, 2026-12-14 19:49 UTC, v0.14, H3 and H4 added, not yet graded. Rules F3 (H5 to H9: LP removed, Exit Low, Golden, Wallet Check risk, pool age) written 2026-12-15 for the next lock; no F3 lock yet. F1 lock of 727 states, 2026-12-13 14:21 UTC, v0.10 (graded under F1 as locked), OpenTimestamps proof 16:05 UTC. 24h graded: Zombie faded 6 of 13 against Alive 181 of 273 (H1 p 0.96), Declining 82 of 141 (H2 p 0.96), neither supported. 48h due 2026-12-15 14:21 UTC |
+| Does every external link open the token's own page? | One link builder; every real token in cases, controls and forward locks checked offline; the live snapshot's pools looked up in CoinGecko `pools/multi` | [links.test.tsx](../test/links.test.tsx), `pnpm validate:links`, [External links](#external-links) | 1,348 of 1,348 pools of the 2026-12-14 20:51 UTC snapshot found and trading their own mint; 1,348 of 1,348 mints valid |
 | Is a move more than snapshot noise? | Every move between classified states read against the token's next snapshot: held, went back or moved on | [confirm.ts](../server/lifecycle/confirm.ts), [move-check.ts](../scripts/move-check.ts), [confirm.test.ts](../test/confirm.test.ts) | Whole history to 2026-12-13 14:36 UTC, states as recorded: 1,457 of 2,131 moves read again held, 499 went back. Alive → Declining 192 of 797; all other move types 1,265 of 1,334. See [Move confirmation](#move-confirmation) |
 | Do the rules stay quiet on healthy markets? | Eight deep Solana markets with the expected reading written and hashed before scoring (rules C1) | [`validation/controls/`](../validation/controls/), [controls.ts](../scripts/controls.ts), [controls.test.ts](../test/controls.test.ts) | Fresh read 2026-12-13 16:04 UTC, v0.11: 8 of 8 as expected. First read 14:52 UTC: 7 of 8 under v0.10 (ORCA read Reviving), 8 of 8 under v0.11 on the same recording. No control read Zombie or Dormant |
 | Does a liquidity reading come before fading? | [Liquidity Flow](METHODOLOGY.md#liquidity-flow) markers at one snapshot against the state 6h and 12h later, through the running API | [flow-check.ts](../scripts/flow-check.ts), [liquidity.test.ts](../test/liquidity.test.ts) | One day of history, v0.14: Outflow faded 13 of 15 at 12h against Steady 27 of 99, Inflow 6 of 12. Token-readings, overlapping anchors. See [Liquidity Flow track record](#liquidity-flow-track-record) |
@@ -366,6 +367,32 @@ Written on 2026-12-14 before 20:00 UTC, before the first F2 lock, and committed 
 
 Why these two: in the [Liquidity Flow track record](#liquidity-flow-track-record), read on stored snapshots and in-sample, Outflow and Inflow both came before fading more often than Steady. H3 and H4 test that on states and flows written down before their outcome. Unknown flows (no comparable reading) are left out of H3 and H4. A flow is a reserve change, not a trade direction, and a faded pool says nothing about the people behind it.
 
+### Rules F3
+
+Written on 2026-12-15 before 02:30 UTC, before the first F3 lock, and committed before it. F3 keeps every F1 and F2 rule, H1 to H4 included, and adds five hypotheses. Each reads only fields an F2 lock already holds (state, Liquidity Flow and LP reading, reserve, pool creation time), so the lock format does not change and nothing can be added to a lock after its outcome is known. Locks made under F1 and F2 stay graded under their own rules. The code is `markerHypotheses` in [server/forward.ts](../server/forward.ts).
+
+1. **Lock, grade and outcome.** As F2: the same lock, horizons, window, fade rule and not-re-read rule.
+2. **Hypotheses added.** Each says the first group faded more often than the second, by the one-sided Fisher exact test of F1, supported at p below `forward.alpha` (0.05):
+   - **H5. LP removed fades more often than Steady.** Tokens locked with LP removed against tokens locked Steady with no LP reading.
+   - **H6. A $1,000 position at Exit Low fades more often than at Exit High.** The `positionProbeUsd` position against the locked reserve, Dormant left out of both groups.
+   - **H7. Alive fades more often than Golden.** Support means Golden held up better than plain Alive.
+   - **H8. Tokens with a Wallet Check risk reading fade more often than tokens with none.** Risk: Zombie or Declining, Outflow, LP removed, or the $1,000 position at Exit Low. None: Golden, Alive or Reviving, Steady or Inflow with no LP reading, and the position at Exit High or Medium. Dormant and tokens in neither group are left out.
+   - **H9. Alive pools under 24h old fade more often than Alive pools 24h or older.** Age is the hours from pool creation to the locked snapshot; a pool without a creation time is in neither group.
+3. **Reading the result.** Nine tests at 0.05 on one lock can give one support by chance. A hypothesis counts as **held** only when it is supported at both 24h and 48h and on at least two locks; one support is reported as such, never as held.
+4. **Reporting.** As F1. Market Pulse shows each graded test next to H1 to H4 (`forward.markerTests`).
+
+**Why these five, for the reader.** Each test grades a claim a screen makes before anyone knows the outcome, so it cannot be fitted after the fact.
+
+| Test | Screen claim it grades | Why it matters to the user |
+| --- | --- | --- |
+| H5 | Wallet Check ranks LP removed as the worst liquidity reading, and the Liquidity map lists it apart | A holder acts on the worst flag first; if LP removed does not come before fading, it should not lead the risk board |
+| H6 | Wallet Check and Token Screener call a position at Exit Low a risk | Exit Capacity is an estimate by reserve now; H6 asks whether a thin pool now is also a pool that empties next |
+| H7 | Golden is a separate, better lifecycle state than Alive | Golden is the one positive label; if Golden fades as often as Alive, it adds nothing a trader can use |
+| H8 | The Wallet Check grade bundles state, flow, LP and exit into one risk reading | It is the claim a user acts on in their own wallet, tested on every locked token with a reference position instead of a wallet |
+| H9 | The F1 24h grade showed pool age, not state, carried most of the outcome (post-hoc) | A post-hoc split is a hypothesis; registering it turns it into evidence or removes it, and tells the reader whether to read state or age first |
+
+**Described, not tested, and not yet locked.** A main-pool switch (the token's liquidity moved to a new pool between two readings, Survival Study) and the control markets read forward (C1 tokens re-read at each grade, expected never to fade) are not part of F3: the switch is not stored in a lock and the controls are not in the snapshot universe.
+
 ### Locks and grades
 
 | Lock (snapshot) | Methodology | Tokens | 24h grade | 48h grade |
@@ -395,6 +422,19 @@ Before the first lock, the same fade rule was applied to the stored history: the
 | Reviving | 4 | 0 of 4 |
 
 Zombie against Alive: one-sided Fisher p 0.096, which would not meet the F1 test. Declining against Alive: p 0.74.
+
+## External links
+
+Every token links to its main pool on GeckoTerminal and its mint on Solscan, and to its CoinGecko page when CoinGecko returns a coin id. One builder makes every such link ([shared/links.ts](../shared/links.ts)): a pool, mint or wallet must be base58 that decodes to 32 bytes, a transaction signature to 64 bytes. GeckoTerminal opens only the main pool page: the mint-only token page 404s for tokens GeckoTerminal does not index, so a token without a known pool gets a dimmed GeckoTerminal button whose tooltip says to check the external link by hand. CoinGecko is left out, not dimmed, without a coin id.
+
+- **Offline, every test run.** [`test/links.test.tsx`](../test/links.test.tsx) checks the builder, the dimmed buttons, and every real token the repository holds: the frozen cases, the eight controls in each recorded CoinGecko response (each main pool trades the control's own mint, on eight distinct pools) and every token of every forward lock.
+- **Online, before a release.** `pnpm validate:links` reads the newest snapshot through the running API and looks up every main pool in CoinGecko onchain `pools/multi`, the index GeckoTerminal serves: the pool must exist and trade the token's own mint.
+
+| Run | Snapshot | GeckoTerminal pools found and trading their own mint | Solscan mints valid |
+| --- | --- | --- | --- |
+| 2026-12-15 01:55 UTC | 2026-12-14 20:51 UTC | 1,348 of 1,348 | 1,348 of 1,348 |
+
+Limits: the online check reads CoinGecko's pool index, not the GeckoTerminal web page (its pages answer 429 to bulk checks); a sample of 13 pools, one per DEX of the snapshot, opened with status 200. Wallet Check holdings outside the snapshot are not covered by the run; without a pool they get the dimmed button.
 
 ## Liquidity Flow track record
 

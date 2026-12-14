@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { methodology as m } from '../shared/methodology.ts';
 import { plain } from '../shared/marks.ts';
-import type { Metrics, State, StateCode } from '../shared/types.ts';
+import type { Metrics, State, StateCode, TokenRow } from '../shared/types.ts';
 import { check } from '../server/copy/render.ts';
+import { mainPoolSwitches } from '../server/views/liquidity.ts';
 import { flowLevel, flowsOf, flowTrack, flowWindowOk, liquidityFlow, splitChange } from '../server/lifecycle/liquidity.ts';
 
 /**
@@ -102,5 +103,23 @@ describe('Track record', () => {
     expect(track.markers.find((marker) => marker.key === 'exitHigh')!.n).toBe(3);
     expect(track.markers.find((marker) => marker.key === 'exitMedium')!.n).toBe(1);
     for (const line of track.text) expect(clean(line)).toEqual([]);
+  });
+});
+
+describe('main-pool switches (Survival Study, liquidity between pools)', () => {
+  // Synthetic, illustrative rows.
+  const token = (mint: string, pool: string, reserveUsd: number, dex = 'pumpswap') =>
+    ({ mint, pool, symbol: mint.slice(0, 3), name: mint, image: null, state: 'Alive', dex, launchpad: 'Pump.fun', metrics: { pool, reserveUsd } }) as unknown as TokenRow;
+  const old = (pool: string | undefined, reserveUsd: number) => ({ metrics: { pool, reserveUsd } }) as unknown as Pick<TokenRow, 'metrics'>;
+
+  it('lists a token whose stored earlier pool differs from the pool read now, largest new reserve first', () => {
+    const rows = [token('A', 'poolA2', 5000, 'raydium'), token('B', 'poolB', 900), token('C', 'poolC2', 20000)];
+    const before = new Map([['A', old('poolA1', 1000)], ['B', old('poolB', 800)], ['C', old('poolC1', 3000)]]);
+    const switches = mainPoolSwitches(rows, before);
+    expect(switches.map((row) => [row.mint, row.poolBefore, row.poolNow, row.venue])).toEqual([['C', 'poolC1', 'poolC2', 'PumpSwap'], ['A', 'poolA1', 'poolA2', 'Raydium']]);
+    expect(switches[1]).toMatchObject({ reserveBefore: 1000, reserveNow: 5000 });
+  });
+  it('never calls a token switched when the earlier reading stored no pool or the token is new', () => {
+    expect(mainPoolSwitches([token('A', 'poolA2', 5000), token('N', 'poolN', 100)], new Map([['A', old(undefined, 1000)]]))).toEqual([]);
   });
 });

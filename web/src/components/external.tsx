@@ -1,26 +1,15 @@
+import { useMemo } from 'react';
 import { ArrowUpRight, CandlestickChart, ScanSearch } from 'lucide-react';
+import { useTokens } from '@/lib/api';
+import { tokenLinks, type LinkKey } from '@shared/links';
 import { cn } from '@/lib/utils';
 
 /**
  * Where to go next for one token: the main pool's chart and trades on GeckoTerminal, the mint on Solscan and, when
- * CoinGecko lists the coin, its CoinGecko page. Every token row, preview and Autopsy carries the same set, so a finding
- * can be checked on the source terminal and onchain. Interface copy only.
+ * CoinGecko lists the coin, its CoinGecko page. The URLs come from `shared/links.ts`, which offers a link only when it
+ * resolves to this token's page; an unavailable one is drawn disabled and its tooltip says to check it by hand.
+ * Interface copy only.
  */
-export const externalLinks = (mint: string, pool?: string | null, coingeckoId?: string | null) => [
-  {
-    key: 'gt', label: 'GeckoTerminal', short: 'Chart', title: pool ? 'Main pool chart and trades on GeckoTerminal' : 'Token on GeckoTerminal',
-    href: pool ? `https://www.geckoterminal.com/solana/pools/${pool}` : `https://www.geckoterminal.com/solana/tokens/${mint}`,
-    icon: CandlestickChart, tone: 'text-[#8dc63f] border-[#8dc63f]/40 hover:bg-[#8dc63f]/10',
-  },
-  {
-    key: 'solscan', label: 'Solscan', short: 'Onchain', title: 'Mint, holders and transfers on Solscan',
-    href: `https://solscan.io/token/${mint}`, icon: ScanSearch, tone: 'text-[#4fc3f7] border-[#4fc3f7]/40 hover:bg-[#4fc3f7]/10',
-  },
-  ...(coingeckoId ? [{
-    key: 'cg', label: 'CoinGecko', short: 'Coin', title: 'Coin page on CoinGecko',
-    href: `https://www.coingecko.com/en/coins/${coingeckoId}`, icon: GeckoMark, tone: 'text-[#8dc63f] border-[#8dc63f]/40 hover:bg-[#8dc63f]/10',
-  }] : []),
-];
 
 function GeckoMark({ className }: { className?: string }) {
   return (
@@ -31,15 +20,31 @@ function GeckoMark({ className }: { className?: string }) {
   );
 }
 
+const look: Record<LinkKey, { icon: typeof ScanSearch | typeof GeckoMark; tone: string }> = {
+  gt: { icon: CandlestickChart, tone: 'text-[#8dc63f] border-[#8dc63f]/40 hover:bg-[#8dc63f]/10' },
+  solscan: { icon: ScanSearch, tone: 'text-[#4fc3f7] border-[#4fc3f7]/40 hover:bg-[#4fc3f7]/10' },
+  cg: { icon: GeckoMark, tone: 'text-[#8dc63f] border-[#8dc63f]/40 hover:bg-[#8dc63f]/10' },
+};
+
+export const externalLinks = (mint: string, pool?: string | null, coingeckoId?: string | null) =>
+  tokenLinks(mint, pool, coingeckoId).map((link) => ({ ...link, ...look[link.key] }));
+
+const disabled = 'cursor-not-allowed border-dashed border-border/70 text-muted-foreground/60 opacity-60';
+
 /** Icon links for a table row: stopPropagation keeps the row's own click (open the preview) from firing. */
 export function ExternalIcons({ mint, pool, coingeckoId, className }: { mint: string; pool?: string | null; coingeckoId?: string | null; className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-1', className)}>
-      {externalLinks(mint, pool, coingeckoId).map(({ key, href, title, icon: Icon, tone }) => (
+      {externalLinks(mint, pool, coingeckoId).map(({ key, href, title, missing, icon: Icon, tone }) => href ? (
         <a key={key} href={href} target="_blank" rel="noreferrer" title={title} aria-label={title} onClick={(event) => event.stopPropagation()}
           className={cn('grid size-6 place-items-center rounded-md border bg-background/40 transition-colors', tone)}>
           <Icon className="size-3.5" />
         </a>
+      ) : (
+        <span key={key} role="link" aria-disabled="true" title={`${title}. ${missing}`} aria-label={`${title}. ${missing}`} data-link={key}
+          onClick={(event) => event.stopPropagation()} className={cn('grid size-6 place-items-center rounded-md border bg-background/40', disabled)}>
+          <Icon className="size-3.5" />
+        </span>
       ))}
     </span>
   );
@@ -49,12 +54,29 @@ export function ExternalIcons({ mint, pool, coingeckoId, className }: { mint: st
 export function ExternalButtons({ mint, pool, coingeckoId, className }: { mint: string; pool?: string | null; coingeckoId?: string | null; className?: string }) {
   return (
     <span className={cn('flex flex-wrap items-center gap-1.5', className)}>
-      {externalLinks(mint, pool, coingeckoId).map(({ key, href, title, label, icon: Icon, tone }) => (
+      {externalLinks(mint, pool, coingeckoId).map(({ key, href, title, missing, label, icon: Icon, tone }) => href ? (
         <a key={key} href={href} target="_blank" rel="noreferrer" title={title}
           className={cn('inline-flex h-8 items-center gap-1.5 rounded-lg border bg-background/40 px-2.5 text-[12.5px] font-semibold transition-colors', tone)}>
           <Icon className="size-4" />{label}<ArrowUpRight className="size-3 opacity-70" />
         </a>
+      ) : (
+        <span key={key} role="link" aria-disabled="true" title={`${title}. ${missing}`} data-link={key}
+          className={cn('inline-flex h-8 items-center gap-1.5 rounded-lg border bg-background/40 px-2.5 text-[12.5px] font-semibold', disabled)}>
+          <Icon className="size-4" />{label}<span className="text-[10.5px] font-normal">· not available</span>
+        </span>
       ))}
     </span>
   );
+}
+
+/** A plain text link to Solscan for a wallet, pool or transaction; plain text when the address does not validate. */
+export function SolscanText({ href, children, className }: { href: string | null; children: React.ReactNode; className?: string }) {
+  if (!href) return <span className={className} title={`Not a valid Solana address. Check the external link by hand.`}>{children}</span>;
+  return <a href={href} target="_blank" rel="noreferrer" className={className}>{children}</a>;
+}
+
+/** Main pool by mint from the newest snapshot's Token Screener rows, for rows that do not carry their pool (feed, watchlist). */
+export function usePoolOf() {
+  const tokens = useTokens();
+  return useMemo(() => new Map((tokens.data?.tokens ?? []).map((row) => [row.mint, row.pool])), [tokens.data]);
 }

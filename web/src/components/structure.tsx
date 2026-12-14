@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpRight, ChevronDown, Network, Radar, Users } from 'lucide-react';
 import type { AutopsySources, Signal, StructureRead, StructureWindow } from '@shared/types';
+import { solscanTx } from '@shared/links';
 import { methodology } from '@shared/methodology';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Finding, InfoTip, Marked, SourceTag } from '@/components/common';
@@ -75,8 +76,8 @@ function WhoTraded({ windows, concentration, readAt, kept, sides, complete }: { 
       {now.examples.length > 0 && (
         <div className="grid gap-1 border-t pt-2.5">
           <p className="text-[10.5px] font-semibold tracking-[.06em] text-muted-foreground uppercase">Check on Solscan</p>
-          {now.examples.map((example) => (
-            <a key={`${example.kind}-${example.tx}`} href={`https://solscan.io/tx/${example.tx}`} target="_blank" rel="noreferrer"
+          {now.examples.filter((example) => solscanTx(example.tx)).map((example) => (
+            <a key={`${example.kind}-${example.tx}`} href={solscanTx(example.tx)!} target="_blank" rel="noreferrer"
               className="group flex items-center gap-2 rounded-md border px-2 py-1 text-[11.5px] hover:border-primary/50">
               <span className="size-2 shrink-0 rounded-full" style={{ background: example.kind === 'Busiest wallet' ? tone.top5 : example.kind === 'Two-sided wallet' ? tone.twoSided : tone.oneWay }} />
               <span className="text-foreground/85">{example.kind}</span>

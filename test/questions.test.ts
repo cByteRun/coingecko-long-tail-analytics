@@ -7,6 +7,9 @@ import { forbidden } from '../server/copy/render.ts';
 import { poolActivity, type PoolInput } from '../server/lifecycle/pools.ts';
 import { liquidityEventsRead, moveQuestions, type QuestionInput, type Reading } from '../server/lifecycle/questions.ts';
 
+// A signature-shaped (64-byte base58) illustrative value: a link is built only for a valid signature.
+const txRemove = '5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW';
+
 /**
  * Regression guards for what Token Autopsy tells a reader about a move: which source each piece of evidence carries,
  * and what the four questions to the move may and may not claim. All inputs are synthetic and illustrative.
@@ -128,13 +131,13 @@ describe('Questions to the move', () => {
   describe('reserve', () => {
     const fell = { readings: readings({ after: { w: 100, n: 300, r: 20000 } }) };
     const removal = (at: number, source: LiquidityEvent['source'] = 'coingecko'): LiquidityEvent =>
-      ({ at: iso(at), kind: 'remove', usd: -30000, after: null, source, tx: source === 'coingecko' ? 'TxRemove1' : null });
+      ({ at: iso(at), kind: 'remove', usd: -30000, after: null, source, tx: source === 'coingecko' ? txRemove : null });
 
     it('names a withdrawal only with a CoinGecko removal event, and links it', () => {
       const result = moveQuestions(input({ ...fell, liquidity: { events: [removal(Date.parse(moveAt) - 10 * 60000)], read: true } }));
       const item = row(result, 'reserve');
       expect(item.code).toBe('ASK_RES_REMOVED');
-      expect(item.links[0].url).toBe('https://solscan.io/tx/TxRemove1');
+      expect(item.links[0].url).toBe(`https://solscan.io/tx/${txRemove}`);
       expect(result!.lead?.key).toBe('reserve');
     });
 

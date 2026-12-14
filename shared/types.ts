@@ -183,6 +183,33 @@ export interface LiquidityMap {
   post: string[];
 }
 
+/** Survival Study: liquidity between pools, by venue and launchpad, and main-pool switches. GET /api/liquidity/pools. */
+export interface PoolFlowMap {
+  meta: Meta;
+  snapshotId: number | null;
+  hours: number;
+  /** Real hours between the two readings; null without an earlier snapshot in the window. */
+  window: number | null;
+  /** Classified pools read twice (same pool, Liquidity Flow not Unknown). */
+  read: number;
+  venues: PoolFlowGroup[];
+  launchpads: PoolFlowGroup[];
+  /** Tokens whose main pool changed between the readings: the old pool's reserve against the new pool's. */
+  switches: {
+    count: number;
+    /** Tokens in the earlier snapshot. */
+    read: number;
+    rows: { mint: string; symbol: string; image: string | null; state: State; venue: string; launchpad: string; poolBefore: string; poolNow: string; reserveBefore: number | null; reserveNow: number | null }[];
+    /** Venue of the new pool, by count. */
+    into: { name: string; tokens: number }[];
+  };
+  /** Generated: total reserve then and now, venues that gained and lost most, launchpad, main-pool switches. */
+  text: string[];
+  notices: string[];
+}
+
+export interface PoolFlowGroup { name: string; tokens: number; inflow: number; outflow: number; steady: number; before: number; now: number; net: number }
+
 export interface Transition {
   mint: string;
   symbol: string;
@@ -362,6 +389,8 @@ export interface ForwardSummary {
   /** Rules F2 and later: the Liquidity Flow locked with each token, by level, and its pre-registered tests against Steady. */
   flows?: { level: FlowLevel | 'LP removed'; locked: number; read: number; faded: number }[];
   flowTests?: { id: string; level: FlowLevel; against: FlowLevel; k: number; n: number; baseK: number; baseN: number; p: number | null; supported: boolean }[];
+  /** Rules F3 and later: LP removed, Exit Low, Golden, the Wallet Check risk readings and pool age, each against its base. */
+  markerTests?: { id: string; label: string; against: string; k: number; n: number; baseK: number; baseN: number; p: number | null; supported: boolean }[];
 }
 
 /** One holding in a Wallet Check, largest first. */
@@ -427,6 +456,34 @@ export interface WalletCheck {
   trends: { trend: 'gaining' | 'slowing'; count: number; share: number; mints: string[]; text: string }[];
   narrative: Narrative;
   holdings: WalletHolding[];
+  /** Liquidity risk to the holdings themselves: each holding's Liquidity Flow set against this position. */
+  liquidity: WalletLiquidityRisk;
+}
+
+/** One holding whose pool has a Liquidity Flow reading, with the same position against the reserve then and now. */
+export interface WalletLiquidityRow {
+  mint: string; pool: string | null; symbol: string; image: string | null; valueUsd: number; share: number;
+  flow: LiquidityFlow;
+  /** Position value ÷ main pool reserve, against the earlier reading and now. */
+  positionBefore: number | null; positionNow: number | null;
+  exitBefore: ExitLevel; exitNow: ExitLevel;
+  /** Worst reading first: LP removed, Exit Capacity level lost, Outflow, Inflow, Steady. */
+  risk: 'lp_removed' | 'narrowed' | 'outflow' | 'inflow' | 'steady';
+  /** Generated: the position against the reserve then and now. */
+  text: string;
+}
+
+export interface WalletLiquidityRisk {
+  hours: number;
+  /** Holdings with a reading of their pool, of the checked holdings. */
+  read: number; of: number;
+  levels: Record<'Inflow' | 'Steady' | 'Outflow', { count: number; share: number; valueUsd: number }>;
+  lpRemoved: { count: number; share: number; valueUsd: number };
+  /** Holdings whose Exit Capacity level fell between the two readings. */
+  narrowed: { count: number; share: number; valueUsd: number };
+  rows: WalletLiquidityRow[];
+  /** Generated: value in pools that lost liquidity, LP removed, levels lost, inflow, unread. */
+  text: string[];
 }
 
 export interface Narrative {

@@ -1,3 +1,4 @@
+import { solscanTx } from '../../shared/links.ts';
 import { stateGlossary, tokenRead } from '../copy/read.ts';
 import { eq } from 'drizzle-orm';
 import { methodology } from '../../shared/methodology.ts';
@@ -343,13 +344,13 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
         detail: say(code, 'autopsy_evidence', {
           usd: slot.usd(Math.abs(event.usd)), change: slot.change(before ? event.usd / before : null), reserve_usd: slot.usd(event.after),
         }, `${seed}|${event.at}`) ?? '',
-        source: event.tx ? 'Solscan' : 'Token Pulse', url: event.tx ? `https://solscan.io/tx/${event.tx}` : null,
+        source: solscanTx(event.tx) ? 'Solscan' : 'Token Pulse', url: solscanTx(event.tx),
       };
     }),
     ...[...trades].sort((a, b) => b.usd - a.usd).slice(0, 4).map((trade): EvidenceItem => ({
       at: trade.at, kind: trade.kind === 'sell' ? 'Large Sell' : 'Large Buy',
       detail: `${usd(trade.usd)} ${trade.kind} by ${trade.wallet.slice(0, 4)}…${trade.wallet.slice(-4)}`,
-      source: 'Solscan', url: `https://solscan.io/tx/${trade.tx}`,
+      source: solscanTx(trade.tx) ? 'Solscan' : 'Token Pulse', url: solscanTx(trade.tx),
     })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 6 - transitionEvidence.length);
   const evidence = [...transitionEvidence, ...otherEvidence].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

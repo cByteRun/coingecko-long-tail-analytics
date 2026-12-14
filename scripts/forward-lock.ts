@@ -18,7 +18,7 @@ import { flowsOf, flowWindowOk } from '../server/lifecycle/liquidity.ts';
 import { rowsOf, snapshotNear } from '../server/store.ts';
 
 /** Version of the forward-test rules in docs/VALIDATION.md. A new version starts new locks; old locks keep theirs. */
-export const forwardRules = 'F2';
+export const forwardRules = 'F3';
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const maxAgeMinutes = Number(arg('max-age') ?? 60);

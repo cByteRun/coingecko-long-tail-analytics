@@ -5,7 +5,7 @@ import { Activity } from 'lucide-react';
 import { methodology } from '@shared/methodology';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, Findings, InfoTip, Marked, StateBadge, TokenAvatar, stateColor } from '@/components/common';
-import { ExternalIcons } from '@/components/external';
+import { ExternalIcons, usePoolOf } from '@/components/external';
 import { useFeed } from '@/lib/api';
 import { readFeedRead, useWatchlist, writeFeedRead } from '@/lib/saved';
 import { ago, count, dateTime, time } from '@/lib/format';
@@ -52,6 +52,7 @@ type Filter = 'trending' | 'all' | 'watch';
 
 /** One move in the feed: token and move, reason with its metrics, and the outcome; what is new since the last read is marked. */
 function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?: number; now: number; flow?: LiquidityFlow }) {
+  const poolOf = usePoolOf();
   return (
     <li style={{ borderLeft: `3px solid ${stateColor[item.to]}` }} className={cn('grid gap-1.5 rounded-lg border bg-background/50 px-3 py-2.5 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto] sm:items-start sm:gap-3',
       item.sinceRead === 'move' && 'border-primary/45', item.sinceRead === 'outcome' && 'border-[#a78bfa]/45')}>
@@ -64,7 +65,7 @@ function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?
           </span>
         </span>
       </Link>
-      <span className="flex flex-wrap items-center gap-2 sm:col-start-1 sm:row-start-2"><EvidencePath mint={item.mint} snapshot={snapshotId} move={item.at} /><ExternalIcons mint={item.mint} /></span>
+      <span className="flex flex-wrap items-center gap-2 sm:col-start-1 sm:row-start-2"><EvidencePath mint={item.mint} snapshot={snapshotId} move={item.at} /><ExternalIcons mint={item.mint} pool={poolOf.get(item.mint)} /></span>
       <div className="min-w-0 text-[12.5px] leading-snug text-foreground/85">
         <Marked text={item.reason} />
         {item.changes && item.changes.length > 0 && (

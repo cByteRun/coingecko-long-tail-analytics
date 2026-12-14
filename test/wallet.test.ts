@@ -125,3 +125,46 @@ describe('Wallet grade', () => {
     for (const flag of result.holdings.flatMap((h) => h.flags)) expect(flag.text).not.toMatch(forbidden);
   });
 });
+
+describe('Liquidity risk to the holdings', () => {
+  const picked = pickHoldings({ total_value_usd: '10000', total_holdings: 3, balances: [balance(mintA, 6000, 100000), balance(mintB, 3000, 100000), balance(mintC, 1000, 100000)] });
+  const flow = (level: 'Inflow' | 'Outflow' | 'Steady', before: number, now: number, lp: 'removed' | null = null) =>
+    ({ level, from: null, hours: 6, reserveBefore: before, reserveNow: now, change: now / before - 1, price: null, depth: lp ? -0.3 : null, lp, buyers: null, sellers: null, entries: null, tag: level, text: [] });
+  // A: $6K in a pool that fell $150K → $50K: 4% → 12% of the pool, Exit Medium → Low. B: LP removed. C: Inflow.
+  const found = new Map([
+    [mintA, { row: row(mintA, 'Alive', 50000), source: 'snapshot' as const, liquidity: flow('Outflow', 150000, 50000) }],
+    [mintB, { row: row(mintB, 'Alive', 90000), source: 'snapshot' as const, liquidity: flow('Outflow', 100000, 90000, 'removed') }],
+    [mintC, { row: row(mintC, 'Alive', 200000), source: 'snapshot' as const, liquidity: flow('Inflow', 100000, 200000) }],
+  ]);
+  const { liquidity } = summarize(picked, holdingRows(picked, found, 'seed'), info, info.asOf!, 'seed');
+
+  it('reads every holding with a flow and sets the same position against the reserve then and now', () => {
+    expect(liquidity).toMatchObject({ read: 3, of: 3 });
+    const a = liquidity.rows.find((r) => r.mint === mintA)!;
+    expect(a.positionBefore).toBeCloseTo(6000 / 150000);
+    expect(a.positionNow).toBeCloseTo(6000 / 50000);
+    expect(a).toMatchObject({ exitBefore: exitLevel(6000 / 150000), exitNow: exitLevel(6000 / 50000) });
+    expect(exitLevel(6000 / 150000)).not.toBe(exitLevel(6000 / 50000));
+  });
+  it('puts LP removed first, then a lost Exit level, then Outflow and Inflow', () => {
+    expect(liquidity.rows.map((r) => r.risk)).toEqual(['lp_removed', 'narrowed', 'inflow']);
+  });
+  it('sums the checked value by flow level, LP removed and lost Exit level', () => {
+    expect(liquidity.levels.Outflow).toMatchObject({ count: 2, share: expect.closeTo(0.9), valueUsd: 9000 });
+    expect(liquidity.levels.Inflow).toMatchObject({ count: 1, share: expect.closeTo(0.1) });
+    expect(liquidity.lpRemoved).toMatchObject({ count: 1, share: expect.closeTo(0.3) });
+    expect(liquidity.narrowed).toMatchObject({ count: 1, share: expect.closeTo(0.6) });
+  });
+  it('writes its lines from templates, with no empty slot and no forbidden wording', () => {
+    expect(liquidity.text.length).toBeGreaterThanOrEqual(3);
+    for (const text of [...liquidity.text, ...liquidity.rows.map((r) => r.text)]) {
+      expect(text).not.toMatch(/\{\{|undefined|NaN/);
+      expect(text).not.toMatch(forbidden);
+    }
+  });
+  it('says so when no holding has a reading, instead of borrowing the market map', () => {
+    const none = summarize(picked, holdingRows(picked, new Map([[mintA, { row: row(mintA, 'Alive', 50000), source: 'snapshot' as const }]]), 'seed'), info, info.asOf!, 'seed').liquidity;
+    expect(none).toMatchObject({ read: 0, rows: [] });
+    expect(none.text).toHaveLength(1);
+  });
+});

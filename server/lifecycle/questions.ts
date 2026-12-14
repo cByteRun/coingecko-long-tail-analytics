@@ -1,3 +1,4 @@
+import { solscanTx } from '../../shared/links.ts';
 import { methodology as m } from '../../shared/methodology.ts';
 import type { LiquidityEvent, Metrics, MoveQuestion, MoveQuestionKey, MoveQuestions, PoolActivity, State, StateDurability, StructureRead } from '../../shared/types.ts';
 import { say, slot, type Slots } from '../copy/render.ts';
@@ -169,7 +170,7 @@ export function moveQuestions(input: QuestionInput): MoveQuestions | null {
           fellEarlier || (high && highDelta != null && highDelta <= -c) ? line('ASK_RES_HIGH', slots) : null,
           code === 'RES_ROSE' && !adds.length ? null : line(`ASK_${code}`, slots)),
         evidence: 'reserve', anchor: 'status-timeline',
-        links: code === 'RES_REMOVED' && largest?.tx ? [{ label: 'Liquidity removal on Solscan', url: `https://solscan.io/tx/${largest.tx}` }] : [],
+        links: code === 'RES_REMOVED' && solscanTx(largest?.tx) ? [{ label: 'Liquidity removal on Solscan', url: solscanTx(largest!.tx)! }] : [],
       });
       if (code === 'RES_REMOVED') briefs.reserve = { rank: 1, text: line('ASK_BRIEF_RES_REMOVED', slots) };
       else if (code.startsWith('RES_FELL')) briefs.reserve = { rank: 4, text: line('ASK_BRIEF_RES_FELL', slots) };

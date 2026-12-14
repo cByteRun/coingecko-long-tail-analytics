@@ -6,7 +6,7 @@ import { lifecycleFeed } from './feed.ts';
 import { researchNow } from './now.ts';
 import { pulse } from './pulse.ts';
 import { screener } from './screener.ts';
-import { liquidityMap } from './liquidity.ts';
+import { liquidityMap, poolFlows } from './liquidity.ts';
 
 /**
  * Shared results of the common screen reads, keyed by the data version (`dataVersion`): the newest snapshot and every
@@ -18,6 +18,7 @@ const viewTtl = 30 * 60_000;
 const pulseViews = readCache<Awaited<ReturnType<typeof pulse>>>(12, viewTtl);
 const screenerViews = readCache<Awaited<ReturnType<typeof screener>>>(8, viewTtl);
 const liquidityViews = readCache<Awaited<ReturnType<typeof liquidityMap>>>(4, viewTtl);
+const poolFlowViews = readCache<Awaited<ReturnType<typeof poolFlows>>>(4, viewTtl);
 const feedViews = readCache<Awaited<ReturnType<typeof lifecycleFeed>>>(4, viewTtl);
 const researchViews = readCache<Awaited<ReturnType<typeof researchNow>>>(2, viewTtl);
 // Token Autopsy reads live trades and candles for the newest snapshot, so it keeps the short window it had.
@@ -45,6 +46,11 @@ export async function cachedScreener(snapshotId?: number, then?: Parameters<type
 /** Liquidity map of a snapshot, from its Token Screener rows. */
 export async function cachedLiquidity(snapshotId?: number) {
   return liquidityViews(await key('liquidity', snapshotId), async () => liquidityMap(await cachedScreener(snapshotId)));
+}
+
+/** Liquidity between pools of a snapshot, for Survival Study. */
+export async function cachedPoolFlows(snapshotId?: number) {
+  return poolFlowViews(await key('pools', snapshotId), async () => poolFlows(await cachedScreener(snapshotId)));
 }
 
 export async function cachedFeed(scope: 'trending' | 'all') {

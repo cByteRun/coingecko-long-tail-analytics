@@ -14,7 +14,7 @@ import { lifecycleFeed } from './views/feed.ts';
 import { screener, rowRead } from './views/screener.ts';
 import { survival } from './views/survival.ts';
 import { cachedCard, unfurlHtml } from './media/unfurl.ts';
-import { cachedAutopsy, cachedFeed, cachedLiquidity, cachedPulse, cachedResearchNow, cachedScreener, syncReads, warmReads } from './views/cached.ts';
+import { cachedAutopsy, cachedFeed, cachedLiquidity, cachedPoolFlows, cachedPulse, cachedResearchNow, cachedScreener, syncReads, warmReads } from './views/cached.ts';
 import { walletAddress, walletCheck, WalletUnavailable } from './wallet.ts';
 import { iconFor, monogram, storedSymbol } from './icons.ts';
 import { clientKey, limiters, limits, sameOrigin, securityHeaders } from './security.ts';
@@ -94,6 +94,11 @@ app.get('/api/liquidity', async (c) => {
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
   return c.json(await cachedLiquidity(selected.data));
+});
+app.get('/api/liquidity/pools', async (c) => {
+  const selected = snapshotId.safeParse(c.req.query('snapshot'));
+  if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
+  return c.json(await cachedPoolFlows(selected.data));
 });
 app.get('/api/tokens/:mint/chart', async (c) => {
   const pool = c.req.query('pool');

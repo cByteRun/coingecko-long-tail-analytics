@@ -1,5 +1,7 @@
 import { Check, Clock, Crown, Minus, X } from 'lucide-react';
 import type { GoldenStage } from '@shared/types';
+import { solscanAccount } from '@shared/links';
+import { SolscanText } from '@/components/external';
 import { methodology } from '@shared/methodology';
 import { InfoTip, Marked } from '@/components/common';
 import { LensChecks } from '@/components/watch';
@@ -93,7 +95,7 @@ function LargeEntries({ golden }: { golden: GoldenStage }) {
             const kept = entry.boughtUsd > 0 ? 1 - entry.soldUsd / entry.boughtUsd : null;
             return (
               <tr key={entry.wallet} className="border-t border-white/5">
-                <td className="py-1"><a href={`https://solscan.io/account/${entry.wallet}`} target="_blank" rel="noreferrer" className="font-mono hover:text-primary">{shortAddress(entry.wallet)}</a></td>
+                <td className="py-1"><SolscanText href={solscanAccount(entry.wallet)} className="font-mono hover:text-primary">{shortAddress(entry.wallet)}</SolscanText></td>
                 <td className="text-right num text-alive">{usd(entry.boughtUsd)}</td>
                 <td className="text-right num">{pct(entry.entryShare)}</td>
                 <td className="text-right num text-zombie">{usd(entry.soldUsd)}</td>

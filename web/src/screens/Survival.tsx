@@ -16,8 +16,8 @@ import { count, pct } from '@/lib/format';
 import { DateChip } from './MarketPulse';
 import { ShareDialog } from './ShareDialog';
 import { MarkerSurvival } from '@/components/markers';
-import { LiquidityMapPanel } from '@/components/liquidity';
-import { useLiquidity } from '@/lib/api';
+import { PoolFlowPanel } from '@/components/liquidity';
+import { usePoolFlows } from '@/lib/api';
 
 const curveColors: Record<string, string> = { all: '#27e38a', ai: '#9b7bf0', meme: '#e8d13a' };
 
@@ -383,7 +383,7 @@ export function Survival() {
   const filters: Record<string, string> = { days: '90', ...Object.fromEntries(params) };
   const setFilters = (next: Record<string, string>) => setParams(survivalQuery(next));
   const [share, setShare] = useState(false);
-  const liquidity = useLiquidity();
+  const pools = usePoolFlows();
   const [age, setAge] = useState<number>(methodology.cohortAges.days[1] ?? methodology.cohortAges.days[0]);
   const { data, error, isLoading } = useSurvival(filters);
   const tokens = useTokens();
@@ -406,7 +406,7 @@ export function Survival() {
         <>
           <ActiveAtAge data={data} age={age} onAge={setAge} />
           <MarkerSurvival track={data.markers} />
-          {liquidity.data?.meta.asOf && <LiquidityMapPanel id="liquidity-map" data={liquidity.data} />}
+          {pools.data?.meta.asOf && <PoolFlowPanel id="liquidity-pools" data={pools.data} />}
           <Filters key={JSON.stringify(filters)} value={filters} onApply={setFilters} options={options} />
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><LaunchpadComparison data={data} age={age} filters={filters} /><Curve data={data} /></div>
           <Insight data={data} onShare={() => setShare(true)} />

@@ -1,5 +1,6 @@
 import { LoadingPanel } from '@/components/loading';
-import { ExternalButtons } from '@/components/external';
+import { ExternalButtons, SolscanText } from '@/components/external';
+import { solscanAccount } from '@shared/links';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
@@ -257,7 +258,7 @@ function Wallets({ data }: { data: AutopsyData }) {
               <thead><tr className="text-[11.5px] text-foreground/80"><th className="text-left font-normal">Wallet (Top 5)</th><th className="text-right font-normal">Volume</th><th className="text-right font-normal">Share</th></tr></thead>
               <tbody>
                 {top.map((row) => (
-                  <tr key={row.wallet}><td className="py-[3px]"><a href={`https://solscan.io/account/${row.wallet}`} target="_blank" rel="noreferrer" className="font-mono text-[12px] hover:text-primary">{shortAddress(row.wallet)}</a></td><td className="text-right num">{usd(row.volume)}</td><td className="text-right num">{pct(row.share)}</td></tr>
+                  <tr key={row.wallet}><td className="py-[3px]"><SolscanText href={solscanAccount(row.wallet)} className="font-mono text-[12px] hover:text-primary">{shortAddress(row.wallet)}</SolscanText></td><td className="text-right num">{usd(row.volume)}</td><td className="text-right num">{pct(row.share)}</td></tr>
                 ))}
                 <tr className="bg-primary/12 font-semibold"><td className="rounded-l px-1 py-1">Top 5 Total</td><td className="text-right num">{usd(top5Volume)}</td><td className="rounded-r pr-1 text-right num">{pct(top5Share)}</td></tr>
               </tbody>
@@ -293,7 +294,7 @@ function TopTradersCard({ data }: { data: AutopsyData }) {
               <tbody>
                 {traders.rows.map((row) => (
                   <tr key={row.wallet} className="border-t border-white/5">
-                    <td className="py-1.5"><a href={`https://solscan.io/account/${row.wallet}`} target="_blank" rel="noreferrer" className="font-mono text-[12px] hover:text-primary">{shortAddress(row.wallet)}</a></td>
+                    <td className="py-1.5"><SolscanText href={solscanAccount(row.wallet)} className="font-mono text-[12px] hover:text-primary">{shortAddress(row.wallet)}</SolscanText></td>
                     <td className="text-right num text-alive">{usd(row.boughtUsd)}</td>
                     <td className="text-right num text-zombie">{usd(row.soldUsd)}</td>
                     <td className={cn('text-right num font-semibold', row.side === 'buy' ? 'text-alive' : row.side === 'sell' ? 'text-zombie' : 'text-muted-foreground')}>

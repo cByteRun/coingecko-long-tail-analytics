@@ -4,17 +4,18 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, CircleDashed, Eye, Info, Loader2, Lock, Share2, ShieldAlert, ShieldCheck, Sparkles, Star, TrendingDown, TrendingUp, Wallet as WalletIcon, X } from 'lucide-react';
-import type { ExitLevel, WalletCheck, WalletGrade, WalletHolding } from '@shared/types';
+import type { ExitLevel, WalletCheck, WalletGrade, WalletHolding, WalletLiquidityRow } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { FlowBadge, FlowCell, FlowDetail, LiquidityMapPanel, LpChip, flowDefinition } from '@/components/liquidity';
-import { ExternalButtons, ExternalIcons } from '@/components/external';
+import { FlowBadge, FlowCell, FlowDetail, LpChip, flowDefinition } from '@/components/liquidity';
+import { ExternalButtons, ExternalIcons, SolscanText } from '@/components/external';
+import { solscanToken } from '@shared/links';
 import { TokenShareDialog } from '@/screens/ShareDialog';
 import { GradedAvatar } from '@/components/watch';
 import { screenQuestion, Attribution, Delta, Emphasis, Empty, InfoTip, PageHeader, StateBadge, stateColor, Marked } from '@/components/common';
-import { checkWallet, useLiquidity, useTokens } from '@/lib/api';
+import { checkWallet, useTokens } from '@/lib/api';
 import { useWatchlist } from '@/lib/saved';
 import { ago, count, pct, shortAddress, signedPct, usd } from '@/lib/format';
 
@@ -311,7 +312,7 @@ function Mixes({ data }: { data: WalletCheck }) {
                   <span className="flex flex-wrap gap-x-2 pl-0.5 text-[11px] text-muted-foreground">
                     {holding.durability && <DurabilityChip level={holding.durability} />}
                     <EvidencePath mint={holding.mint} />
-                    <a href={`https://solscan.io/token/${holding.mint}`} target="_blank" rel="noreferrer" className="inline-flex items-center hover:text-primary">Solscan<ArrowUpRight className="size-3" /></a>
+                    <SolscanText href={solscanToken(holding.mint)} className="inline-flex items-center hover:text-primary">Solscan<ArrowUpRight className="size-3" /></SolscanText>
                   </span>
                 </li>
               ))}
@@ -343,56 +344,74 @@ function Mixes({ data }: { data: WalletCheck }) {
 }
 
 
+const riskTone: Record<WalletLiquidityRow['risk'], string> = {
+  lp_removed: 'border-zombie/45', narrowed: 'border-outflow/45', outflow: 'border-outflow/35', inflow: 'border-inflow/35', steady: '',
+};
+const riskLabel: Record<WalletLiquidityRow['risk'], string> = {
+  lp_removed: 'LP removed', narrowed: 'Exit level fell', outflow: 'Outflow', inflow: 'Inflow', steady: 'Steady',
+};
+const exitText: Record<ExitLevel, string> = { High: 'text-alive', Medium: 'text-declining', Low: 'text-zombie', Unknown: 'text-muted-foreground' };
+
 /**
- * Where liquidity moved in this wallet's pools: holdings whose main-pool reserve moved past the Liquidity Flow cutoff
- * or lost depth, largest move first. Inflow and Outflow side by side, because both came before fading in the track record.
+ * Liquidity risk to the wallet's own holdings (`liquidity` of the check): each holding's Liquidity Flow read as what it
+ * did to this position, the same value against the pool reserve then and now and the Exit Capacity level each gives.
+ * Worst first. The market-wide Liquidity map is Market Pulse's; this block shows the wallet's pools only.
  */
 function WalletLiquidity({ data, onSelect }: { data: WalletCheck; onSelect: (mint: string) => void }) {
-  const read = data.holdings.filter((holding) => holding.liquidity && holding.liquidity.level !== 'Unknown');
-  const moved = read.filter((holding) => holding.liquidity!.level !== 'Steady' || holding.liquidity!.lp)
-    .sort((a, b) => Math.abs(b.liquidity!.change ?? 0) - Math.abs(a.liquidity!.change ?? 0));
-  const share = (level: 'Inflow' | 'Outflow' | 'Steady') => read.filter((holding) => holding.liquidity!.level === level).reduce((sum, holding) => sum + holding.share, 0);
+  const risk = data.liquidity;
+  const shown = risk.rows.filter((row) => row.risk !== 'steady').slice(0, 9);
+  const value = (['Inflow', 'Steady', 'Outflow'] as const);
   return (
     <section aria-labelledby="wallet-liquidity" className="panel px-4 py-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="wallet-liquidity" className="flex items-center gap-2 text-[15px] font-semibold"><TrendingDown className="size-4 text-outflow" />Liquidity in your pools · last {methodology.liquidityFlow.hours}h
-          <InfoTip>{flowDefinition}</InfoTip></h2>
-        <p className="text-[12px] text-muted-foreground">{read.length} of {data.holdings.length} holdings have a reading {methodology.liquidityFlow.hours}h earlier</p>
+        <h2 id="wallet-liquidity" className="flex items-center gap-2 text-[15px] font-semibold"><ShieldAlert className="size-4 text-outflow" />Liquidity risk to your holdings · last {risk.hours}h
+          <InfoTip>{flowDefinition} Here each flow is set against your position: the same value as a share of the pool reserve then and now, and the Exit Capacity level each share gives (High up to {pct(methodology.exit.high, 0)}, Medium up to {pct(methodology.exit.medium, 0)}, Low above). Estimate by reserve.</InfoTip></h2>
+        <p className="text-[12px] text-muted-foreground">{risk.read} of {risk.of} holdings have a reading {risk.hours}h earlier</p>
       </div>
-      {read.length > 0 && (
-        <div className="mt-2.5 flex h-2.5 overflow-hidden rounded-full bg-muted" role="img" aria-label="Share of the checked value by Liquidity Flow">
-          {(['Inflow', 'Steady', 'Outflow'] as const).map((level) => <span key={level} style={{ width: `${share(level) * 100}%`, background: level === 'Inflow' ? 'var(--inflow)' : level === 'Outflow' ? 'var(--outflow)' : '#7c7f92' }} title={`${level}: ${pct(share(level))} of the checked value`} />)}
+      {risk.read > 0 && (
+        <div className="mt-2.5 grid gap-2 sm:grid-cols-4">
+          {[
+            { label: 'Value in Outflow pools', share: risk.levels.Outflow.share, count: risk.levels.Outflow.count, tone: 'text-outflow' },
+            { label: 'Value with LP removed', share: risk.lpRemoved.share, count: risk.lpRemoved.count, tone: 'text-zombie' },
+            { label: 'Value whose Exit level fell', share: risk.narrowed.share, count: risk.narrowed.count, tone: 'text-outflow' },
+            { label: 'Value in Inflow pools', share: risk.levels.Inflow.share, count: risk.levels.Inflow.count, tone: 'text-inflow' },
+          ].map((tile) => (
+            <div key={tile.label} className="rounded-lg border bg-background/40 px-3 py-2">
+              <p className="text-[11px] text-muted-foreground">{tile.label}</p>
+              <p className={cn('text-[18px] font-semibold num', tile.count ? tile.tone : 'text-foreground/60')}>{pct(tile.share)}</p>
+              <p className="text-[10.5px] text-muted-foreground num">{tile.count} holdings</p>
+            </div>
+          ))}
         </div>
       )}
-      {read.length > 0 && (
-        <p className="mt-1.5 flex flex-wrap gap-x-4 text-[11.5px] text-muted-foreground">
-          {(['Inflow', 'Steady', 'Outflow'] as const).map((level) => <span key={level}><b className={cn(level === 'Inflow' ? 'text-inflow' : level === 'Outflow' ? 'text-outflow' : 'text-foreground/80')}>{level}</b> {read.filter((holding) => holding.liquidity!.level === level).length} · {pct(share(level))} of value</span>)}
-        </p>
+      {risk.read > 0 && (
+        <div className="mt-2.5 flex h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label="Share of the checked value by Liquidity Flow">
+          {value.map((level) => <span key={level} style={{ width: `${risk.levels[level].share * 100}%`, background: level === 'Inflow' ? 'var(--inflow)' : level === 'Outflow' ? 'var(--outflow)' : '#7c7f92' }} title={`${level}: ${pct(risk.levels[level].share)} of the checked value`} />)}
+        </div>
       )}
-      {moved.length ? (
+      <ul className="mt-2.5 space-y-1 text-[12.5px] leading-relaxed">{risk.text.map((line) => <li key={line}><Marked text={line} /></li>)}</ul>
+      {shown.length > 0 && (
         <ul className="mt-3 grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
-          {moved.slice(0, 6).map((holding) => (
-            <li key={holding.mint}>
-              <button type="button" onClick={() => onSelect(holding.mint)} className={cn('flex w-full cursor-pointer items-center gap-2.5 rounded-lg border bg-background/50 px-2.5 py-2 text-left hover:border-primary/50', holding.liquidity!.level === 'Outflow' || holding.liquidity!.lp === 'removed' ? 'border-outflow/40' : holding.liquidity!.level === 'Inflow' ? 'border-inflow/40' : '')}>
-                <GradedAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} grade={holding.state === 'Golden' ? 'Golden' : null} size={30} />
+          {shown.map((row) => (
+            <li key={row.mint}>
+              <button type="button" onClick={() => onSelect(row.mint)} className={cn('flex w-full cursor-pointer items-center gap-2.5 rounded-lg border bg-background/50 px-2.5 py-2 text-left hover:border-primary/50', riskTone[row.risk])}>
+                <GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={null} size={30} />
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span className="flex items-center gap-1.5"><b className="truncate text-[13px]">${holding.symbol.toUpperCase()}</b>{holding.state && <StateBadge state={holding.state} className="px-1.5 py-0 text-[10.5px]" />}</span>
-                  <span className="block truncate text-[11px] text-muted-foreground num">{usd(holding.liquidity!.reserveBefore)} → {usd(holding.liquidity!.reserveNow)} · {pct(holding.share)} of value{holding.wallets24h != null ? ` · ${count(holding.wallets24h)} wallets` : ''}</span>
+                  <span className="flex items-center gap-1.5"><b className="truncate text-[13px]">${row.symbol.toUpperCase()}</b><span className="text-[10.5px] font-semibold text-muted-foreground">{riskLabel[row.risk]}</span></span>
+                  <span className="block truncate text-[11px] text-muted-foreground num">{usd(row.valueUsd)} · {pct(row.share)} of value · pool {usd(row.flow.reserveBefore)} → {usd(row.flow.reserveNow)}</span>
+                  <span className="block truncate text-[11px] num" title={row.text}>
+                    <span className="text-muted-foreground">Exit </span><b className={exitText[row.exitBefore]}>{row.exitBefore}</b><span className="text-muted-foreground"> → </span><b className={exitText[row.exitNow]}>{row.exitNow}</b>
+                    <span className="text-muted-foreground"> · {pct(row.positionBefore)} → {pct(row.positionNow)} of pool</span>
+                  </span>
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-0.5"><FlowBadge flow={holding.liquidity!} /><LpChip lp={holding.liquidity!.lp} /></span>
+                <span className="flex shrink-0 flex-col items-end gap-0.5"><FlowBadge flow={row.flow} /><LpChip lp={row.flow.lp} /></span>
               </button>
             </li>
           ))}
         </ul>
-      ) : <p className="mt-3 rounded-lg border border-dashed px-3 py-3 text-center text-[12px] text-muted-foreground">{read.length ? `No holding's pool moved past ±${pct(methodology.liquidityFlow.move, 0)} in ${methodology.liquidityFlow.hours}h.` : `None of the checked pools has a stored reading about ${methodology.liquidityFlow.hours}h earlier.`}</p>}
+      )}
     </section>
   );
-}
-
-/** The market around the wallet: the snapshot's Liquidity map. */
-function MarketLiquidity() {
-  const liquidity = useLiquidity();
-  return liquidity.data?.meta.asOf ? <LiquidityMapPanel id="liquidity-map" data={liquidity.data} /> : null;
 }
 
 const gradeOrder: Record<WalletGrade, number> = { risk: 0, watch: 1, ok: 2, unread: 3 };
@@ -519,7 +538,8 @@ function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHoldi
           <Button asChild className="h-9 text-[13px]"><Link to={`/autopsy/${holding.mint}`}>Open Autopsy <ArrowRight /></Link></Button>
           {holding.source === 'snapshot'
             ? <Button variant="outline" className="h-9 text-[13px]" onClick={() => setShare(true)}><Share2 /> Share Token Card</Button>
-            : <Button variant="outline" asChild className="h-9 text-[13px]"><a href={`https://solscan.io/token/${holding.mint}`} target="_blank" rel="noreferrer">Solscan <ArrowUpRight /></a></Button>}
+            : solscanToken(holding.mint) ? <Button variant="outline" asChild className="h-9 text-[13px]"><a href={solscanToken(holding.mint)!} target="_blank" rel="noreferrer">Solscan <ArrowUpRight /></a></Button>
+              : <Button variant="outline" disabled className="h-9 text-[13px]" title="Not a valid Solana address. Check the external link by hand.">Solscan not available</Button>}
         </div>
         <ExternalButtons mint={holding.mint} pool={holding.pool} />
       </header>
@@ -562,7 +582,7 @@ function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHoldi
         </section>
         <p className="flex flex-wrap gap-x-3 text-[11.5px] text-muted-foreground">
           <EvidencePath mint={holding.mint} />
-          <a href={`https://solscan.io/token/${holding.mint}`} target="_blank" rel="noreferrer" className="inline-flex items-center hover:text-primary">Solscan<ArrowUpRight className="size-3" /></a>
+          <SolscanText href={solscanToken(holding.mint)} className="inline-flex items-center hover:text-primary">Solscan<ArrowUpRight className="size-3" /></SolscanText>
         </p>
       </div>
       {holding.source === 'snapshot' && <TokenShareDialog mint={holding.mint} symbol={holding.symbol} snapshotId={snapshotId} move={holding.move?.at} open={share} onOpenChange={setShare} />}
@@ -662,7 +682,6 @@ export function Wallet() {
       <PageHeader question={screenQuestion.wallet} art={{ from: 'Holdings', to: 'Exit capacity' }} title="Wallet Check" description="Check the tokens a Solana wallet holds, and the tokens on your watchlist, for Zombie, Declining and Low Exit Capacity. Read-only: the address only, never a signature." />
       {!data && <Start onAddress={run} pending={check.isPending} error={check.error?.message ?? null} />}
       {!data && !check.isPending && <WatchlistCheck />}
-      {!data && !check.isPending && <MarketLiquidity />}
       {check.isPending && <LoadingPanel title="Checking wallet holdings…" detail="Reading holdings and pool reserves from CoinGecko. Tokens outside the snapshot are checked live." />}
       {data && address && (
         <>
@@ -675,7 +694,6 @@ export function Wallet() {
             {active && <div className="min-w-0 self-start xl:sticky xl:top-[calc(var(--chrome-h)+0.5rem)]"><HoldingPreview key={active.mint} holding={active} snapshotId={undefined} onClose={() => setSelected(null)} /></div>}
           </div>
           <Mixes data={data} />
-          <MarketLiquidity />
           <WatchlistCheck />
           <Notes data={data} />
           <Attribution asOf={data.meta.asOf} />

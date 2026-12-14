@@ -210,6 +210,13 @@ function forwardRead(seed: string): Pulse['forward'] {
       }, seed);
       if (line) text.push(`${line} ${say(test.supported ? 'FWD_SUPPORTED' : 'FWD_NOT_SUPPORTED', 'pulse_forward', {}, seed) ?? ''}`.trim());
     }
+    for (const test of newest.markerTests ?? []) {
+      const line = say('FWD_MARKER_RESULT', 'pulse_forward', {
+        id: slot.text(test.id), label: slot.text(test.label), against: slot.text(test.against), k: slot.count(test.k), n: slot.count(test.n || null),
+        base_k: slot.count(test.baseK), base_n: slot.count(test.baseN || null), then: slot.time(newest.snapshotAsOf), hours: slot.num(newest.hours),
+      }, seed);
+      if (line) text.push(`${line} ${say(test.supported ? 'FWD_SUPPORTED' : 'FWD_NOT_SUPPORTED', 'pulse_forward', {}, seed) ?? ''}`.trim());
+    }
     for (const test of newest.flowTests ?? []) {
       const line = say('FWD_FLOW_RESULT', 'pulse_forward', {
         id: slot.text(test.id), level: slot.text(test.level), k: slot.count(test.k), n: slot.count(test.n || null),

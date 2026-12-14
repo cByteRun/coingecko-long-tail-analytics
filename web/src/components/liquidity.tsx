@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useTokens } from '@/lib/api';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, CircleDashed, Copy, Droplets, Minus, Unplug, PlugZap, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { FlowLevel, FlowRow, FlowTrack, LiquidityFlow, LiquidityMap, State } from '@shared/types';
+import type { FlowLevel, FlowRow, FlowTrack, LiquidityFlow, LiquidityMap, PoolFlowGroup, PoolFlowMap, State } from '@shared/types';
 import { plain } from '@shared/marks';
 import { methodology } from '@shared/methodology';
 import { Marked, StateBadge, TokenAvatar, stateColor } from '@/components/common';
@@ -204,4 +204,65 @@ export function LiquidityMapPanel({ data, className, id }: { data: LiquidityMap;
 export function useFlowMap() {
   const tokens = useTokens();
   return useMemo(() => new Map((tokens.data?.tokens ?? []).filter((row) => row.liquidity).map((row) => [row.mint, row.liquidity!])), [tokens.data]);
+}
+
+function GroupBars({ title, groups }: { title: string; groups: PoolFlowGroup[] }) {
+  const shown = groups.filter((group) => group.before > 0).slice(0, 6);
+  const maxShift = Math.max(...shown.map((group) => Math.abs(group.net / group.before)), 0.01);
+  return (
+    <div className="min-w-0 rounded-lg border bg-background/40 p-3">
+      <p className="mb-2 text-[12px] font-semibold">{title}</p>
+      {shown.length === 0 ? <p className="text-[12px] text-muted-foreground">No pool read twice yet.</p> : <ul className="space-y-1.5">{shown.map((group) => {
+        const shift = group.net / group.before;
+        return <li key={group.name} className="grid grid-cols-[6rem_1fr_4.5rem] items-center gap-2 text-[11.5px]">
+          <span className="truncate font-medium" title={group.name}>{group.name}</span>
+          <span className="relative h-2 rounded-full bg-white/[0.06]"><span className="absolute inset-y-0 left-1/2 w-px bg-white/25" />
+            <span className={cn('absolute inset-y-0', shift >= 0 ? 'left-1/2 rounded-r-full bg-inflow' : 'right-1/2 rounded-l-full bg-outflow')} style={{ width: `${(Math.abs(shift) / maxShift) * 50}%` }} /></span>
+          <span className={cn('text-right num', shift >= 0 ? 'text-inflow' : 'text-outflow')}>{shift >= 0 ? '+' : '−'}{usd(Math.abs(group.net))}</span>
+          <span className="col-span-3 -mt-1 text-[10.5px] text-muted-foreground num">{group.tokens} pools · {group.inflow} in · {group.steady} steady · {group.outflow} out · {usd(group.before)} → {usd(group.now)}</span>
+        </li>;
+      })}</ul>}
+    </div>
+  );
+}
+
+/**
+ * Survival Study: liquidity between pools. Where the reserve went by venue and launchpad, and the tokens whose main pool
+ * changed between the two readings. The token-by-token Liquidity map is Market Pulse's.
+ */
+export function PoolFlowPanel({ data, className, id }: { data: PoolFlowMap; className?: string; id?: string }) {
+  return (
+    <section id={id} aria-label="Liquidity between pools" className={cn('panel scroll-mt-20 p-4', className)}>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-[12px] font-semibold text-inflow"><Droplets className="size-4" /> Liquidity between pools · last {data.window != null ? Math.round(data.window) : data.hours}h</p>
+          <h2 className="mt-1 text-[18px] leading-tight font-semibold">Which venues and launchpads gained or lost reserve, and which tokens moved to another pool?</h2>
+        </div>
+        <Link to="/pulse#liquidity-map" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary hover:underline">Token moves on Market Pulse <ArrowRight className="size-3.5" /></Link>
+      </header>
+      <ul className="mt-3 space-y-1 text-[13px] leading-relaxed">{data.text.map((line) => <li key={line}><Marked text={line} /></li>)}</ul>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <GroupBars title="Net reserve by venue (DEX), then → now" groups={data.venues} />
+        <GroupBars title="Net reserve by launchpad, then → now" groups={data.launchpads} />
+      </div>
+      <div className="mt-4 min-w-0 rounded-lg border bg-background/40 p-3">
+        <p className="mb-2 flex flex-wrap items-center gap-2 text-[12px] font-semibold">Main pool changed · {count(data.switches.count)} tokens
+          {data.switches.into.slice(0, 4).map((item) => <span key={item.name} className="rounded border px-1.5 py-[1px] text-[10.5px] font-normal text-muted-foreground">into {item.name} {item.tokens}</span>)}</p>
+        {data.switches.rows.length === 0 ? <p className="text-[12px] text-muted-foreground">{data.window == null ? 'No earlier snapshot in the window to compare pools with.' : 'No token changed its main pool between the two readings.'}</p>
+          : <ul className="grid gap-1.5 lg:grid-cols-2">{data.switches.rows.map((row) => (
+            <li key={row.mint} className="flex min-w-0 items-center gap-1.5 rounded-lg border bg-background/50 pr-1.5 hover:border-primary/50">
+              <Link to={`/autopsy/${row.mint}`} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5">
+                <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={24} />
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{row.symbol.toUpperCase()}</span><StateBadge state={row.state} className="px-1.5 py-0 text-[10.5px]" /></span>
+                  <span className="block truncate text-[10.5px] text-muted-foreground num">{row.launchpad} · old pool {usd(row.reserveBefore)} → {row.venue} pool {usd(row.reserveNow)}</span>
+                </span>
+              </Link>
+              <ExternalIcons mint={row.mint} pool={row.poolNow} className="shrink-0" />
+            </li>
+          ))}</ul>}
+      </div>
+      <p className="mt-3 text-[11px] text-muted-foreground">{data.notices.map(plain).join(' · ')}</p>
+    </section>
+  );
 }

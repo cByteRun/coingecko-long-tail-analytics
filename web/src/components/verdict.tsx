@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { solscanToken } from '@shared/links';
 import { Link } from 'react-router';
 import { ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, Clock3, GitFork, Network, Sparkles, Star, TrendingDown } from 'lucide-react';
 import type { Autopsy, PoolActivity } from '@shared/types';
@@ -136,7 +137,7 @@ export function MoveVerdict({ data, onShare }: { data: Autopsy; onShare: () => v
         {goldenHistory.text[1] && data.watch?.grade && <Evidence icon={Star} label="Golden checks" text={goldenHistory.text[1]} to="#watch-grade" />}
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
           <Button size="sm" onClick={onShare}><Sparkles /> Share this finding</Button>
-          <Button size="sm" variant="outline" asChild><a href={`https://solscan.io/token/${token.mint}`} target="_blank" rel="noreferrer">Token on Solscan <ArrowUpRight /></a></Button>
+          {solscanToken(token.mint) && <Button size="sm" variant="outline" asChild><a href={solscanToken(token.mint)!} target="_blank" rel="noreferrer">Token on Solscan <ArrowUpRight /></a></Button>}
           <InfoTip>{lastMove ? 'The move and its reason are stored with the snapshot.' : 'The state and its reason are stored with the snapshot.'} Trading and pools are read now from CoinGecko trades and hourly candles; neither feeds the state rules. Dates, windows and Solscan links are in the sections below.</InfoTip>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { methodology as m } from '../../shared/methodology.ts';
-import type { FlowLevel, FlowRow, FlowTrack, LiquidityMap, ScreenerResponse, State, TokenRow } from '../../shared/types.ts';
+import type { FlowLevel, FlowRow, FlowTrack, LiquidityMap, PoolFlowMap, ScreenerResponse, State, TokenRow } from '../../shared/types.ts';
 import { plain } from '../../shared/marks.ts';
 import { say, slot } from '../copy/render.ts';
 import { flowsOf, flowTrack, flowWindowOk } from '../lifecycle/liquidity.ts';
@@ -101,5 +101,87 @@ export async function liquidityMap(data: ScreenerResponse): Promise<LiquidityMap
     text: text.filter((line): line is string => !!line),
     notices: [say('NOTE_LIQUIDITY', 'notice', {}, seed),
       track ? null : say('LIQ_TRACK_NONE', 'liquidity_track', { outcome_hours: slot.count(m.liquidityFlow.outcomeHours) }, seed)].filter((line): line is string => !!line),
+  };
+}
+
+type PoolGroup = { tokens: number; inflow: number; outflow: number; steady: number; before: number; now: number; net: number };
+const groupBy = <K extends string>(rows: TokenRow[], key: (row: TokenRow) => K) => {
+  const groups = new Map<K, PoolGroup>();
+  for (const row of rows) {
+    const flow = row.liquidity!;
+    const group = groups.get(key(row)) ?? { tokens: 0, inflow: 0, outflow: 0, steady: 0, before: 0, now: 0, net: 0 };
+    group.tokens++;
+    if (flow.level === 'Inflow') group.inflow++;
+    if (flow.level === 'Outflow') group.outflow++;
+    if (flow.level === 'Steady') group.steady++;
+    group.before += flow.reserveBefore ?? 0;
+    group.now += flow.reserveNow ?? 0;
+    group.net = group.now - group.before;
+    groups.set(key(row), group);
+  }
+  return groups;
+};
+
+/**
+ * Tokens whose main pool changed between two readings: the pool stored with the earlier observation (`metrics.pool`,
+ * from v0.11) against the pool read now. A row without a stored earlier pool is not a switch. Largest new reserve first.
+ */
+export function mainPoolSwitches(rows: TokenRow[], before: Map<string, Pick<TokenRow, 'metrics'>>): PoolFlowMap['switches']['rows'] {
+  return rows.flatMap((row) => {
+    const then = before.get(row.mint);
+    const poolBefore = then?.metrics.pool;
+    const poolNow = row.metrics.pool ?? row.pool;
+    if (!then || !poolBefore || !poolNow || poolBefore === poolNow) return [];
+    return [{ mint: row.mint, symbol: row.symbol, image: row.image, state: row.state, venue: venue(row.dex), launchpad: row.launchpad,
+      poolBefore, poolNow, reserveBefore: then.metrics.reserveUsd ?? null, reserveNow: row.metrics.reserveUsd ?? null }];
+  }).sort((a, b) => (b.reserveNow ?? 0) - (a.reserveNow ?? 0));
+}
+
+/**
+ * GET /api/liquidity/pools, for Survival Study: how liquidity moved between pools rather than which tokens moved. The
+ * reserve of pools read twice, grouped by venue (DEX) and by launchpad, and the tokens whose main pool changed between
+ * the two readings, the old pool's reserve against the new one's. docs/METHODOLOGY.md#liquidity-flow.
+ */
+export async function poolFlows(data: ScreenerResponse): Promise<PoolFlowMap> {
+  const empty: PoolFlowMap = { meta: data.meta, snapshotId: data.snapshotId ?? null, hours: m.liquidityFlow.hours, window: null, read: 0, venues: [], launchpads: [], switches: { count: 0, read: 0, rows: [], into: [] }, text: [], notices: [] };
+  const asOf = data.meta.asOf ? new Date(data.meta.asOf) : null;
+  if (!asOf) return empty;
+  const seed = `${asOf.toISOString()}|pools`;
+  const read = data.tokens.filter((row) => row.state !== 'Unknown' && row.liquidity && row.liquidity.level !== 'Unknown');
+  const venues = [...groupBy(read, (row) => venue(row.dex))].map(([name, group]) => ({ name, ...group })).sort((a, b) => b.before + b.now - (a.before + a.now));
+  const launchpads = [...groupBy(read, (row) => row.launchpad)].map(([name, group]) => ({ name, ...group })).sort((a, b) => b.tokens - a.tokens);
+  // Main-pool switches: the pool stored with the earlier observation differs from the pool read now.
+  const thenAt = await snapshotNear(new Date(asOf.getTime() - m.liquidityFlow.hours * hour), asOf, (m.liquidityFlow.hours - m.liquidityFlow.toleranceHours) * hour);
+  const before = thenAt && flowWindowOk(asOf, thenAt.asOf) ? new Map((await rowsOf(thenAt.id, thenAt.asOf)).map((row) => [row.mint, row])) : null;
+  const switched = before ? mainPoolSwitches(data.tokens, before) : [];
+  const intoMap = new Map<string, number>();
+  for (const row of switched) intoMap.set(row.venue, (intoMap.get(row.venue) ?? 0) + 1);
+  const into = [...intoMap].map(([name, tokens]) => ({ name, tokens })).sort((a, b) => b.tokens - a.tokens);
+  const hours = thenAt ? (asOf.getTime() - thenAt.asOf.getTime()) / hour : read[0]?.liquidity!.hours ?? null;
+  const window = hours == null ? null : `${Math.round(hours)}h`;
+  const params = { flow_move: slot.pct(m.liquidityFlow.move), flow_hours: slot.text(`${m.liquidityFlow.hours}h`), window: slot.text(window) };
+  const text: (string | null)[] = [];
+  if (!read.length) text.push(say('LIQ_POOLS_NONE', 'liquidity_pools', params, seed));
+  else {
+    const before = read.reduce((sum, row) => sum + (row.liquidity!.reserveBefore ?? 0), 0);
+    const now = read.reduce((sum, row) => sum + (row.liquidity!.reserveNow ?? 0), 0);
+    text.push(say('LIQ_POOLS', 'liquidity_pools', { ...params, read: slot.count(read.length), venues: slot.count(venues.length), before: slot.usd(before), now: slot.usd(now) }, seed));
+    const ranked = [...venues].sort((a, b) => b.net - a.net);
+    const gain = ranked[0]?.net > 0 ? ranked[0] : null;
+    const loss = ranked.at(-1)?.net! < 0 ? ranked.at(-1)! : null;
+    if (gain) text.push(say('LIQ_POOLS_GAIN', 'liquidity_pools', { ...params, venue: slot.text(gain.name), usd: slot.usd(gain.net), tokens: slot.count(gain.tokens), inflow: slot.count(gain.inflow) }, seed));
+    if (loss) text.push(say('LIQ_POOLS_LOSS', 'liquidity_pools', { ...params, venue: slot.text(loss.name), usd: slot.usd(Math.abs(loss.net)), tokens: slot.count(loss.tokens), outflow: slot.count(loss.outflow) }, seed));
+    // The launchpad whose pools lost liquidity most often, among launchpads with enough pools to compare.
+    const worst = launchpads.filter((group) => group.tokens >= m.segments.minTokens && group.outflow > 0).sort((a, b) => b.outflow / b.tokens - a.outflow / a.tokens)[0];
+    if (worst) text.push(say('LIQ_POOLS_LAUNCHPAD', 'liquidity_pools', { ...params, launchpad: slot.text(worst.name), outflow: slot.count(worst.outflow), tokens: slot.count(worst.tokens) }, seed));
+  }
+  if (before) text.push(switched.length
+    ? say('LIQ_POOLS_SWITCH', 'liquidity_pools', { ...params, count: slot.count(switched.length), venue: slot.text(into[0]?.name), into: slot.count(into[0]?.tokens) }, seed)
+    : say('LIQ_POOLS_NO_SWITCH', 'liquidity_pools', params, seed));
+  return {
+    ...empty, window: hours, read: read.length, venues, launchpads,
+    switches: { count: switched.length, read: before?.size ?? 0, rows: switched.slice(0, m.liquidityFlow.rows), into },
+    text: text.filter((line): line is string => !!line),
+    notices: [say('NOTE_LIQUIDITY', 'notice', {}, seed)].filter((line): line is string => !!line),
   };
 }

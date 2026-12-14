@@ -70,6 +70,9 @@ for (const lock of readLocks()) {
     for (const test of summary.flowTests ?? []) {
       console.log(`${test.id} ${test.level} faded more often than ${test.against}: ${test.k} of ${test.n} against ${test.baseK} of ${test.baseN}, one-sided Fisher p ${test.p?.toFixed(4) ?? 'n/a'}, ${test.supported ? 'supported' : 'not supported'}.`);
     }
+    for (const test of summary.markerTests ?? []) {
+      console.log(`${test.id} ${test.label} faded more often than ${test.against}: ${test.k} of ${test.n} against ${test.baseK} of ${test.baseN}, one-sided Fisher p ${test.p?.toFixed(4) ?? 'n/a'}, ${test.supported ? 'supported' : 'not supported'}.`);
+    }
   }
 }
 process.exit(0);

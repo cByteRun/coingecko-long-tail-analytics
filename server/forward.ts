@@ -94,6 +94,29 @@ const hypotheses: { id: string; state: State }[] = [{ id: 'H1', state: 'Zombie' 
 /** Rules F2, pre-registered: this Liquidity Flow level faded more often than Steady. */
 const flowHypotheses: { id: string; level: FlowLevel }[] = [{ id: 'H3', level: 'Outflow' }, { id: 'H4', level: 'Inflow' }];
 const flowRows: (FlowLevel | 'LP removed')[] = ['Inflow', 'Steady', 'Outflow', 'LP removed'];
+
+/** Pool age at the lock, in hours; null without a creation time. */
+const ageAtLock = (token: LockToken, lock: Lock) =>
+  token.poolCreatedAt ? (Date.parse(lock.snapshotAsOf) - Date.parse(token.poolCreatedAt)) / 3600000 : null;
+const probe = (token: LockToken) => probeExit(token.metrics.reserveUsd).level;
+/** Wallet Check risk readings a locked token can carry without a wallet: state, flow, LP and a positionProbeUsd position. */
+const walletRisk = (token: LockToken) => token.state === 'Zombie' || token.state === 'Declining' || token.flow?.level === 'Outflow' || token.flow?.lp === 'removed' || probe(token) === 'Low';
+const walletClear = (token: LockToken) => (token.state === 'Golden' || token.state === 'Alive' || token.state === 'Reviving')
+  && (token.flow?.level === 'Steady' || token.flow?.level === 'Inflow') && !token.flow?.lp && (probe(token) === 'High' || probe(token) === 'Medium');
+
+/**
+ * Rules F3, pre-registered in docs/VALIDATION.md#rules-f3: each test says the `group` faded more often than `base`.
+ * Every group reads only fields an F2 lock already carries, so the lock format does not change.
+ */
+export const markerHypotheses: { id: string; label: string; against: string; group: (token: LockToken, lock: Lock) => boolean; base: (token: LockToken, lock: Lock) => boolean }[] = [
+  { id: 'H5', label: 'LP removed', against: 'Steady', group: (t) => t.flow?.lp === 'removed', base: (t) => t.flow?.level === 'Steady' && !t.flow.lp },
+  { id: 'H6', label: 'Exit Low', against: 'Exit High', group: (t) => t.state !== 'Dormant' && probe(t) === 'Low', base: (t) => t.state !== 'Dormant' && probe(t) === 'High' },
+  { id: 'H7', label: 'Alive', against: 'Golden', group: (t) => t.state === 'Alive', base: (t) => t.state === 'Golden' },
+  { id: 'H8', label: 'Wallet risk', against: 'Wallet clear', group: (t) => t.state !== 'Dormant' && walletRisk(t), base: (t) => !walletRisk(t) && walletClear(t) },
+  { id: 'H9', label: 'Alive <24h', against: 'Alive 24h+', group: (t, l) => t.state === 'Alive' && (ageAtLock(t, l) ?? Infinity) < 24, base: (t, l) => t.state === 'Alive' && (ageAtLock(t, l) ?? -Infinity) >= 24 },
+];
+const preF3 = new Set(['F1', 'F2']);
+
 const exitRank: Record<ExitLevel, number> = { High: 3, Medium: 2, Low: 1, Unknown: 0 };
 
 /** Matrix, fade rates and hypothesis tests of one graded lock. */
@@ -139,8 +162,25 @@ export function summarize(lock: Lock, grade: Grade): ForwardSummary {
       ? fisherGreater(row.faded, row.read - row.faded, steady.faded, steady.read - steady.faded) : null;
     return { id, level, against: 'Steady' as FlowLevel, k: row.faded, n: row.read, baseK: steady.faded, baseN: steady.read, p, supported: p != null && p < m.forward.alpha };
   }) : undefined;
+  const fadeOf = (keep: (token: LockToken) => boolean) => {
+    let read = 0, fade = 0;
+    for (const token of lock.tokens.filter(keep)) {
+      const outcome = faded(token, graded.get(token.mint));
+      if (outcome == null) continue;
+      read++;
+      if (outcome) fade++;
+    }
+    return { read, fade };
+  };
+  const markerTests = preF3.has(lock.rules) ? undefined : markerHypotheses.map(({ id, label, against, group, base }) => {
+    const a = fadeOf((token) => group(token, lock));
+    const b = fadeOf((token) => base(token, lock));
+    const p = a.read && b.read ? fisherGreater(a.fade, a.read - a.fade, b.fade, b.read - b.fade) : null;
+    return { id, label, against, k: a.fade, n: a.read, baseK: b.fade, baseN: b.read, p, supported: p != null && p < m.forward.alpha };
+  });
   return {
     ...(flows ? { flows, flowTests } : {}),
+    ...(markerTests ? { markerTests } : {}),
     lock: lock.id, snapshotAsOf: lock.snapshotAsOf, horizon: grade.horizon, hours: grade.hours, gradedAt: grade.gradedAt,
     methodology: lock.methodology, rules: lock.rules,
     rows,

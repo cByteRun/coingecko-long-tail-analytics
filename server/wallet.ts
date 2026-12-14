@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { isAddress } from '@solana/kit';
 import { LRUCache } from 'lru-cache';
 import { methodology as m, states } from '../shared/methodology.ts';
-import type { DurabilityLevel, ExitLevel, GoldenStage, LiquidityFlow, Meta, State, TokenRow, WalletCheck, WalletGrade, WalletHolding } from '../shared/types.ts';
+import type { DurabilityLevel, ExitLevel, GoldenStage, LiquidityFlow, Meta, State, TokenRow, WalletCheck, WalletGrade, WalletHolding, WalletLiquidityRisk, WalletLiquidityRow } from '../shared/types.ts';
 import { cgUncached, num, sourceMode } from './coingecko.ts';
 import { constants } from './copy/narratives.ts';
 import { format, say, slot, type Slots } from './copy/render.ts';
@@ -236,7 +236,54 @@ export function summarize(picked: Picked, rows: HoldingRow[], info: Meta, readAt
     mix, exits,
     narrative: { headline, highlight, body: say('WALLET_BODY', 'wallet_body', slots, seed) ?? '', points, notes },
     holdings,
+    liquidity: walletLiquidity(holdings, seed),
   };
+}
+
+const exitRank: Record<ExitLevel, number> = { High: 3, Medium: 2, Low: 1, Unknown: 0 };
+const riskOrder: WalletLiquidityRow['risk'][] = ['lp_removed', 'narrowed', 'outflow', 'inflow', 'steady'];
+
+/**
+ * Liquidity risk to the wallet's own holdings, docs/METHODOLOGY.md#wallet-check: each holding's Liquidity Flow read as
+ * what it did to this position. The same position (value now) is set against the pool reserve then and now, so a
+ * fall of the reserve shows as a larger share of the pool and, past a limit, a lower Exit Capacity level. Holdings
+ * only: the market-wide Liquidity map stays on Market Pulse.
+ */
+export function walletLiquidity(holdings: WalletHolding[], seed: string): WalletLiquidityRisk {
+  const rows: WalletLiquidityRow[] = holdings.filter((h) => h.liquidity && h.liquidity.level !== 'Unknown').map((h) => {
+    const flow = h.liquidity!;
+    const positionBefore = flow.reserveBefore && flow.reserveBefore > 0 ? h.valueUsd / flow.reserveBefore : null;
+    const positionNow = flow.reserveNow && flow.reserveNow > 0 ? h.valueUsd / flow.reserveNow : null;
+    const exitBefore = exitLevel(positionBefore);
+    const exitNow = exitLevel(positionNow);
+    const narrowed = exitBefore !== 'Unknown' && exitNow !== 'Unknown' && exitRank[exitNow] < exitRank[exitBefore];
+    const risk: WalletLiquidityRow['risk'] = flow.lp === 'removed' ? 'lp_removed' : narrowed ? 'narrowed' : flow.level === 'Outflow' ? 'outflow' : flow.level === 'Inflow' ? 'inflow' : 'steady';
+    const text = say('WALLET_LIQ_ROW', 'wallet_liquidity', {
+      before: slot.pct(positionBefore), now: slot.pct(positionNow), exit_before: slot.text(exitBefore), exit_now: slot.text(exitNow),
+    }, `${seed}|${h.mint}`) ?? '';
+    return { mint: h.mint, pool: h.pool ?? null, symbol: h.symbol, image: h.image, valueUsd: h.valueUsd, share: h.share, flow, positionBefore, positionNow, exitBefore, exitNow, risk, text };
+  }).sort((a, b) => riskOrder.indexOf(a.risk) - riskOrder.indexOf(b.risk) || b.share - a.share);
+  const group = (keep: (row: WalletLiquidityRow) => boolean) => {
+    const list = rows.filter(keep);
+    return { count: list.length, share: list.reduce((sum, row) => sum + row.share, 0), valueUsd: list.reduce((sum, row) => sum + row.valueUsd, 0) };
+  };
+  const levels = {
+    Inflow: group((row) => row.flow.level === 'Inflow'), Steady: group((row) => row.flow.level === 'Steady'), Outflow: group((row) => row.flow.level === 'Outflow'),
+  };
+  const lpRemoved = group((row) => row.risk === 'lp_removed');
+  const narrowed = group((row) => row.exitNow !== 'Unknown' && row.exitBefore !== 'Unknown' && exitRank[row.exitNow] < exitRank[row.exitBefore]);
+  const params = { flow_move: slot.pct(m.liquidityFlow.move), flow_hours: slot.text(`${m.liquidityFlow.hours}h`) };
+  const unread = holdings.length - rows.length;
+  const text = [
+    !rows.length ? say('WALLET_LIQ_NONE', 'wallet_liquidity', { ...params, of: slot.count(holdings.length) }, seed)
+      : levels.Outflow.count ? say('WALLET_LIQ_OUT', 'wallet_liquidity', { ...params, count: slot.count(levels.Outflow.count), share: slot.pct(levels.Outflow.share), value: slot.usd(levels.Outflow.valueUsd) }, seed)
+        : say('WALLET_LIQ_NO_OUT', 'wallet_liquidity', { ...params, read: slot.count(rows.length), of: slot.count(holdings.length) }, seed),
+    lpRemoved.count ? say('WALLET_LIQ_LP', 'wallet_liquidity', { count: slot.count(lpRemoved.count), share: slot.pct(lpRemoved.share) }, seed) : null,
+    narrowed.count ? say('WALLET_LIQ_NARROWED', 'wallet_liquidity', { ...params, count: slot.count(narrowed.count), share: slot.pct(narrowed.share) }, seed) : null,
+    levels.Inflow.count ? say('WALLET_LIQ_IN', 'wallet_liquidity', { ...params, count: slot.count(levels.Inflow.count), share: slot.pct(levels.Inflow.share) }, seed) : null,
+    rows.length && unread ? say('WALLET_LIQ_UNREAD', 'wallet_liquidity', { ...params, unread: slot.count(unread) }, seed) : null,
+  ].filter((line): line is string => !!line);
+  return { hours: m.liquidityFlow.hours, read: rows.length, of: holdings.length, levels, lpRemoved, narrowed, rows, text };
 }
 
 /** Wallet Check cannot run: no Analyst key, or CoinGecko refused. The message names no address. */

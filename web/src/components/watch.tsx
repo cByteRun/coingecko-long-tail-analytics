@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ResearchReport, State, TokenLens, WatchGrade, WatchLens } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { Marked, StateBadge, TokenAvatar } from '@/components/common';
-import { ExternalIcons } from '@/components/external';
+import { ExternalIcons, usePoolOf } from '@/components/external';
 import { signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
@@ -132,6 +132,7 @@ export function RankBar({ rank, of }: { rank: number; of: number }) {
 }
 
 function TokenCell({ row, now, snapshotId }: { row: Row; now: State | null | undefined; snapshotId?: number }) {
+  const poolOf = usePoolOf();
   const saved = useWatchlist().includes(row.mint);
   const [saveError, setSaveError] = useState(false);
   const symbol = row.symbol.toUpperCase();
@@ -147,7 +148,7 @@ function TokenCell({ row, now, snapshotId }: { row: Row; now: State | null | und
           {row.lens && <GradeChip grade={row.lens.grade} />}
           <StateBadge state={row.state} />
         </div>
-        <ExternalIcons mint={row.mint} pool={'pool' in row ? (row as { pool?: string }).pool : undefined} />
+        <ExternalIcons mint={row.mint} pool={('pool' in row ? (row as { pool?: string }).pool : undefined) ?? poolOf.get(row.mint)} />
         {now !== undefined && <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
           Latest snapshot {now ? <StateBadge state={now} /> : <span>· no new observation</span>}
         </div>}

@@ -104,6 +104,46 @@ describe('summarize under rules F2', () => {
   });
 });
 
+describe('summarize under rules F3', () => {
+  const flow = (level: 'Inflow' | 'Steady' | 'Outflow' | 'Unknown', lp: 'removed' | null = null) => ({ level, change: null, lp, hours: 6 });
+  const at = '2026-12-15T00:00:00.000Z';
+  const created = (hours: number) => new Date(Date.parse(at) - hours * 3600000).toISOString();
+  // Synthetic lock: 4 LP removed (all fade), 12 young Alive Steady (6 fade), 8 mature Alive Steady (0 fade),
+  // 3 Golden Steady (0 fade), 4 Alive at Exit Low (reserve $2K: a $1K probe is half the pool; 3 fade).
+  const tokens: LockToken[] = [
+    ...Array.from({ length: 4 }, (_, i) => ({ ...token(`lp${i}`, 'Alive'), poolCreatedAt: created(5), flow: flow('Outflow', 'removed') })),
+    ...Array.from({ length: 12 }, (_, i) => ({ ...token(`y${i}`, 'Alive'), poolCreatedAt: created(3), flow: flow('Steady') })),
+    ...Array.from({ length: 8 }, (_, i) => ({ ...token(`m${i}`, 'Alive'), poolCreatedAt: created(72), flow: flow('Steady') })),
+    ...Array.from({ length: 3 }, (_, i) => ({ ...token(`g${i}`, 'Golden'), poolCreatedAt: created(30), flow: flow('Steady') })),
+    ...Array.from({ length: 4 }, (_, i) => ({ ...token(`x${i}`, 'Alive', 2000), poolCreatedAt: created(40), flow: flow('Unknown') })),
+  ];
+  const fades = (mint: string) => mint.startsWith('lp') || /^y[0-5]$/.test(mint) || /^x[0-2]$/.test(mint);
+  const lock: Lock = { id: 'F3', snapshotAsOf: at, lockedAt: '', methodology: m.version, rules: 'F3', tokens };
+  const grade: Grade = { lock: 'F3', horizon: 24, gradedAt: '', hours: 24, methodology: m.version, tokens: tokens.map((t) => graded(t.mint, fades(t.mint) ? 100 : t.metrics.reserveUsd, 50)) };
+  const summary = summarize(lock, grade);
+  const test = (id: string) => summary.markerTests!.find((item) => item.id === id)!;
+
+  it('registers H5 to H9 in order, each against its own base', () => {
+    expect(summary.markerTests!.map((item) => [item.id, item.label, item.against])).toEqual([
+      ['H5', 'LP removed', 'Steady'], ['H6', 'Exit Low', 'Exit High'], ['H7', 'Alive', 'Golden'], ['H8', 'Wallet risk', 'Wallet clear'], ['H9', 'Alive <24h', 'Alive 24h+'],
+    ]);
+  });
+  it('H5: LP removed against Steady pools without an LP reading', () => expect(test('H5')).toMatchObject({ k: 4, n: 4, baseK: 6, baseN: 23, supported: true }));
+  it('H6: a $1K position at Exit Low against Exit High', () => expect(test('H6')).toMatchObject({ k: 3, n: 4, baseK: 10, baseN: 27 }));
+  it('H7: Alive against Golden, so support means Golden held up better', () => expect(test('H7')).toMatchObject({ k: 13, n: 28, baseK: 0, baseN: 3 }));
+  it('H8: any Wallet Check risk reading against none', () => expect(test('H8')).toMatchObject({ k: 7, n: 8, baseK: 6, baseN: 23, supported: true }));
+  it('H9: young Alive pools against Alive 24h or older (the F1 post-hoc split, now registered)', () => {
+    // The four LP removed tokens are Alive and 5h old, so they count as young too.
+    expect(test('H9')).toMatchObject({ k: 10, n: 16, baseK: 3, baseN: 12 });
+  });
+  it('keeps H1 to H4 and adds nothing to F1 or F2 locks', () => {
+    expect(summary.tests.map((item) => item.id)).toEqual(['H1', 'H2']);
+    expect(summary.flowTests!.map((item) => item.id)).toEqual(['H3', 'H4']);
+    expect(summarize({ ...lock, rules: 'F2' }, grade).markerTests).toBeUndefined();
+    expect(summarize({ ...lock, rules: 'F1' }, grade).markerTests).toBeUndefined();
+  });
+});
+
 describe('exitTrend', async () => {
   const { exitTrend } = await import('../server/exit.ts');
   const at = '2026-12-13T00:00:00.000Z';
