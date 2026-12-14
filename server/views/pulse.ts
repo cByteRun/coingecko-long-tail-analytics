@@ -24,6 +24,25 @@ function counts(rows: TokenRow[]) {
   })) as Record<State, { count: number; share: number }>;
 }
 
+const featuredInto: State[] = ['Zombie', 'Dormant', 'Reviving', 'Declining', 'Alive'];
+
+/**
+ * The move Market Pulse and the Key insights rail lead with: a move a later snapshot has read again and that held,
+ * of a token that moved the fewest times in the window (a settled move, not a token flipping at a cutoff),
+ * into the state that says the most (Zombie first), then the deepest main pool. Without a held move, the first read
+ * again, else the newest. Ordering only: no cutoff decides which moves qualify.
+ */
+export function featuredMove<T extends { mint: string; to: State; at: string | Date }>(
+  moves: T[], outcomeOf: (move: T) => string, reserveOf: Map<string, number>,
+): T | undefined {
+  const perToken = new Map<string, number>();
+  for (const move of moves) perToken.set(move.mint, (perToken.get(move.mint) ?? 0) + 1);
+  const rank = (state: State) => { const index = featuredInto.indexOf(state); return index < 0 ? featuredInto.length : index; };
+  const held = moves.filter((move) => outcomeOf(move) === 'held').sort((a, b) =>
+    perToken.get(a.mint)! - perToken.get(b.mint)! || rank(a.to) - rank(b.to) || (reserveOf.get(b.mint) ?? 0) - (reserveOf.get(a.mint) ?? 0));
+  return held[0] ?? moves.find((move) => outcomeOf(move) !== 'pending') ?? moves[0];
+}
+
 export function survivalBuckets(rows: TokenRow[], now: number): SurvivalBucket[] {
   const buckets = [
     { key: 'd0', label: 'D0', hint: '(Launch)', min: 0, max: 1 },
@@ -342,7 +361,8 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const bySector = segmentMoves(selected, scoped, viewChecks, (row) => row.sector);
   const byLaunchpad = segmentMoves(selected, scoped, viewChecks, (row) => row.launchpad);
   const outcomeOf = new Map(readAgain.map((check) => [`${check.mint}|${check.at}`, check.check]));
-  const pick = windowMoves.find((move) => (outcomeOf.get(`${move.mint}|${new Date(move.at).toISOString()}`) ?? 'pending') !== 'pending') ?? windowMoves[0];
+  const pick = featuredMove(windowMoves, (move) => outcomeOf.get(`${move.mint}|${new Date(move.at).toISOString()}`) ?? 'pending',
+    new Map(rows.map((row) => [row.mint, row.metrics.reserveUsd ?? 0])));
   if (pick) {
     const [history, tokenMoves, base] = await Promise.all([
       tokenHistory(pick.mint), recentTransitions(20, undefined, pick.mint, snapshot.asOf),

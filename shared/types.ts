@@ -615,7 +615,10 @@ export interface Autopsy {
   priceChange7d: number | null;
   marketCapChange7d: number | null;
   reserveChange: number | null;
+  /** Last 24h volume against the 24h before it, from 4h candles read by timestamp. */
   volumeChange: number | null;
+  /** USD volume of the 24h before the last 24h, the base of volumeChange. */
+  volumePrior24h: number | null;
   holdersChange: number | null;
   timeline: { state: State | 'Launch'; at: string }[];
   candles: Candle[];

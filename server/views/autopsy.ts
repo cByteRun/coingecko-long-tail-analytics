@@ -144,6 +144,19 @@ function watch({ state, metrics, code: rule }: TokenRow, signals: Autopsy['token
  * Lifecycle Feed and Market Pulse carry the snapshot the finding was read at and the move it names, so the page opens
  * on that reading even after newer snapshots. This says which move the link named and what was recorded after it.
  */
+/**
+ * Volume of the last 24h against the 24h before it, from candles keyed by start time.
+ * CoinGecko leaves out candles without trades, so the windows are read by timestamp, not by count:
+ * a count would reach back past a gap and compare against a week-old candle.
+ */
+export function volumeChange24h(candles: Candle[], now: number): { change: number | null; prior: number | null } {
+  const day = 24 * 3600000;
+  const sum = (from: number, to: number) => candles.filter((c) => c.t >= from && c.t < to).reduce((total, c) => total + c.v, 0);
+  const prior = sum(now - 2 * day, now - day);
+  if (!candles.length) return { change: null, prior: null };
+  return { change: prior > 0 ? sum(now - day, now + day) / prior - 1 : null, prior };
+}
+
 export function pinOf({ moveAt, snapshot, latest, moves, later, seed }: {
   moveAt: string | null;
   snapshot: { id: number; asOf: Date } | null; latest: { id: number; asOf: Date } | null;
@@ -267,8 +280,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const first = candles[0];
   const last = candles.at(-1);
   const priceChange7d = first && last && first.o > 0 ? last.c / first.o - 1 : null;
-  const recentVolume = candles.slice(-6).reduce((sum, candle) => sum + candle.v, 0);
-  const priorVolume = candles.slice(-12, -6).reduce((sum, candle) => sum + candle.v, 0);
+  const volume = volumeChange24h(candles, Date.now());
   const firstReserve = history.find((row) => (row.metrics as Metrics).reserveUsd)?.metrics as Metrics | undefined;
   const hits = storedSignals.filter((signal) => signal.hit);
   const repeat = repeating(trades);
@@ -348,7 +360,8 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     priceChange7d,
     marketCapChange7d: priceChange7d,
     reserveChange: firstReserve?.reserveUsd && reserve ? reserve / firstReserve.reserveUsd - 1 : null,
-    volumeChange: priorVolume > 0 ? recentVolume / priorVolume - 1 : null,
+    volumeChange: volume.change,
+    volumePrior24h: volume.prior,
     holdersChange: null,
     timeline,
     lastMove: moves[0] ?? null,

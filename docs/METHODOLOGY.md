@@ -384,7 +384,7 @@ Launchpad is read from the mint suffix or the bonding-curve DEX. Token Screener 
 
 ## Pinned findings
 
-A finding names a move read at one snapshot. Every link from a finding to Token Autopsy carries both: `?snapshot=<id>&move=<time>` ([path.tsx](../web/src/components/path.tsx) `findingPath`). Links that carry them: Daily Research's current read and its evidence path, the Lifecycle Feed, Market Pulse's featured move and transitions table, the Key insights rail's Latest move and the header's move list. The share dialog keeps both, so the PNG card, the X draft and the unfurling link read the same snapshot as the page.
+A finding names a move read at one snapshot. Every link from a finding to Token Autopsy carries both: `?snapshot=<id>&move=<time>` ([path.tsx](../web/src/components/path.tsx) `findingPath`). Links that carry them: Daily Research's current read and its evidence path, the Lifecycle Feed, Market Pulse's featured move and transitions table, the Key insights rail's Featured move and the header's move list. The share dialog keeps both, so the PNG card, the X draft and the unfurling link read the same snapshot as the page.
 
 The server ([autopsy.ts](../server/views/autopsy.ts) `pinOf`) opens the pinned snapshot and says one of four things:
 
@@ -499,7 +499,7 @@ A measure **changed** at the move (or since it) when it moved by at least `struc
 
 **Pool change.** From v0.11 each observation stores its main pool (`metrics.pool`). When the readings before, at and after the move name different pools, the text says so first (`STRUCT_POOL_CHANGED`) and the comparison spans two pools: part of the move can come from reading a different pool. Observations stored before v0.11 have no pool, so no change is claimed for them.
 
-**Shell.** The Key insights rail shows the Latest move: the newest move in the Market Pulse window that a later snapshot has read again (else the newest), with its reason and the token's State Durability (`latestMove` in `/api/pulse`). On a token, the rail names the route by case (Move → Why → Evidence → Outcome, or State → Signals → Trades & pools → History) and counts the state's run in later snapshots and hours; the durability level stays in the State Durability card.
+**Shell.** The Key insights rail and the Market Pulse lead show the Featured move (`latestMove` in `/api/pulse`, picked by `featuredMove` in [pulse.ts](../server/views/pulse.ts)): among moves in the window that a later snapshot read again and that held, the one whose token moved the fewest times in the window, then into Zombie, Dormant, Reviving, Declining, Alive in that order, then the deepest main pool; without a held move, the first read again, else the newest. The pick orders moves and sets no cutoff. It shows with its reason and the token's State Durability. On a token, the rail names the route by case (Move → Why → Evidence → Outcome, or State → Signals → Trades & pools → History) and counts the state's run in later snapshots and hours; the durability level stays in the State Durability card.
 
 **Wallet path.** Wallet Check links each holding that changed state to its State Durability and Trading Structure in Token Autopsy and to the token on Solscan, and shows the coverage of the checked value: snapshot reads with history, live reads without it, and holdings with no pool. Only snapshot reads can show a move.
 

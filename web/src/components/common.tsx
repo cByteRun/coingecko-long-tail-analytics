@@ -324,3 +324,28 @@ export function SourceTag({ kind, at, detail, className }: { kind: 'snapshot' | 
     </span>
   );
 }
+
+/**
+ * A closed section of secondary reads, so a screen leads with its question. Following an anchor that lives
+ * inside it (from the Key insights rail or a link) opens it first and scrolls to the anchor.
+ */
+export function MoreSection({ title, hint, anchors, id, children }: { title: string; hint: string; anchors: string[]; id?: string; children: ReactNode }) {
+  const { hash } = useLocation();
+  const inside = anchors.includes(hash);
+  const [open, setOpen] = useState(inside);
+  useEffect(() => {
+    if (!inside) return;
+    setOpen(true);
+    requestAnimationFrame(() => document.querySelector(hash)?.scrollIntoView({ block: 'start' }));
+  }, [hash, inside]);
+  return (
+    <details id={id} open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="group scroll-mt-16 rounded-xl border bg-card/40">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 text-[14px] font-semibold">
+        <span>{title} <span className="ml-1 text-[12.5px] font-normal text-muted-foreground">{hint}</span></span>
+        <span className="text-[12px] font-normal text-primary group-open:hidden">Show</span>
+        <span className="hidden text-[12px] font-normal text-primary group-open:inline">Hide</span>
+      </summary>
+      {open && <div className="grid gap-3 px-3 pb-3">{children}</div>}
+    </details>
+  );
+}

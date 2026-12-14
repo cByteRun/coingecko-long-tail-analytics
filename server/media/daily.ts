@@ -31,6 +31,7 @@ function aggregates(rows: TokenRow[], now: number) {
     d1Survival: d1.length >= m.d1Min ? share(d1.filter((row) => row.state !== 'Dormant').length, d1.length) : null,
     unknown: trending.filter((row) => row.state === 'Unknown').length,
     d1Count: d1.length,
+    d1Trading: d1.filter((row) => row.state !== 'Dormant').length,
   };
 }
 
@@ -68,7 +69,7 @@ export async function buildReport(): Promise<ResearchReport | null> {
     delta_pp: slot.points(zDelta), as_of: slot.time(snapshot.asOf),
     top_signal: slot.text(topSignal?.toLowerCase()), top_signal_count: slot.count(topSignalCount || null),
     turnover: slot.x(today.reserve > 0 ? today.volume / today.reserve : null),
-    d1: slot.pct(today.d1Survival), n: slot.count(today.d1Count),
+    d1: slot.pct(today.d1Survival), d1_k: slot.count(today.d1Survival == null ? null : today.d1Trading), n: slot.count(today.d1Count),
   };
   const highlight = say('MKT_HIGHLIGHT', 'report_highlight', slots, seed)!;
   const title = say(frame, 'report_title', { ...slots, highlight: slot.text(highlight) }, seed)!;
@@ -104,7 +105,7 @@ export async function buildReport(): Promise<ResearchReport | null> {
       { label: 'Trending Volume (24h)', value: today.volume, format: 'usd', change: change(today.volume, before?.volume), changeFormat: 'pct' },
       { label: 'Active Wallets (24h, by pool)', value: today.wallets, format: 'count', change: change(today.wallets, before?.wallets), changeFormat: 'pct' },
       { label: 'New Tokens (24h)', value: today.newTokens, format: 'count', change: change(today.newTokens, before?.newTokens), changeFormat: 'pct' },
-      { label: 'D1 Survival Rate', value: today.d1Survival, format: 'pct', change: today.d1Survival != null && before?.d1Survival != null ? (today.d1Survival - before.d1Survival) * 100 : null, changeFormat: 'pp' },
+      { label: 'Day-old launches trading', value: today.d1Survival, format: 'pct', change: today.d1Survival != null && before?.d1Survival != null ? (today.d1Survival - before.d1Survival) * 100 : null, changeFormat: 'pp' },
     ],
     series: await trendingSeries(new Date(now - 7 * day)),
     whatHappened,

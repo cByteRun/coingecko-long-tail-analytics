@@ -26,7 +26,7 @@ function apply(rows: TokenRow[], filter: CohortFilter, now: number) {
 }
 
 function curve(rows: TokenRow[], now: number) {
-  return [['D0', 0], ['D1', 1], ['D7', 7], ['D30', 30], ['D90+', 90]].map(([label, min]) => {
+  return [['D0+', 0], ['D1+', 1], ['D7+', 7], ['D30+', 30], ['D90+', 90]].map(([label, min]) => {
     const eligible = rows.filter((row) => (ageDays(row, now) ?? -1) >= (min as number));
     return { day: label as string, share: eligible.length >= m.curveMin ? share(eligible.filter((row) => isAlive(row.state)).length, eligible.length) : null };
   });

@@ -95,10 +95,9 @@ function useScreenAnchors(location: Location): { hash: string; label: string }[]
         ...(!watch ? [{ hash: '#the-read', label: 'The read' }] : []),
         { hash: '#outcomes', label: 'Did calls hold?' },
         { hash: '#lifecycle-mix', label: 'Lifecycle mix' },
-        { hash: '#watch-snapshot', label: 'Tokens to watch' },
-        { hash: '#watch-track', label: 'Watch grade history' },
         { hash: '#transitions', label: 'Feed · Research · Survival' },
-        ...(!watch ? [{ hash: '#why-it-matters', label: 'Why it matters' }] : []),
+        { hash: '#watch-snapshot', label: watch ? 'Tokens to watch' : 'More: tokens to watch' },
+        ...(!watch ? [{ hash: '#why-it-matters', label: 'More: why it matters' }] : []),
       ];
     }
     case 'autopsy': return hasMint ? [
@@ -176,7 +175,7 @@ export function InsightRail() {
         {/* Market-wide insights belong to the overview screens; on a token the rail keeps only its route. */}
         {latest && !onToken && (
           <div className="grid gap-0.5 border-t pt-2.5">
-            <p className={group}>Latest move</p>
+            <p className={group}>Featured move</p>
             <Link to={findingPath(latest.move.mint, pulse.data?.meta.snapshotId, latest.move.at, '#state-durability')} className="rail-item mx-1 grid gap-1 rounded-lg border px-2.5 py-2 text-[11.5px] leading-snug hover:border-primary/45"
               style={{ borderColor: `color-mix(in srgb, ${durabilityTone[latest.durability.level]} 35%, transparent)` }}>
               <span className="flex items-center gap-1 font-semibold">

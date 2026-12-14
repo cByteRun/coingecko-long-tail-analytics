@@ -70,6 +70,7 @@ Write repository documentation in English. Use the product’s UI names and pres
 | [README.md](README.md) | Product case, opportunities, quickstart, judging map, demo and integrations | User-visible features, setup, endpoints, TTLs or submission links change |
 | [Product concept](docs/CONCEPT.md) | Organizer goals, audience, hypotheses, scope, a methodology summary and the product validation plan | The audience, criteria or MVP scope changes, or the summary no longer matches Methodology |
 | [Methodology](docs/METHODOLOGY.md) | Data model, metrics, Zombie Detector, state flow, Exit Capacity, findings, missing data, text generation and parameters | A metric, rule, parameter, template or screen text changes |
+| [Reading guide](docs/READING_GUIDE.md) | The four screens of the demo, term levels, key figures with definition, denominator and horizon, why two figures differ, known limits | A figure, its definition or where it appears changes, or a new figure could be read as contradicting another |
 | [Validation ledger](docs/VALIDATION.md) | Blind labeling, labels.csv columns, metrics, sample plan, persistence, text checks and scoreboard | Labels are added, a seven-day read is done, a check changes or the methodology version changes |
 | [Architecture](docs/ARCHITECTURE.md) | Runtime, file map, data flow, integrations, storage and HTTP behavior | Significant files move or integration, deployment, cache, contracts or storage changes |
 | [Track brief](docs/BRIEF.md) | Organizer’s published requirements | The organizer changes the track requirements |

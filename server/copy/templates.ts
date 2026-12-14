@@ -299,7 +299,7 @@ export const templates: Template[] = [
   t('EV_LIQUIDITY', 'report_evidence', '{{reserve_usd}} across trending pools'),
   t('EV_CHANGE', 'report_evidence', '{{change}} vs yesterday'),
   t('EV_TURNOVER', 'report_evidence', '{{volume_usd}} traded in 24h, {{turnover}} the pooled liquidity.'),
-  t('EV_D1', 'report_evidence', '{{d1}} of {{n}} day-old launches still trade.'),
+  t('EV_D1', 'report_evidence', '{{d1_k}} of {{n}} day-old launch-cohort tokens ({{d1}}) traded in the last 24h, at this edition\'s snapshot.'),
   t('COV_D1_PENDING', 'report_evidence', 'D1 survival appears once {{d1_min}} launch-cohort tokens are a day old.'),
   t('MKT_ZOMBIE_SHARE_HIGH', 'report_bottom_line',
     'The Zombie threshold was reached by {{zombies}} of {{trending}} trending tokens.'),

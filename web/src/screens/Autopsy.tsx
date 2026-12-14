@@ -9,7 +9,7 @@ import { methodology } from '@shared/methodology';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { screenQuestion, Attribution, Empty, Finding, InfoTip, PageHeader, SourceTag, StateBadge, stateColor, stateIcon, Marked, chartTooltipAppearance } from '@/components/common';
+import { screenQuestion, MoreSection, Attribution, Empty, Finding, InfoTip, PageHeader, SourceTag, StateBadge, stateColor, stateIcon, Marked, chartTooltipAppearance } from '@/components/common';
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -59,7 +59,7 @@ function TokenStrip({ data }: { data: AutopsyData }) {
       <div className="grid min-w-0 basis-full grid-cols-2 gap-x-4 gap-y-3 border-white/10 sm:grid-cols-5 2xl:flex-1 2xl:border-l 2xl:pl-5">
         <Metric label="Price" value={price(token.metrics.priceUsd)} change={data.priceChange7d} suffix="(7D)" />
         <Metric label="Market Cap" value={usd(token.metrics.marketCapUsd ?? token.metrics.fdvUsd)} change={data.marketCapChange7d} suffix="(7D)" />
-        <Metric label="24h Volume" value={usd(token.metrics.volume.h24)} change={data.volumeChange} />
+        <Metric label="24h Volume" value={usd(token.metrics.volume.h24)} change={data.volumeChange} suffix={data.volumePrior24h == null ? undefined : `vs ${usd(data.volumePrior24h)} prev. 24h`} />
         <Metric label="Liquidity" value={usd(token.metrics.reserveUsd)} change={data.reserveChange} />
         <Metric label="Holders" value={count(data.info.holders)} change={data.holdersChange} />
       </div>
@@ -354,14 +354,18 @@ export function Autopsy() {
             : <><TradingStructure structure={data.structure} signals={data.token.signals} sample={data.sample?.signals} sources={data.sources} moved={!!data.lastMove} /><PoolStatus activity={data.poolActivity} pool={data.token.pool} /></>}
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><DurabilityCard durability={data.durability} /><LifecycleStory data={data} moveShown /></div>
           {/* 3. Why the state reads as it does now: its signals, its distance to the cutoffs, and the Golden checks over time. */}
-          <SectionLabel step="3" title="The state now" hint="Signals · distance to the next state · Golden checks" />
+          <SectionLabel step="3" title="The state now" hint="Signals behind the state" />
           <WhyPanel key={mint} data={data} />
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"><MarginsCard margins={data.margins} /><WatchPanel data={data} /></div>
-          {/* 4. Supporting context, on request. */}
-          <SectionLabel step="4" id="supporting-context" title="Supporting context" hint="Exit Capacity · wallets · full metrics" />
-          <div className="grid gap-3 xl:grid-cols-2"><ExitGauge data={data} /><Wallets data={data} /></div>
-          <div className="grid gap-3 xl:grid-cols-2"><Repeating data={data} /><VolumeLiquidity data={data} /></div>
-          <EvidenceLog data={data} />
+          {/* 4. Supporting context: Exit Capacity stays in view; the rest opens on request. */}
+          <SectionLabel step="4" id="supporting-context" title="Supporting context" hint="Distance to the next state · Exit Capacity · more evidence on request" />
+          <div className="grid gap-3 xl:grid-cols-2"><MarginsCard margins={data.margins} /><ExitGauge data={data} /></div>
+          <MoreSection title="More evidence" hint="Watch grade and Golden checks · wallets · repeated trades · volume against liquidity · evidence log"
+            anchors={['#watch-grade']}>
+            <WatchPanel data={data} />
+            <div className="grid gap-3 xl:grid-cols-2"><Wallets data={data} /><Repeating data={data} /></div>
+            <VolumeLiquidity data={data} />
+            <EvidenceLog data={data} />
+          </MoreSection>
           <Attribution asOf={data.meta.asOf} />
         </>
       )}

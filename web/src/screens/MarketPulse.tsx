@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { screenQuestion, Attribution, Emphasis, MarkLegend, Empty, Finding, Findings, InfoTip, InsightArt, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
+import { screenQuestion, MoreSection, Attribution, Emphasis, MarkLegend, Empty, Finding, Findings, InfoTip, InsightArt, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
 import { methodology } from '@shared/methodology';
 import { usePulse } from '@/lib/api';
 import { readLastVisit, writeLastVisit } from '@/lib/saved';
@@ -606,13 +606,12 @@ export function MarketPulse() {
           <section id="outcomes" aria-labelledby="outcomes-title" className="scroll-mt-20">
             <h2 id="outcomes-title" className="mb-0.5 flex items-center gap-2 px-1 text-[15px] font-semibold">Did yesterday’s calls hold?
               <InfoTip>Four checks on the states, each with its own rule in the validation ledger: whether a move survives the next snapshot, whether healthy markets stay quiet, where an earlier snapshot’s states went, and states locked before their outcome.</InfoTip></h2>
-            <p className="mb-2 px-1 text-[12.5px] text-muted-foreground">Move held · controls stay quiet · states a day later · locked before the outcome · does Golden hold</p>
+            <p className="mb-2 px-1 text-[12.5px] text-muted-foreground">Move held · controls stay quiet · states a day later · locked before the outcome</p>
             <div className="grid gap-3 min-[1024px]:grid-cols-2">
               <MoveConfirmCard confirm={data.confirm} />
               <ControlsCard controls={data.controls} />
               <TransitionMatrix data={data} />
               <ForwardTest data={data} />
-              {data.goldenHold && <GoldenHoldCard hold={data.goldenHold} />}
             </div>
           </section>
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-1 pt-1" role="status">
@@ -633,8 +632,15 @@ export function MarketPulse() {
           </div>
           <StateCards data={data} snapshot={snapshot} />
           <SegmentMovesCard data={data} />
-          {data.watch && <WatchSnapshot watch={data.watch} snapshot={snapshot} />}
-          {data.narrative.notes.length > 0 && <WhyItMatters data={data} />}
+          {data.scope === 'watch'
+            ? data.watch && <WatchSnapshot watch={data.watch} snapshot={snapshot} />
+            : (data.watch || data.goldenHold || data.narrative.notes.length > 0) && (
+              <MoreSection title="More from this snapshot" hint="Tokens to watch · Does Golden hold Alive? · Why it matters" anchors={['#watch-snapshot', '#watch-track', '#golden-hold', '#why-it-matters']}>
+                {data.watch && <WatchSnapshot watch={data.watch} snapshot={snapshot} />}
+                {data.goldenHold && <div id="golden-hold" className="scroll-mt-20"><GoldenHoldCard hold={data.goldenHold} /></div>}
+                {data.narrative.notes.length > 0 && <WhyItMatters data={data} />}
+              </MoreSection>
+            )}
           <NextScreens data={data} onShare={() => setShare(true)} />
           <Attribution asOf={data.meta.asOf} />
           {data.research && <ShareDialog open={share} onOpenChange={setShare} reportId={data.research.id} />}
