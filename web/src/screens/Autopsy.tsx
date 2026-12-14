@@ -2,7 +2,7 @@ import { LoadingPanel } from '@/components/loading';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { Pin, Activity, ArrowUpRight, BarChart3, Copy, Droplet, Repeat, Sparkles, Star, Users } from 'lucide-react';
+import { Pin, Activity, ArrowUpRight, BarChart3, Copy, Crown, Droplet, Repeat, Sparkles, Star, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { Autopsy as AutopsyData, Signal } from '@shared/types';
 import { methodology } from '@shared/methodology';
@@ -213,7 +213,7 @@ function Wallets({ data }: { data: AutopsyData }) {
   const ring = [{ value: top5Share ?? 0 }, { value: 1 - (top5Share ?? 0) }];
   return (
     <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Wallet Concentration <EvidenceTag sources={data.sources} of="trades" /> <InfoTip>Share of USD volume by sender wallet in the last {data.trades.count} trades of the main pool (CoinGecko pool trades).</InfoTip></CardTitle><CardDescription>Trading volume by wallet ({data.trades.window}).</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle>Wallet Concentration <EvidenceTag sources={data.sources} of="trades" /> <InfoTip>Share of USD volume by sender wallet in the {data.trades.count} trades of the main pool read from CoinGecko trades/range.</InfoTip></CardTitle><CardDescription>Trading volume by wallet ({data.trades.window}).</CardDescription></CardHeader>
       <CardContent className="mt-1 grid items-center gap-3 min-[480px]:grid-cols-[130px_minmax(0,1fr)]">
         {top.length === 0 ? <Empty className="col-span-2 h-[150px]">No trades returned for this pool.</Empty> : (
           <>
@@ -231,6 +231,52 @@ function Wallets({ data }: { data: AutopsyData }) {
               </tbody>
             </table>
           </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Top traders in the window: who made the volume, what each bought and sold, and who still holds. Sentences come from the API. */
+function TopTradersCard({ data }: { data: AutopsyData }) {
+  const { traders } = data;
+  const window = traders.window;
+  return (
+    <Card id="top-traders" className="scroll-mt-16">
+      <CardHeader className="flex-col items-start gap-0">
+        <CardTitle className="flex items-center gap-2"><Crown className="size-4 text-[#f5c84c]" /> Whale &amp; Top Trader Activity <EvidenceTag sources={data.sources} of="trades" />
+          <InfoTip>The wallets with the most USD volume in the trades read from CoinGecko trades/range, with what each bought and sold there. Holder rank and share come from CoinGecko top_holders now (Analyst key). Window totals, not profit: CoinGecko top_traders is not available to this key. No role is named.</InfoTip></CardTitle>
+        <CardDescription>{window ? `${count(window.trades)} trades by ${count(window.wallets)} wallets, ${dateTime(window.from)} – ${time(window.to)} UTC · ${window.complete ? 'whole window' : 'sample'}` : 'No trades read for the main pool.'}</CardDescription>
+      </CardHeader>
+      <CardContent className="mt-2 grid gap-3">
+        {traders.text.some((_, i) => traders.kinds[i] === 'finding') && <Finding kind="finding" size="sm">{traders.text.filter((_, i) => traders.kinds[i] === 'finding').map((line, i) => <span key={i}>{i > 0 && ' '}<Marked text={line} /></span>)}</Finding>}
+        {traders.text.filter((_, i) => traders.kinds[i] === 'caveat').map((line) => <Finding key={line} kind="caveat" size="sm"><Marked text={line} /></Finding>)}
+        {traders.rows.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] text-[12.5px]">
+              <thead><tr className="text-[11.5px] text-muted-foreground">
+                <th className="py-1 text-left font-normal">Wallet</th><th className="text-right font-normal">Bought</th><th className="text-right font-normal">Sold</th>
+                <th className="text-right font-normal">Net</th><th className="text-right font-normal">Trades</th><th className="text-right font-normal">Share of volume</th><th className="pl-3 text-left font-normal">Holds now</th>
+              </tr></thead>
+              <tbody>
+                {traders.rows.map((row) => (
+                  <tr key={row.wallet} className="border-t border-white/5">
+                    <td className="py-1.5"><a href={`https://solscan.io/account/${row.wallet}`} target="_blank" rel="noreferrer" className="font-mono text-[12px] hover:text-primary">{shortAddress(row.wallet)}</a></td>
+                    <td className="text-right num text-alive">{usd(row.boughtUsd)}</td>
+                    <td className="text-right num text-zombie">{usd(row.soldUsd)}</td>
+                    <td className={cn('text-right num font-semibold', row.side === 'buy' ? 'text-alive' : row.side === 'sell' ? 'text-zombie' : 'text-muted-foreground')}>
+                      {row.side === 'even' ? <span className="mr-1 rounded border border-white/15 px-1 text-[10.5px] font-medium">≈ even</span> : null}{row.netUsd > 0 ? '+' : row.netUsd < 0 ? '−' : ''}{usd(Math.abs(row.netUsd))}</td>
+                    <td className="text-right num text-muted-foreground">{count(row.buys)} / {count(row.sells)}</td>
+                    <td className="text-right num">{pct(row.share)}</td>
+                    <td className="pl-3 text-[12px]">{row.holder
+                      ? <span className="inline-flex items-center gap-1 rounded-full border border-[#f5c84c]/40 bg-[#f5c84c]/10 px-2 py-0.5 text-[#f5c84c]">#{row.holder.rank ?? '–'} holder · {pct(row.holder.percentage != null ? row.holder.percentage / 100 : null)}{row.holder.valueUsd != null && <> · {usd(row.holder.valueUsd)}</>}</span>
+                      : <span className="text-muted-foreground">{traders.holdersRead ? 'Not in top 10' : 'Not read'}</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">Trades column: buys / sells in the window. ≈ even: net within {pct(methodology.traders.evenShare, 0)} of the wallet’s window volume. Holds now: rank and share of supply among CoinGecko’s ten largest holders.</p>
+          </div>
         )}
       </CardContent>
     </Card>
@@ -360,7 +406,7 @@ export function Autopsy() {
   }
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader question={screenQuestion.autopsy} art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace a token’s lifecycle state to the trading signals and reserve of its main pool."
+      <PageHeader question={screenQuestion.autopsy} art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace one token’s move to the rule that fired, the wallets that traded around it and the reserve behind an exit."
         jump={data ? { to: '#move-evidence', label: 'See the evidence' } : undefined}>
         <Button variant="outline" disabled={!data && !watching} aria-pressed={watching} onClick={() => setWatchError(!toggleWatch(mint))}><Star /> {watching ? 'Remove from Watchlist' : 'Add to Watchlist'}</Button>
         {snapshot && !data?.pin && data?.meta.snapshotId !== undefined && <Button variant="outline" asChild><Link to={`/autopsy/${mint}`}>Open latest observation</Link></Button>}
@@ -390,6 +436,7 @@ export function Autopsy() {
           {poolsMatter(data.poolActivity)
             ? <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><PoolMigration activity={data.poolActivity} sources={data.sources} /><TradingStructure structure={data.structure} signals={data.token.signals} sample={data.sample?.signals} sources={data.sources} moved={!!data.lastMove} /></div>
             : <><TradingStructure structure={data.structure} signals={data.token.signals} sample={data.sample?.signals} sources={data.sources} moved={!!data.lastMove} /><PoolStatus activity={data.poolActivity} pool={data.token.pool} /></>}
+          <TopTradersCard data={data} />
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><DurabilityCard durability={data.durability} /><LifecycleStory data={data} moveShown /></div>
           {/* 3. Why the state reads as it does now: its signals, its distance to the cutoffs, and the Golden checks over time. */}
           <SectionLabel step={data.questions ? '4' : '3'} title="The state now" hint="Signals behind the state" />

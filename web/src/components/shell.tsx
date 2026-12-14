@@ -105,7 +105,7 @@ function Brand() {
       <span className="hidden leading-none min-[420px]:block">
         <span className="block text-[19px] font-bold tracking-tight">Token <span className="brand-gradient">Pulse</span></span>
         <span className="mt-1 hidden items-center gap-1.5 whitespace-nowrap text-[11px] text-foreground/75 sm:flex">
-          {asOf ? <><span className="live-dot" aria-hidden="true" /> Snapshot {time(asOf)} UTC · {ago(asOf, now)}</> : 'Solana Token Lifecycle Research'}
+          {asOf ? <><span className="live-dot" aria-hidden="true" /> Snapshot {time(asOf)} UTC · {ago(asOf, now)}</> : 'Solana token lifecycle research'}
         </span>
       </span>
     </Link>

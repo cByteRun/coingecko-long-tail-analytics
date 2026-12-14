@@ -412,6 +412,23 @@ export interface Trade {
   tx: string;
 }
 
+/** Top traders in the window, docs/METHODOLOGY.md#top-traders-in-the-window. Window totals in USD; no profit is read. */
+export interface TopTraders {
+  window: { from: string; to: string; trades: number; wallets: number; volumeUsd: number; complete: boolean } | null;
+  rows: {
+    wallet: string; boughtUsd: number; soldUsd: number; netUsd: number; buys: number; sells: number; share: number | null;
+    /** Net buyer, net seller, or about even: net within `traders.evenShare` of the wallet's window volume. */
+    side: 'buy' | 'sell' | 'even';
+    /** The wallet's place among CoinGecko's ten largest holders now, when it is one of them. */
+    holder: { rank: number | null; label: string | null; percentage: number | null; valueUsd: number | null } | null;
+  }[];
+  /** False without the top-holders read (keyless mode or an archived view): `holder` is then unknown, not absent. */
+  holdersRead: boolean;
+  text: string[];
+  /** Kind of each line of `text`: what the window shows, or a limit of the read. */
+  kinds: ('finding' | 'caveat')[];
+}
+
 export interface WalletShare { wallet: string; volume: number; share: number; trades: number }
 
 export interface LiquidityEvent {
@@ -719,6 +736,8 @@ export interface Autopsy {
   candles: Candle[];
   reserveHistory: { t: number; reserve: number }[];
   trades: { window: string; count: number; sample: Trade[] };
+  /** Wallets with the most volume in the trades read, matched to the largest holders. */
+  traders: TopTraders;
   repeating: { size: number | null; count: number; share: number | null; series: { t: number; usd: number; repeat: boolean }[] };
   wallets: { top: WalletShare[]; top5Share: number | null; top5Volume: number };
   liquidity: LiquidityEvent[];

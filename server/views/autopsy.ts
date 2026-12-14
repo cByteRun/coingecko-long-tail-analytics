@@ -20,6 +20,7 @@ import { tally } from '../lifecycle/confirm.ts';
 import { classify, reserveBaseOf } from '../lifecycle/classify.ts';
 import { tokenLens, withSample } from '../copy/watch.ts';
 import { answerCards } from '../lifecycle/answer.ts';
+import { topTraders } from '../lifecycle/traders.ts';
 import { latestSnapshot, latestTokenSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, snapshotVersion, storedEvidence, storeEvidence, tokenHistory } from '../store.ts';
 import { dexName, mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
@@ -502,7 +503,11 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     candles,
     reserveHistory: history.filter((row) => (row.metrics as Metrics).reserveUsd != null)
       .map((row) => ({ t: row.asOf.getTime(), reserve: (row.metrics as Metrics).reserveUsd! })),
-    trades: { window: 'last 300 trades, 24h', count: trades.length, sample: trades.slice(0, 50) },
+    trades: {
+      window: window?.source === 'window' ? (window.complete ? 'every listed trade of the window' : 'trade window, page limit reached') : 'latest trades sample',
+      count: trades.length, sample: trades.slice(0, 50),
+    },
+    traders: topTraders({ trades, holders: topHolders ? topHolders.data?.attributes?.holders ?? [] : null, read: window, seed }),
     repeating: repeat,
     wallets: { top: wallets.top.slice(0, 5).map(({ wallet, volume, share, trades: count }) => ({ wallet, volume, share, trades: count })), top5Share: wallets.top5Share, top5Volume: wallets.top5Volume },
     liquidity,

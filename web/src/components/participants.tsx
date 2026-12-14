@@ -1,7 +1,8 @@
-import { Users } from 'lucide-react';
+import { TrendingUp, Users } from 'lucide-react';
+import { Link } from 'react-router';
 import { methodology } from '@shared/methodology';
-import { walletSides } from '@shared/participants';
-import type { Metrics } from '@shared/types';
+import { isAccumulation, walletSides } from '@shared/participants';
+import type { Metrics, State } from '@shared/types';
 import { InfoTip } from '@/components/common';
 import { count, pct } from '@/lib/format';
 
@@ -15,8 +16,10 @@ const parts = [
  * Participant Breakdown: who made the main pool's 24h trading, by wallet side, from CoinGecko counts.
  * Interface copy only: the shares are counts, the cutoff tick is the Zombie Detector parameter.
  */
-export function ParticipantBreakdown({ metrics }: { metrics: Metrics }) {
+export function ParticipantBreakdown({ metrics, state }: { metrics: Metrics; state?: State }) {
   const sides = walletSides(metrics);
+  const accumulation = state ? isAccumulation({ state, metrics }) : false;
+  const rule = methodology.accumulation;
   const cut = methodology.signals.cycling;
   return (
     <section aria-label="Participant Breakdown" className="rounded-lg border p-3">
@@ -36,6 +39,8 @@ export function ParticipantBreakdown({ metrics }: { metrics: Metrics }) {
           ))}
         </ul>
         <p className="mt-1.5 text-[11px] text-muted-foreground">{count(sides.wallets)} wallets in 24h · Zombie signal at {pct(cut, 0)} bought and sold</p>
+        {accumulation && <Link to="/screener?pattern=Accumulation&sort=wallets" className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-alive/40 bg-alive/10 px-2 py-0.5 text-[11.5px] font-semibold text-alive hover:underline"
+          title={`Bought only at least ${pct(rule.buyOnly, 0)} of ${count(rule.wallets)}+ wallets and at least ${rule.ratio}× Sold only, in an active state`}><TrendingUp className="size-3.5" /> Accumulation pattern</Link>}
       </>}
     </section>
   );

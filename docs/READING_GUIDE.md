@@ -19,7 +19,7 @@ Lifecycle Feed, Daily Research, Token Screener and Survival Study answer narrowe
 
 | Level | Terms | Needed for |
 | --- | --- | --- |
-| **Core** | Six states (Alive, Declining, Zombie, Dormant, Reviving, Unknown), a **move** between two classified states, its **reason** (the rule that fired), **held / went back / moved on** at the next snapshot | The whole demo |
+| **Core** | Seven states (Golden, Alive, Declining, Zombie, Dormant, Reviving, Unknown), a **move** between two classified states, its **reason** (the rule that fired), **held / went back / moved on** at the next snapshot | The whole demo |
 | **Evidence** | Zombie signals (5), Exit Capacity, State Durability, Pool Migration, Trading Structure | Why one move happened and what it means for a position |
 | **Secondary** | Golden, Revival and Clean grades (Tokens to watch), Controls, Does Golden hold Alive | Watchlist research. Market Pulse and Token Autopsy keep them in a closed **More** section |
 

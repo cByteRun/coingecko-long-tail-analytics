@@ -10,7 +10,7 @@ import { ShareDialog } from './ShareDialog';
 import { screenQuestion, Attribution, Emphasis, Empty, Finding, PageHeader, StateBadge, TokenAvatar, Marked } from '@/components/common';
 import { useResearch } from '@/lib/api';
 import { methodology } from '@shared/methodology';
-import { ago, count, dateTime, day, pct, pp, signedPct, usd, researchThread } from '@/lib/format';
+import { ago, count, dateTime, day, pct, pp, signedPct, usd, researchBrief, researchThread } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { WatchTable } from '@/components/watch';
 import { CurrentRead } from '@/components/now';
@@ -245,10 +245,11 @@ export function Research() {
   const { id } = useParams();
   const [shareOpen, setShareOpen] = useState(false);
   const [threadCopied, setThreadCopied] = useState(false);
+  const [briefCopied, setBriefCopied] = useState(false);
   const { data, error, isLoading } = useResearch(id);
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader question={screenQuestion.research} art={{ from: 'Snapshots', to: 'Edition' }} title="Daily Research" description="Read a finding from a dated Solana snapshot and share its evidence."
+      <PageHeader question={screenQuestion.research} art={{ from: 'Snapshots', to: 'Edition' }} title="Daily Research" description="A dated onchain research edition written by rules from the snapshot: the finding, its evidence and launchpad survival, ready to post as an X thread or a research brief."
         jump={data?.report ? { to: '#library', label: 'Browse past briefs' } : undefined}>
         <Button variant="outline" asChild><Link to="/feed"><Activity /> Lifecycle Feed</Link></Button>
         <Button variant="outline" asChild><Link to="/saved"><Bookmark /> Saved drafts</Link></Button>
@@ -257,6 +258,11 @@ export function Research() {
           await navigator.clipboard.writeText(researchThread(data.report, new URL(`/api/share/research/${data.report.id}`, location.origin).href));
           setThreadCopied(true); setTimeout(() => setThreadCopied(false), 1500);
         }}><Copy /> {threadCopied ? 'Thread copied' : 'Copy X thread'}</Button>
+        <Button variant="outline" disabled={!data?.report} onClick={async () => {
+          if (!data?.report) return;
+          await navigator.clipboard.writeText(researchBrief(data.report, new URL(`/research/${data.report.id}`, location.origin).href));
+          setBriefCopied(true); setTimeout(() => setBriefCopied(false), 1500);
+        }}><FileText /> {briefCopied ? 'Brief copied' : 'Copy research brief'}</Button>
         <Button disabled={!data?.report} onClick={() => setShareOpen(true)}><Share2 /> Share brief</Button>
       </PageHeader>
       {error && <Empty>{(error as Error).message}</Empty>}

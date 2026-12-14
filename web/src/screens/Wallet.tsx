@@ -3,15 +3,16 @@ import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
-import { ArrowUpRight, CheckCircle2, Info, Loader2, Lock, ShieldCheck, Sparkles, Wallet as WalletIcon } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CheckCircle2, Info, Loader2, Lock, ShieldCheck, Sparkles, Star, Wallet as WalletIcon } from 'lucide-react';
 import type { ExitLevel, WalletCheck, WalletHolding } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { screenQuestion, Attribution, Delta, Emphasis, Empty, InfoTip, PageHeader, StateBadge, TokenAvatar, stateColor, Marked } from '@/components/common';
-import { checkWallet } from '@/lib/api';
-import { pct, shortAddress, signedPct, usd } from '@/lib/format';
+import { checkWallet, useTokens } from '@/lib/api';
+import { useWatchlist } from '@/lib/saved';
+import { ago, pct, shortAddress, signedPct, usd } from '@/lib/format';
 import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
 import { cn } from '@/lib/utils';
 import { DurabilityChip } from '@/components/durability';
@@ -298,6 +299,59 @@ function Notes({ data }: { data: WalletCheck }) {
   );
 }
 
+/** States that the check flags: the token is past its active phase or losing it. Same set as the wallet risk share. */
+const flaggedStates = new Set(['Zombie', 'Declining', 'Dormant']);
+
+/**
+ * Watchlist check: the tokens saved in this browser, read from the snapshot every screen uses. Needs no address and
+ * sends none: the watchlist never leaves the browser. Each reason is the stored server text for the token's state.
+ */
+function WatchlistCheck() {
+  const watch = useWatchlist();
+  const tokens = useTokens(undefined, undefined, undefined, watch.length > 0);
+  if (!watch.length) {
+    return (
+      <Card><CardHeader className="flex-col items-start gap-0"><CardTitle className="flex items-center gap-2"><Star className="size-4 text-primary" /> Your watchlist</CardTitle>
+        <CardDescription>Star tokens in Token Screener or Token Autopsy and this check reads them from every new snapshot: state, last move and a {usd(methodology.positionProbeUsd)} position against the pool.</CardDescription></CardHeader>
+        <CardContent className="mt-2"><Link to="/screener" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">Open Token Screener <ArrowUpRight className="size-3.5" /></Link></CardContent>
+      </Card>
+    );
+  }
+  const rows = (tokens.data?.tokens ?? []).filter((row) => watch.includes(row.mint));
+  const flagged = rows.filter((row) => flaggedStates.has(row.state) || row.probe?.level === 'Low');
+  const missing = watch.length - rows.length;
+  return (
+    <Card id="watchlist-check" className="scroll-mt-16">
+      <CardHeader className="flex-col items-start gap-0">
+        <CardTitle className="flex items-center gap-2"><Star className="size-4 text-primary" /> Your watchlist
+          <InfoTip>Tokens saved in this browser, read from the latest snapshot. Flagged: Zombie, Declining or Dormant, or a {usd(methodology.positionProbeUsd)} position at Low Exit Capacity (above {pct(methodology.exit.medium, 0)} of the main pool reserve). The list never leaves this browser.</InfoTip></CardTitle>
+        <CardDescription>{tokens.isLoading ? 'Reading the snapshot…' : `${rows.length} of ${watch.length} watched tokens in the snapshot · ${flagged.length} flagged for Zombie, Declining, Dormant or Low Exit`}</CardDescription>
+      </CardHeader>
+      <CardContent className="mt-2">
+        {rows.length > 0 && (
+          <Table>
+            <TableHeader><TableRow><TableHead>Token</TableHead><TableHead>State</TableHead><TableHead>Last move</TableHead><TableHead>{usd(methodology.positionProbeUsd)} Exit</TableHead><TableHead className="min-w-[260px]">Why this state</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {[...rows].sort((a, b) => Number(flagged.includes(b)) - Number(flagged.includes(a))).map((row) => (
+                <TableRow key={row.mint} className={cn(flagged.includes(row) && 'bg-zombie/[0.05]')}>
+                  <TableCell><Link to={`/autopsy/${row.mint}`} className="flex items-center gap-2 font-semibold hover:text-primary">
+                    {flagged.includes(row) ? <AlertTriangle className="size-3.5 shrink-0 text-zombie" aria-label="Flagged" /> : <CheckCircle2 className="size-3.5 shrink-0 text-alive" aria-label="Not flagged" />}
+                    <TokenAvatar image={row.image} symbol={row.symbol} mint={row.mint} size={24} />${row.symbol.toUpperCase()}</Link></TableCell>
+                  <TableCell><StateBadge state={row.state} icon /></TableCell>
+                  <TableCell className="text-[12.5px] text-muted-foreground">{row.previousState && row.changedAt ? <>{row.previousState} → {row.state} · {ago(row.changedAt)}</> : 'No recorded move'}</TableCell>
+                  <TableCell>{row.probe ? <span className={cn('rounded-full border px-2 py-0.5 text-[12px] font-semibold', exitTone[row.probe.level])}>{row.probe.level}</span> : '—'}</TableCell>
+                  <TableCell className="whitespace-normal text-[12.5px] leading-snug"><Marked text={row.reason} /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        {missing > 0 && !tokens.isLoading && <p className="mt-2 text-[12px] text-muted-foreground">{missing} watched {missing === 1 ? 'token is' : 'tokens are'} not in the latest snapshot.</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function Wallet() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -318,8 +372,9 @@ export function Wallet() {
   const data = check.data;
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader question={screenQuestion.wallet} art={{ from: 'Holdings', to: 'Exit capacity' }} title="Wallet Check" description="Lifecycle states and Exit Capacity for the tokens a Solana wallet holds. Read-only, from CoinGecko onchain data." />
+      <PageHeader question={screenQuestion.wallet} art={{ from: 'Holdings', to: 'Exit capacity' }} title="Wallet Check" description="Check the tokens a Solana wallet holds, and the tokens on your watchlist, for Zombie, Declining and Low Exit Capacity. Read-only: the address only, never a signature." />
       {!data && <Start onAddress={run} pending={check.isPending} error={check.error?.message ?? null} />}
+      {!data && !check.isPending && <WatchlistCheck />}
       {check.isPending && <LoadingPanel title="Checking wallet holdings…" detail="Reading holdings and pool reserves from CoinGecko. Tokens outside the snapshot are checked live." />}
       {data && address && (
         <>
@@ -327,6 +382,7 @@ export function Wallet() {
           <Kpis data={data} />
           <Mixes data={data} />
           <Holdings data={data} />
+          <WatchlistCheck />
           <Notes data={data} />
           <Attribution asOf={data.meta.asOf} />
         </>

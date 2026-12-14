@@ -1,6 +1,6 @@
 # Token Pulse product concept
 
-Token Pulse is a submission to the Long Tail Analytics, Data & Media track. It answers one question from CoinGecko Solana observations: **which Solana tokens changed state, why, and did yesterday’s signals hold?** Its unit is a token over time: the state recorded at each snapshot, the move between two states with the metrics before and at it, and what became of earlier states. Exit Capacity adds what a move means for a position, now and before the move. [Organizer brief](BRIEF.md#about-this-track)
+Token Pulse is a submission to the Long Tail Analytics, Data & Media track. It works as an onchain research desk and answers one question from CoinGecko Solana observations: **which Solana tokens changed state, by which rule and on whose trading, and did yesterday’s signals hold?** Its unit is a token over time: the state recorded at each snapshot, the move between two states with the metrics before and at it, the wallets that traded around it as evidence, and what became of earlier states. Daily Research publishes each finding as a dated edition, an X thread or a Markdown research brief. Exit Capacity adds what a move means for a position, now and before the move. [Organizer brief](BRIEF.md#about-this-track)
 
 ## Organizer goals and product opportunities
 

@@ -1,6 +1,6 @@
 # Token Pulse repository instructions
 
-**Token Pulse — Solana Token Lifecycle Research.** A CoinGecko-powered research platform that explains the lifecycle of observed Solana tokens through six states: Alive, Declining, Zombie, Dormant, Reviving and Unknown. Its main question: **which Solana tokens changed state, why, and did yesterday’s signals hold?** The unit of analysis is a token over time — its state, its transitions and its history — not a token at one moment. Zombie Detector is the signature feature. The project is for the CoinGecko × Superteam Long Tail track. Submission deadline: December 15, 2026, 23:59 UTC.
+**Token Pulse — onchain lifecycle research for Solana tokens.** A CoinGecko-powered research platform that explains the lifecycle of observed Solana tokens through seven states: Golden, Alive, Declining, Zombie, Dormant, Reviving and Unknown. Its main question: **which Solana tokens changed state, by which rule and on whose trading, and did yesterday’s signals hold?** Who traded (wallet sides, the busiest wallets of a trade window) is evidence for a state and its move, never a role or a verdict on its own. The unit of analysis is a token over time — its state, its transitions and its history — not a token at one moment. Zombie Detector is the signature feature. The project is for the CoinGecko × Superteam Long Tail track. Submission deadline: December 15, 2026, 23:59 UTC.
 
 ## Hackathon deliverables
 

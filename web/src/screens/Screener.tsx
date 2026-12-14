@@ -7,7 +7,7 @@ import { Link, useSearchParams } from 'react-router';
 import {
   ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Grid2x2, List,
   Search, Share2, SlidersHorizontal, Sparkles, Star, X, Activity, Skull, Check, Droplet, Layers, Rocket, Clock, Database,
-  ArrowRightLeft, Crown } from 'lucide-react';
+  ArrowRightLeft, Crown, TrendingUp } from 'lucide-react';
 import { Area, AreaChart, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { ScreenerPage as ScreenerResponse, State } from '@shared/types';
 
@@ -25,6 +25,7 @@ import { tokenLoadTimeoutSeconds, useTokenChart, useTokenMove, useTokens } from 
 import { age, ago, count, dateTime, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { ParticipantBreakdown } from '@/components/participants';
+import { isAccumulation } from '@shared/participants';
 import { plain } from '@shared/marks';
 import { methodology } from '@shared/methodology';
 import { DurabilityChip } from '@/components/durability';
@@ -45,6 +46,7 @@ const presets: { label: string; cue: string; detail: string; icon: typeof Skull;
   { label: 'Zombie signals', cue: 'Why it was flagged', detail: 'Read the evidence behind Zombie states', icon: Skull, apply: { state: 'Zombie', sort: 'score' } },
   { label: 'Low Exit Capacity', cue: 'What it means for a position', detail: 'Screen a ' + usd(methodology.positionProbeUsd) + ' reference position', icon: Droplet, apply: { exit: 'Low', sort: 'liquidity' } },
   { label: 'Golden', cue: 'Which tokens pass every check', detail: 'No Zombie signal, Exit High, broad wallets, buyers ≥ sellers', icon: Crown, apply: { state: 'Golden', sort: 'wallets' } },
+  { label: 'Accumulation', cue: 'Who is buying', detail: `Bought-only wallets ≥ ${pct(methodology.accumulation.buyOnly, 0)} of 24h wallets and ≥ ${methodology.accumulation.ratio}× sold-only`, icon: TrendingUp, apply: { pattern: 'Accumulation', sort: 'wallets' } },
   { label: 'Moved into Zombie', cue: 'Did the move hold', detail: 'Recent Zombie moves with the snapshots that kept them', icon: Sparkles, apply: { changed: '1', state: 'Zombie', sort: 'changed' } },
 ];
 
@@ -81,6 +83,7 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
       && (!params.get('changed') || row.changedAt != null)
       && (!movedSince || (row.briefMove && (!movedTo || row.briefMove.to === movedTo)))
       && (!exit || row.probe?.level === exit)
+      && (params.get('pattern') !== 'Accumulation' || isAccumulation(row))
       && (!params.get('trap') || ((row.metrics.reserveUsd ?? 0) < 20000 && (row.metrics.volume.h24 ?? 0) > 5 * (row.metrics.reserveUsd ?? Infinity)))
       && (!params.get('watch') || watch.has(row.mint))
       && (!params.get('grade') || row.lens?.grade === params.get('grade'))
@@ -119,6 +122,7 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
   const movedTo = params.get('movedTo');
   if (movedSince && Number.isFinite(Date.parse(movedSince))) chips.push(['movedSince', `${movedTo ? `Moved to ${movedTo}` : 'Lifecycle moves'} since ${dateTime(movedSince)} UTC`]);
   if (params.get('exit')) chips.push(['exit', 'Exit Capacity: ' + params.get('exit')]);
+  if (params.get('pattern')) chips.push(['pattern', 'Trading pattern: ' + params.get('pattern')]);
   if (params.get('trap')) chips.push(['trap', 'Low-liquidity traps']);
   if (params.get('watch')) chips.push(['watch', 'Saved by you']);
   if (params.get('grade')) chips.push(['grade', `Watch grade: ${params.get('grade')}`]);
@@ -139,6 +143,7 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
     { key: 'minLiq', label: 'Min liquidity', icon: Droplet, values: ['1000', '10000', '50000', '100000'] },
     { key: 'maxAge', label: 'Max age (hours)', icon: Clock, values: ['1', '24', '48', '168', '720'] },
     { key: 'exit', label: 'Exit Capacity', icon: BarChart3, values: ['High', 'Medium', 'Low', 'Unknown'] },
+    { key: 'pattern', label: 'Trading pattern', icon: TrendingUp, values: ['Accumulation'] },
   ];
   return (
     <Card id="token-filters" className="scroll-mt-16 px-4 py-3">
@@ -388,8 +393,8 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: {
       </header>
       <div className="flex min-h-0 flex-col gap-3 p-3.5 xl:overflow-y-auto">
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="text-[22px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
-        {read && <LifecycleReadCard compact read={read} title={`The read on $${row.symbol.toUpperCase()}`} />}
-        <ParticipantBreakdown metrics={row.metrics} />
+        {read ? <LifecycleReadCard compact read={read} title={`The read on $${row.symbol.toUpperCase()}`} traders={<ParticipantBreakdown metrics={row.metrics} state={row.state} />} />
+          : <ParticipantBreakdown metrics={row.metrics} state={row.state} />}
         {row.lens && <WatchCard row={row} />}
         {!historical && <div className="rounded-lg border p-3">
           <p className="flex items-center gap-2 text-[15px] font-semibold"><Activity className="size-4 text-primary" /> Price &amp; Liquidity (48h)</p>
@@ -562,7 +567,7 @@ export function Screener() {
 
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader art={{ from: 'Signals', to: 'Lifecycle state' }} title={watching ? 'My watchlist' : 'Token Screener'} question={watching ? undefined : screenQuestion.screener} description={watching ? 'Saved by you in this browser.' : movedSince ? 'Latest classified move per token in the selected window.' : 'Find tokens by lifecycle state and see the signals behind each state.'}
+      <PageHeader art={{ from: 'Signals', to: 'Lifecycle state' }} title={watching ? 'My watchlist' : 'Token Screener'} question={watching ? undefined : screenQuestion.screener} description={watching ? 'Saved by you in this browser.' : movedSince ? 'Latest classified move per token in the selected window.' : 'Filter Solana tokens by lifecycle state and trading pattern, then read the rule and the wallets behind each state.'}
         jump={data?.meta.asOf && !watching ? { to: '#token-filters', label: 'Jump to filters' } : undefined}>
         {snapshot && <Button variant="outline" asChild><Link to={`/screener?${new URLSearchParams([...params].filter(([key]) => !['snapshot', 'movedSince', 'movedTo'].includes(key)))}`}>Return to live snapshot</Link></Button>}
         <Button variant="outline" asChild><Link to={watching ? '/screener' : '/screener?watch=1'}><Star />{watching ? 'Browse tokens' : 'Watchlist'}</Link></Button>

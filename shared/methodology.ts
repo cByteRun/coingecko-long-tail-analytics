@@ -46,6 +46,12 @@ export const methodology = {
   revivalAgeHours: 24,
   /** Exit capacity: share of the pool reserve a holder position may take. */
   exit: { high: 0.1, medium: 0.35 },
+  /**
+   * Accumulation pattern, docs/METHODOLOGY.md#accumulation-pattern: an active token whose 24h main-pool wallets are mostly
+   * bought-only. Needs at least `wallets` wallets, a bought-only share of at least `buyOnly`, and at least `ratio` bought-only
+   * wallets per sold-only wallet. A Screener filter and a count of observed sides: no state rule reads it. Uncalibrated.
+   */
+  accumulation: { buyOnly: 0.5, ratio: 2, wallets: 100 },
   /** Reference position for market-level Exit Capacity: how large a fixed-size position is against each Zombie reserve. */
   positionProbeUsd: 1000,
   /** Top-holder labels that mark a liquidity account (the pool's own reserve), skipped when picking the largest position. */
@@ -106,6 +112,11 @@ export const methodology = {
    * When the range cannot be read, the latest-trades sample (up to 300) is used and named as a sample.
    */
   tradeWindow: { hours: 24, beforeMoveHours: 6, maxHours: 48, pages: 10 },
+  /**
+   * Top traders in the window, docs/METHODOLOGY.md#top-traders-in-the-window: wallets listed, by window volume. A wallet whose
+   * net (bought − sold) is within `evenShare` of its own window volume bought and sold about the same.
+   */
+  traders: { rows: 8, evenShare: 0.05 },
   /**
    * Questions to the move, docs/METHODOLOGY.md#questions-to-the-move. Traders are compared over two stored windows of
    * `windowHours` that do not overlap; a reading may sit up to `toleranceMinutes` off the window. Read only by Token Autopsy.

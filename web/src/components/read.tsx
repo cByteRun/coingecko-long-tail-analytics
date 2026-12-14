@@ -1,4 +1,5 @@
 import { ArrowRight, BarChart3, Droplet, Repeat, ShieldQuestion, Sparkles, Users, Activity } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { ExitLevel, LifecycleRead, ReadVisual, Signal, State } from '@shared/types';
 import { Finding, Marked, StateBadge, TokenAvatar, stateColor, stateIcon } from '@/components/common';
@@ -190,8 +191,10 @@ function PoolsVisual({ pools }: { pools: NonNullable<ReadVisual['pools']> }) {
  * The read every main screen leads with: what happened, why, and what it means for a position.
  * Text, labels and notices come from the API; the figures are drawn from `read.visual`.
  */
-export function LifecycleReadCard({ read, title = 'The read', question, className, compact, links, id }: {
+export function LifecycleReadCard({ read, title = 'The read', question, className, compact, links, id, traders }: {
   read: LifecycleRead; title?: string; question?: string; className?: string; compact?: boolean;
+  /** Who traded: evidence placed in step 2 beside the rule, e.g. Participant Breakdown. */
+  traders?: ReactNode;
   links?: { move: string; evidence: string; position: string };
   /** Anchor of the card; its steps get `${id}-what`, `${id}-why` and `${id}-position` for the insight rail. */
   id?: string;
@@ -242,6 +245,7 @@ export function LifecycleReadCard({ read, title = 'The read', question, classNam
               </tbody>
             </table>
           )}
+          {traders && <div className="mt-2.5">{traders}</div>}
           {links && <Link className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline" to={links.evidence}>Inspect evidence <ArrowRight className="size-3" /></Link>}
         </li>
         <li id={id && `${id}-position`} className="read-step scroll-mt-20">

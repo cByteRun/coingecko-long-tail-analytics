@@ -29,6 +29,23 @@ export function researchThread(report: ResearchReport, link: string) {
   return posts.map((post, i) => `${post}\n(${i + 1}/${posts.length})`).join('\n\n---\n\n');
 }
 
+/**
+ * The edition as a Markdown research brief for Substack or a newsletter: only the server's stored text under fixed section
+ * names, with the snapshot time, the methodology link and CoinGecko attribution.
+ */
+export function researchBrief(report: ResearchReport, link: string) {
+  const at = new Date(report.asOf).toISOString().slice(0, 16).replace('T', ' ');
+  return [
+    `# ${plain(report.title)}`, '', `*${plain(report.dek)}*`, '',
+    '## What happened', '', plain(report.whatHappened), '',
+    '## Why it matters', '', plain(report.whyItMatters), '',
+    ...(report.evidence.length ? ['## Evidence', '', ...report.evidence.map((item) => `- **${plain(item.label)}** ${plain(item.text)}`), ''] : []),
+    ...(report.watchCoverage?.text ? ['## Tokens to watch', '', plain(report.watchCoverage.text), ''] : []),
+    '## Bottom line', '', plain(report.bottomLine), '',
+    '---', '', `Snapshot ${at} UTC · Data: CoinGecko API onchain, Solana · Token Pulse edition: ${link}`,
+  ].join('\n');
+}
+
 export const usd = (value: number | null | undefined, digits = 1) => {
   if (value == null || !Number.isFinite(value)) return '—';
   const sign = value < 0 ? '-' : '';

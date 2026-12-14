@@ -6,6 +6,10 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **Whale & Top Trader Activity** — Token Autopsy ranks the busiest wallets of the trade window it read from CoinGecko `trades/range`, with USD bought, sold and net, buy and sell counts, share of volume and, when the wallet is among the ten largest holders now, its rank and share of supply. Wallets whose net is within 5% of their own volume are marked ≈ even. API field `traders`; new parameter `traders`. No profit is shown: CoinGecko `top_traders` is not available to the key.
+- **Accumulation pattern** — Token Screener gains an Accumulation preset and a Trading pattern filter (`pattern=Accumulation`): active tokens whose 24h wallets are at least half bought-only and at least twice the sold-only wallets. Participant Breakdown tags such tokens. New parameter `accumulation`; no state moves.
+- **Watchlist in Wallet Check** — Wallet Check reads the tokens on the browser watchlist from the latest snapshot and flags those in Zombie, Declining or Dormant or at Low Exit for a $1K position, with or without a connected wallet. The watchlist never leaves the browser.
+- **Copy research brief** — Daily Research copies the edition as a Markdown brief for Substack or a newsletter: what happened, why it matters, evidence, tokens to watch and the bottom line, with the snapshot time and CoinGecko attribution.
 - **Golden lifecycle state** — a token that would read Alive and passes all four Golden checks (no Zombie signal, Exit High for a $1K position, at least 1,000 wallets in 24h, buyers ≥ sellers) now reads Golden (`STATE_GOLDEN`), with its own color, filter, Screener preset and recorded moves Alive ↔ Golden. Golden counts as active and as Alive wherever Alive counts. Methodology v0.13; earlier observations are not reclassified.
 - **Participant Breakdown** — the Token Screener side panel splits the main pool's 24h wallets into Bought only, Bought and sold and Sold only, from CoinGecko counts, with the Zombie signal cutoff named.
 - **Holders over time** — Token Autopsy reads CoinGecko `tokens/{mint}/holders_chart` (Analyst key) and shows the holder count over 7 days with its 6h and 24h change; the Holders figure gains its 24h change. New parameter `holders`; API fields `holdersHistory` and `holdersChange6h`.
@@ -21,9 +25,14 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Product positioning** — Token Pulse reads as onchain lifecycle research for Solana tokens. Each screen's question now names the rule, the wallets that traded and whether past signals held; the Key insights rail asks Which rule fired and Did past signals hold. Participant Breakdown moved into step 2 (Why) of The read in the Token Screener side panel.
 - **Refresh order in SQL** — the collector orders refresh candidates in the database and reads only the chosen pools, about 0.15 MB a snapshot instead of every known token (5.2 MB). Among candidates last read at the same time the order is now by mint instead of arbitrary.
 - **Smaller `/api/tokens`** — rows leave out signal evidence (`ScreenerPage`); Token Autopsy still sends it. 535 KB → 444 KB gzip for 1,340 tokens.
 - **Neon connection** — `.env.example` asks for the pooled connection string; the Postgres pool times out a connection after 15 seconds.
+
+### Fixed
+
+- **Wallet Concentration window** — the Token Autopsy card no longer says "last 300 trades"; it names the trades read: every listed trade of the window, the window up to its page limit, or the latest-trades sample.
 
 ## 2026-12-14
 

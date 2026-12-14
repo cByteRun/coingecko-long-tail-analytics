@@ -4,7 +4,7 @@
  */
 export type Context =
   | 'signal' | 'state_reason' | 'state_short' | 'transition'
-  | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'autopsy_structure' | 'autopsy_golden' | 'autopsy_pools' | 'golden_hold' | 'autopsy_margins' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
+  | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'autopsy_structure' | 'autopsy_traders' | 'autopsy_golden' | 'autopsy_pools' | 'golden_hold' | 'autopsy_margins' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_confirm' | 'pulse_controls' | 'screener_headline' | 'pulse_forward' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
@@ -191,6 +191,16 @@ export const templates: Template[] = [
   t('NOW_SNAPSHOT', 'research_now',
     'The {{at}} snapshot added {{added}} new moves and read {{reread}} earlier moves again, {{held}} of them held.'),
   t('NOW_SNAPSHOT_QUIET', 'research_now', 'The {{at}} snapshot added no new move and read no earlier move again, so this read matches the one at {{previous}}.'),
+  // Top traders in the window, docs/METHODOLOGY.md#top-traders-in-the-window. Observed trading only: no role, intent or profit.
+  t('TRADERS_TOP', 'autopsy_traders',
+    'The {{n}} busiest of {{wallets}} wallets made {{share}} of the {{volume}} traded in {{trades}} trades since {{from}}.'),
+  t('TRADERS_SIDES', 'autopsy_traders', 'Of these {{n}} wallets, {{net_buyers}} bought more than they sold in the window, {{net_sellers}} sold more and {{even}} bought and sold within {{even_share}} of each other.'),
+  t('TRADERS_EVEN', 'autopsy_traders', 'The {{even}} wallets that bought and sold about the same made {{even_volume}} of the window volume: turnover that left their holdings about where it started.'),
+  t('TRADERS_HOLDERS', 'autopsy_traders', '{{holders}} of the {{n}} are among the ten largest holders CoinGecko lists now.'),
+  t('TRADERS_HOLDERS_NONE', 'autopsy_traders', 'None of the {{n}} is among the ten largest holders CoinGecko lists now.'),
+  t('TRADERS_SAMPLE', 'autopsy_traders', 'These {{trades}} trades are a sample, not every trade of the window, so the ranking can change on a full read.'),
+  t('TRADERS_NONE', 'autopsy_traders', 'CoinGecko returned no trades for the main pool in the window, so no wallet is ranked.'),
+
   // Trading structure, docs/METHODOLOGY.md#trading-structure. Observed trading only: no role or intent.
   t('STRUCT_AT_MOVE', 'autopsy_structure', 'At the move, {{label}} went from {{before}} to {{at}}.'),
   t('STRUCT_STEADY', 'autopsy_structure', 'No pool structure measure changed by {{change}} or more at the move: the move rests on the rule\'s own measure, the volume rate or the reserve, not on a change in who traded.'),

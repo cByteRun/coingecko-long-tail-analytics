@@ -580,7 +580,7 @@ export function MarketPulse() {
   };
   return (
     <div className={cn('flex flex-col gap-3.5 transition-opacity', isPlaceholderData && 'pointer-events-none opacity-60')} aria-busy={loading || isPlaceholderData}>
-      {!data?.meta.asOf && <PageHeader question={screenQuestion.pulse} art={{ from: 'CoinGecko snapshot', to: 'Daily brief' }} title="Market Pulse" description="See what changed across the Solana tokens in your selected snapshot." />}
+      {!data?.meta.asOf && <PageHeader question={screenQuestion.pulse} art={{ from: 'CoinGecko snapshot', to: 'Daily brief' }} title="Market Pulse" description="Which Solana tokens changed lifecycle state, the rule each move was recorded by, and whether earlier signals held." />}
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Market Pulse view">
         <ToggleGroup className="flex-wrap justify-start" type="single" value={scope} onValueChange={changeScope} aria-label="Snapshot coverage">
           <ToggleGroupItem value="trending">CoinGecko Trending</ToggleGroupItem>

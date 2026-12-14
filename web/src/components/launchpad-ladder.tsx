@@ -20,7 +20,7 @@ export function LaunchpadLadder() {
     <Card id="launchpad-survival" className="min-w-0 scroll-mt-20 p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold"><Layers className="size-5 text-primary" /> Launchpad survival by age
-          <InfoTip>Each cell counts the observed launches of that launchpad at least that many days old and how many read Active (Alive, Reviving or Declining) in the latest snapshot. The cohort starts when Token Pulse first sees a pool. A share needs {methodology.cohortAges.min} launches.</InfoTip></h2>
+          <InfoTip>Each cell counts the observed launches of that launchpad at least that many days old and how many read Active (Golden, Alive, Reviving or Declining) in the latest snapshot. The cohort starts when Token Pulse first sees a pool. A share needs {methodology.cohortAges.min} launches.</InfoTip></h2>
         {data && <span className="text-[12px] text-muted-foreground">{count(data.meta.snapshots)} snapshots · latest {data.meta.asOf ? dateTime(data.meta.asOf) : "—"} UTC · {data.meta.methodology}</span>}
       </div>
       {data?.narrative.headline && <p className="mt-1.5 text-[13.5px] leading-relaxed"><Emphasis text={data.narrative.headline} highlight={data.narrative.highlight} /> <span className="text-foreground/80"><Marked text={data.narrative.body} /></span></p>}

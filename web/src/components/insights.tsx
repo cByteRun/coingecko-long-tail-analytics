@@ -151,8 +151,8 @@ export function InsightRail() {
           <p className={group}>{onToken ? 'This token over time' : 'The question'}</p>
           {onToken ? <TokenRoute here={here} data={tokenView.data} /> : <>
             <RailLink step={1} to={steps.what} title="Which tokens moved" hint={<Marked text={read?.tags.what ?? 'Moves between states'} />} badge={pulse.data?.brief?.moved} />
-            <RailLink step={2} to={steps.why} title="Why they moved" hint={<Marked text={read?.tags.why ?? 'Signals and metrics before and at the move'} />} />
-            <RailLink step={3} to={steps.position} title="Did the calls hold" hint={<Marked text={read?.answers?.held ?? 'Confirmation, controls, forward test'} />} badge={!pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
+            <RailLink step={2} to={steps.why} title="Which rule fired" hint={<Marked text={read?.tags.why ?? 'Signals, wallets and metrics at the move'} />} />
+            <RailLink step={3} to={steps.position} title="Did past signals hold" hint={<Marked text={read?.answers?.held ?? 'Confirmation, controls, forward test'} />} badge={!pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
           </>}
         </div>
 
