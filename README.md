@@ -163,7 +163,7 @@ The [server client](server/coingecko.ts) uses the official TypeScript SDK with a
 - **Anomaly Score** counts up to five heuristic Zombie signals. It describes observed trading; manipulation is unproven.
 - **Exit Capacity** is an estimate by reserve of the main pool only, not an execution simulation. Tokens traded on many venues read less liquid than they are. **Unknown** when inputs are missing.
 - **Cohorts** cover only observed launches; a survival point needs at least three tokens. Ages without enough tokens stay pending.
-- **Validation status.** 0 hand labels. The forward test's first grades are due 2026-12-14 and 2026-12-15 14:21 UTC. State persistence over 2.2h: 474 of 497 states held; the seven-day read needs seven days of history. [Methodology](docs/METHODOLOGY.md) · [Validation ledger](docs/VALIDATION.md)
+- **Validation status.** 0 hand labels. Forward test at 24h: neither hypothesis supported (Zombie faded 6 of 13, Alive 181 of 273); 48h grade due 2026-12-15 14:21 UTC. State persistence over 2.2h: 474 of 497 states held; the seven-day read needs seven days of history. [Methodology](docs/METHODOLOGY.md) · [Validation ledger](docs/VALIDATION.md)
 
 <a id="docs"></a>
 
