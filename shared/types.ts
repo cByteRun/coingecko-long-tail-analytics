@@ -194,6 +194,25 @@ export interface SegmentRate {
   dormantRate: number | null;
 }
 
+export type SegmentKind = 'sector' | 'launchpad';
+export type SegmentMetric = 'moved' | 'held' | 'zombie';
+/** A segment's lifecycle moves in the Market Pulse window, docs/METHODOLOGY.md#lifecycle-moves-by-segment. */
+export interface SegmentMoves {
+  name: string;
+  /** Tokens of the segment in view. */
+  tokens: number;
+  /** Tokens with a move between classified states in the window (latest move per token). */
+  moved: number;
+  /** Those moves by the state they reached. */
+  into: Partial<Record<State, number>>;
+  /** Every move of the segment in the window at its first later read. */
+  outcomes: MoveTally;
+  /** At least `segments.minTokens` tokens: compared in the findings. */
+  comparable: boolean;
+  /** At least `segments.minRead` moves read again: compared on how often moves held. */
+  readable: boolean;
+}
+
 export interface SurvivalBucket {
   key: string;
   label: string;
@@ -354,7 +373,8 @@ export interface Pulse {
   /** Generated reading of the cohort flow: migration rate and why migrated pools are Unknown. */
   flowNote: string[];
   /** Generated comparison of the two largest classified segments, per tab. */
-  segmentNote: { sector: string; launchpad: string };
+  /** Lifecycle moves by sector and launchpad in the brief window, with one generated finding per metric. */
+  segments: { since: string | null; sector: SegmentMoves[]; launchpad: SegmentMoves[]; text: Record<SegmentKind, Record<SegmentMetric, string>> };
   sectors: SegmentRate[];
   launchpads: SegmentRate[];
   transitions: Transition[];

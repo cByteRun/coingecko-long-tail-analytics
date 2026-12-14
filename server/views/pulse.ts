@@ -1,6 +1,6 @@
 import { marketRead, stateGlossary } from '../copy/read.ts';
 import { methodology as m, states as allStates } from '../../shared/methodology.ts';
-import type { GoldenHold, Narrative, Pulse, TransitionMatrixRow, PulseScope, PulseWatch, ResearchSummary, SegmentRate, State, StateCount, SurvivalBucket, TokenRow, WatchGrade } from '../../shared/types.ts';
+import type { GoldenHold, Narrative, Pulse, TransitionMatrixRow, PulseScope, PulseWatch, ResearchSummary, State, StateCount, SurvivalBucket, TokenRow, WatchGrade } from '../../shared/types.ts';
 import { watchable, watchCoverage, watchGrade, watchRow } from '../copy/watch.ts';
 import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
@@ -13,6 +13,7 @@ import { stateDurability } from '../lifecycle/durability.ts';
 import { goldenHold } from '../lifecycle/retention.ts';
 import { tally } from '../lifecycle/confirm.ts';
 import { isBondingCurve } from '../universe/pools.ts';
+import { segmentFindings, segmentMoves } from './segments.ts';
 import { ageDays, compareLabel, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
 
 function counts(rows: TokenRow[]) {
@@ -53,17 +54,6 @@ function survivalNote(buckets: SurvivalBucket[], seed: string): string[] {
   };
   return [say(mid ? 'SURV_PULSE_DROP' : 'SURV_PULSE_D1', 'pulse_survival', slots, seed), say('SURV_PULSE_OLD', 'pulse_survival', slots, seed)]
     .filter((text): text is string => !!text);
-}
-
-/** The two largest segments with enough classified tokens, compared side by side without ranking them. */
-function segmentNote(rows: SegmentRate[], seed: string): string {
-  const [a, b] = rows.filter((row) => row.classified >= m.sectorMin.study).sort((x, y) => y.classified - x.classified);
-  if (!a) return '';
-  return say(b ? 'COH_SEGMENT_PAIR' : 'COV_ONE_SEGMENT', 'pulse_segment', {
-    a: slot.text(a.name), a_rate: slot.pct(a.aliveRate), a_n: slot.count(a.classified), a_zombie: slot.pct(a.zombieRate),
-    b: slot.text(b?.name), b_rate: slot.pct(b?.aliveRate), b_n: slot.count(b?.classified), b_zombie: slot.pct(b?.zombieRate),
-    segment_min: slot.count(m.sectorMin.study),
-  }, seed) ?? '';
 }
 
 /** Market Pulse text from the selected snapshot coverage. */
@@ -282,7 +272,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
       scope, snapshots, meta: info, featuredTransition: null, watch: null, forward: null, confirm: null, controls: null, narrative: { headline: '', highlight: '', body: '', points: [], notes: [] },
       insight: { zombies: 0, total: 0, share: null, previousShare: null }, compareLabel: null, comparison: null, brief: null, track: null, flowNote: [],
       states: allStates.map((state) => ({ state, count: 0, share: 0, deltaPp: null })),
-      flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], survivalNote: [], segmentNote: { sector: '', launchpad: '' }, sectors: [], launchpads: [], transitions: [], research: null, read: null, glossary: stateGlossary(''),
+      flow: { launched: 0, dexPools: 0, windowDays: 7, states: [] }, survival: [], survivalNote: [], segments: { since: null, sector: [], launchpad: [], text: { sector: { moved: '', held: '', zombie: '' }, launchpad: { moved: '', held: '', zombie: '' } } }, sectors: [], launchpads: [], transitions: [], research: null, read: null, glossary: stateGlossary(''),
     };
   }
   const now = snapshot.asOf.getTime();
@@ -348,6 +338,9 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   // Latest move insight: the newest move a later snapshot has read again, so its outcome is known; else the newest.
   let latestMove: Pulse['latestMove'] = null;
   const readAgain = await moveChecks(since, snapshot.asOf);
+  const viewChecks = readAgain.filter((check) => inView.has(check.mint));
+  const bySector = segmentMoves(selected, scoped, viewChecks, (row) => row.sector);
+  const byLaunchpad = segmentMoves(selected, scoped, viewChecks, (row) => row.launchpad);
   const outcomeOf = new Map(readAgain.map((check) => [`${check.mint}|${check.at}`, check.check]));
   const pick = windowMoves.find((move) => (outcomeOf.get(`${move.mint}|${new Date(move.at).toISOString()}`) ?? 'pending') !== 'pending') ?? windowMoves[0];
   if (pick) {
@@ -402,7 +395,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     },
     survival,
     survivalNote: survivalNote(survival, seed),
-    segmentNote: { sector: segmentNote(sectors, seed), launchpad: segmentNote(launchpads, seed) },
+    segments: { since: since.toISOString(), sector: bySector, launchpad: byLaunchpad, text: { sector: segmentFindings(bySector, 'sector', since.toISOString(), seed), launchpad: segmentFindings(byLaunchpad, 'launchpad', since.toISOString(), seed) } },
     sectors,
     launchpads,
     // The card names the 24h before the snapshot and sits beside the brief, so it lists the same view's tokens.

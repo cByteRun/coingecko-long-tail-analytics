@@ -148,7 +148,8 @@ Blind spots. The wallet value uses CoinGecko prices, which may lag a fast pool. 
 | Daily change | today − snapshot nearest to 24h earlier, in pp | That snapshot is ≥ `compareDayHours` old | Market Pulse, Daily Research |
 | Weekly change | today − snapshot nearest to 7 days earlier, in pp | That snapshot is ≥ `compareWeekDays` old | Survival Study |
 | Survival point Dn | active ÷ cohort tokens aged ≥ n days | ≥ `curveMin` tokens | Survival Study |
-| Active at an age | active ÷ cohort tokens aged ≥ each of `cohortAges.days`, for the cohort and each of the four largest launchpads | ≥ `cohortAges.min` tokens, else the count is shown and no share | Survival Study, lead and Launchpad Comparison |
+| Active at an age | active ÷ cohort tokens aged ≥ each of `cohortAges.days`, for the cohort and each of the four largest launchpads. It is the latest snapshot's state of launches past that age, not a reading taken at day n after launch, so Launchpad Comparison is titled "Activity among observed launches aged n+ days". View cohort opens the same launches in Token Screener (`snapshot`, `launchpad`, `minAge`, `cohort=launch`) | ≥ `cohortAges.min` tokens, else the count is shown and no share | Survival Study, lead and Launchpad Comparison |
+| Lifecycle moves by segment | per sector and launchpad of the view: tokens with a move between classified states since the brief's start (latest move per token) ÷ tokens of the segment, split by the state reached; and every move of the segment in that window at its first later read, held ÷ read again. See [Lifecycle moves by segment](#lifecycle-moves-by-segment) | ≥ `segments.minTokens` tokens to be compared; ≥ `segments.minRead` moves read again to compare Held | Market Pulse |
 | D1 survival | not Dormant ÷ classified cohort tokens aged 1–2 days | ≥ `d1Min` tokens | Daily Research |
 | Sector alive rate | active ÷ classified tokens of a sector, Unclassified excluded. The text names the classified count | ≥ `sectorMin.report` in reports, ≥ `sectorMin.study` elsewhere | All research screens |
 | Trending turnover | Σ 24h volume ÷ Σ reserve | Any trending token | Daily Research |
@@ -273,6 +274,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `POOLS_` | Token Autopsy Pool Migration: volume of the token's pools before and after the move, and depth across pools | `POOLS_MOVED_OUT` |
 | `GOLD_` | Token Autopsy Golden over time: the run of the four checks and the latest check to change | `GOLD_RUN` |
 | `STRUCT_` | Token Autopsy Trading structure around the move | `STRUCT_AT_MOVE` |
+| `SEG_` | Market Pulse Lifecycle moves by sector and launchpad: which segment moved, held or went into Zombie, against the view | `SEG_MOVED` |
 | `SRC_` | Token Autopsy: where each piece of evidence comes from, the snapshot or a read when the page opened | `SRC_LIVE` |
 | `PIN_` | Token Autopsy opened from a finding: the move it names, its snapshot and the moves recorded after it | `PIN_NEWER` |
 | `DUR_` | Token Autopsy State Durability: the level, the last move's outcome and its move type's base rate | `DUR_SETTLED` |
@@ -324,7 +326,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `pulse_flow` | Survival Study Token Cohort Flow, and the first line on Market Pulse's Survival Study card: migration rate of the 7-day launchpad cohort and the rule codes behind its Unknown pools | `flowNote` |
 | `transition` (pairs) | Market Pulse transition details and card metric pairs: reserve, 24h volume, trades, wallets and Zombie signals before and at the move, formatted by the slot formatter. Token Autopsy shows the same values with Now in the Lifecycle Story | `lastMove.changes`, `story.compare` |
 | `pulse_survival` | Market Pulse Survival Study card, its first line (the per-age chart is on Survival Study). A bucket with fewer than `curveMin` tokens adds no clause. The D90+ line states that the group is sampled from megafilter pages of pools about 90 days old and from tokens first seen on trending lists, so its rate is not compared with D1. | `survivalNote` |
-| `pulse_segment` | Market Pulse Sector / Launchpad Comparison, line under the bars. It sets the two segments with the most classified tokens (at least `sectorMin.study`) side by side by active rate (Alive, Declining or Reviving) and Zombie rate without ranking them; segments below the minimum are dimmed. | `segmentNote.sector`, `segmentNote.launchpad` |
+| `pulse_segment` | Market Pulse Lifecycle moves by sector and launchpad, the finding above the rows. One line per segment kind and metric: the segment whose tokens moved most often (Moved), whose moves held least often when read again (Held when read again) or that sent the largest share of its tokens into Zombie (Into Zombie). Each line gives the segment's two counts and the same counts across the view. Segments below `segments.minTokens` tokens, or below `segments.minRead` moves read again for Held, are not compared; with one comparable segment the line gives its counts and says there is nothing to compare, and Held needs two segments with enough re-read moves. | `segments.text.sector`, `segments.text.launchpad` |
 | `report_*` | Daily Research | report fields |
 | `watch_coverage` | Daily Research candidate coverage before the display limit | `watchCoverage.text` |
 | `watch_reason`, `watch_check`, `watch_condition` | Daily Research Tokens to watch, "Why to watch" column: the grade reason, what keeps it short of Golden and the four conditions | `watch[].lens.reason`, `watch[].lens.checks`; Screener `tokens[].lens`; Autopsy `watch`, `summary` |
@@ -368,6 +370,17 @@ STATE_ZOMBIE, score 3
 → 3 of 5 signals fired: 24h volume is 14.2× the pool reserve; 63% of wallets both bought
   and sold in 24h; ….
 ```
+
+## Lifecycle moves by segment
+
+Market Pulse compares sectors and launchpads by what moved, not by the snapshot's state mix, which stays in Lifecycle mix. The window is the brief's: since the last visit when it falls inside `briefVisit`, else the 24 hours before the snapshot. For each segment of the view the server counts:
+
+- **Moved:** tokens with a move between classified states in the window (the latest move per token), of the segment's tokens, split by the state reached.
+- **Held when read again:** every move of the segment in the window at its first later snapshot, held of those read again, with how many went back.
+
+The finding above the rows names one segment per metric with both counts and the same counts across the view, so a segment's share reads against the whole view and a large segment does not read as unstable by size alone. Segments below `segments.minTokens` tokens, or below `segments.minRead` re-read moves for Held, are shown dimmed and not compared. Each row opens Token Screener at the same snapshot with the segment and the window's moves (`movedSince`). Code [server/views/segments.ts](../server/views/segments.ts).
+
+Launchpad is read from the mint suffix or the bonding-curve DEX. Token Screener shows it on the first line with its mark and the DEX of the observed pool on the second (`pool · DEX`), so a launch venue is not read as the pool's DEX. The marks are generic glyphs, not brand logos, and stay neutral so colour keeps meaning a lifecycle state.
 
 ## Pinned findings
 
@@ -551,6 +564,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Autopsy | `liquidityEvent` | 10% | Smaller reserve moves are price noise | No |
 | Samples | `curveMin`, `d1Min` | 3, 3 tokens | Smallest publishable rate | No |
 | Samples | `cohortAges.days`, `cohortAges.min` | 1, 7, 30 days; 10 tokens | A day, a week and a month after launch; ten launches is the least that makes a share worth comparing between platforms | No |
+| Samples | `segments.minTokens`, `segments.minRead` | 5 tokens, 5 moves read again | Smallest segment whose move share, and smallest set of re-read moves whose held share, is compared on Market Pulse. Smaller segments stay visible, dimmed, for coverage | No |
 | Samples | `sectorMin.report`, `sectorMin.study` | 5, 3 classified tokens | Smallest sector worth naming. To be unified | No |
 | Framing | `zombieShareHigh` | 25% | A quarter of the list on a narrow base | No |
 | Comparisons | `compareDayHours`, `compareWeekDays` | 20h, 6 days | A delta must be as old as its label | By definition |

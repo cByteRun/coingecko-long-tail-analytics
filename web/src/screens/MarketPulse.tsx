@@ -1,14 +1,16 @@
 import { findingPath } from '@/components/path';
+import { SegmentGlyph } from '@/components/launchpad';
+import { outcome } from '@/components/feed';
 import { GoldenHoldCard } from '@/components/golden';
 import { outcomeLabel } from '@/components/verdict';
 import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Cpu, Smile, Layers, Gamepad2, Users, Database, Rocket, Search, Activity, Sprout, HelpCircle } from 'lucide-react';
-import type { Pulse, PulseScope, SegmentRate, State } from '@shared/types';
+import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Layers, Search, Activity, Sprout, HelpCircle } from 'lucide-react';
+import type { Pulse, PulseScope, SegmentKind, SegmentMetric, SegmentMoves, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -187,59 +189,91 @@ function StateCards({ data, snapshot }: { data: Pulse; snapshot?: string }) {
 }
 
 
-const sectorIcon: Record<string, typeof Cpu> = { Meme: Smile, AI: Cpu, DeFi: Layers, GameFi: Gamepad2, Social: Users, Infra: Database };
+const stateOrder: State[] = ['Zombie', 'Declining', 'Dormant', 'Reviving', 'Alive'];
+const metricLabel = { moved: 'Moved', held: 'Held when read again', zombie: 'Into Zombie' } as const;
 
-function SegmentBars({ rows, icon }: { rows: SegmentRate[]; icon: (name: string) => typeof Cpu }) {
-  if (!rows.length) return <Empty className="h-[180px]">Sectors appear as CoinGecko token categories are read (a few tokens per snapshot).</Empty>;
-  const min = methodology.sectorMin.study;
-  const max = Math.max(...rows.map((row) => row.aliveRate ?? 0), 0.01);
+/**
+ * Lifecycle moves by sector and launchpad: which segment moved, into which state, and whether its moves held at the
+ * next snapshot. The finding on top comes from the API for the chosen segment kind and metric; the rows show the two
+ * counts behind it apart (tokens that moved of the segment's tokens, moves that held of those read again), so a large
+ * segment does not look unstable by size alone. The snapshot's state mix stays in Lifecycle mix.
+ */
+function SegmentMovesCard({ data }: { data: Pulse }) {
+  const { segments } = data;
+  const comparableCount = (rows: SegmentMoves[]) => rows.filter((row) => row.comparable).length;
+  const [tab, setTab] = useState<SegmentKind>(() => (comparableCount(segments.sector) >= 2 || comparableCount(segments.launchpad) < 2 ? 'sector' : 'launchpad'));
+  const [metric, setMetric] = useState<SegmentMetric>('moved');
+  const readOf = (row: SegmentMoves) => row.outcomes.held + row.outcomes.reverted + row.outcomes.onward;
+  const value = (row: SegmentMoves) => metric === 'moved' ? row.moved / row.tokens
+    : metric === 'zombie' ? (row.into.Zombie ?? 0) / row.tokens
+      : readOf(row) ? row.outcomes.held / readOf(row) : -1;
+  const eligible = (row: SegmentMoves) => (metric === 'held' ? row.readable : row.comparable);
+  const rows = [...segments[tab]].sort((a, b) => Number(eligible(b)) - Number(eligible(a)) || value(b) - value(a)).slice(0, 8);
+  const finding = segments.text[tab][metric];
+  const snapshotId = data.meta.snapshotId;
+  const open = (name: string) => {
+    const params = new URLSearchParams({ [tab]: name, sort: 'changed' });
+    if (data.scope !== 'all') params.set('trending', data.scope === 'watch' ? 'watch' : '1');
+    if (snapshotId != null) params.set('snapshot', String(snapshotId));
+    if (segments.since) params.set('movedSince', segments.since);
+    return `/screener?${params}`;
+  };
   return (
-    <div className="flex flex-col gap-[9px]">
-      <div className="grid grid-cols-[20px_96px_minmax(0,1fr)_52px_44px] gap-2.5 text-[11px] text-muted-foreground">
-        <span /><span>Segment</span><span /><span className="text-right">Rate</span><span className="text-right">n</span>
-      </div>
-      {rows.slice(0, 6).map((row) => {
-        const Icon = icon(row.name);
-        const thin = row.classified < min;
-        return (
-          <div key={row.name} className={cn('grid grid-cols-[20px_96px_minmax(0,1fr)_52px_44px] items-center gap-2.5 text-[13.5px]', thin && 'opacity-45')}
-            title={thin ? `Fewer than ${min} classified tokens: shown for coverage, not compared.` : `${row.classified} of ${row.tokens} tokens classified`}>
-            <Icon className="size-[17px] text-primary" />
-            <span className="truncate">{row.name}</span>
-            <span className="h-[9px] rounded-sm bg-white/8"><span className="block h-full rounded-sm bg-gradient-to-r from-[#14945a] to-primary" style={{ width: `${((row.aliveRate ?? 0) / max) * 100}%` }} /></span>
-            <span className="text-right num">{pct(row.aliveRate)}</span>
-            <span className="text-right text-[12px] text-muted-foreground num">{count(row.classified)}</span>
+    <Card id="segment-moves" className="h-full scroll-mt-16">
+      <CardHeader className="flex-col items-start gap-0.5">
+        <CardTitle>Lifecycle moves by sector and launchpad <InfoTip>Moved: tokens of the segment with a move between classified states in the window (latest move per token), split by the state reached. Held when read again: every move of the segment in the window at its first later snapshot. Segments with fewer than {methodology.segments.minTokens} tokens, or fewer than {methodology.segments.minRead} moves read again for Held, are shown for coverage, not compared. Launchpad from the mint suffix or the bonding-curve DEX; sector from CoinGecko token categories.</InfoTip></CardTitle>
+        <p className="text-[12.5px] text-muted-foreground">Which segment moved, and did its moves hold?{segments.since ? ` Since ${dateTime(segments.since)} UTC.` : ''}</p>
+      </CardHeader>
+      <CardContent className="mt-3 flex flex-1 flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Tabs value={tab} onValueChange={(next) => setTab(next as SegmentKind)}><TabsList>
+            <TabsTrigger value="sector" className="px-2.5 text-[13px] data-[state=active]:bg-accent data-[state=active]:text-foreground">By sector</TabsTrigger>
+            <TabsTrigger value="launchpad" className="px-2.5 text-[13px] data-[state=active]:bg-accent data-[state=active]:text-foreground">By launchpad</TabsTrigger>
+          </TabsList></Tabs>
+          <div role="group" aria-label="Metric" className="flex gap-1 rounded-lg border p-0.5 text-[12px]">
+            {(Object.keys(metricLabel) as SegmentMetric[]).map((key) => (
+              <button key={key} type="button" aria-pressed={metric === key} onClick={() => setMetric(key)}
+                className={cn('rounded-md px-2 py-0.5', metric === key ? 'bg-primary/15 font-semibold text-primary' : 'text-muted-foreground hover:text-foreground')}>{metricLabel[key]}</button>
+            ))}
           </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function Comparison({ data }: { data: Pulse }) {
-  const comparable = (rows: SegmentRate[]) => rows.filter((row) => row.classified >= methodology.sectorMin.study).length;
-  const [tab, setTab] = useState(() => (comparable(data.sectors) >= 2 || comparable(data.launchpads) < 2 ? 'sector' : 'launchpad'));
-  const [metric, setMetric] = useState<'aliveRate' | 'zombieRate'>('aliveRate');
-  const rows = (tab === 'sector' ? data.sectors : data.launchpads).map((row) => ({ ...row, aliveRate: row[metric] }))
-    .sort((a, b) => Number(b.classified >= methodology.sectorMin.study) - Number(a.classified >= methodology.sectorMin.study) || (b.aliveRate ?? 0) - (a.aliveRate ?? 0));
-  const note = tab === 'sector' ? data.segmentNote.sector : data.segmentNote.launchpad;
-  const withSector = data.sectors.reduce((sum, row) => sum + row.tokens, 0);
-  return (
-    <Card className="h-full">
-      <CardHeader><CardTitle>Sector / Launchpad Comparison <InfoTip>Active rate = Alive, Declining or Reviving among classified tokens in this view. Zombie rate uses the same base. Segments with fewer than {methodology.sectorMin.study} classified tokens are dimmed and not compared.</InfoTip></CardTitle></CardHeader>
-      <CardContent className="mt-3 flex flex-1 flex-col">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <Tabs value={tab} onValueChange={setTab}><TabsList><TabsTrigger value="sector" className="px-2.5 text-[13px] data-[state=active]:bg-accent data-[state=active]:text-foreground">By Sector</TabsTrigger><TabsTrigger value="launchpad" className="px-2.5 text-[13px] data-[state=active]:bg-accent data-[state=active]:text-foreground">By Launchpad</TabsTrigger></TabsList></Tabs>
-          <Select value={metric} onValueChange={(value) => setMetric(value as typeof metric)}>
-            <SelectTrigger className="h-8 border-none bg-transparent px-1.5 text-[12.5px] text-foreground/85"><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value="aliveRate">Active Rate</SelectItem><SelectItem value="zombieRate">Zombie Rate</SelectItem></SelectContent>
-          </Select>
         </div>
-        <SegmentBars rows={rows} icon={(name) => (tab === 'sector' ? sectorIcon[name] ?? Layers : Rocket)} />
-        <div className="mt-auto space-y-1.5 pt-4">
-          {note && <Finding size="sm">{note}</Finding>}
-          <Link to={tab === 'launchpad' ? '/survival#launchpads' : '/survival#active-at-age'} className="inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline">Same segments by launch age in Survival Study <ArrowRight className="size-3" /></Link>
-          {tab === 'sector' && <p className="text-[11.5px] leading-snug text-muted-foreground">CoinGecko sector read for {count(withSector)} of {count(data.insight.total)} tokens in this view; more are read each snapshot.</p>}
+        {finding && <Finding kind={metric === 'held' ? 'change' : 'finding'}><Marked text={finding} /></Finding>}
+        {rows.length === 0 ? <Empty className="h-[160px]">{tab === 'sector' ? 'Sectors appear as CoinGecko token categories are read (a few tokens per snapshot).' : 'No launchpad in this view yet.'}</Empty> : (
+          <div className="grid gap-1.5">
+            <div className="grid grid-cols-[minmax(0,11rem)_minmax(0,1.3fr)_minmax(0,1fr)] gap-3 px-2 text-[11px] text-muted-foreground">
+              <span>{tab === 'sector' ? 'Sector' : 'Launchpad'} · tokens</span><span>Moved, by state reached</span><span>Moves held when read again</span>
+            </div>
+            {rows.map((row) => {
+              const read = readOf(row);
+              return (
+                <Link key={row.name} to={open(row.name)} title={eligible(row) ? `Open the ${row.name} tokens that moved in Token Screener` : 'Too few to compare: shown for coverage'}
+                  className={cn('grid grid-cols-[minmax(0,11rem)_minmax(0,1.3fr)_minmax(0,1fr)] items-center gap-3 rounded-lg border bg-background/40 px-2 py-1.5 text-[12.5px] hover:border-primary/50', !eligible(row) && 'opacity-50')}>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <SegmentGlyph kind={tab} name={row.name} />
+                    <span className="min-w-0 truncate font-medium">{row.name}</span>
+                    <span className="ml-auto text-[11px] text-muted-foreground num">{count(row.tokens)}</span>
+                  </span>
+                  <span className="grid gap-0.5">
+                    <span className="flex h-2.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${row.moved} of ${row.tokens} moved`}>
+                      {stateOrder.map((state) => (row.into[state] ?? 0) > 0 && <span key={state} title={`Into ${state}: ${row.into[state]}`} style={{ width: `${((row.into[state] ?? 0) / row.tokens) * 100}%`, background: stateColor[state] }} />)}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground num"><b className="text-foreground">{count(row.moved)}</b> of {count(row.tokens)} moved{(row.into.Zombie ?? 0) > 0 ? ` · ${row.into.Zombie} into Zombie` : ''}</span>
+                  </span>
+                  <span className="grid gap-0.5">
+                    <span className="flex h-2.5 overflow-hidden rounded-full bg-muted">
+                      {read > 0 && (['held', 'reverted', 'onward'] as const).map((key) => row.outcomes[key] > 0 && <span key={key} title={`${outcome[key].label}: ${row.outcomes[key]}`} style={{ width: `${(row.outcomes[key] / read) * 100}%`, background: outcome[key].color }} />)}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground num">{read ? <><b className="text-foreground">{count(row.outcomes.held)}</b> of {count(read)} held{row.outcomes.reverted ? ` · ${row.outcomes.reverted} went back` : ''}</> : 'not read again yet'}</span>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+        <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11.5px] text-muted-foreground">
+          <span className="flex flex-wrap items-center gap-x-2.5">{stateOrder.map((state) => <span key={state} className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: stateColor[state] }} />{state}</span>)}</span>
+          <span className="flex items-center gap-x-2.5">{(['held', 'reverted', 'onward'] as const).map((key) => <span key={key} className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: outcome[key].color }} />{outcome[key].label}</span>)}</span>
+          {tab === 'launchpad' && <Link to="/survival#launchpads" className="ml-auto font-semibold text-primary hover:underline">Launchpads by launch age in Survival Study →</Link>}
         </div>
       </CardContent>
     </Card>
@@ -598,7 +632,7 @@ export function MarketPulse() {
             <Link to={screenerPath(data.scope, undefined, snapshot)} className="text-xs font-medium text-primary hover:underline">Open in Token Screener →</Link>
           </div>
           <StateCards data={data} snapshot={snapshot} />
-          <Comparison data={data} />
+          <SegmentMovesCard data={data} />
           {data.watch && <WatchSnapshot watch={data.watch} snapshot={snapshot} />}
           {data.narrative.notes.length > 0 && <WhyItMatters data={data} />}
           <NextScreens data={data} onShare={() => setShare(true)} />

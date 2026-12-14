@@ -1,3 +1,4 @@
+import { LaunchpadMark, SegmentGlyph } from '@/components/launchpad';
 import { LoadingPanel } from '@/components/loading';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -147,36 +148,53 @@ function ActiveAtAge({ data, age, onAge }: { data: SurvivalStudy; age: number; o
   );
 }
 
-function LaunchpadComparison({ data, age }: { data: SurvivalStudy; age: number }) {
+/**
+ * The Screener path to the same launches: snapshot, classified launch cohort, launchpad, the age threshold and the
+ * study's own filters (cohort date window as a maximum age, sector, DEX).
+ */
+function cohortPath(data: SurvivalStudy, launchpad: string, age: number, filters: Record<string, string>) {
+  const params = new URLSearchParams({ launchpad, minAge: String(age), cohort: 'launch' });
+  if (data.meta.snapshotId != null) params.set('snapshot', String(data.meta.snapshotId));
+  if (Number(filters.days) > 0) params.set('maxAge', String(Number(filters.days) * 24));
+  if (filters.sector && filters.sector !== 'all') params.set('sector', filters.sector);
+  if (filters.dex && filters.dex !== 'all') params.set('dex', filters.dex);
+  return `/screener?${params}`;
+}
+
+function LaunchpadComparison({ data, age, filters }: { data: SurvivalStudy; age: number; filters: Record<string, string> }) {
   return (
     <Card id="launchpads" className="h-full scroll-mt-16">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle><Layers className="size-5 text-primary" /> Launchpad Comparison <InfoTip>Launchpad from the mint suffix (pump, bonk, BAGS…) or the bonding-curve DEX.</InfoTip></CardTitle><CardDescription>Where does activity last longer after launch? Each launchpad at the same age, {age} days or older.</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle><Layers className="size-5 text-primary" /> Launchpad Comparison <InfoTip>Launchpad from the mint suffix (pump, bonk, BAGS…) or the bonding-curve DEX. Each row counts the launches of that launchpad that are at least {age} days old in the latest snapshot and how many read Active (Alive, Reviving or Declining). It is the state now of launches past that age, not a reading taken at day {age}.</InfoTip></CardTitle><CardDescription>Activity among observed launches aged {age}+ days: Active (Alive, Reviving or Declining) in the latest snapshot.</CardDescription></CardHeader>
       <CardContent className="mt-2">
         {data.launchpadAges.length > 0 && (
           <ul className="mb-3 grid gap-1.5 text-[12.5px]">
             {data.launchpadAges.map((row) => {
               const cell = row.ages.find((entry) => entry.days === age);
               return (
-                <li key={row.name} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_7.5rem] items-center gap-2">
-                  <Link to={`/screener?${new URLSearchParams({ launchpad: row.name })}`} className="flex items-center gap-1.5 truncate font-medium hover:text-primary"><Rocket className="size-3.5 shrink-0 text-primary" />{row.name}</Link>
+                <li key={row.name} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_3.5rem_6.5rem_auto] items-center gap-2.5 rounded-lg border bg-background/40 px-2 py-1.5">
+                  <LaunchpadMark name={row.name} />
                   <span className="flex h-2.5 overflow-hidden rounded-full bg-muted">{cell?.enough && <span className="bg-alive" style={{ width: `${(cell.active / cell.n) * 100}%` }} />}</span>
+                  <span className="text-right font-semibold num">{cell?.enough ? pct(cell.active / cell.n) : '—'}</span>
                   <span className="text-right text-muted-foreground num">{cell?.enough ? <><b className="text-foreground">{count(cell.active)}</b> of {count(cell.n)}</> : `n=${count(cell?.n ?? 0)}, too few`}</span>
+                  <Link to={cohortPath(data, row.name, age, filters)} className="text-[11.5px] font-semibold whitespace-nowrap text-primary hover:underline">View cohort →</Link>
                 </li>
               );
             })}
           </ul>
         )}
-        <p className="mb-1 text-[11px] font-semibold tracking-[.06em] text-muted-foreground uppercase">State mix, all ages</p>
+        <p className="mb-2 text-[11px] text-muted-foreground">Age threshold {age}+ days · a share needs {methodology.cohortAges.min} launches · View cohort opens the same launches in Token Screener at this snapshot.</p>
+        <details className="group">
+          <summary className="mb-1 cursor-pointer list-none text-[11px] font-semibold tracking-[.06em] text-muted-foreground uppercase hover:text-foreground">State mix, all ages <span className="font-normal tracking-normal normal-case">· every launch of the launchpad, a different denominator</span></summary>
         {data.launchpads.length === 0 ? <Empty className="h-[170px]">No launch cohort yet.</Empty> : (
           <Table className="min-w-[410px]">
-            <TableHeader><TableRow><TableHead>Launchpad</TableHead><TableHead className="text-right">Alive rate</TableHead>
-              <TableHead className="pl-4"><span className="flex justify-end gap-4"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-alive" />Alive</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-zombie" />Zombie</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Dormant</span></span></TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Launchpad</TableHead><TableHead className="text-right">Active rate</TableHead>
+              <TableHead className="pl-4"><span className="flex justify-end gap-4"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-alive" />Active</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-zombie" />Zombie</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Dormant</span></span></TableHead></TableRow></TableHeader>
             <TableBody>
               {data.launchpads.slice(0, 5).map((row) => {
-                const parts = [[row.aliveRate, '#239760', 'Alive'], [row.zombieRate, '#a64253', 'Zombie'], [row.dormantRate, '#6c4fc0', 'Dormant']] as const;
+                const parts = [[row.aliveRate, '#239760', 'Active'], [row.zombieRate, '#a64253', 'Zombie'], [row.dormantRate, '#6c4fc0', 'Dormant']] as const;
                 return (
                   <TableRow key={row.name}>
-                    <TableCell className="h-10 font-medium"><span className="flex items-center gap-2"><Rocket className="size-4 shrink-0 text-primary" />{row.name}<span className="text-[11px] font-normal text-muted-foreground num">n={row.tokens}</span></span></TableCell>
+                    <TableCell className="h-10 font-medium"><span className="flex items-center gap-2"><SegmentGlyph kind="launchpad" name={row.name} className="size-5" />{row.name}<span className="text-[11px] font-normal text-muted-foreground num">n={row.tokens}</span></span></TableCell>
                     <TableCell className="text-right font-semibold text-alive num">{pct(row.aliveRate)}</TableCell>
                     <TableCell className="w-[56%] pl-4">
                       <span className="flex h-6 overflow-hidden rounded-md bg-muted text-[11px] font-semibold">
@@ -193,6 +211,7 @@ function LaunchpadComparison({ data, age }: { data: SurvivalStudy; age: number }
             </TableBody>
           </Table>
         )}
+        </details>
       </CardContent>
     </Card>
   );
@@ -383,7 +402,7 @@ export function Survival() {
         <>
           <ActiveAtAge data={data} age={age} onAge={setAge} />
           <Filters key={JSON.stringify(filters)} value={filters} onApply={setFilters} options={options} />
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><LaunchpadComparison data={data} age={age} /><Curve data={data} /></div>
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><LaunchpadComparison data={data} age={age} filters={filters} /><Curve data={data} /></div>
           <Insight data={data} onShare={() => setShare(true)} />
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><Flow data={data} /><Breakdown data={data} /></div>
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><Week data={data} /><Methodology data={data} /></div>

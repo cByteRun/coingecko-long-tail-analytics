@@ -1,3 +1,4 @@
+import { LaunchpadMark } from '@/components/launchpad';
 import { useMemo, useRef, useState } from 'react';
 import { LoadingPanel } from '@/components/loading';
 import { toggleWatch as updateWatch, useWatchlist } from '@/lib/saved';
@@ -59,6 +60,7 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
     const movedTo = params.get('movedTo');
     const minLiq = Number(params.get('minLiq') ?? 0);
     const maxAge = Number(params.get('maxAge') ?? 0);
+    const minAge = Number(params.get('minAge') ?? 0);
     const q = params.get('q')?.toLowerCase();
     let rows = data.tokens.filter((row) =>
       (!states.length || states.includes(row.state))
@@ -68,6 +70,9 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
       && (!params.get('dex') || dexLabel(row.dex) === params.get('dex'))
       && (!minLiq || (row.metrics.reserveUsd ?? 0) >= minLiq)
       && (!maxAge || (row.poolCreatedAt && now - Date.parse(row.poolCreatedAt) <= maxAge * 3600000))
+      // Survival Study's View cohort: classified launches (sampled at launch, not only from trending) at least minAge days old.
+      && (!minAge || (row.poolCreatedAt && now - Date.parse(row.poolCreatedAt) >= minAge * 86400000))
+      && (params.get('cohort') !== 'launch' || (row.state !== 'Unknown' && row.sources.some((source) => source !== 'trending')))
       && (!params.get('changed') || row.changedAt != null)
       && (!movedSince || (row.briefMove && (!movedTo || row.briefMove.to === movedTo)))
       && (!exit || row.probe?.level === exit)
@@ -97,6 +102,8 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
   const chips: [string, string][] = [['chain', 'Chain: Solana']];
   if (params.get('state')) chips.push(['state', `Status: ${params.get('state')!.split(',').join(' + ')}`]);
   if (params.get('trending')) chips.push(['trending', params.get('trending') === 'watch' ? 'Coverage: Snapshot watchlist' : 'Coverage: CoinGecko trending tokens']);
+  if (params.get('minAge')) chips.push(['minAge', `Age: ≥ ${params.get('minAge')}d`]);
+  if (params.get('cohort') === 'launch') chips.push(['cohort', 'Cohort: classified launches']);
   if (params.get('maxAge')) chips.push(['maxAge', `Age: ≤ ${Number(params.get('maxAge')) >= 48 ? Number(params.get('maxAge')) / 24 + 'd' : params.get('maxAge') + 'h'}`]);
   if (params.get('minLiq')) chips.push(['minLiq', `Min Liquidity: ≥ ${usd(Number(params.get('minLiq')))}`]);
   if (params.get('sector')) chips.push(['sector', `Sector: ${params.get('sector')}`]);
@@ -450,7 +457,7 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch }: {
           ))}
         </dl>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-          <span className="text-xs text-muted-foreground">{row.launchpad} · {dexLabel(row.dex)}</span>
+          <LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="text-xs" />
           <div className="flex gap-1.5">
             <Button variant="ghost" size="sm" asChild><Link to={`/autopsy/${row.mint}`} aria-label={`Open Autopsy for ${symbol}`}>Autopsy</Link></Button>
           </div>
@@ -644,7 +651,7 @@ export function Screener() {
               ) : (
                 <Table className="text-[11.5px]">
                   <TableHeader><TableRow>
-                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'State · move\nin window' : 'State · last\nmove'], ['Why this state'], ['Signals'], ['Position\nvs. reserve'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· DEX', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
+                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'State · move\nin window' : 'State · last\nmove'], ['Why this state'], ['Signals'], ['Position\nvs. reserve'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· pool DEX', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
@@ -667,7 +674,7 @@ export function Screener() {
                         <TableCell><Sparkline values={row.metrics.pricePath} color={(row.metrics.priceChange24h ?? 0) >= 0 ? '#27e38a' : '#f0566b'} width={44} height={20} /></TableCell>
                         <TableCell className="text-right num">{count(row.metrics.wallets.h24)}</TableCell>
                         <TableCell className="num">{age(row.poolCreatedAt, now).split(' ')[0]}</TableCell>
-                        <TableCell className="leading-tight"><span className="block max-w-[84px] truncate">{row.launchpad}</span><span className="block max-w-[84px] truncate text-[11px] text-muted-foreground">{dexLabel(row.dex)}</span></TableCell>
+                        <TableCell className="max-w-[9rem]"><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="text-[12.5px]" /></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

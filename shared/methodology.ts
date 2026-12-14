@@ -61,6 +61,8 @@ export const methodology = {
   cohortAges: { days: [1, 7, 30], min: 10 },
   d1Min: 3,
   sectorMin: { report: 5, study: 3 },
+  /** Lifecycle moves by segment on Market Pulse: tokens a segment needs to be compared, and moves read again to compare how often they held. */
+  segments: { minTokens: 5, minRead: 5 },
   /** Report framing switches when at least this share of trending tokens is Zombie. */
   zombieShareHigh: 0.25,
   /** "Yesterday" needs a snapshot at least this many hours old, "week over week" one at least this many days old. */
