@@ -24,6 +24,7 @@ import { count, date, dateTime, pct, pp, time } from '@/lib/format';
 import { GradeChip, GradeDefinition, GradedAvatar } from '@/components/watch';
 import { ShareDialog } from './ShareDialog';
 import { ControlsCard, MoveConfirmCard } from '@/components/checks';
+import { MemoryStrip } from '@/components/memory';
 
 
 export function DateChip({ asOf }: { asOf: string | null }) {
@@ -603,6 +604,7 @@ export function MarketPulse() {
       {!loading && data && !data.meta.asOf && <Empty className="h-[300px]">The first snapshot is being collected from CoinGecko.</Empty>}
       {data?.meta.asOf && (
         <>
+          <MemoryStrip data={data} />
           {data.read && <LifecycleReadCard id="the-read" read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
           <section id="outcomes" aria-labelledby="outcomes-title" className="scroll-mt-20">
             <h2 id="outcomes-title" className="mb-0.5 flex items-center gap-2 px-1 text-[15px] font-semibold">Did yesterday’s calls hold?

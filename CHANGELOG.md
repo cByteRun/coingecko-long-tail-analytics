@@ -6,6 +6,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **Did the signals hold over time?** — Market Pulse opens with a strip of four counts: moves held at the next snapshot, each forward-test hypothesis with its faded counts and grade, and controls read as expected. Each links to the card that explains it.
+- **Launchpad survival by age** — Daily Research shows, per launchpad, how many observed launches 1+, 7+ and 30+ days old read Active in the latest snapshot, from `/api/survival`, with a link to Survival Study.
 - **Shared data version** — every snapshot, enrichment pass and Daily Research edition moves the `data_version` sequence (migration `0003`). Each server instance checks it on a screen read and drops its caches when it moved, so new snapshots and new token metadata show on every instance from its next request instead of after a cache TTL.
 - **Golden retention in SQL** — `goldenPicks` picks each token's reading inside the database, so only four counts leave it instead of the whole history. `test/golden-sql.test.ts` checks that it picks the same readings as the TypeScript rule, edge values included. Results unchanged (methodology v0.11).
 - **Hosted history cap** — new parameter `history: { days: 35, hostedRows: 350,000 }`. On a hosted Postgres at most 350,000 token states are kept, whole snapshots, oldest first, so a 1 GB Neon free database never fills and collection never stops on a failed write. Local PGlite keeps 35 days as before.
