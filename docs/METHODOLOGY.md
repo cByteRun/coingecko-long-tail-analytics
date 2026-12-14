@@ -500,6 +500,8 @@ In any measured state, a token one signal short of `zombieScore` gets its own li
 
 Golden is meant to mark the strongest Alive tokens. Market Pulse tests whether they keep Alive longer ([retention.ts](../server/lifecycle/retention.ts), API `goldenHold` in `/api/pulse`). One reading per token, so a token read many times does not weigh more: its first Golden reading in Alive, else its first Alive reading, that has a later reading `goldenHold.hours` on within `goldenHold.toleranceHours`. The tokens split into Golden and other Alive, and into the same pair at Exit High only, since pool depth is one of the Golden checks. Each group gives `k of n` still Alive at the later reading. With at least `goldenHold.minGroup` tokens in each group, a one-sided Fisher exact test asks whether Golden held more often, on the Exit High pair when it is large enough, else on all Alive (`GHOLD_SUPPORTED`, `GHOLD_NOT_SUPPORTED`). Below that, the counts are shown and no difference is claimed (`COV_GHOLD_THIN`).
 
+The server applies this pick in SQL (`goldenPicks` in [store.ts](../server/store.ts)), so only the picked readings leave the database; `holdPicks` applies the same rule in TypeScript, and `test/golden-sql.test.ts` checks that both pick the same readings, edge values included.
+
 This is exploratory: the current rules are re-applied to stored history, and the test was set after the data existed. Taking a token's first Golden reading may favour tokens that later stayed strong; the forward test is where a registered comparison belongs.
 
 ## Pool Migration
@@ -666,6 +668,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Comparisons | `compareDayHours`, `compareWeekDays` | 20h, 6 days | A delta must be as old as its label | By definition |
 | Daily Brief | `briefVisit.minHours`, `briefVisit.maxDays` | 1h, 7 days | A reload is not a visit; an older visit falls back to the last 24h | No |
 | Daily Research | `reportEditionHours` | 6h | Four editions a day keep the published finding within a quarter day of the market while each link stays stable | No |
+| Stored history | `history.days`, `history.hostedRows` | 35 days, 350,000 token states | Long enough for the 7-day persistence read and a month of comparisons. The row cap applies to a hosted Postgres only: about 2 KB a state keeps it near 0.8 GB, inside a 1 GB free database, and drops whole snapshots, oldest first, at about ten days of hourly collection | By definition |
 | Daily Research | `researchNow.evidence` | 3 moves | One example per outcome kind (went back, moved on, held) checks the headline by hand; the full list, and what is new for the reader, is on Lifecycle Feed | No |
 | Track record | `trackMinHours` | 6h | Shortest horizon worth showing while no day-old snapshot exists; the text prints the real horizon | No |
 | Golden retention | `goldenHold.hours`, `goldenHold.toleranceHours` | 12h, 1h | Half a day leaves enough tokens read twice in the first two days of history; an hour absorbs a late snapshot | No |

@@ -18,8 +18,15 @@ export interface HoldRow {
 }
 
 interface Group { n: number; held: number }
+/** One token's picked reading: whether all four Golden checks passed, whether it was at Exit High, and whether the later reading was Alive. */
+export interface HoldPick { golden: boolean; high: boolean; held: boolean }
 
 export function goldenHold(rows: HoldRow[], seed: string): GoldenHold {
+  return holdSummary(holdPicks(rows), seed);
+}
+
+/** The picked reading of each token, from stored rows. `goldenPicks` in store.ts applies the same rule in SQL. */
+export function holdPicks(rows: HoldRow[]): HoldPick[] {
   const h = 3600000;
   const span = m.goldenHold.hours * h;
   const tolerance = m.goldenHold.toleranceHours * h;
@@ -29,7 +36,7 @@ export function goldenHold(rows: HoldRow[], seed: string): GoldenHold {
     list.push(row);
     byMint.set(row.mint, list);
   }
-  const groups = { golden: { n: 0, held: 0 }, other: { n: 0, held: 0 }, goldenHigh: { n: 0, held: 0 }, otherHigh: { n: 0, held: 0 } };
+  const picks: HoldPick[] = [];
   for (const list of byMint.values()) {
     list.sort((a, b) => a.t - b.t);
     let later = 0;
@@ -45,10 +52,19 @@ export function goldenHold(rows: HoldRow[], seed: string): GoldenHold {
     }
     const pick = readable.find((entry) => entry.golden) ?? readable[0];
     if (!pick) continue;
-    const held = pick.next.state === 'Alive' ? 1 : 0;
+    picks.push({ golden: pick.golden, high: probeExit(pick.row.reserve).level === 'High', held: pick.next.state === 'Alive' });
+  }
+  return picks;
+}
+
+/** Groups, test and text from the picked readings. */
+export function holdSummary(picks: HoldPick[], seed: string): GoldenHold {
+  const groups = { golden: { n: 0, held: 0 }, other: { n: 0, held: 0 }, goldenHigh: { n: 0, held: 0 }, otherHigh: { n: 0, held: 0 } };
+  for (const pick of picks) {
+    const held = pick.held ? 1 : 0;
     const add = (group: Group) => { group.n++; group.held += held; };
     add(pick.golden ? groups.golden : groups.other);
-    if (probeExit(pick.row.reserve).level === 'High') add(pick.golden ? groups.goldenHigh : groups.otherHigh);
+    if (pick.high) add(pick.golden ? groups.goldenHigh : groups.otherHigh);
   }
   const test = (a: Group, b: Group) => a.n >= m.goldenHold.minGroup && b.n >= m.goldenHold.minGroup
     ? fisherGreater(a.held, a.n - a.held, b.held, b.n - b.held) : null;

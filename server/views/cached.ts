@@ -1,6 +1,6 @@
 import type { PulseScope } from '../../shared/types.ts';
-import { readCache } from '../read-cache.ts';
-import { latestSnapshot } from '../store.ts';
+import { invalidateReads, readCache } from '../read-cache.ts';
+import { dataVersion } from '../store.ts';
 import { autopsy } from './autopsy.ts';
 import { lifecycleFeed } from './feed.ts';
 import { researchNow } from './now.ts';
@@ -8,12 +8,12 @@ import { pulse } from './pulse.ts';
 import { screener } from './screener.ts';
 
 /**
- * Shared results of the common screen reads. Each key names the newest snapshot, so an instance that did not collect
- * still moves to a new snapshot on its next request. Collection and report writes drop the caches in this process
- * (`invalidateReads`); the TTL bounds how long another instance can show token metadata refreshed after a snapshot.
- * Requests that carry a reader's visit time or watchlist are computed for that request only.
+ * Shared results of the common screen reads, keyed by the data version (`dataVersion`): the newest snapshot and every
+ * write that changes what the screens show. A request that finds a new version drops this instance's caches first, so
+ * every instance serves new data on its next request. The TTL only bounds memory. Requests that carry a reader's visit
+ * time or watchlist are computed for that request only.
  */
-const viewTtl = 5 * 60_000;
+const viewTtl = 30 * 60_000;
 const pulseViews = readCache<Awaited<ReturnType<typeof pulse>>>(12, viewTtl);
 const screenerViews = readCache<Awaited<ReturnType<typeof screener>>>(8, viewTtl);
 const feedViews = readCache<Awaited<ReturnType<typeof lifecycleFeed>>>(4, viewTtl);
@@ -21,8 +21,16 @@ const researchViews = readCache<Awaited<ReturnType<typeof researchNow>>>(2, view
 // Token Autopsy reads live trades and candles for the newest snapshot, so it keeps the short window it had.
 const autopsyViews = readCache<Awaited<ReturnType<typeof autopsy>>>(20, 10_000);
 
-const latestId = async () => (await latestSnapshot())?.id ?? 0;
-const key = async (...parts: unknown[]) => JSON.stringify([await latestId(), ...parts]);
+let seen: string | undefined;
+/** Read the data version and drop this instance's caches when another instance or process moved it. */
+export async function syncReads() {
+  const version = await dataVersion();
+  if (seen !== undefined && seen !== version) invalidateReads();
+  seen = version;
+  return version;
+}
+// The API middleware checks the version once per request; a read outside a request (warm-up) checks it here.
+const key = async (...parts: unknown[]) => JSON.stringify([seen ?? await syncReads(), ...parts]);
 
 export async function cachedPulse(compareDays: number, scope: PulseScope, snapshotId?: number) {
   return pulseViews(await key(compareDays, scope, snapshotId), () => pulse(compareDays, scope, snapshotId));
@@ -51,6 +59,7 @@ export function cachedAutopsy(mint: string, snapshotId: number | undefined, move
 export async function warmReads() {
   const started = performance.now();
   try {
+    await syncReads();
     await cachedPulse(7, 'trending');
     await cachedScreener();
     await cachedFeed('trending');

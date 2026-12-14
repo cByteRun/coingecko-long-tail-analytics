@@ -383,6 +383,9 @@ export interface Pulse {
   research: ResearchSummary | null;
 }
 
+/** `/api/tokens` as sent: signal evidence stays with Token Autopsy, and each row's read already says which signals fired. */
+export type ScreenerPage = Omit<ScreenerResponse, 'tokens'> & { tokens: Omit<ScreenerResponse['tokens'][number], 'signals'>[] };
+
 export interface ScreenerResponse {
   meta: Meta;
   snapshotId?: number;

@@ -14,7 +14,7 @@ export function moveEvents(snapshot: SnapshotRef) {
   // The events of a snapshot do not depend on the reader, so every feed variant and Daily Research share one read.
   return snapshotEvents(`${snapshot.id}|${snapshot.asOf.toISOString()}`, () => loadMoveEvents(snapshot));
 }
-const snapshotEvents = readCache<Awaited<ReturnType<typeof loadMoveEvents>>>(4, 5 * 60_000);
+const snapshotEvents = readCache<Awaited<ReturnType<typeof loadMoveEvents>>>(4, 30 * 60_000);
 
 async function loadMoveEvents(snapshot: SnapshotRef) {
   const since = new Date(snapshot.asOf.getTime() - m.feed.hours * 3600000);

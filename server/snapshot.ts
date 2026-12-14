@@ -3,11 +3,11 @@ import { coingeckoImage } from '../shared/icons.ts';
 import { inArray, sql } from 'drizzle-orm';
 import { cg, solana, sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
+import { dataChanged } from './store.ts';
 import { snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
 import { classify } from './lifecycle/classify.ts';
 import { trackedMints } from './tracked.ts';
 import { ensureDailyReport } from './media/daily.ts';
-import { invalidateReads } from './read-cache.ts';
 import { mainPool, launchpadOf, normalizeList, sectorOf, type PoolObservation } from './universe/pools.ts';
 import type { Metrics, Source, State } from '../shared/types.ts';
 
@@ -71,6 +71,22 @@ async function enrichInfo(limit: number) {
   }
 }
 
+/** Keep `history.days` of token states and, on a hosted Postgres, at most `history.hostedRows`: whole snapshots, oldest first. */
+async function pruneHistory() {
+  const database = await db();
+  await database.delete(tokenStates).where(sql`${tokenStates.asOf} < now() - make_interval(days => ${m.history.days})`);
+  // The embedded database has no autovacuum: refresh the planner's statistics so time ranges use the as_of index.
+  if (!process.env.DATABASE_URL?.trim()) {
+    await database.execute(sql`analyze token_states`);
+    return;
+  }
+  await database.execute(sql`
+    delete from token_states where snapshot_id < (
+      select coalesce(min(snapshot_id), 0) from (
+        select snapshot_id, sum(count(*)) over (order by snapshot_id desc) as kept from token_states group by snapshot_id
+      ) newest where kept <= ${m.history.hostedRows})`);
+}
+
 export function takeSnapshot() {
   running ??= collect().finally(() => (running = null));
   return running;
@@ -107,22 +123,26 @@ async function collect() {
   // Half of the remaining budget keeps young tokens current, the other half revisits the tokens read longest ago,
   // so every known token is observed again and states can be compared over days.
   const budget = pro ? 900 : 120;
-  const known = await database.execute<{ mint: string; pool: string; first: string; last: string | null }>(sql`
-    select t.mint, t.pool, t.first_seen_at as first, max(s.as_of) as last
-    from tokens t left join token_states s on s.mint = t.mint group by t.mint, t.pool, t.first_seen_at`);
-  const candidates = known.rows.filter((row) => !seen.has(row.mint));
-  const tracked = trackedMints();
+  // The ordering runs in the database, so only the chosen pools leave it instead of every known token.
+  const list = (mints: string[]) => sql.join(mints.map((mint) => sql`${mint}`), sql`, `);
+  const unseen = seen.size ? sql`t.mint not in (${list([...seen.keys()])})` : sql`true`;
+  const tracked = [...trackedMints()].filter((mint) => !seen.has(mint));
   const chosen = new Map<string, { mint: string; pool: string }>();
-  const take = (rows: typeof candidates, limit: number) => {
+  const take = (rows: { mint: string; pool: string }[], limit: number) => {
     for (const row of rows) {
       if (chosen.size >= limit) break;
       chosen.set(row.mint, row);
     }
   };
-  take(candidates.filter((row) => tracked.has(row.mint)), budget);
-  const time = (value: string | null) => (value ? new Date(value).getTime() : 0);
-  take([...candidates].sort((a, b) => time(b.first) - time(a.first)), chosen.size + Math.ceil((budget - chosen.size) / 2));
-  take([...candidates].sort((a, b) => time(a.last) - time(b.last)), budget);
+  if (tracked.length) take((await database.execute<{ mint: string; pool: string }>(sql`select t.mint, t.pool from tokens t where t.mint in (${list(tracked)})`)).rows, budget);
+  const young = chosen.size + Math.ceil((budget - chosen.size) / 2);
+  take((await database.execute<{ mint: string; pool: string }>(sql`
+    select t.mint, t.pool from tokens t where ${unseen} order by t.first_seen_at desc, t.mint limit ${young}`)).rows, young);
+  // Never observed first, then the longest since the last observation.
+  take((await database.execute<{ mint: string; pool: string }>(sql`
+    select t.mint, t.pool from tokens t
+    left join lateral (select s.as_of from token_states s where s.mint = t.mint order by s.as_of desc limit 1) last on true
+    where ${unseen} order by last.as_of asc nulls first, t.mint limit ${budget}`)).rows, budget);
   const stale = [...chosen.values()];
   for (let index = 0; index < stale.length; index += 30) {
     const batch = stale.slice(index, index + 30);
@@ -188,11 +208,12 @@ async function collect() {
     if (transitionRows.length) await tx.insert(transitions).values(transitionRows);
     return created;
   });
-  invalidateReads();
-  await database.delete(tokenStates).where(sql`${tokenStates.asOf} < now() - interval '35 days'`);
+  await dataChanged();
+  await pruneHistory();
 
   await enrichInfo(pro ? 80 : 6);
   await ensureDailyReport();
-  invalidateReads();
+  // Sectors, names and images filled by enrichment.
+  await dataChanged();
   return { id: snapshot.id, asOf: now.toISOString(), tokens: seen.size, transitions: transitionRows.length, errors };
 }

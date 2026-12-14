@@ -8,10 +8,9 @@ import { cleanArchivedEvidence, constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
 import { db } from '../db/client.ts';
 import { reports } from '../db/schema.ts';
-import { latestSnapshot, lifecycleMoves, recentTransitions, rowsOf, snapshotAt, snapshotNear, trendingSeries } from '../store.ts';
+import { dataChanged, latestSnapshot, lifecycleMoves, recentTransitions, rowsOf, snapshotAt, snapshotNear, trendingSeries } from '../store.ts';
 import { pickWatch, watchCoverage, watchLens, watchRow } from '../copy/watch.ts';
 import { ageDays, day, launchCohort, segmentRates, share } from '../views/common.ts';
-import { invalidateReads } from '../read-cache.ts';
 
 const sum = (rows: TokenRow[], pick: (row: TokenRow) => number | null) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
 
@@ -165,7 +164,7 @@ export async function createReport() {
   const [existing] = await database.select().from(reports).where(eq(reports.asOf, new Date(report.asOf))).limit(1);
   if (existing) return existing.payload as ResearchReport;
   await database.insert(reports).values({ id: report.id, asOf: new Date(report.asOf), payload: report });
-  invalidateReads();
+  await dataChanged();
   return report;
 }
 

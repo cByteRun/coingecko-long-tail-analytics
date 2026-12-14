@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { Autopsy, Candle, LifecycleFeed, LifecycleRead, Pulse, PulseScope, ResearchNow, ResearchReport, ResearchSummary, ScreenerResponse, SurvivalStudy, WalletCheck } from '@shared/types';
+import type { Autopsy, Candle, LifecycleFeed, LifecycleRead, Pulse, PulseScope, ResearchNow, ResearchReport, ResearchSummary, ScreenerPage, SurvivalStudy, WalletCheck } from '@shared/types';
 
 class ApiError extends Error {
   readonly status: number;
@@ -68,7 +68,7 @@ export const useTokens = (snapshot?: string, movedSince?: string, then?: string,
       if (snapshot) params.set('snapshot', snapshot);
       if (movedSince) params.set('movedSince', movedSince);
       if (then) for (const [key, value] of new URLSearchParams(then)) params.set(key, value);
-      const data = await get<ScreenerResponse>(`/api/tokens${params.size ? `?${params}` : ''}`, AbortSignal.any([signal, timeout]));
+      const data = await get<ScreenerPage>(`/api/tokens${params.size ? `?${params}` : ''}`, AbortSignal.any([signal, timeout]));
       if (!Array.isArray(data?.tokens) || !data.meta || !data.context) {
         throw new Error('The server returned an invalid token snapshot.');
       }

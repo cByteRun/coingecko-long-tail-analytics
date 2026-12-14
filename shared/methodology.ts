@@ -116,6 +116,12 @@ export const methodology = {
   feed: { hours: 24, limit: 60, scan: 5000 },
   /** Daily Research: a new immutable edition is written when the latest one is at least this many hours older than the snapshot. */
   reportEditionHours: 6,
+  /**
+   * Stored history. Token states older than `days` are removed after each snapshot. On a hosted Postgres (`DATABASE_URL`)
+   * at most `hostedRows` token states are kept, oldest snapshots first, so a 1 GB free database never fills and
+   * collection never stops on a failed write. Transitions are kept.
+   */
+  history: { days: 35, hostedRows: 350_000 },
   /** Daily Research, the read of the newest snapshot: at most this many moves are listed as its evidence. */
   researchNow: { evidence: 3 },
   /** Watchlist: Alive tokens with at most this many signals. */

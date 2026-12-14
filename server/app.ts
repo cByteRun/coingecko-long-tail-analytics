@@ -1,4 +1,4 @@
-import type { ResearchReport } from '../shared/types.ts';
+import type { ResearchReport, ScreenerPage, ScreenerResponse } from '../shared/types.ts';
 import { Hono } from 'hono';
 import { compress } from 'hono/compress';
 import { etag } from 'hono/etag';
@@ -14,7 +14,7 @@ import { lifecycleFeed } from './views/feed.ts';
 import { screener, rowRead } from './views/screener.ts';
 import { survival } from './views/survival.ts';
 import { cachedCard, unfurlHtml } from './media/unfurl.ts';
-import { cachedAutopsy, cachedFeed, cachedPulse, cachedResearchNow, cachedScreener, warmReads } from './views/cached.ts';
+import { cachedAutopsy, cachedFeed, cachedPulse, cachedResearchNow, cachedScreener, syncReads, warmReads } from './views/cached.ts';
 import { walletAddress, walletCheck, WalletUnavailable } from './wallet.ts';
 import { iconFor, monogram, storedSymbol } from './icons.ts';
 import { clientKey, limiters, limits, sameOrigin, securityHeaders } from './security.ts';
@@ -23,6 +23,8 @@ const mint = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
 const uuid = z.string().uuid();
 const snapshotId = z.coerce.number().int().positive().max(2147483647).optional();
 const readAutopsy = cachedAutopsy;
+/** `/api/tokens` without each row's signal evidence: Token Autopsy sends it, and each row's read says which signals fired. */
+const screenerPage = (data: ScreenerResponse): ScreenerPage => ({ ...data, tokens: data.tokens.map(({ signals: _signals, ...row }) => row) });
 /** Snapshot reads the browser may keep and revalidate with an ETag; everything else stays `no-store`. */
 const revalidated = /^\/api\/(pulse|tokens|feed|survival|research)(\/|$)/;
 
@@ -39,6 +41,12 @@ app.use('/api/*', async (c, next) => {
 });
 // A repeated read of an unchanged snapshot answers 304 without the body. Weak, because the body may be compressed.
 app.use('/api/*', etag({ weak: true }));
+// Snapshot reads first check the shared data version, so caches of this instance never outlive a write elsewhere.
+// Icons are left out: one page asks for dozens, and their image is read from the database by the route itself.
+app.use('/api/*', async (c, next) => {
+  if (c.req.method === 'GET' && revalidated.test(c.req.path) && !c.req.path.endsWith('/icon')) await syncReads();
+  await next();
+});
 
 app.get('/api/pulse', async (c) => {
   const compareDays = Math.min(90, Math.max(1, Number(c.req.query('compare') ?? 7) || 7));
@@ -76,7 +84,7 @@ app.get('/api/tokens', async (c) => {
       ? await screener(selected.data, movedSince, comparison)
       : await cachedScreener(selected.data, comparison);
     if (selected.data !== undefined && !data.meta.asOf) return c.json({ error: 'That snapshot is no longer available.' }, 404);
-    return c.json(data);
+    return c.json(screenerPage(data));
   } catch (error) {
     console.error('Token snapshot read failed:', error);
     return c.json({ error: 'The server could not read the saved token snapshot.' }, 503);

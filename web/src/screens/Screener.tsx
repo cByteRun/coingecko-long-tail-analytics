@@ -10,7 +10,10 @@ import {
   ArrowRightLeft,
 } from 'lucide-react';
 import { Area, AreaChart, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
-import type { ScreenerResponse, State, TokenRow } from '@shared/types';
+import type { ScreenerPage as ScreenerResponse, State } from '@shared/types';
+
+/** A Token Screener row as `/api/tokens` sends it, without signal evidence. */
+type TokenRow = ScreenerResponse['tokens'][number];
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';

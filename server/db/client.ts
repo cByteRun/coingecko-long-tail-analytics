@@ -49,7 +49,8 @@ export function db(): Promise<Db> {
       const { default: pg } = await import('pg');
       const { drizzle } = await import('drizzle-orm/node-postgres');
       const { migrate } = await import('drizzle-orm/node-postgres/migrator');
-      const pool = new pg.Pool({ connectionString: url, max: 5, ssl: url.includes('localhost') ? undefined : { rejectUnauthorized: true } });
+      // Neon: use the pooled (-pooler) connection string, so serverless instances share server-side connections.
+      const pool = new pg.Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 15000, ssl: url.includes('localhost') ? undefined : { rejectUnauthorized: true } });
       const instance = drizzle(pool, { schema });
       await migrate(instance, { migrationsFolder });
       return instance;

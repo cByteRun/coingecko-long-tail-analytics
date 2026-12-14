@@ -5,11 +5,11 @@ import { cleanArchivedEvidence, legacyCode, stateReason, stateShort, transitionD
 import { format, slot, type Slot } from './copy/render.ts';
 import { poolAge, zombieSignals } from './detectors/zombie.ts';
 import { moveCheck, type MoveCheck } from './lifecycle/confirm.ts';
-import type { HoldRow } from './lifecycle/retention.ts';
+import type { HoldPick } from './lifecycle/retention.ts';
 import { sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
 import { eventEvidence, snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
-import { readCache } from './read-cache.ts';
+import { invalidateReads, readCache } from './read-cache.ts';
 
 export interface SnapshotRef { id: number; asOf: Date; source: string }
 
@@ -18,6 +18,25 @@ export async function latestSnapshot(): Promise<SnapshotRef | null> {
   const [row] = await database.select({ id: snapshots.id, asOf: snapshots.asOf, source: snapshots.source })
     .from(snapshots).orderBy(desc(snapshots.asOf)).limit(1);
   return row ?? null;
+}
+
+/**
+ * Version of the stored data that screens read: the `data_version` sequence, moved by every write that changes them, with
+ * the newest snapshot. Each instance compares it on a read and drops its caches when it moved, so an instance that did
+ * not write still serves the new data on its next request.
+ */
+export async function dataVersion(): Promise<string> {
+  const database = await db();
+  const { rows: [row] } = await database.execute<{ version: string; latest: number | null }>(sql`
+    select (select case when is_called then last_value else 0 end from data_version)::text as version, (select id from snapshots order by as_of desc limit 1) as latest`);
+  return `${row?.version ?? 0}|${row?.latest ?? 0}`;
+}
+
+/** Record a write that changes what screens show: move the shared version and drop this instance's caches. */
+export async function dataChanged() {
+  const database = await db();
+  await database.execute(sql`select nextval('data_version')`);
+  invalidateReads();
 }
 
 export async function snapshotHistory(id?: number): Promise<SnapshotRef[]> {
@@ -91,8 +110,8 @@ export async function meta(snapshot: SnapshotRef | null): Promise<Meta> {
 
 type SnapshotRow = TokenRow & { transitionTo: State | null };
 // Token metadata can be refreshed by collection, even when the observation itself is historical.
-// Collection drops the cache when it writes; the TTL bounds staleness for instances that did not collect.
-const cachedSnapshotRows = readCache<SnapshotRow[]>(12, 5 * 60_000);
+// Dropped when the data version moves (`dataChanged`); the TTL only bounds memory.
+const cachedSnapshotRows = readCache<SnapshotRow[]>(12, 30 * 60_000);
 
 export async function rowsOf(snapshotId: number, until?: Date): Promise<SnapshotRow[]> {
   const rows = await cachedSnapshotRows(`${snapshotId}|${until?.getTime() ?? ''}`, () => loadRows(snapshotId, until));
@@ -215,43 +234,37 @@ export async function tokenHistory(mint: string) {
 }
 
 /**
- * Hold rows by snapshot id. A stored observation never changes, every row of a snapshot shares its time, snapshot ids grow
- * with time, and collection removes old history whole snapshots at a time. So the cache reads only snapshots newer than
- * the last one it holds and drops those below the oldest id still stored.
+ * The picked reading of each token for Golden retention, by the rule of `holdPicks` in lifecycle/retention.ts, applied
+ * inside the database: only the picks leave it, never the history. Same inputs as the JS rule: the four Golden checks on
+ * metrics read as float8, the first later reading at least `goldenHold.hours` on and within the tolerance.
  */
-const holdBySnapshot = new Map<number, HoldRow[]>();
-let holdSync: Promise<void> = Promise.resolve();
-
-async function syncHoldRows() {
+export async function goldenPicks(until: Date): Promise<HoldPick[]> {
   const database = await db();
-  const [{ oldest }] = (await database.execute<{ oldest: number | null }>(sql`select min(snapshot_id) as oldest from token_states`)).rows;
-  for (const id of holdBySnapshot.keys()) if (oldest == null || id < Number(oldest)) holdBySnapshot.delete(id);
-  const known = Math.max(0, ...holdBySnapshot.keys());
-  const result = await database.execute<{ snapshot_id: number; mint: string; as_of: string; state: string; score: number; reserve: number | null; wallets24: number | null; buyers: number | null; sellers: number | null }>(sql`
-    select snapshot_id, mint, as_of, state, score, (metrics->>'reserveUsd')::float8 as reserve, (metrics->'wallets'->>'h24')::float8 as wallets24,
-      (metrics->>'buyers24h')::float8 as buyers, (metrics->>'sellers24h')::float8 as sellers
-    from token_states where snapshot_id > ${known}`);
-  for (const row of result.rows) {
-    const id = Number(row.snapshot_id);
-    const list = holdBySnapshot.get(id) ?? [];
-    list.push({
-      mint: row.mint, t: new Date(row.as_of).getTime(), state: row.state as State, score: Number(row.score),
-      reserve: row.reserve == null ? null : Number(row.reserve), wallets24: row.wallets24 == null ? null : Number(row.wallets24),
-      buyers: row.buyers == null ? null : Number(row.buyers), sellers: row.sellers == null ? null : Number(row.sellers),
-    });
-    holdBySnapshot.set(id, list);
-  }
-}
-
-/** Compact rows for Golden retention: state, score and the four Golden inputs of every stored observation up to `until`. */
-export async function holdRows(until: Date): Promise<HoldRow[]> {
-  // One update at a time, so two readers never add the same snapshot twice.
-  holdSync = holdSync.catch(() => undefined).then(syncHoldRows);
-  await holdSync;
-  const limit = until.getTime();
-  const rows: HoldRow[] = [];
-  for (const list of holdBySnapshot.values()) if (list[0] && list[0].t <= limit) for (const row of list) rows.push(row);
-  return rows;
+  const span = methodology.goldenHold.hours * 3600000;
+  const tolerance = methodology.goldenHold.toleranceHours * 3600000;
+  const probe = methodology.positionProbeUsd;
+  const { goldenScore, goldenWallets, goldenBuyerRatio } = methodology.watch;
+  const high = (column: string) => sql.raw(`coalesce(${column} > 0 and ${probe}::float8 / ${column} <= ${methodology.exit.high}::float8, false)`);
+  const result = await database.execute<{ golden: boolean; high: boolean; held: boolean; n: number }>(sql`
+    with alive as (
+      select mint, as_of, score, (metrics->>'reserveUsd')::float8 as reserve, (metrics->'wallets'->>'h24')::float8 as wallets24,
+        (metrics->>'buyers24h')::float8 as buyers, (metrics->>'sellers24h')::float8 as sellers
+      from token_states where state = 'Alive' and as_of <= ${until}
+    ), readable as (
+      select a.mint, a.as_of, a.reserve, nxt.state = 'Alive' as held,
+        coalesce(a.score <= ${goldenScore} and ${high('a.reserve')} and a.wallets24 >= ${goldenWallets}::float8
+          and a.buyers > 0 and a.sellers is not null and a.buyers >= a.sellers * ${goldenBuyerRatio}::float8, false) as golden
+      from alive a
+      join lateral (
+        select n.state, n.as_of from token_states n
+        where n.mint = a.mint and n.as_of >= a.as_of + ${span} * interval '1 millisecond' and n.as_of <= ${until}
+        order by n.as_of limit 1
+      ) nxt on nxt.as_of <= a.as_of + ${span + tolerance} * interval '1 millisecond'
+    ), pick as (
+      select distinct on (mint) golden, reserve, held from readable order by mint, golden desc, as_of
+    )
+    select golden, ${high('reserve')} as high, held, count(*)::int as n from pick group by 1, 2, 3`);
+  return result.rows.flatMap((row) => Array.from({ length: Number(row.n) }, () => ({ golden: !!row.golden, high: !!row.high, held: !!row.held })));
 }
 
 /** Sum of a metric over trending tokens for every snapshot in a window. */

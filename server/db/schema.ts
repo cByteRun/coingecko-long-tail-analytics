@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, serial, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgSequence, pgTable, serial, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Candle, Metrics, Signal, Source, Trade } from '../../shared/types.ts';
 
 export const tokens = pgTable('tokens', {
@@ -37,7 +37,7 @@ export const tokenStates = pgTable('token_states', {
   metrics: jsonb('metrics').$type<Metrics>().notNull(),
   code: text('code'),
   why: text('why').notNull(),
-}, (table) => [index('token_states_snapshot').on(table.snapshotId), index('token_states_mint').on(table.mint, table.asOf)]);
+}, (table) => [index('token_states_snapshot').on(table.snapshotId), index('token_states_mint').on(table.mint, table.asOf), index('token_states_as_of').on(table.asOf)]);
 
 export const transitions = pgTable('transitions', {
   id: serial('id').primaryKey(),
@@ -67,3 +67,6 @@ export const reports = pgTable('reports', {
   asOf: timestamp('as_of', { withTimezone: true }).notNull(),
   payload: jsonb('payload').notNull(),
 });
+
+/** Moved by every write that changes what screens show; each server instance drops its read caches when it moves. */
+export const dataVersion = pgSequence('data_version');
