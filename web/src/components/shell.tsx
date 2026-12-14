@@ -14,9 +14,11 @@ import { usePulse, useTokens } from '@/lib/api';
 import { ago, time } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
+import { useWatchlist } from '@/lib/saved';
 import { SolanaMark, StateBadge, TokenAvatar, Transition } from './common';
 import { InsightRail } from './insights';
 import { InsightTicker } from './ticker';
+import { PulseBar } from './pulsebar';
 
 export function PulseLogo({ className }: { className?: string }) {
   return <img src="/token-pulse.svg" width="36" height="36" className={cn('size-9 shrink-0 object-contain', className)} alt="" />;
@@ -130,13 +132,22 @@ function Ecosystem() {
 function TopBar({ onSearch }: { onSearch: () => void }) {
   const pulse = usePulse('7');
   const moves = pulse.data?.transitions ?? [];
+  const tokens = useTokens();
+  const watchlist = useWatchlist();
+  // Watched tokens that read Zombie, Declining or Dormant or lost liquidity: the count Wallet Check opens with.
+  const flagged = (tokens.data?.tokens ?? []).filter((row) => watchlist.includes(row.mint)
+    && (['Zombie', 'Declining', 'Dormant'].includes(row.state) || row.liquidity?.level === 'Outflow' || row.liquidity?.lp === 'removed')).length;
+  const badges: Record<string, { value: number; tone: string; title: string }> = {
+    '/feed': { value: pulse.data?.brief?.moved ?? moves.length, tone: 'bg-primary/15 text-primary', title: 'Moves between classified states in the 24h before the snapshot' },
+    '/wallet': { value: flagged, tone: 'bg-zombie/15 text-zombie', title: 'Watched tokens in Zombie, Declining or Dormant, or losing liquidity' },
+  };
   return (
-    <header className="sticky top-0 z-40 flex h-[60px] items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md sm:gap-3 sm:px-4">
+    <header className="app-header sticky top-0 z-40 flex h-[60px] items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md sm:gap-3 sm:px-4">
       <Brand />
       <Ecosystem />
       <nav aria-label="Screens" className="hidden h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] sm:flex">
-        {screens.slice(0, primaryScreens).map((item) => <ScreenTab key={item.to} {...item} />)}
-        <span className="hidden min-[1440px]:contents">{screens.slice(primaryScreens).map((item) => <ScreenTab key={item.to} {...item} />)}</span>
+        {screens.slice(0, primaryScreens).map((item) => <ScreenTab key={item.to} {...item} badge={badges[item.to]} />)}
+        <span className="hidden min-[1440px]:contents">{screens.slice(primaryScreens).map((item) => <ScreenTab key={item.to} {...item} badge={badges[item.to]} />)}</span>
         <MoreScreens />
       </nav>
       <div className="mr-auto sm:hidden">
@@ -211,13 +222,14 @@ function MoreScreens() {
   );
 }
 
-function ScreenTab({ to, icon: Icon, label }: { to: string; icon: typeof BarChart3; label: string }) {
+function ScreenTab({ to, icon: Icon, label, badge }: { to: string; icon: typeof BarChart3; label: string; badge?: { value: number; tone: string; title: string } }) {
   const { pathname } = useLocation();
   const active = pathname === to || pathname.startsWith(to + '/');
   return (
     <Link to={to} aria-current={active ? 'page' : undefined}
       className={cn('screen-tab relative flex shrink-0 items-center gap-1.5 px-2.5 text-[13px] text-foreground/75 transition-colors hover:text-foreground', active && 'text-primary hover:text-primary')}>
       <Icon className="hidden size-4 min-[1800px]:block" />{label}
+      {badge && badge.value > 0 && <span title={badge.title} className={cn('rounded-full px-1.5 py-px text-[10px] leading-4 font-semibold num', badge.tone)}>{badge.value}</span>}
     </Link>
   );
 }
@@ -297,7 +309,7 @@ export function Shell() {
       <TopBar onSearch={() => setSearch(true)} />
       <div className="flex">
         <InsightRail />
-        <main data-screen={pathname.split('/')[1]} className="relative min-w-0 flex-1 px-3 pt-4 pb-[calc(var(--ticker-h)+2rem)] sm:px-5"><Outlet /></main>
+        <main data-screen={pathname.split('/')[1]} className="relative min-w-0 flex-1 px-3 pt-4 pb-[calc(var(--ticker-h)+2rem)] sm:px-5"><PulseBar /><Outlet /></main>
       </div>
       {!pathname.startsWith('/autopsy') && <InsightTicker />}
       <SearchDialog open={search} onOpenChange={setSearch} />

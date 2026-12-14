@@ -186,7 +186,7 @@ export function PageHeader({ title, description, children, jump, art, question }
   return (
     <header className="screen-header flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <InsightArt from={art?.from} to={art?.to} />
-      <div className="relative min-w-0 flex-1 basis-[285px]">
+      <div className="relative min-w-0 flex-1 basis-[min(100%,560px)]">
         <h1 className="screen-title">{title}</h1>
         {question && <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/35 bg-primary/[0.07] px-2.5 py-0.5 text-[12.5px] text-foreground/90"><HelpCircle className="size-3.5 shrink-0 text-primary" /><span className="shrink-0 whitespace-nowrap text-muted-foreground">This screen answers:</span> <span>{question}</span></p>}
         <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-muted-foreground">{description}</p>

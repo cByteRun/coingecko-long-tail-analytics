@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ArrowRight, ChevronUp, Database, FileText, Skull, Sparkles, Star } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronUp, Crown, Database, FileText, Skull, Sparkles, Star } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { usePulse } from '@/lib/api';
+import { useLiquidity, usePulse, useTokens } from '@/lib/api';
+import { methodology } from '@shared/methodology';
+import { FlowBadge, LpChip } from './liquidity';
+import { GoldenStageChip } from './golden-stage';
 import { ago, count, dateTime, pct } from '@/lib/format';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { cn } from '@/lib/utils';
@@ -57,6 +60,13 @@ export function InsightTicker() {
   const asOf = data?.meta.asOf ?? null;
   const watch = data?.watch?.ticker ?? [];
   const moves = (data?.transitions ?? []).slice(0, maxMoves);
+  const flow = useLiquidity().data;
+  const tokens = useTokens().data?.tokens ?? [];
+  // Golden first, then setups waiting for the next snapshot, largest reserve first.
+  const golden = tokens.filter((row) => row.state === 'Golden' || row.golden?.stage === 'setup')
+    .sort((a, b) => Number(b.state === 'Golden') - Number(a.state === 'Golden') || (b.metrics.reserveUsd ?? 0) - (a.metrics.reserveUsd ?? 0)).slice(0, 6);
+  const inflow = (flow?.inflow ?? []).slice(0, 5);
+  const outflow = [...(flow?.removed ?? []), ...(flow?.outflow ?? [])].filter((row, index, all) => all.findIndex((r) => r.mint === row.mint) === index).slice(0, 5);
 
   const groups: ReactNode[] = [];
   if (data?.research) {
@@ -87,6 +97,40 @@ export function InsightTicker() {
       </Group>,
     );
   }
+  if (golden.length) {
+    groups.push(
+      <Group key="golden" icon={Crown} label="Golden" to="/screener?state=Golden&sort=golden" tone="text-golden">
+        {golden.map((row) => (
+          <TokenItem key={row.mint} row={row}>
+            {row.golden ? <GoldenStageChip golden={row.golden} /> : <StateBadge state={row.state} className="px-1.5 text-[10.5px]" />}
+            {row.liquidity && row.liquidity.level !== 'Unknown' && <FlowBadge flow={row.liquidity} className="text-[10.5px]" />}
+          </TokenItem>
+        ))}
+      </Group>,
+    );
+  }
+  if (inflow.length) {
+    groups.push(
+      <Group key="inflow" icon={ArrowUpRight} label={`Liquidity in · ${methodology.liquidityFlow.hours}h`} to="/screener?flow=Inflow&sort=flow" tone="text-inflow">
+        {inflow.map((row) => (
+          <TokenItem key={row.mint} row={row}>
+            <FlowBadge flow={row.flow} className="text-[10.5px]" /><StateBadge state={row.state} className="px-1.5 text-[10.5px]" />
+          </TokenItem>
+        ))}
+      </Group>,
+    );
+  }
+  if (outflow.length) {
+    groups.push(
+      <Group key="outflow" icon={ArrowDownRight} label={`Liquidity out · ${methodology.liquidityFlow.hours}h`} to="/screener?flow=Outflow&sort=outflow" tone="text-outflow">
+        {outflow.map((row) => (
+          <TokenItem key={row.mint} row={row}>
+            <FlowBadge flow={row.flow} className="text-[10.5px]" /><LpChip lp={row.flow.lp} className="text-[10.5px]" /><StateBadge state={row.state} className="px-1.5 text-[10.5px]" />
+          </TokenItem>
+        ))}
+      </Group>,
+    );
+  }
   if (watch.length) {
     groups.push(
       <Group key="watch" icon={Sparkles} label="Latest snapshot · Tokens to watch" to="/screener?trending=watch&sort=grade" tone="text-[#f5c84c]">
@@ -102,7 +146,7 @@ export function InsightTicker() {
 
   const run = <div className="flex shrink-0 items-center">{groups}</div>;
   // Roughly constant reading speed whatever the number of items.
-  const duration = `${Math.max(45, (moves.length + watch.length + 4) * 6)}s`;
+  const duration = `${Math.max(45, (moves.length + watch.length + golden.length + inflow.length + outflow.length + 4) * 6)}s`;
 
   return (
     <footer aria-label="Snapshot insights" className="insight-ticker fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t bg-background/95 pr-2">

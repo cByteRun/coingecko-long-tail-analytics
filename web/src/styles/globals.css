@@ -346,6 +346,16 @@
     box-shadow: 0 0 22px -10px #9945ff90;
   }
   /* Header tabs: one per screen, an underline marks the current one. */
+  .app-header::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: -1px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #9945ff66 20%, #14f19566 50%, #46c6e855 80%, transparent);
+    pointer-events: none;
+  }
+  .pulse-bar { background: linear-gradient(90deg, #14f1950a, transparent 40%, #9945ff0a); }
   .screen-tab[aria-current='page']::after {
     content: '';
     position: absolute;

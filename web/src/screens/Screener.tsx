@@ -72,6 +72,8 @@ const presetGroups: { question: string; presets: Preset[] }[] = [
 ];
 
 const stageRank = { confirmed: 4, setup: 3, lost: 2, candidate: 1 } as const;
+/** Table columns folded while the side panel is open below 2xl, so flow, exit and Share stay in view: sides, signals, volume, price line. */
+const slim = new Set([0, 5, 7, 9, 10]);
 const checkLabel = { held: 'Held', reverted: 'Reverted', onward: 'Moved on', pending: 'Pending' } as const;
 const goldenLabel = { confirmed: 'Golden · held at T+1', setup: 'Setup · T+1 pending', lost: 'Did not hold', candidate: 'Candidate' } as const;
 
@@ -785,28 +787,28 @@ export function Screener() {
               {rows.length === 0 ? <CardContent><Empty className="h-[200px]">No tokens match these filters in the current snapshot.</Empty></CardContent> : grid ? (
                 <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} snapshotId={data?.snapshotId} now={now} onShare={snapshot ? undefined : setShare} />
               ) : (
-                <Table className="text-[11.5px]">
+                <Table className={cn('text-[11.5px]', active && '[&_td]:px-1.5 [&_th]:px-1.5')}>
                   <TableHeader><TableRow>
-                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'Move in\nwindow' : 'Lifecycle\nmove'], ['Rule · why'], ['Did it\nhold?'], ['Whose trading\n(24h sides)'], [`Liquidity flow\n(${methodology.liquidityFlow.hours}h)`], ['Zombie\nsignals'], ['Liquidity\n· exit', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Age', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
+                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'Move in\nwindow' : 'Lifecycle\nmove'], ['Rule · why'], ['Did it\nhold?'], ['Whose trading\n(24h sides)'], [`Liquidity flow\n(${methodology.liquidityFlow.hours}h)`], ['Zombie\nsignals'], ['Liquidity\n· exit', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Age', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra, active && slim.has(index) && 'hidden 2xl:table-cell')}>{label}</TableHead>)}
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
                       <TableRow key={row.mint} onClick={() => inspect(row.mint)} data-state={active?.mint === row.mint ? 'selected' : undefined}
                         className={cn('cursor-pointer', (row.state === 'Golden' || row.golden?.stage === 'setup') && 'bg-golden/[0.04]', active?.mint === row.mint && 'outline outline-1 -outline-offset-1 outline-primary/70')}>
-                        <TableCell className="pl-4 num">{(current - 1) * perPage + index + 1}</TableCell>
+                        <TableCell className={cn('pl-4 num', active && 'hidden 2xl:table-cell')}>{(current - 1) * perPage + index + 1}</TableCell>
                         <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[88px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[88px] truncate text-[11px] text-muted-foreground">{row.name}</span><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="mt-0.5 max-w-[88px] text-[10.5px] text-muted-foreground" /></span></span></TableCell>
                         <TableCell><StateMove row={row} now={now} /></TableCell>
-                        <TableCell className="w-[30%] min-w-[16rem] max-w-[28rem] py-2"><StateEvidence row={row} />
+                        <TableCell className={cn('max-w-[28rem] py-2', active ? 'min-w-[10rem] text-[11px]' : 'w-[30%] min-w-[16rem]')}><StateEvidence row={row} />
                           {row.golden && <div className="mt-1.5 flex items-center gap-2 border-t border-border/50 pt-1.5"><GoldenStageChip golden={row.golden} /><GoldenMeter golden={row.golden} className="w-20" /><span className="text-[10.5px] text-muted-foreground num">{row.golden.met}/{row.golden.of} checks</span></div>}
                           {row.lens && row.lens.standouts.length > 0 && <div className="mt-1.5 flex flex-wrap items-center gap-1.5">{row.lens.grade && <GradeChip grade={row.lens.grade} />}<StandoutTags lens={row.lens} /></div>}
                         </TableCell>
                         <TableCell className="py-2"><HoldCell row={row} /></TableCell>
-                        <TableCell className="py-2"><SidesCell row={row} /></TableCell>
+                        <TableCell className={cn('py-2', active && 'hidden 2xl:table-cell')}><SidesCell row={row} /></TableCell>
                         <TableCell className="py-2"><FlowCell flow={row.liquidity} /></TableCell>
-                        <TableCell><ScoreCell score={row.score} /></TableCell>
+                        <TableCell className={cn(active && 'hidden 2xl:table-cell')}><ScoreCell score={row.score} /></TableCell>
                         <TableCell className="text-right"><LiquidityCell row={row} /></TableCell>
-                        <TableCell className="text-right num">{usd(row.metrics.volume.h24)}</TableCell>
-                        <TableCell><Sparkline values={row.metrics.pricePath} color={(row.metrics.priceChange24h ?? 0) >= 0 ? '#27e38a' : '#f0566b'} width={44} height={20} /></TableCell>
+                        <TableCell className={cn('text-right num', active && 'hidden 2xl:table-cell')}>{usd(row.metrics.volume.h24)}</TableCell>
+                        <TableCell className={cn(active && 'hidden 2xl:table-cell')}><Sparkline values={row.metrics.pricePath} color={(row.metrics.priceChange24h ?? 0) >= 0 ? '#27e38a' : '#f0566b'} width={44} height={20} /></TableCell>
                         <TableCell className="pr-4"><span className="flex items-center gap-1"><span className="num">{age(row.poolCreatedAt, now).split(' ')[0]}</span>
                           {!snapshot && <Button variant="ghost" size="icon" className="size-7" aria-label={`Share ${row.symbol.toUpperCase()} card`} title="Share Token Card" onClick={(event) => { event.stopPropagation(); setShare(row); }}><Share2 /></Button>}</span></TableCell>
                       </TableRow>

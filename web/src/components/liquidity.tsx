@@ -60,7 +60,7 @@ export function FlowMeter({ change, className }: { change: number | null; classN
 export function FlowCell({ flow }: { flow?: LiquidityFlow }) {
   if (!flow) return <span className="text-[10.5px] text-muted-foreground">—</span>;
   return (
-    <span className="flex w-[8.5rem] flex-col items-start gap-1">
+    <span className="flex w-[7.25rem] flex-col items-start gap-1">
       <span className="flex flex-wrap items-center gap-1"><FlowBadge flow={flow} /><LpChip lp={flow.lp} /></span>
       {flow.level !== 'Unknown' && <FlowMeter change={flow.change} />}
       {flow.reserveBefore != null && flow.reserveNow != null
