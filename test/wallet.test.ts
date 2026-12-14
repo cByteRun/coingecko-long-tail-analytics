@@ -96,3 +96,32 @@ describe('pickHoldings', () => {
     expect(JSON.stringify(result)).not.toContain(address);
   });
 });
+
+describe('Wallet grade', () => {
+  const picked = pickHoldings({ total_value_usd: '4000', total_holdings: 3, balances: [balance(mintA, 2000, 900000), balance(mintB, 1500, 900000), balance(mintC, 500, 900000)] });
+  const flow = (level: 'Inflow' | 'Outflow' | 'Steady', lp: 'removed' | null = null) =>
+    ({ level, from: null, hours: 6, reserveBefore: 1, reserveNow: 1, change: level === 'Outflow' ? -0.2 : level === 'Inflow' ? 0.2 : 0, price: null, depth: lp ? -0.08 : null, lp, buyers: null, sellers: null, entries: null, tag: level, text: [] });
+  const found = new Map([
+    [mintA, { row: row(mintA, 'Alive', 900000), source: 'snapshot' as const, liquidity: flow('Outflow', 'removed') }],
+    [mintB, { row: row(mintB, 'Alive', 900000), source: 'snapshot' as const, liquidity: flow('Inflow'), durability: 'Settled' as const }],
+    [mintC, { row: row(mintC, 'Golden', 900000), source: 'snapshot' as const, liquidity: flow('Steady') }],
+  ]);
+  const result = summarize(picked, holdingRows(picked, found, 'seed'), info, info.asOf!, 'seed');
+  const by = (mint: string) => result.holdings.find((h) => h.mint === mint)!;
+
+  it('grades Outflow with LP removed as risk and slowing, worst reason first', () => {
+    expect(by(mintA)).toMatchObject({ grade: 'risk', trend: 'slowing' });
+    expect(by(mintA).flags.map((f) => f.key)).toEqual(['WFLAG_OUTFLOW', 'WFLAG_LP_REMOVED']);
+  });
+  it('grades an Inflow as watch, never as good', () => {
+    expect(by(mintB).grade).toBe('watch');
+    expect(by(mintB).flags.find((f) => f.key === 'WFLAG_INFLOW')?.kind).toBe('watch');
+  });
+  it('grades Golden with a Steady pool as ok and gaining', () => expect(by(mintC)).toMatchObject({ grade: 'ok', trend: 'gaining' }));
+  it('groups the shares of the checked value by grade and trend', () => {
+    expect(result.grades.find((g) => g.grade === 'risk')).toMatchObject({ count: 1, share: 0.5, mints: [mintA] });
+    expect(result.trends.find((t) => t.trend === 'gaining')).toMatchObject({ count: 1, share: 0.125 });
+    for (const text of [...result.grades, ...result.trends].map((g) => g.text).filter(Boolean)) expect(text).not.toMatch(forbidden);
+    for (const flag of result.holdings.flatMap((h) => h.flags)) expect(flag.text).not.toMatch(forbidden);
+  });
+});

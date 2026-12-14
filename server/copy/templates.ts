@@ -9,7 +9,7 @@ export type Context =
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_confirm' | 'pulse_controls' | 'screener_headline' | 'pulse_forward' | 'pulse_flow'
   | 'liquidity_flow' | 'liquidity_tag' | 'liquidity_map' | 'liquidity_track'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
-  | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
+  | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note' | 'wallet_flag' | 'wallet_grade'
   | 'watch_coverage' | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
   | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position' | 'read_tag'
   | 'card_dek' | 'x_post' | 'notice' | 'feed_summary' | 'research_now' | 'autopsy_source' | 'autopsy_pin' | 'autopsy_evidence' | 'autopsy_event' | 'autopsy_revisit' | 'autopsy_questions' | 'autopsy_answer';
@@ -731,6 +731,31 @@ export const templates: Template[] = [
   t('WALLET_BEYOND', 'wallet_point', 'Smaller tokens beyond the {{checked}} checked: {{count}}, {{value_usd}}.'),
   t('WALLET_BASE', 'wallet_point', '{{value_usd}} in SOL, USDC and USDT is counted in the wallet but has no lifecycle state.'),
   t('WALLET_NO_POOL', 'wallet_reason', 'CoinGecko lists no Solana pool for this token.'),
+  // Wallet grade, docs/METHODOLOGY.md#wallet-check: one short reading per flag, then one line per grade group.
+  t('WFLAG_ZOMBIE', 'wallet_flag', 'Zombie: {{score}} of {{signals_total}} signals fired'),
+  t('WFLAG_DECLINING', 'wallet_flag', 'Declining by its rule'),
+  t('WFLAG_DORMANT', 'wallet_flag', 'Dormant: no trade in 24h'),
+  t('WFLAG_MOVED_DOWN', 'wallet_flag', 'Moved {{from}} → {{to}} at {{at}}'),
+  t('WFLAG_MOVED_UP', 'wallet_flag', 'Moved {{from}} → {{to}} at {{at}}'),
+  t('WFLAG_OUTFLOW', 'wallet_flag', 'Pool reserve {{change}} in {{window}}'),
+  t('WFLAG_LP_REMOVED', 'wallet_flag', 'LP removed: pool depth {{depth}}'),
+  t('WFLAG_INFLOW', 'wallet_flag', 'Pool reserve {{change}} in {{window}}; earlier Inflows faded as often as Outflows'),
+  t('WFLAG_EXIT_LOW', 'wallet_flag', 'Position is {{share}} of the pool reserve, above {{exit_medium}}'),
+  t('WFLAG_EXIT_MEDIUM', 'wallet_flag', 'Position is {{share}} of the pool reserve'),
+  t('WFLAG_UNSETTLED', 'wallet_flag', 'State changed {{churn_moves}}+ times in {{churn_hours}}h'),
+  t('WFLAG_GOLDEN_LOST', 'wallet_flag', 'Golden setup did not confirm'),
+  t('WFLAG_GOLDEN', 'wallet_flag', 'Golden: large entries held at the next snapshot'),
+  t('WFLAG_SETUP', 'wallet_flag', 'Golden setup: confirmation due at the next snapshot'),
+  t('WFLAG_SETTLED', 'wallet_flag', 'State held {{settled_snapshots}}+ snapshots and {{settled_hours}}h'),
+  t('WFLAG_STEADY', 'wallet_flag', 'Pool reserve {{change}} in {{window}}'),
+  t('WFLAG_LIVE', 'wallet_flag', 'Read live: no history, so no move and no flow'),
+  t('WFLAG_UNKNOWN', 'wallet_flag', 'Too little trading or reserve to classify'),
+  t('WGRADE_RISK', 'wallet_grade', '{{share}} of the checked value. Zombie, Declining or Dormant, liquidity leaving the pool, or a Low exit.'),
+  t('WGRADE_WATCH', 'wallet_grade', '{{share}} of the checked value. A Medium exit, a state that keeps changing, a Golden setup that failed or an Inflow.'),
+  t('WGRADE_OK', 'wallet_grade', '{{share}} of the checked value. Active, a High exit and no flag.'),
+  t('WGRADE_UNREAD', 'wallet_grade', '{{share}} of the checked value. Unknown or no pool: no state to grade.'),
+  t('WTREND_GAINING', 'wallet_grade', '{{share}} of the checked value. Moved into Golden, Alive or Reviving in the last {{hours}}h, or Golden or a Golden setup now.'),
+  t('WTREND_SLOWING', 'wallet_grade', '{{share}} of the checked value. Moved into Declining, Zombie or Dormant in the last {{hours}}h, or liquidity left the pool.'),
   t('EXIT_HIGH', 'wallet_exit', 'Position is {{share}} of the {{reserve_usd}} main pool reserve.'),
   t('EXIT_MEDIUM', 'wallet_exit', 'Position is {{share}} of the {{reserve_usd}} main pool reserve.'),
   t('EXIT_LOW', 'wallet_exit', 'Position is {{share}} of the {{reserve_usd}} main pool reserve.'),

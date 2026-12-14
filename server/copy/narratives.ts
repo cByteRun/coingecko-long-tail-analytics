@@ -36,6 +36,10 @@ export const constants: Slots = {
   standout_share: slot.pct(m.watch.standoutShare),
   fade_drop: slot.pct(m.forward.fadeReserveDrop),
   reserve_window: slot.count(m.reserveWindowHours),
+  churn_moves: slot.count(m.durability.churnMoves),
+  churn_hours: slot.count(m.durability.churnHours),
+  settled_snapshots: slot.count(m.durability.settledSnapshots),
+  settled_hours: slot.count(m.durability.settledHours),
 };
 
 /** Volume rates and wallet shares that the lifecycle rules read. */

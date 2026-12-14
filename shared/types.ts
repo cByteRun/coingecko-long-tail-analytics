@@ -390,7 +390,17 @@ export interface WalletHolding {
   /** Snapshot rows only: Liquidity Flow of the main pool and the Golden stage, as on Token Screener. */
   liquidity?: LiquidityFlow;
   golden?: GoldenStage['stage'];
+  /**
+   * Wallet grade, docs/METHODOLOGY.md#wallet-check: risk when any risk flag fired, watch when any watch flag did,
+   * ok otherwise; unread without a classified state. `trend` names the direction of the last move or pool change.
+   */
+  grade: WalletGrade;
+  trend: 'gaining' | 'slowing' | null;
+  /** Generated: each reading behind the grade, worst first. */
+  flags: { kind: 'risk' | 'watch' | 'good' | 'info'; key: string; text: string }[];
 }
+
+export type WalletGrade = 'risk' | 'watch' | 'ok' | 'unread';
 
 /** POST /api/wallet. The address is not returned or stored. */
 export interface WalletCheck {
@@ -405,6 +415,9 @@ export interface WalletCheck {
   };
   mix: { state: State; count: number; valueUsd: number; share: number }[];
   exits: { level: ExitLevel; count: number; share: number }[];
+  /** Holdings by wallet grade and by trend, with their share of the checked value. Generated `text` per group. */
+  grades: { grade: WalletGrade; count: number; share: number; mints: string[]; text: string }[];
+  trends: { trend: 'gaining' | 'slowing'; count: number; share: number; mints: string[]; text: string }[];
   narrative: Narrative;
   holdings: WalletHolding[];
 }

@@ -1,15 +1,16 @@
 import { EvidencePath } from '@/components/path';
 import { LoadingPanel } from '@/components/loading';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
-import { AlertTriangle, ArrowUpRight, CheckCircle2, Info, Loader2, Lock, ShieldCheck, Sparkles, Star, Wallet as WalletIcon } from 'lucide-react';
-import type { ExitLevel, WalletCheck, WalletHolding } from '@shared/types';
+import { AlertTriangle, ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, CircleDashed, Eye, Info, Loader2, Lock, Share2, ShieldAlert, ShieldCheck, Sparkles, Star, TrendingDown, TrendingUp, Wallet as WalletIcon, X } from 'lucide-react';
+import type { ExitLevel, WalletCheck, WalletGrade, WalletHolding } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { FlowCell, flowDefinition } from '@/components/liquidity';
+import { FlowBadge, FlowCell, FlowDetail, LpChip, flowDefinition } from '@/components/liquidity';
+import { TokenShareDialog } from '@/screens/ShareDialog';
 import { GradedAvatar } from '@/components/watch';
 import { screenQuestion, Attribution, Delta, Emphasis, Empty, InfoTip, PageHeader, StateBadge, stateColor, Marked } from '@/components/common';
 import { checkWallet, useTokens } from '@/lib/api';
@@ -107,21 +108,120 @@ function Start({ onAddress, pending, error }: { onAddress: (address: string) => 
   );
 }
 
-function Summary({ data, address, onReset }: { data: WalletCheck; address: string; onReset: () => void }) {
-  const { headline, highlight, body, points } = data.narrative;
+/** Interface names and colors of the wallet grades; what each grade means comes from the server (`grades[].text`). */
+const gradeMeta: Record<WalletGrade, { label: string; color: string; tone: string; icon: typeof ShieldAlert }> = {
+  risk: { label: 'At risk', color: 'var(--zombie)', tone: 'text-zombie border-zombie/45 bg-zombie/10', icon: ShieldAlert },
+  watch: { label: 'Watch', color: 'var(--declining)', tone: 'text-declining border-declining/45 bg-declining/10', icon: Eye },
+  ok: { label: 'Holding up', color: 'var(--alive)', tone: 'text-alive border-alive/45 bg-alive/10', icon: ShieldCheck },
+  unread: { label: 'Not graded', color: 'var(--unknown)', tone: 'text-unknown border-unknown/45 bg-unknown/10', icon: CircleDashed },
+};
+
+export function GradeBadge({ grade, className }: { grade: WalletGrade; className?: string }) {
+  const meta = gradeMeta[grade];
+  const Icon = meta.icon;
+  return <span className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-[1px] text-[11px] font-semibold whitespace-nowrap', meta.tone, className)}><Icon className="size-3" />{meta.label}</span>;
+}
+
+function TrendMark({ trend }: { trend: WalletHolding['trend'] }) {
+  if (!trend) return null;
+  return trend === 'gaining'
+    ? <span className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-alive" title="Gaining: moved into an active state or Golden"><TrendingUp className="size-3" />gaining</span>
+    : <span className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-outflow" title="Slowing: moved into a faded state or lost liquidity"><TrendingDown className="size-3" />slowing</span>;
+}
+
+/** A row of token avatars for a group; clicking one opens its preview. */
+function AvatarStack({ holdings, onSelect, max = 7 }: { holdings: WalletHolding[]; onSelect: (mint: string) => void; max?: number }) {
   return (
-    <section className="panel-glow grid gap-5 px-4 py-5 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,520px)]">
+    <span className="flex items-center">
+      {holdings.slice(0, max).map((holding, index) => (
+        <button key={holding.mint} type="button" onClick={() => onSelect(holding.mint)} title={`$${holding.symbol.toUpperCase()}`} aria-label={`Preview $${holding.symbol.toUpperCase()}`}
+          className={cn('cursor-pointer rounded-full ring-2 ring-card transition hover:z-10 hover:-translate-y-0.5', index > 0 && '-ml-2')}>
+          <GradedAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} grade={holding.state === 'Golden' ? 'Golden' : null} size={26} />
+        </button>
+      ))}
+      {holdings.length > max && <span className="ml-1.5 text-[11px] text-muted-foreground num">+{holdings.length - max}</span>}
+    </span>
+  );
+}
+
+function Summary({ data, address, onReset, onSelect, onFilter }: { data: WalletCheck; address: string; onReset: () => void; onSelect: (mint: string) => void; onFilter: (grade: WalletGrade) => void }) {
+  const { headline, highlight, body } = data.narrative;
+  const byMint = new Map(data.holdings.map((holding) => [holding.mint, holding]));
+  const pick = (mints: string[]) => mints.map((mint) => byMint.get(mint)!).filter(Boolean);
+  return (
+    <section className="panel-glow grid gap-5 px-4 py-5 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,560px)]">
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-primary">
           <Sparkles className="size-4" /> Wallet {addressLabel(address)}
           <button type="button" onClick={onReset} className="text-[12px] font-normal text-foreground/70 underline underline-offset-2 hover:text-primary cursor-pointer">Check another</button>
         </p>
-        {headline && <h2 className="mt-1.5 text-[28px] leading-[1.15] font-bold tracking-tight"><Emphasis text={headline} highlight={highlight} /></h2>}
-        <p className="mt-2 max-w-[760px] text-[14px] leading-snug text-foreground/85"><Marked text={body} /></p>
+        {headline && <h2 className="mt-1.5 text-[26px] leading-[1.18] font-bold tracking-tight"><Emphasis text={headline} highlight={highlight} /></h2>}
+        <p className="mt-2 max-w-[760px] text-[13.5px] leading-snug text-foreground/80"><Marked text={body} /></p>
+        {/* Gaining against slowing: where the holdings' lifecycle or pool moved, with the tokens behind each. */}
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          {data.trends.map((group) => (
+            <div key={group.trend} className={cn('rounded-xl border px-3 py-2.5', group.trend === 'gaining' ? 'border-alive/30 bg-alive/[0.04]' : 'border-outflow/35 bg-outflow/[0.05]')}>
+              <p className="flex items-center gap-2 text-[12.5px] font-semibold">
+                {group.trend === 'gaining' ? <TrendingUp className="size-4 text-alive" /> : <TrendingDown className="size-4 text-outflow" />}
+                {group.trend === 'gaining' ? 'Gaining' : 'Slowing'}
+                <span className="ml-auto text-[18px] font-bold num">{group.count}</span>
+                <span className="text-[11.5px] font-normal text-muted-foreground num">{pct(group.share)}</span>
+              </p>
+              {group.count > 0 ? <>
+                <p className="mt-1 text-[11.5px] leading-snug text-muted-foreground"><Marked text={group.text} /></p>
+                <div className="mt-1.5"><AvatarStack holdings={pick(group.mints)} onSelect={onSelect} /></div>
+              </> : <p className="mt-1 text-[11.5px] text-muted-foreground">None in this check.</p>}
+            </div>
+          ))}
+        </div>
       </div>
-      <ul className="space-y-1.5 self-center border-t pt-4 text-[13px] text-foreground/90 2xl:border-t-0 2xl:border-l 2xl:pt-0 2xl:pl-6">
-        {points.map((text, index) => <li key={index} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" /><Marked text={text} /></li>)}
-      </ul>
+      {/* Risk board: every checked holding falls in one grade. Bars are shares of the checked value. */}
+      <div className="grid content-start gap-2 border-t pt-4 2xl:border-t-0 2xl:border-l 2xl:pt-0 2xl:pl-6">
+        <p className="flex items-center justify-between text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase">
+          Risk board <span className="font-normal normal-case tracking-normal">share of the checked value</span>
+        </p>
+        <div className="flex h-2.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={data.grades.map((g) => `${gradeMeta[g.grade].label} ${pct(g.share)}`).join(', ')}>
+          {data.grades.map((group) => <span key={group.grade} style={{ width: `${group.share * 100}%`, background: gradeMeta[group.grade].color }} />)}
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {data.grades.map((group) => {
+            const meta = gradeMeta[group.grade];
+            const Icon = meta.icon;
+            return (
+              <div key={group.grade} className={cn('flex min-w-0 flex-col gap-1.5 rounded-xl border bg-background/50 px-3 py-2.5', !group.count && 'opacity-55')} style={{ borderColor: group.count ? `color-mix(in oklab, ${meta.color} 38%, transparent)` : undefined }}>
+                <button type="button" disabled={!group.count} onClick={() => onFilter(group.grade)} className="flex cursor-pointer items-center gap-2 text-left disabled:cursor-default">
+                  <Icon className="size-4 shrink-0" style={{ color: meta.color }} />
+                  <span className="text-[13px] font-semibold">{meta.label}</span>
+                  <span className="ml-auto text-[20px] leading-none font-bold num" style={{ color: group.count ? meta.color : undefined }}>{group.count}</span>
+                </button>
+                <span className="h-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full" style={{ width: `${group.share * 100}%`, background: meta.color }} /></span>
+                {group.count > 0 && <p className="text-[11px] leading-snug text-muted-foreground"><Marked text={group.text} /></p>}
+                {group.count > 0 && <AvatarStack holdings={pick(group.mints)} onSelect={onSelect} max={6} />}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The summary points: the server's sentences, folded so the board leads. */
+function ReadDetails({ data }: { data: WalletCheck }) {
+  const [open, setOpen] = useState(false);
+  const points = data.narrative.points;
+  if (!points.length) return null;
+  return (
+    <section className="panel px-4 py-3">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full cursor-pointer items-center gap-2 text-left text-[13px] font-semibold">
+        <Info className="size-4 text-primary" /> What the check read <span className="text-[12px] font-normal text-muted-foreground">{points.length} findings · moves, state mix, largest position and what was left out</span>
+        <ChevronDown className={cn('ml-auto size-4 transition', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <ul className="mt-3 grid gap-x-6 gap-y-2 text-[12.5px] leading-snug text-foreground/85 lg:grid-cols-2">
+          {points.map((text, index) => <li key={index} className="flex gap-2 border-l-2 border-primary/30 pl-2.5"><Marked text={text} /></li>)}
+        </ul>
+      )}
     </section>
   );
 }
@@ -241,63 +341,99 @@ function Mixes({ data }: { data: WalletCheck }) {
   );
 }
 
-/** A holding that needs a look: past its active phase, a Low exit, or liquidity leaving its pool. Same states as the risk share. */
-const holdingFlagged = (holding: WalletHolding) => (holding.state != null && flaggedStates.has(holding.state)) || holding.exit === 'Low'
-  || holding.liquidity?.level === 'Outflow' || holding.liquidity?.lp === 'removed';
+const gradeOrder: Record<WalletGrade, number> = { risk: 0, watch: 1, ok: 2, unread: 3 };
+const flagTone = { risk: 'text-zombie', watch: 'text-declining', good: 'text-alive', info: 'text-muted-foreground' } as const;
+const flagIcon = { risk: AlertTriangle, watch: Eye, good: CheckCircle2, info: Info } as const;
+
+/** The position against its reserve as a short bar, scaled to the Low cutoff. */
+function ExitMeter({ holding, compact }: { holding: WalletHolding; compact?: boolean }) {
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="flex items-center gap-1.5"><span className={cn('inline-flex rounded-md border px-1.5 py-[1px] text-[11px] font-semibold', exitTone[holding.exit])}>{holding.exit}</span>
+        {holding.positionShare != null && <span className="text-[11px] text-muted-foreground num">{pct(holding.positionShare)}{compact ? '' : ' of reserve'}</span>}</span>
+      {holding.positionShare != null && <span className={cn('block h-1.5 overflow-hidden rounded-full bg-white/[0.07]', compact ? 'w-[72px]' : 'w-[120px]')} aria-hidden><span className="block h-full rounded-full" style={{ background: exitColor[holding.exit], width: `${Math.max(3, Math.min(100, (holding.positionShare / methodology.exit.medium) * 100))}%` }} /></span>}
+    </span>
+  );
+}
+
+/** How far the reading can be trusted: a snapshot row with its State Durability, or a live read without history. */
+function ReadTrust({ holding }: { holding: WalletHolding }) {
+  if (holding.source === 'live') return <span className="inline-flex items-center gap-1 rounded border border-dashed px-1 text-[10.5px] text-muted-foreground" title="Read live from the main pool: no previous observation, no move and no Liquidity Flow">Live read</span>;
+  if (holding.source === 'none') return <span className="text-[10.5px] text-muted-foreground">No pool</span>;
+  return holding.durability && holding.durability !== 'Unknown' ? <DurabilityChip level={holding.durability} /> : <span className="text-[10.5px] text-muted-foreground">Snapshot</span>;
+}
 
 /**
- * Each holding as a lifecycle row: the token with its Golden mark, value and weight, its state and how it got there,
- * where liquidity moved in its pool, and the position against the reserve. Every sentence is the server's.
+ * Each holding as a graded row, laid out like Token Screener: the grade and trend first, then value, state with its
+ * trust, liquidity, exit and the first reason. Every sentence is the server's. A click opens the preview.
  */
-function Holdings({ data }: { data: WalletCheck }) {
+function Holdings({ data, selected, onSelect, filter, setFilter }: {
+  data: WalletCheck; selected?: string; onSelect: (mint: string) => void; filter: WalletGrade | 'all'; setFilter: (grade: WalletGrade | 'all') => void;
+}) {
+  const [sort, setSort] = useState<'grade' | 'value'>('grade');
   const max = Math.max(...data.holdings.map((holding) => holding.share), 0.0001);
+  const rows = useMemo(() => data.holdings.filter((holding) => filter === 'all' || holding.grade === filter)
+    .sort((a, b) => sort === 'value' ? b.valueUsd - a.valueUsd : gradeOrder[a.grade] - gradeOrder[b.grade] || b.valueUsd - a.valueUsd), [data.holdings, filter, sort]);
   return (
     <Card className="overflow-hidden p-0">
-      <CardHeader className="flex-col items-start gap-0 px-4 pt-4">
-        <CardTitle>Checked Holdings <InfoTip>Snapshot: state, Liquidity Flow and Golden stage from the latest Token Pulse snapshot. Live: read now from the main pool, without a previous observation, so it has no Liquidity Flow. {flowDefinition}</InfoTip></CardTitle>
-        <CardDescription>Largest first. Flagged rows: Zombie, Declining or Dormant, Low Exit Capacity, liquidity Outflow or LP removed. Open a token for its full Autopsy.</CardDescription>
+      <CardHeader className="flex-col items-start gap-2 px-4 pt-4">
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <CardTitle className="mr-auto">Checked Holdings <InfoTip>Each holding is graded At risk, Watch, Holding up or Not graded by the rule in Methodology, Wallet Check. Snapshot rows carry State Durability and Liquidity Flow; live reads have neither. {flowDefinition}</InfoTip></CardTitle>
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Filter by grade">
+            {(['all', 'risk', 'watch', 'ok', 'unread'] as const).map((key) => {
+              const n = key === 'all' ? data.holdings.length : data.holdings.filter((holding) => holding.grade === key).length;
+              return (
+                <button key={key} type="button" role="tab" aria-selected={filter === key} disabled={!n} onClick={() => setFilter(key)}
+                  className={cn('cursor-pointer rounded-full border px-2.5 py-1 text-[11.5px] font-medium disabled:cursor-default disabled:opacity-40', filter === key ? 'border-primary bg-primary/15 text-primary' : 'hover:border-primary/40')}>
+                  {key === 'all' ? 'All' : gradeMeta[key].label} <span className="num text-muted-foreground">{n}</span>
+                </button>
+              );
+            })}
+            <button type="button" onClick={() => setSort(sort === 'grade' ? 'value' : 'grade')} className="ml-1 cursor-pointer rounded-full border px-2.5 py-1 text-[11.5px] hover:border-primary/40">Sort: {sort === 'grade' ? 'grade' : 'value'}</button>
+          </div>
+        </div>
+        <CardDescription>Worst grade first. Click a row for its preview: why the grade, the position against the pool, liquidity and the state's rule.</CardDescription>
       </CardHeader>
-      <div className="mt-3 overflow-x-auto">
+      <div className="mt-2 overflow-x-auto">
         <Table className="text-[12px]">
           <TableHeader>
             <TableRow>
-              {([['Token', 'pl-4'], ['Value · weight'], ['24h', 'text-right'], ['Lifecycle state'], [`Liquidity flow\n(${methodology.liquidityFlow.hours}h)`], ['Exit Capacity\n(your position)'], ['Why this state'], ['Source', 'pr-4']] as [string, string?][])
-                .map(([label, extra]) => <TableHead key={label} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
+              {([['Token', 'pl-4'], ['Grade · main reason'], ['Value · weight'], ['Lifecycle · trust'], [`Liquidity (${methodology.liquidityFlow.hours}h)`], ['Exit (your position)', 'pr-4']] as [string, string?][])
+                .map(([label, extra]) => <TableHead key={label} className={cn('h-9 text-[11px] leading-tight', extra)}>{label}</TableHead>)}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.holdings.map((holding) => {
-              const flagged = holdingFlagged(holding);
+            {rows.map((holding) => {
+              const first = holding.flags.find((flag) => flag.kind !== 'info') ?? holding.flags[0];
+              const FlagIcon = first ? flagIcon[first.kind] : null;
               return (
-                <TableRow key={holding.mint} className={cn(flagged && 'bg-zombie/[0.045]', holding.state === 'Golden' && 'bg-golden/[0.05]')}>
+                <TableRow key={holding.mint} onClick={() => onSelect(holding.mint)} data-state={selected === holding.mint ? 'selected' : undefined}
+                  className={cn('cursor-pointer', holding.state === 'Golden' && 'bg-golden/[0.05]')}
+                  style={{ boxShadow: `inset 3px 0 0 ${gradeMeta[holding.grade].color}` }}>
                   <TableCell className="pl-4">
-                    <Link to={`/autopsy/${holding.mint}`} className="flex items-center gap-2.5 hover:text-primary">
-                      <GradedAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} grade={holding.state === 'Golden' ? 'Golden' : null} size={32} />
-                      <span className="min-w-0"><span className="flex items-center gap-1 font-semibold">{flagged ? <AlertTriangle className="size-3.5 text-zombie" aria-label="Flagged" /> : holding.state && <CheckCircle2 className="size-3.5 text-alive" aria-label="Not flagged" />}${holding.symbol.toUpperCase()}</span><span className="block max-w-[140px] truncate text-[11.5px] text-muted-foreground">{holding.name}</span></span>
-                    </Link>
-                    <a href={`https://solscan.io/token/${holding.mint}`} target="_blank" rel="noreferrer" className="mt-0.5 ml-[42px] inline-flex items-center text-[11px] text-muted-foreground hover:text-primary">Solscan<ArrowUpRight className="size-3" /></a>
+                    <span className="flex items-center gap-2.5">
+                      <GradedAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} grade={holding.state === 'Golden' ? 'Golden' : null} size={28} />
+                      <span className="min-w-0"><span className="block max-w-[110px] truncate font-semibold" title={`$${holding.symbol.toUpperCase()}`}>${holding.symbol.toUpperCase()}</span><span className="block max-w-[110px] truncate text-[11px] text-muted-foreground">{holding.name}</span></span>
+                    </span>
                   </TableCell>
-                  <TableCell className="min-w-[120px]">
+                  <TableCell className="min-w-[200px] max-w-[300px] whitespace-normal">
+                    <span className="flex flex-wrap items-center gap-1.5"><GradeBadge grade={holding.grade} /><TrendMark trend={holding.trend} />
+                      {holding.flags.length > 1 && <span className="text-[10.5px] text-muted-foreground">+{holding.flags.length - 1} more</span>}</span>
+                    {first && FlagIcon && <span className={cn('mt-1 flex gap-1.5 text-[11.5px] leading-snug', flagTone[first.kind])}><FlagIcon className="mt-0.5 size-3 shrink-0" /><span className="text-foreground/80"><Marked text={first.text} /></span></span>}
+                  </TableCell>
+                  <TableCell className="min-w-[110px]">
                     <span className="block font-semibold num">{usd(holding.valueUsd)}</span>
-                    <span className="mt-1 flex items-center gap-1.5"><span className="h-1.5 w-16 overflow-hidden rounded-full bg-white/[0.07]"><span className="block h-full rounded-full bg-primary" style={{ width: `${(holding.share / max) * 100}%` }} /></span><span className="text-[11px] text-muted-foreground num">{pct(holding.share)}</span></span>
+                    <span className="mt-1 flex items-center gap-1.5"><span className="h-1.5 w-14 overflow-hidden rounded-full bg-white/[0.07]"><span className="block h-full rounded-full bg-primary" style={{ width: `${(holding.share / max) * 100}%` }} /></span><span className="text-[11px] text-muted-foreground num">{pct(holding.share)}</span></span>
+                    {holding.priceChange24h != null && <span className="mt-0.5 block text-[10.5px]"><Delta value={holding.priceChange24h / 100} suffix={(value) => signedPct(value)} /> <span className="text-muted-foreground">24h</span></span>}
                   </TableCell>
-                  <TableCell className="text-right"><Delta value={holding.priceChange24h == null ? null : holding.priceChange24h / 100} suffix={(value) => signedPct(value)} /></TableCell>
                   <TableCell>
                     <span className="flex flex-wrap items-center gap-1">{holding.state ? <StateBadge state={holding.state} icon /> : <span className="text-muted-foreground">—</span>}
                       {holding.golden && holding.golden !== 'confirmed' && <span className="rounded-md border border-golden/40 bg-golden/10 px-1.5 py-[1px] text-[10.5px] font-semibold text-golden">{goldenStageLabel[holding.golden]}</span>}</span>
-                    {holding.move && <p className="mt-1 text-[11px] text-muted-foreground">from {holding.move.from} · {ago(holding.move.at)}</p>}
-                    <span className="mt-1 flex flex-wrap items-center gap-1">{holding.durability && holding.durability !== 'Unknown' && <DurabilityChip level={holding.durability} />}
-                      {holding.score != null && <span className={cn('rounded-md border px-1.5 py-[1px] text-[10.5px] num', holding.score >= methodology.zombieScore ? 'border-zombie/45 text-zombie' : 'text-muted-foreground')}>{holding.score}/{methodology.signalCount} signals</span>}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1"><ReadTrust holding={holding} />
+                      {holding.score != null && holding.score > 0 && <span className={cn('rounded border px-1 text-[10.5px] num', holding.score >= methodology.zombieScore ? 'border-zombie/45 text-zombie' : 'text-muted-foreground')}>{holding.score}/{methodology.signalCount}</span>}</span>
                   </TableCell>
-                  <TableCell>{holding.liquidity ? <FlowCell flow={holding.liquidity} /> : <span className="text-[11px] text-muted-foreground">{holding.source === 'live' ? 'Live read: no earlier reading' : '—'}</span>}</TableCell>
-                  <TableCell className="min-w-[200px] max-w-[280px] whitespace-normal">
-                    <span className="flex items-center gap-2"><span className={cn('inline-flex rounded-md border px-2 py-[2px] text-[11.5px] font-semibold', exitTone[holding.exit])}>{holding.exit}</span>
-                      {holding.positionShare != null && <span className="text-[11px] text-muted-foreground num">{pct(holding.positionShare)} of reserve</span>}</span>
-                    {holding.positionShare != null && <span className="mt-1 block h-1.5 w-full max-w-[180px] overflow-hidden rounded-full bg-white/[0.07]" aria-hidden><span className={cn('block h-full rounded-full', holding.exit === 'High' ? 'bg-alive' : holding.exit === 'Medium' ? 'bg-declining' : 'bg-zombie')} style={{ width: `${Math.min(100, (holding.positionShare / methodology.exit.medium) * 100)}%` }} /></span>}
-                    <p className="mt-1 text-[11.5px] leading-snug text-foreground/80"><Marked text={holding.exitText} /></p>
-                  </TableCell>
-                  <TableCell className="max-w-[260px] whitespace-normal text-[12px] leading-snug text-foreground/85"><Marked text={holding.reason} /></TableCell>
-                  <TableCell className="pr-4 text-[12px] text-muted-foreground capitalize">{holding.source === 'none' ? 'No pool' : holding.source}</TableCell>
+                  <TableCell>{holding.liquidity ? <FlowCell flow={holding.liquidity} /> : <span className="text-[11px] text-muted-foreground" title={holding.source === 'live' ? 'A live read has no earlier reading to compare' : undefined}>—</span>}</TableCell>
+                  <TableCell className="pr-4"><ExitMeter holding={holding} compact /></TableCell>
                 </TableRow>
               );
             })}
@@ -306,6 +442,69 @@ function Holdings({ data }: { data: WalletCheck }) {
         {!data.holdings.length && <Empty className="m-4">No token in this wallet has a pool deep enough to check.</Empty>}
       </div>
     </Card>
+  );
+}
+
+/** Wallet preview: one holding read for the wallet's owner — the grade and its reasons first, then position, liquidity and state. */
+function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHolding; snapshotId?: number; onClose: () => void }) {
+  const [share, setShare] = useState(false);
+  const meta = gradeMeta[holding.grade];
+  return (
+    <aside className="panel flex min-w-0 flex-col xl:max-h-[calc(100dvh-70px-var(--ticker-h)-0.75rem)]" aria-label={`Preview of $${holding.symbol.toUpperCase()}`}>
+      <header className="shrink-0 space-y-3 border-b p-3.5" style={{ background: `linear-gradient(180deg, color-mix(in oklab, ${meta.color} 10%, transparent), transparent)` }}>
+        <div className="flex items-start gap-3">
+          <GradedAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} grade={holding.state === 'Golden' ? 'Golden' : null} size={40} />
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-baseline gap-x-2"><span className="max-w-full truncate text-[17px] leading-tight font-bold" title={holding.name}>{holding.name || holding.symbol}</span><span className="text-[12px] text-muted-foreground">${holding.symbol.toUpperCase()}</span></p>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5"><GradeBadge grade={holding.grade} /><TrendMark trend={holding.trend} />{holding.state && <StateBadge state={holding.state} icon />}<ReadTrust holding={holding} /></p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Button asChild className="h-9 text-[13px]"><Link to={`/autopsy/${holding.mint}`}>Open Autopsy <ArrowRight /></Link></Button>
+          {holding.source === 'snapshot'
+            ? <Button variant="outline" className="h-9 text-[13px]" onClick={() => setShare(true)}><Share2 /> Share Token Card</Button>
+            : <Button variant="outline" asChild className="h-9 text-[13px]"><a href={`https://solscan.io/token/${holding.mint}`} target="_blank" rel="noreferrer">Solscan <ArrowUpRight /></a></Button>}
+        </div>
+      </header>
+      <div className="flex min-h-0 flex-col gap-3 p-3.5 xl:overflow-y-auto">
+        <section aria-label="Why this grade">
+          <p className="mb-1.5 text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase">Why {meta.label.toLowerCase()}</p>
+          <ul className="grid gap-1.5">
+            {holding.flags.map((flag) => {
+              const Icon = flagIcon[flag.kind];
+              return <li key={flag.key} className="flex gap-2 rounded-lg border bg-background/40 px-2.5 py-1.5 text-[12.5px] leading-snug"><Icon className={cn('mt-0.5 size-4 shrink-0', flagTone[flag.kind])} /><Marked text={flag.text} /></li>;
+            })}
+            {!holding.flags.length && <li className="text-[12px] text-muted-foreground">No flag fired.</li>}
+          </ul>
+        </section>
+        <section aria-label="Your position" className="grid grid-cols-3 gap-1.5 text-center">
+          {([['Value', usd(holding.valueUsd)], ['Of checked', pct(holding.share)], ['24h', holding.priceChange24h == null ? '—' : signedPct(holding.priceChange24h / 100)]] as const).map(([label, value]) => (
+            <div key={label} className="rounded-lg border bg-background/50 px-1.5 py-1.5"><p className="text-[10.5px] text-muted-foreground">{label}</p><p className="text-[14px] font-semibold num">{value}</p></div>
+          ))}
+        </section>
+        <section aria-label="Exit Capacity" className="rounded-lg border p-3">
+          <p className="mb-1.5 flex items-center gap-2 text-[13px] font-semibold">Exit Capacity <span className="text-[11px] font-normal text-muted-foreground">your position, estimate by reserve</span></p>
+          <ExitMeter holding={holding} />
+          <p className="mt-1.5 text-[12px] leading-snug text-foreground/80"><Marked text={holding.exitText} /></p>
+        </section>
+        {holding.liquidity ? <FlowDetail flow={holding.liquidity} /> : (
+          <p className="rounded-lg border border-dashed px-3 py-2 text-[12px] text-muted-foreground">Liquidity Flow needs an earlier snapshot reading of the same pool{holding.source === 'live' ? '; this token was read live.' : '.'}</p>
+        )}
+        <section aria-label="Lifecycle state" className="rounded-lg border p-3">
+          <p className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold">Lifecycle state {holding.state && <StateBadge state={holding.state} icon />}
+            {holding.golden && holding.golden !== 'confirmed' && <span className="rounded-md border border-golden/40 bg-golden/10 px-1.5 py-[1px] text-[10.5px] font-semibold text-golden">{goldenStageLabel[holding.golden]}</span>}</p>
+          {holding.move && <p className="mt-1 text-[12px] text-muted-foreground">from {holding.move.from} · {ago(holding.move.at)}</p>}
+          <p className="mt-1.5 text-[12.5px] leading-snug text-foreground/85"><Marked text={holding.reason} /></p>
+          {holding.liquidity && <p className="mt-2 flex items-center gap-1.5"><FlowBadge flow={holding.liquidity} /><LpChip lp={holding.liquidity.lp} /></p>}
+        </section>
+        <p className="flex flex-wrap gap-x-3 text-[11.5px] text-muted-foreground">
+          <EvidencePath mint={holding.mint} />
+          <a href={`https://solscan.io/token/${holding.mint}`} target="_blank" rel="noreferrer" className="inline-flex items-center hover:text-primary">Solscan<ArrowUpRight className="size-3" /></a>
+        </p>
+      </div>
+      {holding.source === 'snapshot' && <TokenShareDialog mint={holding.mint} symbol={holding.symbol} snapshotId={snapshotId} move={holding.move?.at} open={share} onOpenChange={setShare} />}
+    </aside>
   );
 }
 
@@ -390,8 +589,12 @@ export function Wallet() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handed]);
 
-  const reset = () => { setAddress(null); check.reset(); };
+  const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState<WalletGrade | 'all'>('all');
+  const reset = () => { setAddress(null); setSelected(null); setFilter('all'); check.reset(); };
   const data = check.data;
+  const active = data?.holdings.find((holding) => holding.mint === selected);
+  const inspect = (mint: string) => setSelected(mint);
   return (
     <div className="flex flex-col gap-4">
       <PageHeader question={screenQuestion.wallet} art={{ from: 'Holdings', to: 'Exit capacity' }} title="Wallet Check" description="Check the tokens a Solana wallet holds, and the tokens on your watchlist, for Zombie, Declining and Low Exit Capacity. Read-only: the address only, never a signature." />
@@ -400,10 +603,14 @@ export function Wallet() {
       {check.isPending && <LoadingPanel title="Checking wallet holdings…" detail="Reading holdings and pool reserves from CoinGecko. Tokens outside the snapshot are checked live." />}
       {data && address && (
         <>
-          <Summary data={data} address={check.variables ?? address} onReset={reset} />
+          <Summary data={data} address={check.variables ?? address} onReset={reset} onSelect={inspect} onFilter={(grade) => { setFilter(grade); document.getElementById('holdings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
           <Kpis data={data} />
+          <ReadDetails data={data} />
+          <div id="holdings" className={cn('grid scroll-mt-20 items-start gap-3', active && 'xl:grid-cols-[minmax(0,1fr)_380px]')}>
+            <Holdings data={data} selected={active?.mint} onSelect={inspect} filter={filter} setFilter={setFilter} />
+            {active && <div className="min-w-0 self-start xl:sticky xl:top-[70px]"><HoldingPreview key={active.mint} holding={active} snapshotId={undefined} onClose={() => setSelected(null)} /></div>}
+          </div>
           <Mixes data={data} />
-          <Holdings data={data} />
           <WatchlistCheck />
           <Notes data={data} />
           <Attribution asOf={data.meta.asOf} />

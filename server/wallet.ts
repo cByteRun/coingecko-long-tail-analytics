@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { isAddress } from '@solana/kit';
 import { LRUCache } from 'lru-cache';
 import { methodology as m, states } from '../shared/methodology.ts';
-import type { DurabilityLevel, ExitLevel, GoldenStage, LiquidityFlow, Meta, State, TokenRow, WalletCheck, WalletHolding } from '../shared/types.ts';
+import type { DurabilityLevel, ExitLevel, GoldenStage, LiquidityFlow, Meta, State, TokenRow, WalletCheck, WalletGrade, WalletHolding } from '../shared/types.ts';
 import { cgUncached, num, sourceMode } from './coingecko.ts';
 import { constants } from './copy/narratives.ts';
 import { format, say, slot, type Slots } from './copy/render.ts';
@@ -77,7 +77,10 @@ type Picked = ReturnType<typeof pickHoldings>;
 /** A holding's token as read: its row, where it came from, and what the snapshot adds to it. */
 type Found = { row: TokenRow; source: 'snapshot' | 'live'; durability?: DurabilityLevel; liquidity?: LiquidityFlow; golden?: GoldenStage['stage'] };
 
-export function holdingRows(picked: Picked, found: Map<string, Found>, seed: string): WalletHolding[] {
+/** A holding before its wallet grade, which needs the snapshot time. */
+export type HoldingRow = Omit<WalletHolding, 'grade' | 'trend' | 'flags'>;
+
+export function holdingRows(picked: Picked, found: Map<string, Found>, seed: string): HoldingRow[] {
   const checkedUsd = picked.toCheck.reduce((sum, t) => sum + t.valueUsd, 0);
   return picked.toCheck.map((t) => {
     const hit = found.get(t.mint);
@@ -103,8 +106,56 @@ export function holdingRows(picked: Picked, found: Map<string, Found>, seed: str
   });
 }
 
+
+const fadedStates = new Set<State>(['Declining', 'Zombie', 'Dormant']);
+const activeStates = new Set<State>(['Golden', 'Alive', 'Reviving']);
+const flagOrder = { risk: 0, watch: 1, good: 2, info: 3 } as const;
+
+/**
+ * Wallet grade of one holding, docs/METHODOLOGY.md#wallet-check. Risk: Zombie, Declining or Dormant, a move into one
+ * of them within `wallet.movedHours`, Outflow or LP removed, or a Low exit. Watch: a Medium exit, an Unsettled state,
+ * a Golden setup that did not confirm, or an Inflow. Ok: a classified state with neither. Unread: no classified state.
+ */
+export function gradeHolding(h: HoldingRow, asOf: number, seed: string): WalletHolding {
+  const flags: WalletHolding['flags'] = [];
+  const add = (kind: WalletHolding['flags'][number]['kind'], key: string, slots: Slots = {}) => {
+    const text = say(key, 'wallet_flag', { ...constants, ...slots }, `${seed}|${h.mint}|${key}`);
+    if (text) flags.push({ kind, key, text });
+  };
+  const recent = h.move && asOf - Date.parse(h.move.at) <= m.wallet.movedHours * 3600000 && Date.parse(h.move.at) <= asOf ? h.move : null;
+  const flow = h.liquidity;
+  const window = slot.text(flow?.hours == null ? null : `${Math.round(flow.hours)}h`);
+  if (h.state === 'Zombie') add('risk', 'WFLAG_ZOMBIE', { score: slot.count(h.score) });
+  if (h.state === 'Declining') add('risk', 'WFLAG_DECLINING');
+  if (h.state === 'Dormant') add('risk', 'WFLAG_DORMANT');
+  if (recent && fadedStates.has(recent.to)) add('risk', 'WFLAG_MOVED_DOWN', { from: slot.text(recent.from), to: slot.text(recent.to), at: slot.time(recent.at) });
+  if (recent && activeStates.has(recent.to)) add('good', 'WFLAG_MOVED_UP', { from: slot.text(recent.from), to: slot.text(recent.to), at: slot.time(recent.at) });
+  if (flow?.level === 'Outflow') add('risk', 'WFLAG_OUTFLOW', { change: slot.change(flow.change), window });
+  if (flow?.lp === 'removed') add('risk', 'WFLAG_LP_REMOVED', { depth: slot.change(flow.depth) });
+  if (h.exit === 'Low') add('risk', 'WFLAG_EXIT_LOW', { share: slot.pct(h.positionShare) });
+  if (h.exit === 'Medium') add('watch', 'WFLAG_EXIT_MEDIUM', { share: slot.pct(h.positionShare) });
+  if (h.durability === 'Unsettled') add('watch', 'WFLAG_UNSETTLED');
+  if (h.golden === 'lost') add('watch', 'WFLAG_GOLDEN_LOST');
+  if (flow?.level === 'Inflow') add('watch', 'WFLAG_INFLOW', { change: slot.change(flow.change), window });
+  if (h.state === 'Golden') add('good', 'WFLAG_GOLDEN');
+  if (h.golden === 'setup') add('good', 'WFLAG_SETUP');
+  if (h.durability === 'Settled') add('good', 'WFLAG_SETTLED');
+  if (flow?.level === 'Steady') add('info', 'WFLAG_STEADY', { change: slot.change(flow.change), window });
+  if (h.source === 'live') add('info', 'WFLAG_LIVE');
+  if (h.state === 'Unknown') add('info', 'WFLAG_UNKNOWN');
+  flags.sort((a, b) => flagOrder[a.kind] - flagOrder[b.kind]);
+  const classified = h.state != null && h.state !== 'Unknown';
+  const grade: WalletGrade = !classified ? 'unread' : flags.some((f) => f.kind === 'risk') ? 'risk' : flags.some((f) => f.kind === 'watch') ? 'watch' : 'ok';
+  const slowing = (recent && fadedStates.has(recent.to)) || flow?.level === 'Outflow' || flow?.lp === 'removed';
+  const gaining = (recent && activeStates.has(recent.to)) || h.state === 'Golden' || h.golden === 'setup';
+  const trend = slowing ? 'slowing' : gaining ? 'gaining' : null;
+  return { ...h, grade, trend, flags };
+}
+
 /** Totals, mixes and the generated summary. Pure: the frozen-case test replays it. */
-export function summarize(picked: Picked, holdings: WalletHolding[], info: Meta, readAt: string, seed: string): Omit<WalletCheck, 'holdings'> & { holdings: WalletHolding[] } {
+export function summarize(picked: Picked, rows: HoldingRow[], info: Meta, readAt: string, seed: string): WalletCheck {
+  const asOfTime = info.asOf ? Date.parse(info.asOf) : Date.parse(readAt);
+  const holdings = rows.map((row) => gradeHolding(row, asOfTime, seed));
   const checkedUsd = holdings.reduce((sum, h) => sum + h.valueUsd, 0);
   const shareOf = (keep: (h: WalletHolding) => boolean) => holdings.filter(keep).reduce((sum, h) => sum + h.share, 0);
   const countOf = (keep: (h: WalletHolding) => boolean) => holdings.filter(keep).length;
@@ -160,8 +211,22 @@ export function summarize(picked: Picked, holdings: WalletHolding[], info: Meta,
     ...(holdings.some((h) => h.state === 'Zombie') ? [{ label: 'Zombie', text: say('NOTE_ZOMBIE', 'notice', {}, seed) ?? '' }] : []),
   ].filter((note) => note.text);
 
+  const gradeKeys: WalletGrade[] = ['risk', 'watch', 'ok', 'unread'];
+  const grades = gradeKeys.map((grade) => {
+    const list = holdings.filter((h) => h.grade === grade);
+    const share = list.reduce((sum, h) => sum + h.share, 0);
+    return { grade, count: list.length, share, mints: list.map((h) => h.mint),
+      text: list.length ? say(`WGRADE_${grade.toUpperCase()}`, 'wallet_grade', { count: slot.count(list.length), share: slot.pct(share) }, seed) ?? '' : '' };
+  });
+  const trends = (['gaining', 'slowing'] as const).map((trend) => {
+    const list = holdings.filter((h) => h.trend === trend);
+    const share = list.reduce((sum, h) => sum + h.share, 0);
+    return { trend, count: list.length, share, mints: list.map((h) => h.mint),
+      text: list.length ? say(`WTREND_${trend.toUpperCase()}`, 'wallet_grade', { count: slot.count(list.length), share: slot.pct(share), hours: slot.count(m.wallet.movedHours) }, seed) ?? '' : '' };
+  });
+
   return {
-    meta: info, readAt,
+    meta: info, readAt, grades, trends,
     totals: {
       valueUsd: picked.valueUsd, holdings: picked.holdings, read: picked.read, checked: holdings.length, checkedUsd, baseUsd: picked.baseUsd,
       thin: picked.thin, thinUsd: picked.thinUsd, beyond: picked.beyond, beyondUsd: picked.beyondUsd, live,

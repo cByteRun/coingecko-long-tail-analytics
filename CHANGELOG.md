@@ -31,6 +31,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **Hosted history cap** — new parameter `history: { days: 35, hostedRows: 350,000 }`. On a hosted Postgres at most 350,000 token states are kept, whole snapshots, oldest first, so a 1 GB Neon free database never fills and collection never stops on a failed write. Local PGlite keeps 35 days as before.
 - **`token_states_as_of` index** — migration `0003`; pruning and time windows read by index instead of scanning every stored state.
 
+- **Wallet grade** — Wallet Check grades every checked holding At risk, Watch, Holding up or Not graded, with its reasons worst first (Zombie, Declining or Dormant, a move into them, Outflow or LP removed, Low or Medium exit, an Unsettled state, a failed Golden setup, Inflow), and a gaining or slowing trend. The summary opens with a Risk board and the Gaining and Slowing groups, each with its share of the checked value and token avatars. Holdings are a Screener-style table with grade filters and a preview panel on the right: why the grade, the position against the pool, Liquidity Flow and the state's rule, with Open Autopsy and Share Token Card. API fields `holdings[].grade`, `trend`, `flags`, and `grades`, `trends` on `POST /api/wallet`.
+
 ### Changed
 
 - **Token Screener liquidity** — a Liquidity flow (6h) column with the level, a centred meter, the reserve then and now, LP added or removed and large entries holding; a fourth preset group, Where is liquidity moving? (Liquidity inflow, Liquidity outflow, LP removed); a Liquidity Flow filter, Liquidity inflow and outflow sorts and three CSV columns. A Share button on each table row and grid card opens the Token Card dialog next to Autopsy, and the side panel adds a Liquidity Flow card.

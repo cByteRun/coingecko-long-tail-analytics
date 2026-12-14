@@ -166,6 +166,13 @@ The question is the one Autopsy asks of a token, asked of a wallet: which held t
 6. **Position.** Position value ÷ main pool reserve, with the levels of [Exit Capacity](#exit-capacity). Here the position is the wallet's own, not the largest holder's.
 7. **Summary.** Shares are of the checked value. The headline names the larger of two shares: value in Zombie, Declining or Dormant tokens, or value in Low Exit positions. When every checked token is Alive or Reviving with High or Medium Exit, it says so. Otherwise, as when every token is Unknown, there is no headline.
 
+8. **Wallet grade.** Each checked holding gets one grade and its reasons (`holdings[].grade`, `flags`), worst first:
+   - **Risk** when the token reads Zombie, Declining or Dormant, moved into one of them within `wallet.movedHours`, shows a Liquidity Flow Outflow or LP removed, or the position is at Low Exit.
+   - **Watch** otherwise, when the position is at Medium Exit, the [State Durability](#state-durability) is Unsettled, a Golden setup did not confirm, or the pool shows an Inflow. Inflow is a watch reading, not a good one: in the [track record](VALIDATION.md#liquidity-flow-track-record) earlier Inflows faded about as often as Outflows.
+   - **Ok** for any other classified state; Golden, a Golden setup, a Settled state and a move into Golden, Alive or Reviving are listed as its reasons.
+   - **Unread** without a classified state (Unknown or no pool).
+   The **trend** is slowing after a move into Declining, Zombie or Dormant within `wallet.movedHours`, an Outflow or LP removed, and gaining after a move into Golden, Alive or Reviving in that window, or for Golden and Golden setups. Slowing wins when both apply. Live reads have no flow and no move, so they can grade Risk or Ok on state and exit alone. The grades count; they do not forecast and are not advice.
+
 **Watchlist.** Wallet Check also reads the tokens saved in the browser's watchlist from the latest snapshot, with no address: each with its state, last recorded move, the `positionProbeUsd` position's Exit Capacity and the stored reason. A token is **flagged** when it reads Zombie, Declining or Dormant, or when that position is at Low Exit. The watchlist never leaves the browser; the screen asks the snapshot for all tokens and filters them locally.
 
 Blind spots. The wallet value uses CoinGecko prices, which may lag a fast pool. Only one pool's reserve counts, so a token listed on several venues reads less liquid than it is. Staked, lent or LP positions held by protocols are not in the wallet's balances. A live read has no history, so Declining by reserve or volume cannot fire for it and the summary says how many tokens were read live.
@@ -320,6 +327,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `LIQ_` | [Liquidity Flow](#liquidity-flow): a token's level, price and depth split, sides and large entries; the Liquidity map; the track record of earlier flows and markers | `LIQ_OUTFLOW`, `LIQ_MAP`, `LIQ_MARKER_HIGH` |
 | `COV_` | Missing data | `COV_FIRST_WEEK` |
 | `WALLET_` | Wallet Check summary, points and notes | `WALLET_HEADLINE_MOVED` |
+| `WFLAG_` | Wallet Check: one reading behind a holding's wallet grade (state, move, flow, exit, durability, Golden) | `WFLAG_OUTFLOW` |
+| `WGRADE_`, `WTREND_` | Wallet Check: a grade or trend group with its count and share of the checked value | `WGRADE_RISK`, `WTREND_SLOWING` |
 | `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION`, `SNAPSHOT` | Study limits, required notices, card lines, data credit and snapshot time | `NOTE_ZOMBIE` |
 | `POST_` | X draft lines: the move or state, why (the rule recorded with the move), how the move held, what changed in the market, the position against the reserve, tokens to watch | `POST_WHY`, `POST_RULE`, `POST_RUN_HELD`, `POST_MARKET`, `POST_EXIT_PROBE` |
 | `PLAIN_`, `READ_` | States in plain words; the three steps of the lifecycle read | `PLAIN_ZOMBIE`, `READ_MKT_POSITION` |
@@ -379,6 +388,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `report_update` | Daily Research "Since publication" panel; first line on the Market Pulse Daily Research card. Trending Zombie count then and now, tokens that reached or left Zombie, and watchlist states among tokens read again. Daily Research draws these as figures and linked token rows with avatars, tickers, names and available new states inside the edition evidence card. Token in focus selects the first candidate with two recorded classified states that differ, preferring entries into the Zombie view. It shows both states, the latest stored reason, and the reference position against the latest main pool reserve, with links to Autopsy. | `update.zombies`, `update.entered`, `update.left`, `update.watchStability`, `update.spotlight`, `update.text`, `research.updateLine` |
 | `survival_*` | Survival Study insight, takeaways, week, limits. Each takeaway is `{ text, kind }`: a `COV_` code reads as a caveat, other codes as a finding (`lineKind` in render.ts) | `narrative`, `takeaways`, `week`, `limits` |
 | `wallet_headline`, `wallet_body`, `wallet_point`, `wallet_note` | Wallet Check summary and How to read this | `narrative` |
+| `wallet_flag` | Wallet Check: the reasons in each holding row, its preview panel and the risk board | `holdings[].flags[].text` |
+| `wallet_grade` | Wallet Check: the risk board and the gaining and slowing groups | `grades[].text`, `trends[].text` |
 | `wallet_reason`, `wallet_exit` | Wallet Check holdings, Why and Exit Capacity columns | `holdings[].reason`, `holdings[].exitText` |
 | `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
 | `POST_TOKEN_MOVE`, `POST_LATER`, `CARD_DEK_LATER` | Token exports of a [pinned finding](#pinned-findings). The card and the draft read the pinned move, not a later one. When a later move left its state, the draft names the move with its time (`POST_TOKEN_MOVE`), the card shows its reason and no snapshot grade or signals. When moves were recorded after it, the draft and the line under the card headline name the last of them (`POST_LATER`, `CARD_DEK_LATER`); the share link uses that line as its description | `GET /api/tokens/{mint}/share?snapshot=&move=`, `/api/share/token/{mint}` |
