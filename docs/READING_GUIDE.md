@@ -39,6 +39,7 @@ The examples come from the 2026-12-14 00:14 UTC snapshot, CoinGecko trending vie
 | **Exit Capacity, $1K reference** | A fixed $1K position against the main pool reserve: High ≤ 10%, Medium ≤ 35%, Low above | One token | One snapshot | Token Screener, Market Pulse rail | — |
 | **Kept with move** (source tag) | Trades and hourly pool volume first read after a move, kept with it | One event | The read's own time, shown on the tag | Token Autopsy on a stored snapshot | — |
 | **Exit Capacity, holder estimate** | An estimated top-holder position against the same reserve | One token | Read on open | Token Autopsy, share card | WAHA: $136 is 5.0% of a $2.7K reserve |
+| **Traders, 6h windows** (What changed in the market) | CoinGecko unique traders of the main pool in two stored 6h windows that do not overlap, one ending at the move | One token | Two 6h windows | Token Autopsy step 2, share card, X draft | MET Alive → Declining at 01:49: 71 → 40 traders (−44%), trades per trader 2.1 → 2.1 |
 | **Anomaly Score** | Count of Zombie signals that fired, 0 to 5. A count of heuristics, not proof of manipulation | One token | 24h trade data | Every screen | — |
 
 ## Why two figures differ
@@ -51,6 +52,7 @@ The examples come from the 2026-12-14 00:14 UTC snapshot, CoinGecko trending vie
 | Held at the next snapshot (Token Autopsy) | Settled (State Durability) | Held is one reading, with its time beside it (often under an hour after the move). Settled needs `durability.settledSnapshots` later snapshots and `durability.settledHours` hours. A move can have held and still have moved on later; the outcome box names the later move apart |
 | Zombie a day earlier: 2 of 5 still Zombie | Forward Test | Track Record re-reads states, and its small samples are shown as `k of n`. The Forward Test has rules locked before the outcome and decides what a state says about the next day |
 | Screener: Exit Low for $1K | Autopsy: Exit High | Different positions. The Screener uses the fixed $1K reference. Autopsy also shows an estimated holder position, which can be smaller |
+| What changed in the market: traders −44% | What changed at the move: Wallets 24h 153 → 154 | Different windows. The 24h wallet counts come from readings minutes apart, so they share almost all of their 24 hours and barely move. The traders answer compares two 6h windows that share no hour, the 6h to the move and the 6h before it, so it shows the change that the 24h count smooths away |
 | Daily Research Zombie share | Market Pulse Zombie share | The published edition against the newest snapshot. **Since publication** on Daily Research shows both |
 
 ## Moves that flip

@@ -216,7 +216,7 @@ const exitZones = () => [
 const lowerFirst = (text: string) => text.replace(/^([⁣]?)([A-Z])(?=[a-z])/, (_, open: string, letter: string) => open + letter.toLowerCase());
 const strip = (text: string | null | undefined) => (text ? text.replace(/\.\s*$/, '') : null);
 
-export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, watch, durability, pin }: Autopsy) {
+export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, watch, durability, pin, questions }: Autopsy) {
   // The event the card reads: the move a finding pins, else the last move into the state read here. A pinned move that
   // a later move left behind keeps its own direction; the grade, signals and state of the snapshot then stay off the card.
   const moved = pin?.move ?? (lastMove && lastMove.to === token.state ? lastMove : null);
@@ -272,16 +272,30 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, w
       : grade === 'Clean' ? say('POST_WATCH_GAPS_SHORT', 'x_post', slots, seed) : null;
   const buyerGap = grade === 'Clean' && gaps.length === 1 && gaps[0].key === 'buyers'
     ? say('POST_CLEAN_BUYER_GAP', 'x_post', slots, seed) : null;
+  // What changed in the market around the move (Questions to the move): the most telling answer, then the other answers.
+  // Only for the move the page explains, so a pinned older move never borrows the answers of a newer one.
+  const market = moved && !past && !grade && questions?.lead ? [
+    questions.lead.text,
+    ...questions.rows.filter((row) => row.kind === 'finding' && row.key !== questions.lead!.key && row.key !== 'next')
+      .map((row) => ({ text: row.answer, kind: 'caveat' as const })),
+  ] : null;
   const options = [buyerGap, why, shortWhy].filter((line): line is string => !!line);
   if (!options.length) options.push('');
-  const compact = options.flatMap((reason) => exitLines.map((line) => ({ reason, line })))
-    .find(({ reason, line }) => fitsPost([head, later, zombie ? null : reason, line, zombieNote, stamp]));
+  // What changed in the market is the story of the move, so when the post cannot hold every line it keeps the market line
+  // and leaves the position against the reserve to the card and the page. Exit is supporting context there.
+  const marketLine = market ? say('POST_MARKET', 'x_post', { finding: slot.text(strip(questions!.lead!.text)) }, seed) : null;
+  const tries = options.flatMap((reason) => [...exitLines, null].map((line) => ({ reason, line })));
+  const fit = (withMarket: boolean) => tries.find(({ reason, line }) => (line || withMarket)
+    && fitsPost([head, later, zombie ? null : reason, withMarket ? marketLine : null, line, zombieNote, stamp]));
+  const compact = (marketLine ? fit(true) : null) ?? fit(false);
+  const withMarket = !!marketLine && !!compact && fitsPost([head, later, zombie ? null : compact.reason, marketLine, compact.line, zombieNote, stamp]);
   const post = fitPost([
     { text: head, required: true },
     { text: later, required: true },
     // After a pinned move, the later move outranks the why line, which stays on the card.
     { text: compact?.reason ?? shortWhy ?? why, required: !zombie && !later },
-    { text: compact?.line ?? exitLines.at(-1), required: true },
+    { text: withMarket ? marketLine : null, required: true },
+    { text: compact ? compact.line : exitLines.at(-1), required: true },
     { text: zombieNote, required: true },
     { text: stamp, required: true },
   ]);
@@ -297,10 +311,11 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, w
     columns: [
       grade && watch ? { title: golden ? 'Why Golden' : 'Golden checks', checks: watch.checks, grade }
         : { title: zombie ? 'Why: Zombie signals that fired' : past ? 'Why the rule fired' : 'Why this state', lines: whyLines },
+      ...(market ? [{ title: 'What changed in the market', lines: market }] : []),
       ...(!grade && changes.length ? [{ title: 'What changed at the move', pairs: changes }] : []),
-      { title: 'Exit Capacity · top holder', meter: { value: exit.shareOfReserve, text: exit.headline, zones: exitZones() } },
-    ],
-    notices: [zombieNote ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, say('NOTE_EXIT', 'notice', {}, seed), say('NOTE_MARKS', 'notice', {}, seed)],
+      ...(!market || !changes.length || grade ? [{ title: 'Exit Capacity · position vs. reserve', meter: { value: exit.shareOfReserve, text: exit.headline, zones: exitZones() } }] : []),
+    ].slice(0, 3),
+    notices: [zombieNote ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, !market || !changes.length || grade ? say('NOTE_EXIT', 'notice', {}, seed) : null, say('NOTE_MARKS', 'notice', {}, seed)],
   });
   return { headline, dek, state: shownState, post, png: png.toString('base64') };
 }

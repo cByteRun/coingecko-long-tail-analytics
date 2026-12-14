@@ -1,8 +1,8 @@
 import { ArrowUpRight, GitFork } from 'lucide-react';
-import type { PoolActivity } from '@shared/types';
+import type { AutopsySources, PoolActivity } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Findings, InfoTip, Marked, SourceTag } from '@/components/common';
+import { EvidenceTag, Findings, InfoTip, Marked, SourceTag } from '@/components/common';
 import { dateTime, pct, shortAddress, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -25,7 +25,7 @@ function Bar({ label, total, shares }: { label: string; total: number | null; sh
 }
 
 /** Token Autopsy: did trading stop, or move to another pool of the token? Every sentence comes from the API. */
-export function PoolMigration({ activity }: { activity: PoolActivity }) {
+export function PoolMigration({ activity, sources }: { activity: PoolActivity; sources: AutopsySources }) {
   const { window: w } = activity;
   const compared = w.hours != null && activity.pools.length > 1;
   const differs = activity.mainChange != null && activity.totalChange != null;
@@ -39,7 +39,7 @@ export function PoolMigration({ activity }: { activity: PoolActivity }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className={cn('rounded-md border px-2 py-[2px] text-[12px] font-semibold', activity.verdict.startsWith('moved') ? 'border-[#f5c84c]/50 text-[#f5c84c]' : 'text-foreground/85')}>{verdictLabel[activity.verdict]}</span>
           {w.hours != null && <span className="text-[11.5px] text-muted-foreground num">{w.hours}h before and after {dateTime(w.split)} UTC, read to {dateTime(w.cut)} UTC</span>}
-          {!w.archived && <SourceTag kind="live" detail="hourly volume" />}
+          {!w.archived && <EvidenceTag sources={sources} of="pools" detail="hourly volume" />}
         </div>
         {differs && (
           <div className="grid grid-cols-2 gap-2">

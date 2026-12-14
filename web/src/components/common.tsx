@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { isMarked, plain, segments } from '@shared/marks';
 import { Link, useLocation } from 'react-router';
 import { methodology } from '@shared/methodology';
-import type { LineKind, State } from '@shared/types';
+import type { AutopsySources, LineKind, State } from '@shared/types';
+import { evidenceSource, type EvidenceKind } from '@shared/sources';
 import { coingeckoImage, iconTimeoutMs } from '@shared/icons';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -324,6 +325,12 @@ export function SourceTag({ kind, at, detail, className }: { kind: 'snapshot' | 
       {kind === 'snapshot' ? 'At snapshot' : kind === 'kept' ? 'Kept with move, read' : 'Read on open'}{time ? ` ${time} UTC` : ''}{detail ? ` · ${detail}` : ''}
     </span>
   );
+}
+
+/** The source tag of one kind of Token Autopsy evidence, chosen by shared/sources.ts; nothing when the view has none. */
+export function EvidenceTag({ sources, of, detail, className }: { sources: AutopsySources & { liquidity?: 'coingecko' | 'snapshots' }; of: EvidenceKind; detail?: string; className?: string }) {
+  const source = evidenceSource(sources, of);
+  return source ? <SourceTag kind={source.kind} at={source.at} detail={detail} className={className} /> : null;
 }
 
 /**

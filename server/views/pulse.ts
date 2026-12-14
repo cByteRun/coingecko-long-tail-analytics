@@ -388,13 +388,14 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     held: track?.held ?? 0, classified: track?.classified ?? 0,
     hoursBack: trackFrom ? Math.round((now - trackFrom.asOf.getTime()) / 3600000) : null,
   };
+  const confirmed = confirmation((await moveChecks(since, snapshot.asOf)).filter((move) => inView.has(move.mint)), since, seed);
   return {
     scope, snapshots, meta: info,
     featuredTransition: windowMoves[0] ?? null,
     latestMove,
     goldenHold: await goldenHoldOf(snapshot.id, snapshot.asOf),
     watch,
-    read: scope !== 'watch' && selected.length ? marketRead(selected, windowMoves, scoped, brief?.text ?? '', seed) : null,
+    read: scope !== 'watch' && selected.length ? { ...marketRead(selected, windowMoves, scoped, brief?.text ?? '', seed), answers: railAnswers(confirmed, states, seed) } : null,
     glossary: stateGlossary(seed),
     narrative: scope !== 'watch' && selected.length ? narrative(selected, scope, yesterday ? yesterday.Zombie.share : null, moves.classified, snapshot.asOf.toISOString(), change)
       : { headline: '', highlight: '', body: '', points: [], notes: [] },
@@ -408,7 +409,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     states,
     track,
     controls: controlsRead(seed),
-    confirm: confirmation((await moveChecks(since, snapshot.asOf)).filter((move) => inView.has(move.mint)), since, seed),
+    confirm: confirmed,
     forward: snapshot.id === history[0]?.id ? forwardRead(seed) : null,
     flowNote: flowNote(recent.length, migrated, 7, seed),
     flow: {
@@ -423,6 +424,20 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     // The card names the 24h before the snapshot and sits beside the brief, so it lists the same view's tokens.
     transitions: (await recentTransitions(400, new Date(now - day), undefined, snapshot.asOf, true)).filter((move) => inView.has(move.mint)).slice(0, 5),
     research: await latestResearch(snapshot.asOf, snapshot.id === history[0]?.id),
+  };
+}
+
+/**
+ * Market Pulse rail: did the moves of the window hold at the next snapshot, and which state's share moved most against
+ * the comparison snapshot. Generated here so the rail prints answers, not labels.
+ */
+function railAnswers(confirm: { held: number; reverted: number; onward: number } | null, states: { state: string; share: number | null; deltaPp: number | null }[], seed: string) {
+  const read = confirm ? confirm.held + confirm.reverted + confirm.onward : 0;
+  const top = [...states].filter((row) => row.share != null && row.deltaPp != null && row.deltaPp !== 0)
+    .sort((a, b) => Math.abs(b.deltaPp!) - Math.abs(a.deltaPp!))[0];
+  return {
+    held: read ? say('READ_TAG_HELD', 'read_tag', { held: slot.count(confirm!.held), read: slot.count(read) }, `${seed}|rail`) : null,
+    mix: top ? say('READ_TAG_MIX', 'read_tag', { state: slot.text(top.state), share_before: slot.pct(top.share! - top.deltaPp! / 100), share_now: slot.pct(top.share) }, `${seed}|rail`) : null,
   };
 }
 

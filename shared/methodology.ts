@@ -95,6 +95,11 @@ export const methodology = {
    * repeat wallet made at least `oneWayTrades` trades, all buys or all sells.
    */
   structure: { changeMin: 0.25, windowMinTrades: 20, compareMinTrades: 100, oneWayTrades: 5 },
+  /**
+   * Questions to the move, docs/METHODOLOGY.md#questions-to-the-move. Traders are compared over two stored windows of
+   * `windowHours` that do not overlap; a reading may sit up to `toleranceMinutes` off the window. Read only by Token Autopsy.
+   */
+  questions: { windowHours: 6, toleranceMinutes: 10 },
   /** Pool Migration: pools compared, window bounds in hours, share gain that counts as a move, total drop that counts as fading. */
   /** Does Golden hold Alive: horizon and tolerance in hours, least tokens per group, and the test level. */
   goldenHold: { hours: 12, toleranceHours: 1, minGroup: 10, alpha: 0.05 },

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, Clock3, GitFork, Network, Sparkles, Star, TrendingDown } from 'lucide-react';
 import type { Autopsy, PoolActivity } from '@shared/types';
-import { Finding, InfoTip, Marked, SourceTag, StateBadge, stateColor } from '@/components/common';
+import { EvidenceTag, Finding, InfoTip, Marked, SourceTag, StateBadge, stateColor } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -79,7 +79,7 @@ export function MoveVerdict({ data, onShare }: { data: Autopsy; onShare: () => v
         </h2>
         {/* The key finding in one sentence: how long the state has held, since the move or since the first reading. */}
         {headline && <p className="mt-2 text-[17px] leading-snug font-semibold text-foreground"><Marked text={headline} /></p>}
-        {lastMove && <p className="mt-1 flex items-start gap-1.5 text-[12px] text-muted-foreground"><Clock3 className="mt-0.5 size-3.5 shrink-0" />{data.event?.text[0] ? <Marked text={data.event.text[0]} /> : <>Move recorded {dateTime(lastMove.at)} UTC</>}</p>}
+        {lastMove && <p className="mt-1 flex items-start gap-1.5 text-[12px] text-muted-foreground"><Clock3 className="mt-0.5 size-3.5 shrink-0" /><span>{data.event?.text[0] ? <Marked text={data.event.text[0]} /> : <>Move recorded {dateTime(lastMove.at)} UTC</>}</span></p>}
         <Finding kind="change" label={<>{lastMove ? 'Why the rule fired' : `Why ${token.state}`} <SourceTag kind="snapshot" at={sources.snapshotAt} className="ml-1 tracking-normal normal-case" /></>} className="mt-3">
           <Marked text={lastMove?.reason || token.reason || token.why} />
           <Link to="#token-evidence" className="mt-1.5 flex w-fit items-center gap-1 text-[11.5px] font-medium text-primary hover:underline">{lastMove ? 'Signals behind the state' : 'Signals that fired'} <ArrowRight className="size-3" /></Link>
@@ -121,11 +121,11 @@ export function MoveVerdict({ data, onShare }: { data: Autopsy; onShare: () => v
         {/* Only evidence that changes how to read the move or state stays here; the rest is one click below. */}
         {/* Readings that change how to read the move, in order: trading moved to another pool, who traded, the reserve. */}
         {pools && <Evidence icon={GitFork} label="Which pool" text={poolActivity.brief ?? poolActivity.text[0]} to="#pool-migration" tone="flag"
-          source={<SourceTag kind={sources.kept ? 'kept' : 'live'} at={sources.readAt} detail={poolActivity.window.hours != null ? `${poolActivity.window.hours}h each side` : undefined} />} />}
+          source={<EvidenceTag sources={sources} of="pools" detail={poolActivity.window.hours != null ? `${poolActivity.window.hours}h each side` : undefined} />} />}
         <Evidence icon={Network} label={!lastMove ? 'Trading evidence' : structure.materialSource === 'snapshot' ? 'Trading at the move' : 'Who traded'}
           text={lastMove ? structure.material : structure.brief ?? structure.lead} to="#trading-structure"
           source={lastMove && structure.materialSource === 'snapshot' ? <SourceTag kind="snapshot" at={sources.snapshotAt} />
-            : sources.archived && !sources.kept ? undefined : <SourceTag kind={sources.kept ? 'kept' : 'live'} at={sources.readAt} detail={sample} />} />
+            : <EvidenceTag sources={sources} of="trades" detail={sample} />} />
         {showReserve && <Evidence icon={TrendingDown} label="Reserve since" text={reserve} to="#status-timeline" source={<SourceTag kind="snapshot" at={sources.snapshotAt} />} />}
         {further.length > 0 && (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11.5px] text-muted-foreground">

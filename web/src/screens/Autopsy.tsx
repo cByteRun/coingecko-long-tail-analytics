@@ -9,7 +9,7 @@ import { methodology } from '@shared/methodology';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { screenQuestion, MoreSection, Attribution, Empty, Finding, InfoTip, PageHeader, SourceTag, StateBadge, stateColor, stateIcon, Marked, chartTooltipAppearance } from '@/components/common';
+import { screenQuestion, MoreSection, Attribution, Empty, Finding, InfoTip, PageHeader, SourceTag, EvidenceTag, StateBadge, stateColor, stateIcon, Marked, chartTooltipAppearance } from '@/components/common';
 import { useAutopsy, useTokens } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -19,6 +19,7 @@ import { DurabilityCard, MarginsCard } from '@/components/durability';
 import { TradingStructure } from '@/components/structure';
 import { GoldenTimeline } from '@/components/golden';
 import { PoolMigration, PoolStatus } from '@/components/migration';
+import { MoveQuestions } from '@/components/questions';
 import { MoveVerdict, SectionLabel, poolsMatter } from '@/components/verdict';
 import { TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
@@ -137,7 +138,7 @@ function WhyPanel({ data }: { data: AutopsyData }) {
         <p className="mt-2.5 text-[14.5px] leading-relaxed text-foreground/85"><Marked text={data.narrative.why} /></p>
       </div>
       <div className="border-white/10 lg:border-l lg:pl-6">
-        <p className="mb-2 flex flex-wrap items-center gap-2 text-[16px] font-semibold">Key Evidence <SourceTag kind="snapshot" at={data.sources.snapshotAt} detail={`${data.snapshotScore} of ${methodology.signalCount} signals`} />{data.sample && <SourceTag kind={data.sources.kept ? 'kept' : 'live'} at={data.sources.readAt} detail={`trade sample: ${data.sample.score} of ${methodology.signalCount}`} />}</p>
+        <p className="mb-2 flex flex-wrap items-center gap-2 text-[16px] font-semibold">Key Evidence <EvidenceTag sources={data.sources} of="state" detail={`${data.snapshotScore} of ${methodology.signalCount} signals`} />{data.sample && <EvidenceTag sources={data.sources} of="trades" detail={`trade sample: ${data.sample.score} of ${methodology.signalCount}`} />}</p>
         <div className="grid gap-2.5 sm:grid-cols-2">
           {evidence.map((signal, index) => {
             const Icon = signalIcon[signal.key];
@@ -184,7 +185,7 @@ function Wallets({ data }: { data: AutopsyData }) {
   const ring = [{ value: top5Share ?? 0 }, { value: 1 - (top5Share ?? 0) }];
   return (
     <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Wallet Concentration {(!data.sources.archived || data.sources.kept) && <SourceTag kind={data.sources.kept ? 'kept' : 'live'} at={data.sources.readAt} />} <InfoTip>Share of USD volume by sender wallet in the last {data.trades.count} trades of the main pool (CoinGecko pool trades).</InfoTip></CardTitle><CardDescription>Trading volume by wallet ({data.trades.window}).</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle>Wallet Concentration <EvidenceTag sources={data.sources} of="trades" /> <InfoTip>Share of USD volume by sender wallet in the last {data.trades.count} trades of the main pool (CoinGecko pool trades).</InfoTip></CardTitle><CardDescription>Trading volume by wallet ({data.trades.window}).</CardDescription></CardHeader>
       <CardContent className="mt-1 grid items-center gap-3 min-[480px]:grid-cols-[130px_minmax(0,1fr)]">
         {top.length === 0 ? <Empty className="col-span-2 h-[150px]">No trades returned for this pool.</Empty> : (
           <>
@@ -212,7 +213,7 @@ function Repeating({ data }: { data: AutopsyData }) {
   const { size, count: repeated, share, series } = data.repeating;
   return (
     <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Repeating Trade Pattern {(!data.sources.archived || data.sources.kept) && <SourceTag kind={data.sources.kept ? 'kept' : 'live'} at={data.sources.readAt} />} <InfoTip>Trade sizes rounded to two significant digits. The most frequent size and trades within ±{pct(methodology.repeatBand, 0)} of it are highlighted as repeats.</InfoTip></CardTitle><CardDescription>Sampled trade sizes, repeats highlighted.</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle>Repeating Trade Pattern <EvidenceTag sources={data.sources} of="trades" /> <InfoTip>Trade sizes rounded to two significant digits. The most frequent size and trades within ±{pct(methodology.repeatBand, 0)} of it are highlighted as repeats.</InfoTip></CardTitle><CardDescription>Sampled trade sizes, repeats highlighted.</CardDescription></CardHeader>
       <CardContent className="mt-2">
         {series.length === 0 ? <Empty className="h-[160px]">No trades returned for this pool.</Empty> : (
           <>
@@ -238,7 +239,7 @@ function ExitGauge({ data }: { data: AutopsyData }) {
   const positionScale = data.read.visual.exit;
   return (
     <Card id="exit-capacity" tabIndex={-1} className="h-full scroll-mt-16 focus-visible:outline-2 focus-visible:outline-primary">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity {data.meta.snapshotId != null && reserveUsd != null && <SourceTag kind="snapshot" at={data.sources.snapshotAt} detail="pool reserve" />} <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>Holder estimate and Token Screener reference position against the same pool reserve.</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity {data.meta.snapshotId != null && reserveUsd != null && <EvidenceTag sources={data.sources} of="reserve" detail="pool reserve" />} <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>Holder estimate and Token Screener reference position against the same pool reserve.</CardDescription></CardHeader>
       <CardContent className="mt-1">
         <Finding kind={level === 'Unknown' ? 'caveat' : level === 'High' ? 'finding' : 'risk'} size="sm" label="What this means for position size" className="mb-3"><Marked text={text} /></Finding>
         {positionScale && <ExitPositionScale exit={positionScale} reserve={reserveUsd} holderUsd={holderValueUsd} bands={positionBands} />}
@@ -278,7 +279,7 @@ function SourcesBar({ data }: { data: AutopsyData }) {
       <p className="flex min-w-0 items-start gap-2"><SourceTag kind="snapshot" at={sources.snapshotAt} /><span className="text-foreground/80"><Marked text={stored} /></span></p>
       {second && (sources.archived && !sources.kept
         ? <Finding kind="caveat" size="sm" label="Stored snapshot"><Marked text={second} /></Finding>
-        : <p className="flex min-w-0 items-start gap-2"><SourceTag kind={sources.kept ? 'kept' : 'live'} at={sources.readAt} /><span className="text-foreground/80"><Marked text={second} /></span></p>)}
+        : <p className="flex min-w-0 items-start gap-2"><EvidenceTag sources={sources} of="trades" /><span className="text-foreground/80"><Marked text={second} /></span></p>)}
       {diff && <Finding kind="caveat" size="sm" className="md:col-span-2" label="Two signal counts"><Marked text={diff} /></Finding>}
     </section>
   );
@@ -350,16 +351,21 @@ export function Autopsy() {
           <MoveVerdict data={data} onShare={() => setTokenShareMint(mint)} />
           <SourcesBar data={data} />
           {/* 2. Evidence under the finding. Pool Migration opens as a card only when it changes how to read the move. */}
-          <SectionLabel step="2" id="move-evidence" title={data.lastMove ? 'Evidence for the move' : 'Evidence for this state'} hint={data.lastMove ? 'Who traded · which pool · did it hold' : 'Trades · pools · how long it has held'} />
+          {data.questions && <>
+            <SectionLabel step="2" id="market-change" title="What changed in the market" hint="Faded or moved · fewer traders or slower · reserve and removals · next check" />
+            <MoveQuestions data={data} />
+          </>}
+
+          <SectionLabel step={data.questions ? '3' : '2'} id="move-evidence" title={data.lastMove ? 'Evidence for the move' : 'Evidence for this state'} hint={data.lastMove ? 'Who traded · which pool · did it hold' : 'Trades · pools · how long it has held'} />
           {poolsMatter(data.poolActivity)
-            ? <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><PoolMigration activity={data.poolActivity} /><TradingStructure structure={data.structure} signals={data.token.signals} sample={data.sample?.signals} sources={data.sources} moved={!!data.lastMove} /></div>
+            ? <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><PoolMigration activity={data.poolActivity} sources={data.sources} /><TradingStructure structure={data.structure} signals={data.token.signals} sample={data.sample?.signals} sources={data.sources} moved={!!data.lastMove} /></div>
             : <><TradingStructure structure={data.structure} signals={data.token.signals} sample={data.sample?.signals} sources={data.sources} moved={!!data.lastMove} /><PoolStatus activity={data.poolActivity} pool={data.token.pool} /></>}
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><DurabilityCard durability={data.durability} /><LifecycleStory data={data} moveShown /></div>
           {/* 3. Why the state reads as it does now: its signals, its distance to the cutoffs, and the Golden checks over time. */}
-          <SectionLabel step="3" title="The state now" hint="Signals behind the state" />
+          <SectionLabel step={data.questions ? '4' : '3'} title="The state now" hint="Signals behind the state" />
           <WhyPanel key={mint} data={data} />
           {/* 4. Supporting context: Exit Capacity stays in view; the rest opens on request. */}
-          <SectionLabel step="4" id="supporting-context" title="Supporting context" hint={data.lastMove ? 'Token profile · distance to the next state · Exit Capacity · more evidence on request' : 'Distance to the next state · Exit Capacity · more evidence on request'} />
+          <SectionLabel step={data.questions ? '5' : '4'} id="supporting-context" title="Supporting context" hint={data.lastMove ? 'Token profile · distance to the next state · Exit Capacity · more evidence on request' : 'Distance to the next state · Exit Capacity · more evidence on request'} />
           {data.lastMove && <TokenStrip data={data} />}
           <div className="grid gap-3 xl:grid-cols-2"><MarginsCard margins={data.margins} /><ExitGauge data={data} /></div>
           <MoreSection title="More evidence" hint="Watch grade and Golden checks · wallets · repeated trades · volume against liquidity · evidence log"

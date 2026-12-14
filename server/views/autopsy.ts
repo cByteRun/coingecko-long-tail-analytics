@@ -15,6 +15,7 @@ import { tradingStructure } from '../lifecycle/structure.ts';
 import { goldenHistory } from '../lifecycle/golden.ts';
 import { poolActivity, type PoolInput } from '../lifecycle/pools.ts';
 import { stateMargins } from '../lifecycle/margins.ts';
+import { liquidityEventsRead, moveQuestions } from '../lifecycle/questions.ts';
 import { tally } from '../lifecycle/confirm.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { tokenLens } from '../copy/watch.ts';
@@ -85,16 +86,21 @@ async function poolSet(mint: string, main: string): Promise<PoolInput[]> {
   })));
 }
 
-async function liquidityEvents(pool: string, history: { asOf: Date; metrics: Metrics }[], archived: boolean): Promise<LiquidityEvent[]> {
+/**
+ * CoinGecko liquidity events of the pool when they can be read (`read`), else reserve changes between stored snapshots.
+ * Only a CoinGecko event names an add or a removal; a reserve change between snapshots is read in USD.
+ */
+async function liquidityEvents(pool: string, history: { asOf: Date; metrics: Metrics }[], archived: boolean): Promise<{ events: LiquidityEvent[]; read: boolean }> {
   if (!archived && sourceMode() === 'pro') {
     try {
       const response = await optionalEvidence(cg(`${solana}/pools/${pool}/liquidity_events`, {}, 30 * 60000), null);
       if (!response) throw new Error('Liquidity events unavailable.');
-      return (response?.data ?? []).slice(0, 12).map(({ attributes: a }: any) => ({
+      const events = (response?.data ?? []).slice(0, liquidityEventsRead).map(({ attributes: a }: any) => ({
         at: a.block_timestamp, kind: a.kind,
         usd: (num(a.base_token_amount) ?? 0) * (num(a.base_token_price_in_usd) ?? 0) + (num(a.quote_token_amount) ?? 0) * (num(a.quote_token_price_in_usd) ?? 0),
         after: null, source: 'coingecko', tx: a.tx_hash ?? null,
       }));
+      return { events, read: true };
     } catch { /* fall back to reserve changes between snapshots */ }
   }
   const events: LiquidityEvent[] = [];
@@ -104,7 +110,7 @@ async function liquidityEvents(pool: string, history: { asOf: Date; metrics: Met
     if (!before || after == null || Math.abs(after / before - 1) < methodology.liquidityEvent) continue;
     events.push({ at: history[index].asOf.toISOString(), kind: after > before ? 'add' : 'remove', usd: after - before, after, source: 'snapshots', tx: null });
   }
-  return events.reverse().slice(0, 12);
+  return { events: events.reverse().slice(0, liquidityEventsRead), read: false };
 }
 
 /** Trade sizes that repeat: rounded to two significant digits, the most common size and its share of trades. */
@@ -276,7 +282,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   for (const move of [...moves].reverse()) timeline.push({ state: move.to, at: move.at });
   if (!firstState) timeline.push({ state: token.state, at: info.asOf ?? new Date().toISOString() });
 
-  const liquidity = await liquidityEvents(token.pool, history.map((row) => ({ asOf: row.asOf, metrics: row.metrics as Metrics })), archived);
+  const { events: liquidity, read: liquidityRead } = await liquidityEvents(token.pool, history.map((row) => ({ asOf: row.asOf, metrics: row.metrics as Metrics })), archived);
   const transitionEvidence = [...new Set([focus, ...moves].filter((move): move is Transition => !!move))].slice(0, 2).map((move): EvidenceItem => ({
     at: move.at, kind: 'State Transition', detail: move.detail, source: 'Token Pulse', url: null,
   }));
@@ -381,13 +387,22 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     check: durability.move?.check ?? null, margins, seed,
   });
 
+  const pools = poolActivity({ pools: poolInputs, moveAt: atRow ? moveAt : null, now: keptUsed ? Date.parse(readAt!) : archived ? until.getTime() : Date.now(), seed, archived: archived && !keptUsed });
+  const questions = moveQuestions({
+    moveAt: atRow ? moveAt : null,
+    readings: history.map((row) => ({ at: row.asOf.toISOString(), metrics: row.metrics as Metrics })),
+    pools, sample: structure.sample, pool: structure.pool, liquidity: { events: liquidity, read: liquidityRead },
+    durability, revisit, state: token.state, archived, seed,
+  });
+
   return {
     meta: info,
+    questions,
     story,
     durability,
     structure,
     margins,
-    poolActivity: poolActivity({ pools: poolInputs, moveAt: atRow ? moveAt : null, now: keptUsed ? Date.parse(readAt!) : archived ? until.getTime() : Date.now(), seed, archived: archived && !keptUsed }),
+    poolActivity: pools,
     event,
     revisit,
     sources,
@@ -418,6 +433,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     repeating: repeat,
     wallets: { top: wallets.top.slice(0, 5).map(({ wallet, volume, share, trades: count }) => ({ wallet, volume, share, trades: count })), top5Share: wallets.top5Share, top5Volume: wallets.top5Volume },
     liquidity,
+    liquiditySource: liquidityRead ? 'coingecko' : 'snapshots',
     exit,
     narrative: { why },
     evidence,

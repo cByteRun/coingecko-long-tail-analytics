@@ -98,7 +98,7 @@ export function MarginList({ margins }: { margins: StateMargins }) {
 export function MarginsCard({ margins }: { margins: StateMargins }) {
   if (!margins.rows.length && !margins.text.length) return null;
   return (
-    <Card className="h-full">
+    <Card id="margins" className="h-full scroll-mt-16">
       <CardHeader className="flex-col items-start gap-0">
         <CardTitle><Hourglass className="size-5 text-primary" /> Distance to the next state <InfoTip>Each rule that would move the token at the next snapshot, with the same parameters as the classifier. Room is the distance from the cutoff as a share of the cutoff. A distance, not a forecast.</InfoTip></CardTitle>
         <CardDescription>How far the current state sits from its cutoffs</CardDescription>

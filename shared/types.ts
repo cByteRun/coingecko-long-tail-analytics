@@ -594,12 +594,41 @@ export interface AutopsyPin {
   text: string[];
 }
 
+/**
+ * Questions to the move, docs/METHODOLOGY.md#questions-to-the-move: what changed in the token's market around the move,
+ * from evidence other than the rule that recorded it. One row per question; the server writes every answer.
+ */
+export type MoveQuestionKey = 'activity' | 'participants' | 'reserve' | 'next';
+export interface MoveQuestion {
+  key: MoveQuestionKey;
+  /** Rule code of the answer, e.g. ASK_ACT_OUT; COV_ codes when the question cannot be answered. */
+  code: string;
+  /** The answer in a few words. */
+  answer: string;
+  kind: 'finding' | 'caveat';
+  /** Sentences that name the metric, the windows and what is not claimed. */
+  text: string[];
+  /** Where the readings come from, for the source tag (shared/sources.ts). */
+  evidence: 'state' | 'reserve' | 'pools' | 'trades';
+  /** The card below that holds the full evidence. */
+  anchor: string;
+  /** Transactions the answer rests on, e.g. a liquidity removal on Solscan. */
+  links: { label: string; url: string }[];
+}
+export interface MoveQuestions {
+  rows: MoveQuestion[];
+  /** The most telling answer in one short line, for the share card and the X draft; null when none is a finding. */
+  lead: { key: MoveQuestionKey; text: string } | null;
+}
+
 export interface Autopsy {
   meta: Meta;
   /** Set when the page was opened from a finding with `?snapshot=&move=`. */
   pin: AutopsyPin | null;
   /** The move this page explains, as recorded, with the methodology version of its snapshot (null before versions were kept). */
   event: { key: string; from: State; to: State; at: string; reason: string; version: string | null; current: string; text: string[] } | null;
+  /** What changed in the token's market around the move; null without a move in focus. */
+  questions: MoveQuestions | null;
   /** Newest snapshot only: when the next reading is due and the rule metric nearest to changing the state. */
   revisit: { nextAt: string | null; rule: { label: string; value: string; cutoff: string } | null; text: string[] } | null;
   sources: AutopsySources;
@@ -643,6 +672,8 @@ export interface Autopsy {
   repeating: { size: number | null; count: number; share: number | null; series: { t: number; usd: number; repeat: boolean }[] };
   wallets: { top: WalletShare[]; top5Share: number | null; top5Volume: number };
   liquidity: LiquidityEvent[];
+  /** Whether CoinGecko liquidity events were read for this view; otherwise `liquidity` holds reserve changes between snapshots. */
+  liquiditySource: 'coingecko' | 'snapshots';
   exit: {
     level: 'High' | 'Medium' | 'Low' | 'Unknown';
     reserveUsd: number | null;
@@ -781,6 +812,8 @@ export interface LifecycleRead {
   plain: { state: State; tag: string; text: string } | null;
   /** One short generated label per step, for a reader who only scans. */
   tags: { what: string | null; why: string | null; position: string | null };
+  /** Short answers for the Market Pulse rail: did the calls hold, and which state's share moved most. */
+  answers?: { held: string | null; mix: string | null };
   /** Required notices for this read (Zombie heuristic, estimate by reserve, missing data), generated. */
   notices: string[];
   /** Figures the screen draws instead of reading them in a sentence. */

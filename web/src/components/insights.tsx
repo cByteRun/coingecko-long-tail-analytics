@@ -57,7 +57,7 @@ function RailLink({ to, icon: Icon, title, hint, badge, children, step }: {
           ? <span aria-hidden="true" className="rail-step">{step}</span>
           : Icon && <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-medium leading-5">{title}</span>
+          <span className="block text-[13px] font-medium leading-5 text-balance">{title}</span>
           {hint && <span className="block text-[11px] leading-snug text-muted-foreground">{hint}</span>}
         </span>
         {badge != null && badge !== 0 && <span className="mt-0.5 rounded-full border bg-background/70 px-1.5 text-[11px] leading-[18px] text-foreground/85 num">{badge}</span>}
@@ -124,8 +124,9 @@ function TokenRoute({ here, data }: { here: (hash: string) => string; data?: Aut
   const run = data?.story.since ? `${count(data.story.since.snapshots)} later snapshots · ${data.story.since.hours}h` : undefined;
   const steps = moved ? [
     { hash: '#move-verdict', title: 'Move', hint: 'What changed and the rule that recorded it' },
-    { hash: '#token-evidence', title: 'Why', hint: 'Signals behind the state' },
+    { hash: '#move-questions', title: 'Market', hint: 'Faded or moved, fewer traders, reserve' },
     { hash: '#trading-structure', title: 'Evidence', hint: 'Trades and pools around the move, to Solscan' },
+    { hash: '#token-evidence', title: 'Why now', hint: 'Signals behind the state' },
     { hash: '#state-durability', title: 'Outcome', hint: run ?? 'What the next snapshots showed' },
   ] : [
     { hash: '#move-verdict', title: 'State', hint: data ? `${data.token.state}, no recorded move` : 'The state and its reason' },
@@ -155,6 +156,7 @@ export function InsightRail() {
   // Off a token the three steps open the snapshot read on Market Pulse; on a token TokenRoute opens its own sections.
   const steps = { what: '/pulse#daily-brief', why: '/pulse#the-read-why', position: '/pulse#outcomes' };
   const insight = pulse.data?.insight;
+  const read = pulse.data?.read;
   const probe = usd(methodology.positionProbeUsd);
   // On a token the rail reads the same Autopsy query the screen already loaded, so it adds no request.
   const tokenMint = onToken ? location.pathname.split('/')[2] : undefined;
@@ -163,18 +165,18 @@ export function InsightRail() {
   return (
     <aside className="insight-rail sticky top-[60px] hidden h-[calc(100vh-60px-var(--ticker-h))] w-[232px] shrink-0 flex-col overflow-y-auto border-r bg-background/90 px-2 py-3 scrollbar-thin lg:flex">
       <nav aria-label="Key insights" className="flex flex-col gap-3 pb-3">
-        <div className="grid gap-0.5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
           <p className={group}>{onToken ? 'This token over time' : 'The question'}</p>
           {onToken ? <TokenRoute here={here} data={tokenView.data} /> : <>
-            <RailLink step={1} to={steps.what} title="Which tokens moved" hint="Moves between states" badge={pulse.data?.brief?.moved} />
-            <RailLink step={2} to={steps.why} title="Why it moved" hint="Signals and metrics before and at the move" />
-            <RailLink step={3} to={steps.position} title="Did the calls hold" hint="Confirmation, controls, forward test" badge={!pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
+            <RailLink step={1} to={steps.what} title="Which tokens moved" hint={<Marked text={read?.tags.what ?? 'Moves between states'} />} badge={pulse.data?.brief?.moved} />
+            <RailLink step={2} to={steps.why} title="Why they moved" hint={<Marked text={read?.tags.why ?? 'Signals and metrics before and at the move'} />} />
+            <RailLink step={3} to={steps.position} title="Did the calls hold" hint={<Marked text={read?.answers?.held ?? 'Confirmation, controls, forward test'} />} badge={!pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
           </>}
         </div>
 
         {/* Market-wide insights belong to the overview screens; on a token the rail keeps only its route. */}
         {latest && !onToken && (
-          <div className="grid gap-0.5 border-t pt-2.5">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
             <p className={group}>Featured move</p>
             <Link to={findingPath(latest.move.mint, pulse.data?.meta.snapshotId, latest.move.at, '#state-durability')} className="rail-item mx-1 grid gap-1 rounded-lg border px-2.5 py-2 text-[11.5px] leading-snug hover:border-primary/45"
               style={{ borderColor: `color-mix(in srgb, ${durabilityTone[latest.durability.level]} 35%, transparent)` }}>
@@ -194,29 +196,29 @@ export function InsightRail() {
           </div>
         )}
 
-        {!onToken && <div className="grid gap-0.5 border-t pt-2.5">
+        {!onToken && <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
           <p className={group}>Key insights</p>
-          <RailLink to="/pulse#lifecycle-mix" icon={Activity} title="Lifecycle mix" hint="Six states in this snapshot" badge={counts.ready ? count(counts.trending) : undefined} />
-          <RailLink to="/screener?trending=1&state=Zombie&sort=score" icon={Skull} title="Why it was flagged" hint="Zombie signals that fired" badge={insight?.zombies} />
-          <RailLink to="/screener?trending=1&exit=Low&sort=liquidity" icon={Scale} title="Position vs. reserve" hint={`Exit Capacity of ${probe}`}>
-            {(['High', 'Medium', 'Low'] as const).map((level) => (
+          <RailLink to="/pulse#lifecycle-mix" icon={Activity} title="Which state grew" hint={<Marked text={read?.answers?.mix ?? 'Six states in this snapshot'} />} badge={counts.ready ? count(counts.trending) : undefined} />
+          <RailLink to="/screener?trending=1&state=Zombie&sort=score" icon={Skull} title="Why tokens read Zombie" hint={<Marked text={read?.tags.why ?? 'Zombie signals that fired'} />} badge={insight?.zombies} />
+          <RailLink to="/feed" icon={ArrowLeftRight} title="Lifecycle Feed" hint="Every move today, and did it hold" />
+          <RailLink to="/research#edition-evidence" icon={Layers} title="Daily Research" hint={pulse.data?.research ? <Marked text={pulse.data.research.title} /> : "Today's edition and its evidence"} />
+          <RailLink to="/pulse#why-it-matters" icon={FileSearch} title="Why it matters" hint="Sources behind the read" />
+          <RailLink to="/screener?trending=1&exit=Low&sort=liquidity" icon={Scale} title="Position vs. reserve" hint={<Marked text={read?.tags.position ?? `Exit Capacity of ${probe}, estimate by reserve`} />}>
+            {counts.ready && (['High', 'Medium', 'Low'] as const).map((level) => (
               <MiniChip key={level} to={`/screener?trending=1&exit=${level}&sort=liquidity`} label={level} value={counts.exit[level]} tone={exitTone[level]}
                 title={`Trending tokens where a ${probe} position is at Exit Capacity ${level}`} />
             ))}
           </RailLink>
-          <RailLink to="/pulse#why-it-matters" icon={FileSearch} title="Evidence" hint="Why it matters, with sources" />
-          <RailLink to="/feed" icon={ArrowLeftRight} title="Lifecycle Feed" hint="Every move today, and did it hold" />
-          <RailLink to="/research#edition-evidence" icon={Layers} title="Daily insight" hint="Today's edition and its evidence" />
         </div>}
 
         {anchors.length > 0 && (
-          <div className="grid gap-0.5 border-t pt-2.5">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
             <p className={cn(group, 'flex items-center gap-1.5')}><ListTree className="size-3" /> On this screen</p>
             {anchors.map(({ hash, label }) => <RailLink key={hash} to={here(hash)} icon={Footprints} title={label} />)}
           </div>
         )}
 
-        <div className="grid gap-0.5 border-t pt-2.5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
           <p className={group}>Your desk</p>
           <RailLink to="/screener?watch=1" icon={Star} title="My watchlist" badge={watchlist.length} />
           <RailLink to="/saved" icon={Bookmark} title="Saved drafts" badge={drafts.length} />
