@@ -107,16 +107,19 @@ export function MoveVerdict({ data, onShare }: { data: Autopsy; onShare: () => v
           <Link to="#state-durability" className={cn('group rounded-xl border px-4 py-3 hover:border-primary/50', check === 'held' ? 'border-alive/45 bg-alive/[0.06]' : check === 'reverted' ? 'border-zombie/45 bg-zombie/[0.06]' : 'bg-background/50')}>
             <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase"><CheckCircle2 className="size-4 text-primary" /> What the next snapshot showed<ArrowRight className="size-3 opacity-0 transition-opacity group-hover:opacity-100" /></p>
             <p className="mt-1 text-[18px] font-bold">{outcomeLabel[check]}</p>
+            {/* When it was read again, any later move and the move type's base rate: three readings, each with its own time. */}
+            {durability.outcome.length > 0 && <div className="mt-1.5 grid gap-1 text-[12px] leading-snug text-foreground/85">{durability.outcome.map((line) => <p key={line}><Marked text={line} /></p>)}</div>}
           </Link>
         )}
         {/* Only evidence that changes how to read the move or state stays here; the rest is one click below. */}
-        {showReserve && <Evidence icon={TrendingDown} label="Reserve since" text={reserve} to="#status-timeline" source={<SourceTag kind="snapshot" at={sources.snapshotAt} />} />}
+        {/* Readings that change how to read the move, in order: trading moved to another pool, who traded, the reserve. */}
+        {pools && <Evidence icon={GitFork} label="Which pool" text={poolActivity.brief ?? poolActivity.text[0]} to="#pool-migration" tone="flag"
+          source={<SourceTag kind="live" at={sources.readAt} detail={poolActivity.window.hours != null ? `${poolActivity.window.hours}h each side` : undefined} />} />}
         <Evidence icon={Network} label={!lastMove ? 'Trading evidence' : structure.materialSource === 'snapshot' ? 'Trading at the move' : 'Who traded'}
           text={lastMove ? structure.material : structure.brief ?? structure.lead} to="#trading-structure"
           source={lastMove && structure.materialSource === 'snapshot' ? <SourceTag kind="snapshot" at={sources.snapshotAt} />
             : sources.archived ? undefined : <SourceTag kind="live" at={sources.readAt} detail={sample} />} />
-        {pools && <Evidence icon={GitFork} label="Which pool" text={poolActivity.brief ?? poolActivity.text[0]} to="#pool-migration" tone="flag"
-          source={<SourceTag kind="live" at={sources.readAt} detail={poolActivity.window.hours != null ? `${poolActivity.window.hours}h each side` : undefined} />} />}
+        {showReserve && <Evidence icon={TrendingDown} label="Reserve since" text={reserve} to="#status-timeline" source={<SourceTag kind="snapshot" at={sources.snapshotAt} />} />}
         {further.length > 0 && (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11.5px] text-muted-foreground">
             More evidence below:

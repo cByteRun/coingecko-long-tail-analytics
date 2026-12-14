@@ -22,7 +22,7 @@ export function durabilityLevel({ state, observed, snapshots, hours, recentMoves
 /** Moves between classified states, newest first, with their time. */
 export interface DurabilityMove { from: State; to: State; at: string }
 
-export function stateDurability({ state, history, moves, base, asOf, seed, focus }: {
+export function stateDurability({ state, history, moves, base, asOf, seed, focus, after = [], taken = null }: {
   state: State;
   /** Stored observations up to the viewed snapshot, oldest first. */
   history: { asOf: Date; state: State }[];
@@ -34,6 +34,10 @@ export function stateDurability({ state, history, moves, base, asOf, seed, focus
   seed: string;
   /** The classified move the page explains, when a finding names one; otherwise the last classified move is read. */
   focus?: DurabilityMove | null;
+  /** Moves recorded after the viewed snapshot, newest first: what came after the move in focus. */
+  after?: DurabilityMove[];
+  /** Snapshots taken after the start of the current run up to the viewed one, read or not; null when not counted. */
+  taken?: number | null;
 }): StateDurability {
   const now = asOf ? Date.parse(asOf) : history.at(-1)?.asOf.getTime() ?? null;
   const classified = moves.filter((move) => move.from !== 'Unknown' && move.to !== 'Unknown');
@@ -47,8 +51,17 @@ export function stateDurability({ state, history, moves, base, asOf, seed, focus
   const level = durabilityLevel({ state, observed: history.length > 0, snapshots, hours, recentMoves });
 
   const lastClassified = focus && focus.from !== 'Unknown' && focus.to !== 'Unknown' ? focus : classified[0] ?? null;
-  const next = lastClassified ? history.find((row) => row.asOf.getTime() > Date.parse(lastClassified.at))?.state ?? null : null;
-  const move = lastClassified ? { from: lastClassified.from, to: lastClassified.to, at: lastClassified.at, check: moveCheck(lastClassified.from, lastClassified.to, next) } : null;
+  // Three readings of the move, each with its own time: the next snapshot, any later move, and the move type's base rate.
+  const nextRow = lastClassified ? history.find((row) => row.asOf.getTime() > Date.parse(lastClassified.at)) ?? null : null;
+  const next = nextRow?.state ?? null;
+  const laterMoves = lastClassified
+    ? [...after, ...moves].filter((move) => Date.parse(move.at) > Date.parse(lastClassified.at) && move.from !== 'Unknown' && move.to !== 'Unknown')
+    : [];
+  const move = lastClassified ? {
+    from: lastClassified.from, to: lastClassified.to, at: lastClassified.at, check: moveCheck(lastClassified.from, lastClassified.to, next),
+    next: nextRow ? { at: nextRow.asOf.toISOString(), state: nextRow.state, hours: Math.round((nextRow.asOf.getTime() - Date.parse(lastClassified.at)) / 360000) / 10 } : null,
+    later: laterMoves[0] ? { n: laterMoves.length, from: laterMoves[0].from, to: laterMoves[0].to, at: laterMoves[0].at } : null,
+  } : null;
   const read = base ? base.held + base.reverted + base.onward : 0;
 
   const d = m.durability;
@@ -59,15 +72,25 @@ export function stateDurability({ state, history, moves, base, asOf, seed, focus
     moves: slot.count(recentMoves), churn_hours: slot.count(d.churnHours),
   }, seed);
   const pair = move ? { from: slot.text(move.from), to: slot.text(move.to), at: slot.time(move.at) } : null;
-  const own = move && move.check !== 'pending' ? say(`DUR_MOVE_${move.check.toUpperCase()}`, 'autopsy_durability', pair!, seed) : null;
+  const own = move && move.check !== 'pending' ? say(`DUR_MOVE_${move.check.toUpperCase()}`, 'autopsy_durability', {
+    ...pair!, next_at: slot.time(move.next?.at), next_hours: slot.num(move.next?.hours), next_state: slot.text(move.next?.state),
+  }, seed) : null;
+  const onward = move?.later ? say('DUR_LATER', 'autopsy_durability', {
+    ...pair!, n: slot.count(move.later.n), later_from: slot.text(move.later.from), later_to: slot.text(move.later.to), later_at: slot.time(move.later.at),
+  }, seed) : null;
+  // A run counts the snapshots that read the token; snapshots that missed it are a coverage gap, said apart.
+  const missing = taken != null ? Math.max(0, taken - snapshots) : 0;
+  const gaps = missing > 0 && at ? say('COV_DUR_GAPS', 'autopsy_durability', { missing: slot.count(missing), taken: slot.count(taken), at: slot.time(at) }, seed) : null;
   const rate = move && base
     ? read >= m.confirmMin
       ? say('DUR_BASE', 'autopsy_durability', { ...pair!, since: slot.time(base.since), held: slot.count(base.held), read: slot.count(read) }, seed)
       : say('COV_DUR_BASE_THIN', 'autopsy_durability', { ...pair!, read: slot.count(read), min: slot.count(m.confirmMin) }, seed)
     : null;
   return {
-    level, state, since: at, snapshots, hours, recentMoves, move,
+    level, state, since: at, snapshots, taken: taken ?? null, hours, recentMoves, move,
     base: base && move ? { held: base.held, read, since: base.since } : null,
-    text: [head, own, rate].filter((line): line is string => !!line),
+    // The run and its coverage; the move's own readings travel apart, so a screen shows each once.
+    text: [head, gaps].filter((line): line is string => !!line),
+    outcome: [own, onward, rate].filter((line): line is string => !!line),
   };
 }

@@ -39,7 +39,7 @@ describe('stateDurability', () => {
     expect(result.move?.check).toBe('held');
     expect(result.base).toEqual({ held: 561, read: 767, since: at(0).toISOString() });
     expect(plain(result.text)).toMatch(/Settled: Declining since/);
-    expect(plain(result.text)).toMatch(/held at the next snapshot 561 of 767 times, states as recorded/);
+    expect(plain(result.outcome)).toMatch(/held at the next snapshot 561 of 767 times, states as recorded/);
   });
 
   it('withholds the base rate below confirmMin moves read again', () => {
@@ -49,8 +49,8 @@ describe('stateDurability', () => {
       base: { held: m.confirmMin - 2, reverted: 1, onward: 0, pending: 3, since: at(0).toISOString() },
     });
     expect(result.level).toBe('Holding');
-    expect(plain(result.text)).toMatch(/no base rate is given/);
-    expect(plain(result.text)).not.toMatch(/times, states as recorded/);
+    expect(plain(result.outcome)).toMatch(/no base rate is given/);
+    expect(plain(result.outcome)).not.toMatch(/times, states as recorded/);
   });
 
   it('calls a token that keeps moving Unsettled and reports a move that went back', () => {
@@ -62,7 +62,7 @@ describe('stateDurability', () => {
     expect(result.level).toBe(d.churnMoves <= 3 ? 'Unsettled' : 'New');
     // The newest move has no later reading, so it stays pending and gets no outcome line.
     expect(result.move?.check).toBe('pending');
-    expect(result.text.some((line) => /went back/.test(line))).toBe(false);
+    expect(result.outcome.some((line) => /read Alive again|went back/.test(line))).toBe(false);
   });
 
   it('ignores moves older than churnHours and moves through Unknown', () => {
@@ -99,5 +99,32 @@ describe('stateDurability with a pinned move', () => {
     const result = stateDurability({ state: 'Zombie', history, moves, asOf: at(3).toISOString(), seed: 'x', base: null, focus: moves[1] });
     expect(result.move).toMatchObject({ from: 'Alive', to: 'Declining', check: 'held' });
     expect(result.since).toBe(at(3).toISOString());
+  });
+});
+
+describe('stateDurability outcome readings', () => {
+  const moves = [
+    { from: 'Declining' as State, to: 'Alive' as State, at: at(5).toISOString() },
+    { from: 'Alive' as State, to: 'Declining' as State, at: at(1).toISOString() },
+  ];
+  const history = run(['Alive', 'Declining', 'Declining', 'Declining', 'Declining', 'Alive']);
+
+  it('gives the next snapshot its time and names a later move apart', () => {
+    const result = stateDurability({ state: 'Alive', history, moves, asOf: at(5).toISOString(), seed: 'x', base: null, focus: moves[1] });
+    expect(result.move).toMatchObject({ check: 'held', next: { at: at(2).toISOString(), state: 'Declining', hours: 1 }, later: { n: 1, from: 'Declining', to: 'Alive' } });
+    const text = plain(result.outcome);
+    expect(text).toMatch(/next snapshot, 1.0h after the Alive → Declining move, still read Declining/);
+    expect(text).toMatch(/Moves recorded after it: 1; the last, Declining → Alive/);
+  });
+
+  it('says how many snapshots taken over the run did not read the token', () => {
+    const result = stateDurability({ state: 'Declining', history: history.slice(0, 5), moves: moves.slice(1), asOf: at(4).toISOString(), seed: 'x', base: null, taken: 5 });
+    expect(result.snapshots).toBe(3);
+    expect(plain(result.text)).toMatch(/2 of 5 snapshots since .* did not read the token/);
+  });
+
+  it('adds no gap line when every snapshot read the token', () => {
+    const result = stateDurability({ state: 'Declining', history: history.slice(0, 5), moves: moves.slice(1), asOf: at(4).toISOString(), seed: 'x', base: null, taken: 3 });
+    expect(plain(result.text)).not.toMatch(/did not read/);
   });
 });

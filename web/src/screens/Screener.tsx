@@ -1,4 +1,5 @@
 import { LaunchpadMark } from '@/components/launchpad';
+import { findingPath } from '@/components/path';
 import { useMemo, useRef, useState } from 'react';
 import { LoadingPanel } from '@/components/loading';
 import { toggleWatch as updateWatch, useWatchlist } from '@/lib/saved';
@@ -209,6 +210,23 @@ function Distribution({ rows }: { rows: TokenRow[] }) {
   );
 }
 
+/** The segment a link opened: its name, the snapshot and the window its moves are counted over. Interface copy only. */
+function SegmentHeader({ params, asOf }: { params: URLSearchParams; asOf: string }) {
+  const since = params.get('movedSince');
+  const name = [params.get('launchpad'), params.get('sector'), params.get('state') && `${params.get('state')}`]
+    .filter(Boolean).join(' · ') || (params.get('movedTo') ? `Moves to ${params.get('movedTo')}` : 'Lifecycle moves');
+  const scope = params.get('trending') === 'watch' ? 'Tokens to watch' : params.get('trending') ? 'CoinGecko Trending' : 'All observed tokens';
+  return (
+    <section aria-label="Segment" className="panel-glow flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-3.5">
+      <h2 className="text-[20px] leading-tight font-semibold">{name}</h2>
+      <p className="text-[12.5px] text-muted-foreground">
+        {scope} · snapshot {dateTime(asOf)} UTC · {since ? `moves since ${dateTime(since)} UTC` : 'moves in the 24h before the snapshot'}
+      </p>
+      <p className="w-full text-[12.5px] text-foreground/75">The moves of this segment and the tokens behind them. Each row opens that move in Token Autopsy.</p>
+    </section>
+  );
+}
+
 /**
  * The selected segment's moves: how many tokens in view moved in the 24h before the snapshot, how many a later
  * snapshot read again, and how many held, per move type. Counts only; each row opens its tokens.
@@ -332,7 +350,9 @@ function PositionSummary({ probe, compact = false }: { probe: TokenRow['probe'];
 
 function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; snapshot?: string; snapshotId?: number }) {
   const historical = !!snapshot;
-  const observationPath = `/autopsy/${row.mint}${row.briefMove && snapshotId != null ? `?snapshot=${snapshotId}` : ''}`;
+  // The row's move, pinned with its snapshot, so Autopsy opens that move rather than a later one.
+  const rowMove = row.briefMove ?? row.moveCheck ?? null;
+  const observationPath = rowMove && snapshotId != null ? findingPath(row.mint, snapshotId, rowMove.at) : `/autopsy/${row.mint}`;
   const move = useTokenMove(row.mint, row.read?.visual.move?.at ? snapshotId : undefined);
   const read = row.read && { ...row.read, pairs: move.data?.read.pairs ?? row.read.pairs };
   const [shareMint, setShareMint] = useState<string>();
@@ -394,7 +414,7 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: {
           ))}
         </div>
       </div>
-      {!historical && <TokenShareDialog mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} open={shareMint === row.mint} onOpenChange={(open) => setShareMint(open ? row.mint : undefined)} />}
+      {!historical && <TokenShareDialog mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} move={rowMove?.at} open={shareMint === row.mint} onOpenChange={(open) => setShareMint(open ? row.mint : undefined)} />}
     </aside>
   );
 }
@@ -415,8 +435,8 @@ function WatchCard({ row }: { row: TokenRow }) {
   );
 }
 
-function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch }: {
-  rows: TokenRow[]; columns: 4 | 8; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void;
+function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshotId }: {
+  rows: TokenRow[]; columns: 4 | 8; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void; snapshotId?: number;
 }) {
   return <div className="grid gap-3 p-4" style={{
     gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, max(${columns === 8 ? 10 : 12}rem, calc((100% + .75rem) / ${columns} - .75rem))), 1fr))`,
@@ -459,7 +479,7 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch }: {
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
           <LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="text-xs" />
           <div className="flex gap-1.5">
-            <Button variant="ghost" size="sm" asChild><Link to={`/autopsy/${row.mint}`} aria-label={`Open Autopsy for ${symbol}`}>Autopsy</Link></Button>
+            <Button variant="ghost" size="sm" asChild><Link to={(row.briefMove ?? row.moveCheck) && snapshotId != null ? findingPath(row.mint, snapshotId, (row.briefMove ?? row.moveCheck)!.at) : `/autopsy/${row.mint}`} aria-label={`Open Autopsy for ${symbol}`}>Autopsy</Link></Button>
           </div>
         </div>
       </article>;
@@ -469,6 +489,7 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch }: {
 
 export function Screener() {
   const [params, setParams] = useSearchParams();
+  const segment = ['sector', 'launchpad', 'movedSince'].some((key) => params.has(key));
   const snapshot = params.get('snapshot') || undefined;
   const movedSince = params.get('movedSince') || undefined;
   // The earlier snapshot of a State Transition Matrix cell and the Market Pulse view it was counted in.
@@ -575,7 +596,10 @@ export function Screener() {
       {data?.meta.asOf && (!watching || watch.size > 0) && (
         <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-3', active && 'xl:grid-cols-[minmax(0,1fr)_360px]')}>
           <div className="flex min-w-0 flex-col gap-3">
-            <section className="panel-glow relative grid gap-4 overflow-hidden px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+            {/* Opened from a segment (a sector, launchpad or the moves since a visit): the segment and its moves lead,
+                the whole-market headline and the presets step aside so the click shows its own result. */}
+            {segment && <SegmentHeader params={params} asOf={data.meta.asOf} />}
+            {!segment && <section className="panel-glow relative grid gap-4 overflow-hidden px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
               <div className="relative z-10 flex min-w-0 items-start gap-4">
                 <Search className="size-9 shrink-0 text-primary" />
                 <div className="min-w-0"><p className="text-[12px] font-semibold text-primary">Which tokens changed state, why, and did the moves hold?</p>
@@ -587,8 +611,9 @@ export function Screener() {
                 <p className="mb-2 text-[12px] font-semibold">Did the moves hold at the next snapshot?</p>
                 <ConfirmBars confirm={data.context.confirm} limit={4} />
               </div>}
-            </section>
-            <section className="rounded-xl border bg-card p-3" aria-label="Filter presets">
+            </section>}
+            {segment && <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>}
+            {!segment && <section className="rounded-xl border bg-card p-3" aria-label="Filter presets">
               <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Filter presets</h2>
               <div className="grid gap-2 sm:grid-cols-2">
                 {presets.map(({ label, cue, detail, icon: Icon, apply }) => {
@@ -604,10 +629,10 @@ export function Screener() {
                   </button>;
                 })}
               </div>
-            </section>
+            </section>}
             <FilterChips params={params} setParams={update} data={data} onSave={saveQuery} querySaved={saved.includes(key)} />
             {queryNotice && <p role="status" className="px-1 text-xs text-muted-foreground">{queryNotice}</p>}
-            <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>
+            {!segment && <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>}
             {/* The whole market, not the filter: folded so it is not read as the segment's result. */}
             <details className="group panel px-4 py-2">
               <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12.5px] text-muted-foreground hover:text-foreground"><ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Whole Solana market context, not this segment</summary>
@@ -647,7 +672,7 @@ export function Screener() {
                 <p className="text-[11.5px] text-muted-foreground">Trending tokens that are Reviving, or Alive with at most {methodology.watchScore} Zombie signal: the Daily Research rule applied to this snapshot. Ranks compare each token with the snapshot's trending tokens.</p>
               </CardContent>}
               {rows.length === 0 ? <CardContent><Empty className="h-[200px]">No tokens match these filters in the current snapshot.</Empty></CardContent> : grid ? (
-                <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} />
+                <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} snapshotId={data?.snapshotId} />
               ) : (
                 <Table className="text-[11.5px]">
                   <TableHeader><TableRow>

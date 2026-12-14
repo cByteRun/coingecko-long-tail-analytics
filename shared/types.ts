@@ -548,14 +548,24 @@ export interface StateDurability {
   state: State;
   /** Start of the current run of the state, later snapshots in it and hours since. */
   since: string | null; snapshots: number; hours: number | null;
+  /** Snapshots taken over the run, read or not; `snapshots` below it means the token was missing from some. */
+  taken: number | null;
   /** Moves between classified states in the last `durability.churnHours`. */
   recentMoves: number;
   /** The last move and what the next snapshot after it showed. */
-  move: { from: State; to: State; at: string; check: 'held' | 'reverted' | 'onward' | 'pending' } | null;
+  move: {
+    from: State; to: State; at: string; check: 'held' | 'reverted' | 'onward' | 'pending';
+    /** The next snapshot that read the token, and hours from the move to it. */
+    next: { at: string; state: State; hours: number } | null;
+    /** Moves recorded after this one, the newest named. */
+    later: { n: number; from: State; to: State; at: string } | null;
+  } | null;
   /** The same move type over the stored history, states as recorded: held at the next snapshot out of those read again. */
   base: { held: number; read: number; since: string | null } | null;
   /** Generated lines, see templates DUR_. */
   text: string[];
+  /** The move's readings apart from the run: next snapshot with its time, a later move, the move type's base rate. */
+  outcome: string[];
 }
 
 /** Where Token Autopsy's evidence comes from: the stored snapshot, or CoinGecko reads made when the page was opened. */

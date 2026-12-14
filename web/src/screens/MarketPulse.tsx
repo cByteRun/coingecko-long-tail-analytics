@@ -101,7 +101,8 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
           <div className={cn('mt-2.5 grid gap-2', latest && 'sm:grid-cols-2')}>
             {move.reason && <div className="text-[12.5px] leading-relaxed text-foreground/85"><p className="text-[10.5px] font-semibold tracking-[.08em] text-muted-foreground uppercase">Why the rule fired</p><Marked text={move.reason} /></div>}
             {latest && <div className="text-[12.5px] leading-relaxed text-foreground/85"><p className="text-[10.5px] font-semibold tracking-[.08em] text-muted-foreground uppercase">What the next snapshot showed</p>
-              <p className="text-[15px] font-semibold">{outcomeLabel[latest.durability.move?.check ?? 'pending']}</p></div>}
+              <p className="text-[15px] font-semibold">{outcomeLabel[latest.durability.move?.check ?? 'pending']}</p>
+              {latest.durability.outcome[0] && <p className="mt-0.5 text-[12px] text-foreground/80"><Marked text={latest.durability.outcome[0]} /></p>}</div>}
           </div>
           <div className="mt-3 border-t pt-3">
             <Button asChild size="sm"><Link to={findingPath(move.mint, data.meta.snapshotId, move.at, '#move-verdict')}><Search /> Inspect transition</Link></Button>

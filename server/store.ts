@@ -25,6 +25,14 @@ export async function snapshotHistory(id?: number): Promise<SnapshotRef[]> {
     .orderBy(desc(snapshots.asOf)).limit(id === undefined ? 96 : 1);
 }
 
+/** Snapshots with stored states after `from` up to and including `until`: the denominator of a run's snapshot count. */
+export async function snapshotsTaken(from: Date, until: Date): Promise<number> {
+  const database = await db();
+  const [row] = await database.select({ n: sql<number>`count(*)::int` }).from(snapshots)
+    .where(sql`${snapshots.asOf} > ${from} and ${snapshots.asOf} <= ${until} and exists (select 1 from token_states s where s.snapshot_id = ${snapshots.id})`);
+  return Number(row?.n ?? 0);
+}
+
 /** Snapshot closest to the target time among snapshots at least `minAgeMs` older than the reference. */
 export async function snapshotNear(target: Date, reference: Date, minAgeMs = 3600000): Promise<SnapshotRef | null> {
   const database = await db();

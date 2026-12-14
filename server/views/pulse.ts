@@ -376,6 +376,8 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
         state: current.state as State, history: until.map((row) => ({ asOf: row.asOf, state: row.state as State })), moves: tokenMoves,
         base: { ...tally(base.map((row) => row.check)), since: base.map((row) => row.at).sort()[0] ?? null },
         asOf: snapshot.asOf.toISOString(), seed: `${pick.mint}|${snapshot.asOf.toISOString()}`,
+        // The featured move is the one read, even when the token moved again after it.
+        focus: { from: pick.from, to: pick.to, at: new Date(pick.at).toISOString() },
       }),
     };
   }

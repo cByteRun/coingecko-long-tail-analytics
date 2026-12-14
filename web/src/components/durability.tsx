@@ -27,7 +27,7 @@ const steps: DurabilityLevel[] = ['New', 'Holding', 'Settled'];
  * the bar only places the run on the `durability.settledSnapshots` scale.
  */
 export function DurabilityCard({ durability, margins }: { durability: StateDurability; margins?: StateMargins }) {
-  const { level, state, snapshots, hours, recentMoves, move, base, text, since } = durability;
+  const { level, state, snapshots, taken, hours, recentMoves, move, base, text, since } = durability;
   const target = methodology.durability.settledSnapshots;
   const fill = level === 'Unknown' ? 0 : Math.min(1, snapshots / target);
   const read = base?.read ?? 0;
@@ -40,7 +40,7 @@ export function DurabilityCard({ durability, margins }: { durability: StateDurab
       <CardContent className="mt-1 grid gap-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-[26px] font-bold leading-none" style={{ color: durabilityTone[level] }}>{level}</span>
-          {level !== 'Unknown' && <span className="text-[13px] text-muted-foreground num">{count(snapshots)} later snapshots · {hours ?? '—'}h{since ? ` since ${dateTime(since)}` : ''}</span>}
+          {level !== 'Unknown' && <span className="text-[13px] text-muted-foreground num">{count(snapshots)}{taken != null && taken > snapshots ? ` of ${count(taken)}` : ''} later snapshots · {hours ?? '—'}h{since ? ` since ${dateTime(since)}` : ''}</span>}
         </div>
         {level !== 'Unknown' && level !== 'Unsettled' && (
           <div>
@@ -56,7 +56,7 @@ export function DurabilityCard({ durability, margins }: { durability: StateDurab
           <div className="rounded-lg border px-2.5 py-2"><p className="text-muted-foreground">Moves, {methodology.durability.churnHours}h</p><p className={cn('text-[17px] font-semibold num', level === 'Unsettled' && 'text-[#ff5c7a]')}>{count(recentMoves)}</p></div>
           <div className="rounded-lg border px-2.5 py-2"><p className="text-muted-foreground">Last move</p>
             {move ? <p className="flex items-center gap-1 font-semibold"><span className="size-2 rounded-full" style={{ background: stateColor[move.from] }} />{move.from}<span className="text-muted-foreground">→</span><span className="size-2 rounded-full" style={{ background: stateColor[move.to] }} />{move.to}</p> : <p className="font-semibold">None</p>}
-            {move && <p className="text-[11px] text-muted-foreground">Next snapshot: {{ held: 'held', reverted: 'went back', onward: 'moved on', pending: 'not read yet' }[move.check]} · now {state}</p>}
+            {move && <p className="text-[11px] text-muted-foreground">Next snapshot: {{ held: 'held', reverted: 'went back', onward: 'moved on', pending: 'not read yet' }[move.check]}{move.next ? `, ${move.next.hours}h later` : ''} · now {state}</p>}
           </div>
           <div className="rounded-lg border px-2.5 py-2"><p className="text-muted-foreground">Move type held</p>
             <p className="text-[17px] font-semibold num">{base && read >= methodology.confirmMin ? <>{count(base.held)} <span className="text-[12px] font-normal text-muted-foreground">of {count(read)}</span></> : '—'}</p>

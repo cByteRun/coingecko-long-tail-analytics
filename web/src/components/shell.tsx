@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import {
-  Activity, BarChart3, Bell, Bookmark, Boxes, Compass, FileText, Menu, Search, Star, Wallet,
+  Activity, BarChart3, Bell, Bookmark, Boxes, ChevronDown, Compass, FileText, Menu, Search, Star, Wallet,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -50,7 +50,12 @@ function ConnectWallet() {
   return <Button variant="outline" size="sm" disabled={busy} aria-label={label} onClick={() => open(wallets[0])}><Wallet /><span className="hidden min-[1800px]:inline">{label}</span></Button>;
 }
 
-/** Screens of the product. They sit in the header; the left rail holds the insights, not the screens. */
+/**
+ * Screens of the product. They sit in the header; the left rail holds the insights, not the screens. The first three
+ * carry the visit (what moved, what is new since, which tokens): they always show. The rest fold into More below
+ * `wideNav`, so no tab hides behind a scroll without a scrollbar.
+ */
+const primaryScreens = 3;
 const screens = [
   { label: 'Market Pulse', to: '/pulse', icon: BarChart3 },
   { label: 'Lifecycle Feed', to: '/feed', icon: Activity },
@@ -130,7 +135,9 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
       <Brand />
       <Ecosystem />
       <nav aria-label="Screens" className="hidden h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] sm:flex">
-        {screens.map((item) => <ScreenTab key={item.to} {...item} />)}
+        {screens.slice(0, primaryScreens).map((item) => <ScreenTab key={item.to} {...item} />)}
+        <span className="hidden min-[1440px]:contents">{screens.slice(primaryScreens).map((item) => <ScreenTab key={item.to} {...item} />)}</span>
+        <MoreScreens />
       </nav>
       <div className="mr-auto sm:hidden">
         <DropdownMenu>
@@ -182,6 +189,28 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
 }
 
 /** Header tab of one screen; any route under the screen, filters included, keeps it current. */
+/** The screens past the first three, in a keyboard-reachable menu, below the width that fits every tab. */
+function MoreScreens() {
+  const { pathname } = useLocation();
+  const more = screens.slice(primaryScreens);
+  const current = more.find(({ to }) => pathname === to || pathname.startsWith(to + '/'));
+  return (
+    <div className="flex min-[1440px]:hidden">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" aria-current={current ? 'page' : undefined}
+            className={cn('screen-tab relative flex shrink-0 cursor-pointer items-center gap-1 px-2.5 text-[13px] text-foreground/75 hover:text-foreground', current && 'text-primary hover:text-primary')}>
+            {current?.label ?? 'More'} <ChevronDown className="size-3.5" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {more.map(({ to, label, icon: Icon }) => <DropdownMenuItem key={to} asChild><Link to={to}><Icon />{label}</Link></DropdownMenuItem>)}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 function ScreenTab({ to, icon: Icon, label }: { to: string; icon: typeof BarChart3; label: string }) {
   const { pathname } = useLocation();
   const active = pathname === to || pathname.startsWith(to + '/');

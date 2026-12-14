@@ -233,9 +233,15 @@ export const templates: Template[] = [
   t('DUR_NEW', 'autopsy_durability', 'New: the move to {{state}} is in the newest snapshot, with no later reading yet.'),
   t('DUR_UNSETTLED', 'autopsy_durability', 'Unsettled: {{moves}} moves between states in the last {{churn_hours}}h, so the token has not kept one state over that window; it reads {{state}} now.'),
   t('DUR_UNKNOWN', 'autopsy_durability', 'No durability yet: the token has no stored history or its state is Unknown.'),
-  t('DUR_MOVE_HELD', 'autopsy_durability', 'Its move {{from}} → {{to}} on {{at}} held at the next snapshot.'),
-  t('DUR_MOVE_REVERTED', 'autopsy_durability', 'Its move {{from}} → {{to}} on {{at}} went back to {{from}} at the next snapshot.'),
-  t('DUR_MOVE_ONWARD', 'autopsy_durability', 'Its move {{from}} → {{to}} on {{at}} moved on to another state at the next snapshot.'),
+  // The next snapshot is one reading, often minutes after the move: its time is part of the sentence.
+  t('DUR_MOVE_HELD', 'autopsy_durability', 'The next snapshot, {{next_hours}}h after the {{from}} → {{to}} move, still read {{to}} ({{next_at}}). One reading, not a measure of how long it lasts.',
+    'Its move {{from}} → {{to}} on {{at}} held at the next snapshot.'),
+  t('DUR_MOVE_REVERTED', 'autopsy_durability', 'The next snapshot, {{next_hours}}h after the {{from}} → {{to}} move, read {{from}} again ({{next_at}}).',
+    'Its move {{from}} → {{to}} on {{at}} went back to {{from}} at the next snapshot.'),
+  t('DUR_MOVE_ONWARD', 'autopsy_durability', 'The next snapshot, {{next_hours}}h after the {{from}} → {{to}} move, read {{next_state}} ({{next_at}}).',
+    'Its move {{from}} → {{to}} on {{at}} moved on to another state at the next snapshot.'),
+  t('DUR_LATER', 'autopsy_durability', 'Moves recorded after it: {{n}}; the last, {{later_from}} → {{later_to}}, at {{later_at}}.'),
+  t('COV_DUR_GAPS', 'autopsy_durability', '{{missing}} of {{taken}} snapshots since {{at}} did not read the token; the run counts only the snapshots that did.'),
   t('DUR_BASE', 'autopsy_durability', 'Across stored history since {{since}}, {{from}} → {{to}} held at the next snapshot {{held}} of {{read}} times, states as recorded.'),
   t('COV_DUR_BASE_THIN', 'autopsy_durability', '{{from}} → {{to}} was read again only {{read}} times, fewer than {{min}}, so no base rate is given.'),
   // Exit Capacity over time: one position against the reserve before the last move and now.

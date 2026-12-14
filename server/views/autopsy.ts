@@ -18,7 +18,7 @@ import { stateMargins } from '../lifecycle/margins.ts';
 import { tally } from '../lifecycle/confirm.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { tokenLens } from '../copy/watch.ts';
-import { latestSnapshot, latestTokenSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHistory, tokenHistory } from '../store.ts';
+import { latestSnapshot, latestTokenSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, tokenHistory } from '../store.ts';
 import { dexName, mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
 const usd = (value: number) => '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -315,11 +315,16 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   // State Durability: the current run, recent churn and how the move in focus (else the last classified one) held.
   const classifiedMove = (move: Transition | null) => (move && move.from !== 'Unknown' && move.to !== 'Unknown' ? move : null);
   const lastClassified = classifiedMove(focus) ?? moves.find((move) => classifiedMove(move));
-  const baseChecks = lastClassified ? await moveChecks(new Date(0), until, { from: lastClassified.from, to: lastClassified.to }) : [];
+  // The run starts at the last move into the state read here, else at the first observation; snapshots taken since count gaps.
+  const runStart = moves[0] && moves[0].to === token.state ? new Date(moves[0].at) : history[0]?.asOf ?? null;
+  const [baseChecks, taken] = await Promise.all([
+    lastClassified ? moveChecks(new Date(0), until, { from: lastClassified.from, to: lastClassified.to }) : [],
+    runStart ? snapshotsTaken(runStart, until) : null,
+  ]);
   const durability = stateDurability({
     state: token.state, history: history.map((row) => ({ asOf: row.asOf, state: row.state as State })), moves,
     base: lastClassified ? { ...tally(baseChecks.map((row) => row.check)), since: baseChecks.map((row) => row.at).sort()[0] ?? null } : null,
-    asOf: info.asOf, seed, focus: lastClassified ?? null,
+    asOf: info.asOf, seed, focus: lastClassified ?? null, after: later, taken,
   });
 
   // Trading structure around the move in focus: the observation before it, at it and now, and the trade sample split at it.

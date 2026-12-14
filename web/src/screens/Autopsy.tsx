@@ -341,12 +341,14 @@ export function Autopsy() {
       {isLoading && <LoadingPanel key={mint} className="min-h-[400px]" title="Loading Token Autopsy…" detail="Reading pool trades, candles and holder data for the evidence and Exit Capacity." />}
       {data && (
         <>
-          <TokenStrip data={data} />
+          {/* With a move the page opens on the event: which move, why the rule fired, what later readings showed.
+              Price, market cap and the token profile move to Supporting context; without a move they lead. */}
+          {!data.lastMove && <TokenStrip data={data} />}
           {data.pin && <PinBar pin={data.pin} mint={data.token.mint} />}
-          <SourcesBar data={data} />
           {/* 1. The finding: the move, the rule's metric, and what the next snapshot showed; Share sits with it. */}
-          <SectionLabel step="1" title={data.lastMove ? 'The move and what the next snapshot showed' : 'The state and how long it has held'} />
+          <SectionLabel step="1" title={data.lastMove ? 'The move and what came after it' : 'The state and how long it has held'} />
           <MoveVerdict data={data} onShare={() => setTokenShareMint(mint)} />
+          <SourcesBar data={data} />
           {/* 2. Evidence under the finding. Pool Migration opens as a card only when it changes how to read the move. */}
           <SectionLabel step="2" id="move-evidence" title={data.lastMove ? 'Evidence for the move' : 'Evidence for this state'} hint={data.lastMove ? 'Who traded · which pool · did it hold' : 'Trades · pools · how long it has held'} />
           {poolsMatter(data.poolActivity)
@@ -357,7 +359,8 @@ export function Autopsy() {
           <SectionLabel step="3" title="The state now" hint="Signals behind the state" />
           <WhyPanel key={mint} data={data} />
           {/* 4. Supporting context: Exit Capacity stays in view; the rest opens on request. */}
-          <SectionLabel step="4" id="supporting-context" title="Supporting context" hint="Distance to the next state · Exit Capacity · more evidence on request" />
+          <SectionLabel step="4" id="supporting-context" title="Supporting context" hint={data.lastMove ? 'Token profile · distance to the next state · Exit Capacity · more evidence on request' : 'Distance to the next state · Exit Capacity · more evidence on request'} />
+          {data.lastMove && <TokenStrip data={data} />}
           <div className="grid gap-3 xl:grid-cols-2"><MarginsCard margins={data.margins} /><ExitGauge data={data} /></div>
           <MoreSection title="More evidence" hint="Watch grade and Golden checks · wallets · repeated trades · volume against liquidity · evidence log"
             anchors={['#watch-grade']}>
