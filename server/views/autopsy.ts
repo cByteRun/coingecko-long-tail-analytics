@@ -8,7 +8,7 @@ import { tokens } from '../db/schema.ts';
 import { poolAge, scoreOf, walletConcentration, zombieSignals } from '../detectors/zombie.ts';
 import { constants, nearest, rates, stateShort } from '../copy/narratives.ts';
 import { join, say, slot, type Slots } from '../copy/render.ts';
-import { exitEstimate, exitTrend, type HolderInput } from '../exit.ts';
+import { exitEstimate, exitTrend, probeExit, type HolderInput } from '../exit.ts';
 import { lifecycleStory } from './story.ts';
 import { stateDurability } from '../lifecycle/durability.ts';
 import { tradingStructure } from '../lifecycle/structure.ts';
@@ -19,6 +19,7 @@ import { liquidityEventsRead, moveQuestions } from '../lifecycle/questions.ts';
 import { tally } from '../lifecycle/confirm.ts';
 import { classify, reserveBaseOf } from '../lifecycle/classify.ts';
 import { tokenLens, withSample } from '../copy/watch.ts';
+import { answerCards } from '../lifecycle/answer.ts';
 import { latestSnapshot, latestTokenSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, snapshotVersion, storedEvidence, storeEvidence, tokenHistory } from '../store.ts';
 import { dexName, mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
@@ -340,9 +341,10 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     lastClassified ? moveChecks(new Date(0), until, { from: lastClassified.from, to: lastClassified.to }) : [],
     runStart ? snapshotsTaken(runStart, until) : null,
   ]);
+  const baseTally = lastClassified ? { ...tally(baseChecks.map((row) => row.check)), since: baseChecks.map((row) => row.at).sort()[0] ?? null } : null;
   const durability = stateDurability({
     state: token.state, history: history.map((row) => ({ asOf: row.asOf, state: row.state as State })), moves,
-    base: lastClassified ? { ...tally(baseChecks.map((row) => row.check)), since: baseChecks.map((row) => row.at).sort()[0] ?? null } : null,
+    base: baseTally,
     asOf: info.asOf, seed, focus: lastClassified ?? null, after: later, taken,
   });
 
@@ -396,8 +398,19 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     durability, revisit, state: token.state, archived, seed,
   });
 
+  const goldenRead = goldenHistory(history.map((row) => ({ asOf: row.asOf, state: row.state as State, score: row.score, metrics: row.metrics as Metrics })), seed);
+  const answer = answerCards({
+    ticker: token.symbol || token.mint.slice(0, 6), state: token.state, code: token.code, reason: token.why, metrics: token.metrics,
+    signals: storedSignals, score: token.score, sampleScore: trades.length ? score : null,
+    durability, baseTally, margins, questions, pools, structure, golden: goldenRead,
+    exit: { level: exit.level, share: exit.shareOfReserve, before: exit.trend?.before.level ?? null, probe: probeExit(token.metrics.reserveUsd).level },
+    reserveBefore: (earlierAt?.metrics as Metrics | undefined)?.reserveUsd ?? null,
+    seed,
+  });
+
   return {
     meta: info,
+    answer,
     questions,
     story,
     durability,
@@ -409,7 +422,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     sources,
     pin: pinOf({ moveAt: pinnedMove ?? null, snapshot: snapshot ?? null, latest: latest ?? null, moves, later, seed }),
     sample: trades.length ? { signals, score } : null,
-    goldenHistory: goldenHistory(history.map((row) => ({ asOf: row.asOf, state: row.state as State, score: row.score, metrics: row.metrics as Metrics })), seed),
+    goldenHistory: goldenRead,
     watch: watchLens,
     token: { ...token, signals: storedSignals },
     snapshotScore: token.score,

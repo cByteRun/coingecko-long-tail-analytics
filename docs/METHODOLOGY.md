@@ -294,6 +294,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION`, `SNAPSHOT` | Study limits, required notices, card lines, data credit and snapshot time | `NOTE_ZOMBIE` |
 | `POST_` | X draft lines: the move or state, why (the rule recorded with the move), how the move held, what changed in the market, the position against the reserve, tokens to watch | `POST_WHY`, `POST_RULE`, `POST_RUN_HELD`, `POST_MARKET`, `POST_EXIT_PROBE` |
 | `PLAIN_`, `READ_` | States in plain words; the three steps of the lifecycle read | `PLAIN_ZOMBIE`, `READ_MKT_POSITION` |
+| `ANSWER_`, `HOLD_`, `CHANGE_`, `OFTEN_`, `BASIS_`, `POSITION_` | Token Autopsy answer cards: the headline, the Hold verdict, what would change it, the move type's base rate, the Basis verdict and the position line | `HOLD_EDGE_RULE`, `BASIS_NARROW` |
 
 ### Where each text appears
 
@@ -312,6 +313,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `feed_summary` | Lifecycle Feed screen, lines above the moves: how many moved in the window and how many held, went back, moved on or are pending (`FEED_SUMMARY`, `FEED_QUIET`); then what the newest snapshot recorded and read again (`FEED_SNAPSHOT`, `FEED_SNAPSHOT_ADDED`, `FEED_SNAPSHOT_QUIET`), counted in the selected scope. See [Lifecycle Feed](LIFECYCLE_FEED.md); and, for a returning reader, the Since your last read block (`FEED_READ`, `FEED_READ_OLDER`, `FEED_READ_QUIET`, `FEED_READ_CURRENT`) | `text`, `snapshot` |
 | `research_now` | Daily Research, Now block above the published edition: the headline chosen by [the current read](DAILY_RESEARCH.md#the-current-read) (`NOW_OUTCOME` with `NOW_TOP_HELD`, `NOW_TOP_MOVE` with `COV_NOW_THIN`, or `NOW_QUIET`), the market line (`NOW_ZOMBIE`) and the snapshot line (`NOW_SNAPSHOT`, `NOW_SNAPSHOT_QUIET`) | `now.text.headline`, `now.text.market`, `now.text.change` |
 | `autopsy_margins` | Token Autopsy State Durability card, Margins to the next state | `margins.text`, `margins.rows` |
+| `autopsy_answer` | Token Autopsy answer cards at the top of the page: headline, Hold and Basis verdict lines, Changes if, How often, position | `answer.headline`, `answer.hold`, `answer.basis` |
 | `golden_hold` | Market Pulse Did the calls hold: Does Golden hold Alive; Token Autopsy Golden over time footnote | `goldenHold.text`, `goldenHold.groups` |
 | `autopsy_pools` | Token Autopsy Pool Migration: verdict, shares per pool before and after the move, depth across pools, or `COV_POOLS_ARCHIVED` on a stored snapshot; the one-line brief (`POOLS_BRIEF_*`) in the first block's Which pool line | `poolActivity.text`, `poolActivity.pools`, `poolActivity.brief` |
 | `autopsy_golden` | Token Autopsy Tokens to watch panel, Golden over time: the run of the four checks and the latest change, with a strip per check | `goldenHistory.text`, `goldenHistory.points` |
@@ -594,6 +596,42 @@ Each step also carries a short label from `read_tag` (`READ_TAG_MOVE`, `READ_TAG
 
 `PLAIN_<STATE>` in contexts `state_tag` and `state_plain` also label the state cards on Market Pulse and the state badge in Token Autopsy, served as `glossary`. Each definition names its rule with methodology parameters, so it changes with them. Editions written before the read existed get it rendered on request from their own snapshot.
 
+## Answer cards
+
+Token Autopsy opens with two answers that every token gets, whatever its state ([answer.ts](../server/lifecycle/answer.ts), API `answer`, drawn by [answer.tsx](../web/src/components/answer.tsx)). They join blocks the page already shows by fixed rules and add no new measure of the market. The classifier does not read them. A headline joins both (`ANSWER_HEADLINE`): the state, the Hold verdict and the Basis verdict, then the reading that would change it. Each card ends with links to the blocks that prove it. The case study behind the two questions is in [Token Autopsy answer cards](AUTOPSY_ANSWER.md).
+
+**Hold: does the state hold, and what would change it?** The first rule that applies, in order:
+
+| Verdict | Code | Condition | Tone |
+| --- | --- | --- | --- |
+| Not readable | `HOLD_UNREADABLE` | State Unknown. The text is the stored rule reason | none |
+| Too early | `HOLD_NO_HISTORY`, `HOLD_EARLY` | Durability `Unknown` (a live read without stored history), or `New` (no later snapshot in the run) | watch |
+| Flipping | `HOLD_FLIPPING` | Durability `Unsettled`: at least `durability.churnMoves` moves in `durability.churnHours` | watch |
+| At the edge | `HOLD_EDGE_RULE`, `HOLD_EDGE_PAST`, `HOLD_EDGE_ZOMBIE_ONE`, `HOLD_EDGE_SAMPLE` | Alive and Reviving: the nearest margin has less than `answer.edgeRoom` of its cutoff left, or Alive's nearest rule already reads past its cutoff and waits for a confirming reading. Declining: the recovery rate is short of the rate needed to leave by less than `answer.edgeRoom`; Declining held by the reserve is never at the edge. Alive, Declining or Reviving one signal short of `zombieScore`. Zombie: the score equals `zombieScore` and the trade sample read now counts fewer | watch |
+| Settled | `HOLD_SETTLED` | Durability `Settled` | firm |
+| Holding | `HOLD_HOLDING` | Anything else | neutral |
+
+**Changes if** (`CHANGE_*`) names the reading that would move the state: the nearest margin with its value and cutoff (`CHANGE_RULE`, `CHANGE_PAST`, `CHANGE_TO_ZOMBIE` when the Zombie count is nearest); for Declining the recovery rate (`CHANGE_RECOVER`) or the reserve against its high (`CHANGE_RESERVE`); for Zombie the strongest fired signal and its ratio to its threshold (`CHANGE_ZOMBIE`); for Dormant the next trade; for Unknown the missing input (`CHANGE_THIN`, `CHANGE_FEW`, `CHANGE_NO_DATA`). A distance, not a forecast.
+
+**How often** (`OFTEN_*`) gives the base rate of the move in focus from [State Durability](#state-durability), `k of n` held at the next snapshot with its sample, all observed tokens over the stored history. Below `confirmMin` moves read again it is withheld (`COV_OFTEN_THIN`). Reviving needs a weak previous state, so it rarely reads twice: for a move into Reviving the line counts read again as Reviving, moved on and went back (`OFTEN_REVIVING`). These are counts, not a probability.
+
+**Basis: what is the state made of?** The first rule that applies, in order:
+
+| Verdict | Code | Condition | Deciding figure | Tone |
+| --- | --- | --- | --- | --- |
+| Pool emptied | `BASIS_EMPTIED_EVENT`, `BASIS_EMPTIED_THIN` | CoinGecko returned a liquidity removal (`ASK_RES_REMOVED`), or the state rule is `STATE_UNKNOWN_THIN_RESERVE` | Reserve before the move and now; a reserve under one cent is printed in full | weak |
+| No trading | `BASIS_SILENT` | Dormant, or no trade in 24h | Reserve still in the main pool | weak |
+| Not readable | `BASIS_UNREADABLE` | Any other Unknown | Trades in 24h against `minTrades24h` | none |
+| Same wallets churn | `BASIS_CIRCULAR` | Stored score at least `zombieScore` | Up to three fired signals, strongest against its threshold first | weak |
+| Moved or faded | `BASIS_MOVED_OUT`, `BASIS_MOVED_IN`, `BASIS_FADED` | [Pool Migration](#pool-migration) verdict `moved_out`, `moved_in` or `faded` | Main pool share before and after, total change across the compared pools | watch |
+| Few wallets | `BASIS_NARROW` | The trade sample read now (the side after the move when it splits) holds at least `structure.compareMinTrades` trades and the five busiest wallets made at least `signals.concentration` of its volume | Top-5 share and sample size | watch |
+| Broad | `BASIS_BROAD` | All four [Golden](#golden-over-time) checks pass now | Snapshots that passed, `k of n` | firm |
+| Mixed | `BASIS_MIXED` | Anything else | Zombie signals fired and the top-5 share | neutral |
+
+**Position** (`POSITION_LINE`) follows the Basis verdict: the `positionProbeUsd` reference against the main pool reserve, the top holder's level and share when CoinGecko returned holders, and the holder level before the move when it differs, with "estimate by reserve". In the sample behind this design the top holder read Exit Low for 8 of 10 tokens, so the position is a line, not a verdict.
+
+**Tone** colours the verdict on one scale for both cards: firm, neutral, watch, weak, none. It says how far to rely on the reading, not whether the token is good. The server sets it; the page draws the run toward Settled, the nearest rule against its cutoff (Zombie: the five signals), and the top-5 and two-sided shares of the trade sample against the concentration cutoff.
+
 ## Parameters
 
 Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Changing one changes results: record validation figures before and after, raise the version and add a line to [Version history](#version-history).
@@ -642,6 +680,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Questions to the move | `questions.windowHours`, `questions.toleranceMinutes` | 6h, 10 minutes | The window CoinGecko gives trader and trade counts for; two of them that do not overlap compare who traded without sharing hours. Ten minutes absorbs a late snapshot at the 15-minute interval | By definition |
 | State Durability | `durability.settledSnapshots`, `durability.settledHours` | 6, 12h | Half a day across six readings: longer than the 2.2h noise seen in persistence, shorter than the 24h reserve window | No |
 | State Durability | `durability.churnMoves`, `durability.churnHours` | 3, 24h | Three moves in a day means the state did not hold through one market day | No |
+| Answer cards | `answer.edgeRoom` | 25% of the cutoff | Judgment value: close enough to a cutoff to name it before reading the rest. Text only, the classifier does not read it, so changing it moves no state | No |
 | Lifecycle Feed | `feed.hours`, `feed.limit`, `feed.scan` | 24h, 60 moves, 5000 moves | One market day; enough moves to read without paging; covers a day of recorded moves (about 3,900 on 2026-12-13) | No |
 | Move confirmation | `confirmMin` | 10 | A move type read again fewer than ten times is too thin to call the least stable | No |
 | Forward test | `forward.horizons`, `forward.graceHours` | 24h and 48h, within 12h | One market day and the next; a grade run later than the window could pick its moment. Read only by the grader, so no state moves | By definition |

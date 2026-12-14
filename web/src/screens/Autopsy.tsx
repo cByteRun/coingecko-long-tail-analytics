@@ -20,6 +20,7 @@ import { TradingStructure } from '@/components/structure';
 import { GoldenTimeline } from '@/components/golden';
 import { PoolMigration, PoolStatus } from '@/components/migration';
 import { MoveQuestions } from '@/components/questions';
+import { AnswerCards } from '@/components/answer';
 import { MoveVerdict, SectionLabel, poolsMatter } from '@/components/verdict';
 import { TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
@@ -346,6 +347,8 @@ export function Autopsy() {
               Price, market cap and the token profile move to Supporting context; without a move they lead. */}
           {!data.lastMove && <TokenStrip data={data} />}
           {data.pin && <PinBar pin={data.pin} mint={data.token.mint} />}
+          {/* The answer: does the state hold and what is it made of, joined on the server from the blocks below. */}
+          <AnswerCards data={data} />
           {/* 1. The finding: the move, the rule's metric, and what the next snapshot showed; Share sits with it. */}
           <SectionLabel step="1" title={data.lastMove ? 'The move and what came after it' : 'The state and how long it has held'} />
           <MoveVerdict data={data} onShare={() => setTokenShareMint(mint)} />

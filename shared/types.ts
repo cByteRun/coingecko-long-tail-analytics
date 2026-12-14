@@ -621,8 +621,45 @@ export interface MoveQuestions {
   lead: { key: MoveQuestionKey; text: string } | null;
 }
 
+/**
+ * Answer cards, docs/METHODOLOGY.md#answer-cards: the page's findings joined by fixed rules into two answers that every
+ * token gets, whatever its state. `tone` says how far to rely on the reading, not whether the token is good.
+ */
+export type AnswerTone = 'firm' | 'neutral' | 'watch' | 'weak' | 'none';
+export type HoldVerdict = 'Not readable' | 'Too early' | 'Flipping' | 'At the edge' | 'Settled' | 'Holding';
+export type BasisVerdict = 'Not readable' | 'Pool emptied' | 'No trading' | 'Same wallets churn' | 'Moved or faded' | 'Few wallets' | 'Broad' | 'Mixed';
+export interface AnswerProof { label: string; anchor: string }
+export interface AutopsyAnswer {
+  /** One sentence: the state, how it holds, what it rests on. Followed by `hold.change` on screen and in exports. */
+  headline: string;
+  hold: {
+    verdict: HoldVerdict; code: string; tone: AnswerTone;
+    /** The verdict's reading in one sentence. */
+    text: string;
+    /** The reading that would change the verdict: the nearest rule, the strongest signal or the missing input. */
+    change: string | null;
+    /** Counted frequencies for this kind of move, `k of n` with scope; never a probability. */
+    often: string[];
+    /** The rule nearest to a change, as Margins prints it; null when the state has no measured cutoff. */
+    gauge: { label: string; value: string; cutoff: string; room: number | null; past: boolean } | null;
+    run: { snapshots: number; taken: number | null; hours: number | null } | null;
+    proof: AnswerProof[];
+  };
+  basis: {
+    verdict: BasisVerdict; code: string; tone: AnswerTone;
+    text: string;
+    /** `$1K` reference and holder-size Exit levels, estimate by reserve. */
+    position: string | null;
+    /** Who made the volume in the trade sample read now. */
+    volume: { trades: number; top5Share: number | null; twoSidedShare: number | null } | null;
+    proof: AnswerProof[];
+  };
+}
+
 export interface Autopsy {
   meta: Meta;
+  /** The two answer cards at the top of the page. */
+  answer: AutopsyAnswer;
   /** Set when the page was opened from a finding with `?snapshot=&move=`. */
   pin: AutopsyPin | null;
   /** The move this page explains, as recorded, with the methodology version of its snapshot (null before versions were kept). */

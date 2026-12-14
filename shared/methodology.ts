@@ -90,6 +90,11 @@ export const methodology = {
    */
   durability: { settledSnapshots: 6, settledHours: 12, churnMoves: 3, churnHours: 24 },
   /**
+   * Answer cards, docs/METHODOLOGY.md#answer-cards. A state is At the edge when the rule nearest to changing it has less
+   * than `edgeRoom` of its cutoff left. Text only: the classifier does not read it.
+   */
+  answer: { edgeRoom: 0.25 },
+  /**
    * Trading structure, docs/METHODOLOGY.md#trading-structure. A pool measure changed when it moved by at least `changeMin`
    * of its earlier value. The trade sample is split at the move when each side holds `windowMinTrades` trades. A one-way
    * repeat wallet made at least `oneWayTrades` trades, all buys or all sells.

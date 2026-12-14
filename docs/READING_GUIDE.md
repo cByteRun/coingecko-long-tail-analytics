@@ -9,7 +9,7 @@ Token Pulse answers one question: **which Solana tokens changed state, why, and 
 | Order | Screen | Its question | Read first |
 | --- | --- | --- | --- |
 | 1 | Market Pulse | What changed on the market, and did earlier states hold? | The two counts at the top, the featured move, **Did yesterday's calls hold?** |
-| 2 | Token Autopsy | Why did this token move, and did the move hold? | Block 1: the move, the rule's metric (Before, At move, Now) and what the next snapshot showed |
+| 2 | Token Autopsy | Why did this token move, and did the move hold? | The answer cards: does the state hold and what would change it, what it is made of. Then Block 1: the move, the rule's metric (Before, At move, Now) and what the next snapshot showed |
 | 3 | Wallet Check | Which tokens I hold changed state? | Changed state and coverage |
 | 4 | Share | The finding as a PNG, an X draft and a link | The card reads the same snapshot as the page |
 
@@ -51,6 +51,8 @@ The examples come from the 2026-12-14 00:14 UTC snapshot, CoinGecko trending vie
 | Move Confirmation: 98 of 113 held | Track Record: 43 of 63 held | Different horizons. A move is checked at the next snapshot, about 15 minutes later. Track Record compares states about 24h apart |
 | State Durability base rate: Alive → Declining held 926 of 2,648 | Move Confirmation on Market Pulse: Alive → Declining 44 of 49 held | Different samples. The base rate counts the move type for **all observed tokens over the whole stored history**; Move Confirmation counts only the tokens in view (CoinGecko trending by default) since the brief start. Each text names its sample (`DUR_BASE`, `CONF_SUMMARY`). A token that flips at a cutoff adds many short moves to the history, so the two rates can differ widely. Neither is a probability |
 | Watch grade: Clean (0 or 1 Zombie signals) | Trading Structure: the five busiest wallets made 91% of sampled volume | Different sources. The grade reads the snapshot row, which carries no trade sample, so Top-5 concentration cannot fire there. When the trade sample read now fires it, the watch reason says so beside the grade (`WATCH_SAMPLE_CONCENTRATED`) |
+| Answer card: At the edge | State Durability: Holding | Different questions. Durability counts how long the state has held; At the edge says the rule nearest to changing it has less than `answer.edgeRoom` of its cutoff left. A state can have held for hours and still sit near a cutoff, so the Hold card names the edge first |
+| Answer card: Few wallets | Watch grade: Golden or Clean | Different sources. The grade reads the snapshot row; Few wallets reads the trade sample read now, at least `structure.compareMinTrades` trades |
 | Held at the next snapshot (Token Autopsy) | Settled (State Durability) | Held is one reading, with its time beside it (often under an hour after the move). Settled needs `durability.settledSnapshots` later snapshots and `durability.settledHours` hours. A move can have held and still have moved on later; the outcome box names the later move apart |
 | Zombie a day earlier: 2 of 5 still Zombie | Forward Test | Track Record re-reads states, and its small samples are shown as `k of n`. The Forward Test has rules locked before the outcome and decides what a state says about the next day |
 | Screener: Exit Low for $1K | Autopsy: Exit High | Different positions. The Screener uses the fixed $1K reference. Autopsy also shows an estimated holder position, which can be smaller |

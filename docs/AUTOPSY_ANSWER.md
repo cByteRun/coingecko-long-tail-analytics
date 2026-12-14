@@ -1,6 +1,6 @@
-# Token Autopsy answer cards (planned)
+# Token Autopsy answer cards
 
-> **Status: planned, not implemented.** This page specifies two summary cards for the top of Token Autopsy. Nothing here is served yet. When a rule below is built, move it into [Methodology](METHODOLOGY.md), add its templates to [templates.ts](../server/copy/templates.ts) and its parameter to [shared/methodology.ts](../shared/methodology.ts), and delete it here.
+> **Status: implemented** in [answer.ts](../server/lifecycle/answer.ts) (API `answer`) and [answer.tsx](../web/src/components/answer.tsx). The rules, codes and parameter live in [Methodology § Answer cards](METHODOLOGY.md#answer-cards). This page keeps why the two questions were chosen and the case study they came from. Not built yet: see [Next](#next).
 
 Token Autopsy already holds the evidence: the move and its rule, the four questions to the move, State Durability, margins, Trading Structure, Pool Migration, Golden over time and Exit Capacity. A reader has to join four or five of them by hand to learn what the token is. The answer cards do that join with fixed rules, so every token, whatever its state, opens with the same two answers and the same shape.
 
@@ -25,79 +25,43 @@ Eleven real tokens were read from the running server at snapshot 2084 (2026-12-1
 
 Readings 1 and 3 form card 1. Reading 2 forms card 2. Exit Capacity sits inside card 2 as one line: in this sample the top holder's position was Exit Low in 8 of the 10 tokens with a holder read, so it rarely tells tokens apart. The `positionProbeUsd` reference and the change since the move do.
 
-## Card 1 · Hold
+## The rules
 
-Checked in order; the first that applies is the verdict.
+Hold checks, in order: Not readable, Too early, Flipping, At the edge, Settled, Holding. Basis checks, in order: Pool emptied, No trading, Not readable, Same wallets churn, Moved or faded, Few wallets, Broad, Mixed. Exact conditions, codes and the `answer.edgeRoom` parameter: [Methodology § Answer cards](METHODOLOGY.md#answer-cards).
 
-| Verdict | Code (proposed) | Condition | Main line names |
-| --- | --- | --- | --- |
-| Not readable | `HOLD_UNREADABLE` | State Unknown | The missing input and its minimum (`minTrades24h`, `minLifecycleReserve`), from the stored rule reason |
-| Too early | `HOLD_EARLY` | Durability `New`, or the move in focus is `pending` | The base rate of this move type, `k of n` held at the next snapshot, when at least `confirmMin` were read again |
-| Flipping | `HOLD_FLIPPING` | Durability `Unsettled`, or the move in focus `went back` | The moves in `durability.churnHours`, with times |
-| At the edge | `HOLD_EDGE` | Measured state: the nearest margin is within `answer.edgeRoom` (proposed) of its cutoff. Zombie: the score equals `zombieScore` and the trade sample read now counts fewer. Alive: one signal short of `zombieScore` (`MARGIN_ZOMBIE_ONE`) | The nearest rule, value and cutoff |
-| Settled | `HOLD_SETTLED` | Durability `Settled` | Snapshots and hours in the run |
-| Holding | `HOLD_HOLDING` | Anything else | Snapshots and hours in the run, and what Settled still needs |
-
-**Changes if.** Every verdict ends with the reading that would move it: the margin nearest to a change (`revisit.rule`); for Zombie, the strongest fired signal and its ratio to the threshold; for Dormant, the next trade; for Unknown, the missing input. For Declining the margin is the recovery rate, so the distance is how far the rate is from leaving, not past it.
-
-**How often.** One line of counted frequencies, always as `k of n` with its window and scope, never as a chance:
-
-- this move type held at the next snapshot (`durability.base`);
-- for Reviving, which by rule reads Alive or Declining next: moved on to Alive against went back, not held;
-- where tokens in this state went by the comparison snapshot (`track.matrix` in `/api/pulse`), when the state has a row;
-- the forward test grade for this state, once graded ([Locks and grades](VALIDATION.md#locks-and-grades)).
-
-When two of these differ by scope or version (all observed tokens against trending only), the line names the scope. See [Reading the sample](#reading-the-sample).
-
-## Card 2 · Basis
-
-Checked in order; the first that applies is the verdict.
-
-| Verdict | Code (proposed) | Condition | Deciding figure |
-| --- | --- | --- | --- |
-| Pool emptied | `BASIS_EMPTIED` | `ASK_RES_REMOVED`, or state code `STATE_UNKNOWN_THIN_RESERVE` | Reserve before and now; the CoinGecko removal event on Solscan when there is one |
-| No trading | `BASIS_SILENT` | Dormant, or no trade in 24h | Reserve still in the pool and hours since the last trade |
-| Same wallets churn | `BASIS_CIRCULAR` | Score at least `zombieScore` | Up to three fired signals, strongest first |
-| Moved or faded | `BASIS_SHIFTED` | Pool verdict `moved_out`, `moved_in` or `faded` | Main pool share before and after, total change across compared pools |
-| Few wallets | `BASIS_NARROW` | Five busiest wallets make at least `signals.concentration` of a trade sample of at least `structure.compareMinTrades` trades | Top-5 share and sample size |
-| Broad | `BASIS_BROAD` | All four Golden checks pass now | The Golden run, `k of n` snapshots |
-| Mixed | `BASIS_MIXED` | Anything else | Zombie signals fired of 5 and the closest one |
-
-**Position line.** Under the verdict, always: `$1K` reference level, holder-size level, and the change since the move (`exit.trend`), with "estimate by reserve".
-
-`BASIS_NARROW` uses the trade sample read now. A stored or archived view without a sample skips it and says the sample is missing.
+Two choices differ from the first draft of this page. Flipping reads only durability `Unsettled`: a move that went back adds to that churn count, and one reversal alone is not churn. Too early reads durability `New` or `Unknown`; a pending outcome alone does not make it, since a run with later snapshots has an outcome to read.
 
 ## Visual language
 
-The same layout for every token, so a reader learns it once.
+The same layout for every token, so a reader learns it once. As built in [answer.tsx](../web/src/components/answer.tsx):
 
-- **Verdict pill.** One word per card from the tables above, coloured on one scale for both cards: firm (Settled, Broad), neutral (Holding, Mixed), watch (Edge, Narrow, Shifted, Flipping, Too early), weak (Circular, Emptied, Silent), grey (Not readable). The colour says how much to trust the reading, not whether the token is good.
-- **Run strip (card 1).** One dot per snapshot since the move, filled when it read the same state, with the Settled mark at `durability.settledSnapshots` and `durability.settledHours`.
-- **Distance gauge (card 1).** One bar for the nearest rule: value, cutoff tick, room. The same bar for every measured state, so Alive, Declining and Reviving read alike. Zombie draws its fired signals against threshold; Dormant and Unknown draw the missing input against its minimum.
-- **Who made the volume (card 2).** One bar split into top-5 share, two-sided share and the rest, with the concentration tick, as in Trading Structure. Silent and emptied pools draw the reserve instead.
-- **Position dot (card 2).** The `$1K` and holder positions on the `exit.high` / `exit.medium` scale.
-- **Proof chips.** Each card ends with two or three links to the section that proves it (Margins, Durability, Trading structure, Pool migration, Exit Capacity), with the figure in the chip.
+- **Verdict pill.** One word per card, coloured on one scale for both cards by the server's `tone`: firm (Settled, Broad), neutral (Holding, Mixed), watch (At the edge, Flipping, Too early, Few wallets, Moved or faded), weak (Same wallets churn, Pool emptied, No trading), grey (Not readable). The colour says how much to rely on the reading, not whether the token is good.
+- **Run toward Settled (Hold).** One bar: the run's snapshots and hours against `durability.settledSnapshots` and `durability.settledHours`, the shorter of the two. Hidden when the token is Flipping.
+- **Nearest rule (Hold).** One bar for the margin nearest to a change: value, cutoff and room, as Margins prints them; red when the reading is at or past its cutoff. Zombie draws its five signals instead, with the stored and sample counts.
+- **Who made the volume (Basis).** Two bars from the trade sample read now: the five busiest wallets' share with the `signals.concentration` tick, and the share of wallets that bought and sold. They overlap, so they are not stacked.
+- **Position line (Basis).** The `$1K` reference and the top holder's Exit level, estimate by reserve.
+- **Proof links.** Each card ends with links to the blocks that prove it: State Durability, Distance to the next state, Trading structure, Pool migration, Golden checks, Exit Capacity.
 
-React draws these from API figures and adds no conclusion of its own. Both cards and the headline go into the PNG card and the X draft with the same seed.
+React draws these from API figures and adds no conclusion of its own.
 
 ## Mapping to the page
 
-| Section on the page | Card 1 · Hold | Card 2 · Basis |
+| Section on the page | Hold | Basis |
 | --- | --- | --- |
-| Move (what changed, the rule) | Move in focus, its outcome | — |
-| Market (faded or moved, fewer traders, reserve) | — | `BASIS_SHIFTED`, `BASIS_EMPTIED` |
-| Evidence (trades and pools, Solscan) | — | Proof chips |
-| Why now (signals behind the state) | Zombie edge | `BASIS_CIRCULAR`, `BASIS_MIXED` |
-| Outcome (later snapshots) | Run strip, How often | — |
+| Move (what changed, the rule) | Move in focus, Too early | — |
+| Market (faded or moved, fewer traders, reserve) | — | `BASIS_MOVED_*`, `BASIS_FADED`, `BASIS_EMPTIED_*` |
+| Evidence (trades and pools, Solscan) | — | Proof links |
+| Why now (signals behind the state) | `HOLD_EDGE_SAMPLE`, `CHANGE_ZOMBIE` | `BASIS_CIRCULAR`, `BASIS_MIXED` |
+| Outcome (later snapshots) | Run bar, How often | — |
 | State Durability | Verdict | — |
-| Margins to the next state | Distance gauge, Changes if | — |
-| Trading structure | — | `BASIS_NARROW`, volume bar |
+| Margins to the next state | Nearest rule bar, Changes if | — |
+| Trading structure | — | `BASIS_NARROW`, volume bars |
 | Golden over time | — | `BASIS_BROAD` |
 | Exit Capacity | — | Position line |
 
 ## Real cases
 
-Snapshot 2084, 2026-12-14 03:07 UTC, `v0.11`. Trade samples read at about 03:21 UTC. Verdicts applied by hand to the served API fields with the rules above; `answer.edgeRoom` taken as 25% for this table. Agent review, not a hand label.
+Snapshot 2084, 2026-12-14 03:07 UTC, `v0.11`. Trade samples read at about 03:21 UTC. Verdicts first applied by hand to the served API fields, then checked against `answerCards` on the same fields; the FATHER and Win rows follow the implemented rules where the draft differed. Agent review, not a hand label. Live tokens move: by 03:39 UTC BROK and snowball had moved from Zombie to Alive, and the cards read them as Flipping and Too early.
 
 | Token | State (rule) | Card 1 · Hold | Card 2 · Basis | Changes if |
 | --- | --- | --- | --- | --- |
@@ -107,11 +71,11 @@ Snapshot 2084, 2026-12-14 03:07 UTC, `v0.11`. Trade samples read at about 03:21 
 | PUNCH | Declining (volume) | Holding: 28 snapshots, 7.3h | Moved or faded: trading left the main pool and fell across pools | No 6h volume in the main pool; leaving needs 0.75× |
 | BROK | Zombie, from Alive | Flipping: 3 moves in 1.4h | Same wallets churn: 24h volume 33× reserve, 51% two-sided, 77% recent | Sample read now counts 2 of 5: one signal short of leaving |
 | snowball | Zombie | Holding: no recorded move, 21 snapshots, 5.5h | Same wallets churn: 93% recent, 59% two-sided, 6.9 trades per wallet | Fewer than 3 signals; strongest at 1.3× |
-| FATHER | Reviving, from Declining | Too early: no later reading | Few wallets: top 5 made 91%, reserve $1.4K, 19 trades. `$1K` Low | Reviving reads Alive or Declining next by rule |
+| FATHER | Reviving, from Declining | Too early: no later reading | Mixed: top 5 made 91%, but the sample holds under `structure.compareMinTrades` trades; reserve $1.4K. `$1K` Low | Reviving reads Alive or Declining next by rule |
 | fun | Dormant, from Declining | Too early. Declining → Dormant held 387 of 387 | No trading, reserve $1.5K | The next trade |
 | mɔ | Dormant | Too early: one observation | No trading on a $738K reserve | The next trade |
 | LEMB | Unknown, from Alive | Not readable: reserve below $1K | Pool emptied: CoinGecko removal event; `$1K` from High to Low | Reserve back above $1K |
-| Win | Unknown | Not readable: 1 trade in 24h, needs 10 | — | 10 trades in 24h |
+| Win | Unknown | Not readable: 1 trade in 24h, needs 10 | Not readable: too few trades | 10 trades in 24h |
 
 ## Reading the sample
 
@@ -121,10 +85,9 @@ Snapshot 2084, 2026-12-14 03:07 UTC, `v0.11`. Trade samples read at about 03:21 
 - **Base rates differ by scope.** Alive → Declining held 926 of 2,648 across all stored history (Durability) and 44 of 49 since 2026-12-13 03:07 UTC on trending tokens (Market Pulse). The "How often" line must name the scope and window, and the [Reading guide](READING_GUIDE.md) should explain the difference before both appear on one screen.
 - **Reviving is read by where it went,** not by held: by rule it moves on at the next snapshot.
 
-## Implementation checklist
+## Next
 
-1. Add `answer.edgeRoom` to [shared/methodology.ts](../shared/methodology.ts) and Parameters. Text only: states do not change, so no version raise unless a rule moves a result.
-2. Build `answerCards()` on the server from the fields above; API `answer` on `GET /api/tokens/:mint` and in share.
-3. Add families `HOLD_*`, `BASIS_*`, `ANSWER_*` to templates, Code families and Where each text appears.
-4. Freeze one case per verdict where real data has it; `pnpm test` replays them.
-5. Update [Reading guide](READING_GUIDE.md) for the two cards and the base-rate scopes, and the judging map in the README.
+- **Where tokens in this state went.** The State Transition Matrix of Market Pulse (`track.matrix`) as a second How often line, with its own scope and horizon.
+- **Forward test by state.** Once graded, the result for the token's state from [Locks and grades](VALIDATION.md#locks-and-grades).
+- **Share card and X draft.** The headline and the change line in exports, read from the same `answer` with the same seed.
+- **Frozen cases.** One frozen real case per verdict where real data has it, replayed by `pnpm test`.
