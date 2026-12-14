@@ -24,22 +24,22 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 ### Added
 
 - **Lifecycle Feed screen** — every move of the last 24h with its recorded reason and what the next snapshot showed, and what is new since the reader's last visit ([e7b9767](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/e7b9767), [9035b23](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/9035b23), [c39251b](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/c39251b)).
-- **Moves by sector and launchpad** — Market Pulse compares moves, held moves and moves into Zombie per segment, each row opening its tokens in Token Screener ([cad9c9f](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/cad9c9f), [c895442](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/c895442)).
-- **Event evidence** — the trade sample and pool candles first read after a move are stored with it (migration `0002`), so an older finding keeps its evidence; Token Autopsy shows the next readings after the move ([41aa5ed](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/41aa5ed)).
-- **Market changes around a move** — Token Autopsy explains what changed in the market before and at the move, and summarizes state durability ([895a9b4](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/895a9b4), [9ebd77d](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/9ebd77d)).
-- **PGlite lock** — the server writes `data/pglite.lock` with its PID and refuses a second process on the same directory ([994eae0](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/994eae0)).
+- **Moves by sector and launchpad** — Market Pulse compares moves, held moves and moves into Zombie per segment, each row opening its tokens in Token Screener ([cad9c9f](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/cad9c9f), [c622b65](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/c622b65)).
+- **Event evidence** — the trade sample and pool candles first read after a move are stored with it (migration `0002`), so an older finding keeps its evidence; Token Autopsy shows the next readings after the move ([a15bcb2](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/a15bcb2)).
+- **Market changes around a move** — Token Autopsy explains what changed in the market before and at the move, and summarizes state durability ([8815756](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/8815756), [5d56550](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/5d56550)).
+- **PGlite lock** — the server writes `data/pglite.lock` with its PID and refuses a second process on the same directory ([b5a32ff](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/b5a32ff)).
 
 ### Changed
 
 - **Confirmed moves first** — findings lead with moves a later snapshot read again ([53a4941](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/53a4941)).
-- **Faster screens** — snapshot views are cached and computed again after each snapshot; a snapshot, its states and its transitions are written in one transaction; API reads are gzip-compressed and revalidated with ETags; screen modules load on demand. Market Pulse 1.35 s → 12 ms, Token Screener 3.7 s and 5 MB → 70 ms and 535 KB, Lifecycle Feed and Daily Research 1.5 s → under 15 ms ([46d0300](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/46d0300)).
+- **Faster screens** — snapshot views are cached and computed again after each snapshot; a snapshot, its states and its transitions are written in one transaction; API reads are gzip-compressed and revalidated with ETags; screen modules load on demand. Market Pulse 1.35 s → 12 ms, Token Screener 3.7 s and 5 MB → 70 ms and 535 KB, Lifecycle Feed and Daily Research 1.5 s → under 15 ms ([a89af32](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/a89af32)).
 - **README screenshots** refreshed from the running product ([33dc567](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/33dc567)).
 
 ### Fixed
 
-- **Pinned moves** — transition evidence stays tied to its snapshot and move across screens and exports ([9955a2f](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/9955a2f), [994eae0](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/994eae0)).
-- **Recorded reasons in exports** — cards and X drafts keep the reason stored with the transition ([8fa83fb](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/8fa83fb)).
-- **Evidence matches rule inputs** — lifecycle evidence names the same metrics and windows the rules read ([1f95658](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/1f95658)).
+- **Pinned moves** — transition evidence stays tied to its snapshot and move across screens and exports ([9955a2f](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/9955a2f), [b5a32ff](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/b5a32ff)).
+- **Recorded reasons in exports** — cards and X drafts keep the reason stored with the transition ([0b7e2e4](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/0b7e2e4)).
+- **Evidence matches rule inputs** — lifecycle evidence names the same metrics and windows the rules read ([95c05cb](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/95c05cb)).
 
 ## 2026-12-13
 
