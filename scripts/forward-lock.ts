@@ -14,9 +14,11 @@ import { methodology } from '../shared/methodology.ts';
 import type { Metrics, State } from '../shared/types.ts';
 import { db } from '../server/db/client.ts';
 import { forwardDir, type Lock } from '../server/forward.ts';
+import { flowsOf, flowWindowOk } from '../server/lifecycle/liquidity.ts';
+import { rowsOf, snapshotNear } from '../server/store.ts';
 
 /** Version of the forward-test rules in docs/VALIDATION.md. A new version starts new locks; old locks keep theirs. */
-export const forwardRules = 'F1';
+export const forwardRules = 'F2';
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const maxAgeMinutes = Number(arg('max-age') ?? 60);
@@ -37,6 +39,12 @@ const rows = (await database.execute<{
   select s.mint, t.pool, t.symbol, t.pool_created_at, s.trending_rank, s.state, s.code, s.score, s.metrics
   from token_states s join tokens t using (mint) where s.snapshot_id = ${snapshot.id} and s.state <> 'Unknown' order by s.mint`)).rows;
 
+// Rules F2: the Liquidity Flow each token showed at the lock, read the way Token Screener reads it.
+const flowAt = await snapshotNear(new Date(asOf.getTime() - methodology.liquidityFlow.hours * 3600000), asOf,
+  (methodology.liquidityFlow.hours - methodology.liquidityFlow.toleranceHours) * 3600000);
+const flowBefore = flowAt && flowWindowOk(asOf, flowAt.asOf) ? { asOf: flowAt.asOf, rows: await rowsOf(flowAt.id) } : null;
+const flows = flowsOf(await rowsOf(snapshot.id, asOf), flowBefore, asOf);
+
 const id = asOf.toISOString().slice(0, 16).replace(':', '') + 'Z';
 const lock: Lock = {
   id, snapshotAsOf: asOf.toISOString(), lockedAt: new Date().toISOString(), methodology: methodology.version, rules: forwardRules,
@@ -44,6 +52,7 @@ const lock: Lock = {
     mint: row.mint, pool: row.pool, symbol: row.symbol, trending: row.trending_rank != null,
     poolCreatedAt: row.pool_created_at ? new Date(row.pool_created_at).toISOString() : null,
     state: row.state, code: row.code ?? '', score: row.score, metrics: row.metrics,
+    flow: (({ level, change, lp, hours }) => ({ level, change, lp, hours }))(flows.get(row.mint) ?? { level: 'Unknown' as const, change: null, lp: null, hours: null }),
   })),
 };
 
@@ -61,5 +70,8 @@ const by = new Map<string, number>();
 for (const token of lock.tokens) by.set(token.state, (by.get(token.state) ?? 0) + 1);
 console.log(`Locked ${lock.tokens.length} classified tokens of the ${lock.snapshotAsOf} snapshot (${Math.round(age)} min old), ${methodology.version}, rules ${forwardRules}.`);
 console.log([...by].map(([state, n]) => `${state} ${n}`).join(', '));
+const byFlow = new Map<string, number>();
+for (const token of lock.tokens) byFlow.set(token.flow!.level, (byFlow.get(token.flow!.level) ?? 0) + 1);
+console.log(`Liquidity Flow against ${flowBefore ? flowBefore.asOf.toISOString() : 'no snapshot in the window'}: ${[...byFlow].map(([level, n]) => `${level} ${n}`).join(', ')}, LP removed ${lock.tokens.filter((t) => t.flow!.lp === 'removed').length}.`);
 console.log(`SHA-256 ${hash}\nCommit and push validation/forward/ now.`);
 process.exit(0);

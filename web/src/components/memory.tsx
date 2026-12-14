@@ -1,6 +1,7 @@
 import { CheckCircle2, Clock3, History, Lock, ShieldCheck } from 'lucide-react';
-import type { Pulse } from '@shared/types';
+import type { FlowLevel, Pulse } from '@shared/types';
 import { stateColor } from '@/components/common';
+import { flowColor } from '@/components/liquidity';
 import { count, dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -51,9 +52,33 @@ export function MemoryStrip({ data }: { data: Pulse }) {
               </div>
             ))}
           </Tile>
-        )) : forward?.pending ? (
+        )) : null}
+        {(forward?.flowTests ?? []).map((test) => (
+          <Tile key={test.id} icon={<Lock className="size-4" />} label={`Forward ${test.id} · Liquidity · ${forward!.horizon}h`} badge={test.n ? (test.supported ? 'Supported' : 'Not supported') : 'No sample'} supported={test.supported}
+            sub={`locked ${dateTime(forward!.snapshotAsOf)} UTC · faded`}>
+            {[{ label: test.level, k: test.k, n: test.n }, { label: test.against, k: test.baseK, n: test.baseN }].map((bar) => (
+              <div key={bar.label} className="mt-1.5 flex items-center gap-2 text-[11.5px]">
+                <span className="w-[64px] text-muted-foreground">{bar.label}</span>
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                  <span className="block h-full" style={{ width: `${bar.n ? (bar.k / bar.n) * 100 : 0}%`, background: flowColor[bar.label as FlowLevel] }} />
+                </span>
+                <span className="w-[64px] text-right num">{count(bar.k)} of {count(bar.n)}</span>
+              </div>
+            ))}
+          </Tile>
+        ))}
+        {!tests.length && forward?.pending ? (
           <Tile icon={<Clock3 className="size-4" />} label="Forward test" value={count(forward.pending.tokens)} sub={`states locked ${dateTime(forward.pending.snapshotAsOf)} UTC`}>
             <p className="mt-1.5 text-[11px] text-muted-foreground">grades due {forward.pending.dueAt.map((at) => `${dateTime(at)} UTC`).join(' · ')}</p>
+            {forward.pending.flows && (
+              <p className="mt-1 flex flex-wrap gap-1 text-[10.5px]">
+                {(['Inflow', 'Steady', 'Outflow'] as const).map((level) => (
+                  <span key={level} className="rounded-full border px-1.5 py-0.5 num" style={{ color: flowColor[level], borderColor: `color-mix(in oklab, ${flowColor[level]} 40%, transparent)` }}>
+                    {level} {count(forward.pending!.flows![level] ?? 0)}
+                  </span>
+                ))}
+              </p>
+            )}
           </Tile>
         ) : null}
 

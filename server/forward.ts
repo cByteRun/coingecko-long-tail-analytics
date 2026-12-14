@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { methodology as m } from '../shared/methodology.ts';
-import type { ExitLevel, ForwardSummary, Metrics, State } from '../shared/types.ts';
+import type { ExitLevel, FlowLevel, ForwardSummary, Metrics, State } from '../shared/types.ts';
 import { probeExit } from './exit.ts';
 
 /**
@@ -21,6 +21,8 @@ export interface LockToken {
   code: string;
   score: number;
   metrics: Metrics;
+  /** Rules F2: the Liquidity Flow at the lock, the main-pool reserve against the snapshot about `liquidityFlow.hours` earlier. */
+  flow?: { level: FlowLevel; change: number | null; lp: 'added' | 'removed' | null; hours: number | null };
 }
 
 export interface Lock {
@@ -84,15 +86,21 @@ export function fisherGreater(a: number, b: number, c: number, d: number): numbe
 }
 
 const lockStates: State[] = ['Alive', 'Declining', 'Zombie', 'Reviving', 'Dormant'];
+/** Rules F2 also report Golden, which did not exist when F1 was written. */
+const lockStatesF2: State[] = ['Golden', ...lockStates];
 const gradeStates: State[] = ['Golden', 'Alive', 'Declining', 'Zombie', 'Reviving', 'Dormant', 'Unknown'];
 /** Pre-registered hypotheses: this state faded more often than Alive. */
 const hypotheses: { id: string; state: State }[] = [{ id: 'H1', state: 'Zombie' }, { id: 'H2', state: 'Declining' }];
+/** Rules F2, pre-registered: this Liquidity Flow level faded more often than Steady. */
+const flowHypotheses: { id: string; level: FlowLevel }[] = [{ id: 'H3', level: 'Outflow' }, { id: 'H4', level: 'Inflow' }];
+const flowRows: (FlowLevel | 'LP removed')[] = ['Inflow', 'Steady', 'Outflow', 'LP removed'];
 const exitRank: Record<ExitLevel, number> = { High: 3, Medium: 2, Low: 1, Unknown: 0 };
 
 /** Matrix, fade rates and hypothesis tests of one graded lock. */
 export function summarize(lock: Lock, grade: Grade): ForwardSummary {
   const graded = new Map(grade.tokens.map((token) => [token.mint, token]));
-  const rows = lockStates.map((state) => {
+  const f2 = lock.rules !== 'F1';
+  const rows = (f2 ? lockStatesF2 : lockStates).map((state) => {
     const tokens = lock.tokens.filter((token) => token.state === state);
     const to = Object.fromEntries(gradeStates.map((s) => [s, 0])) as Record<State, number>;
     let read = 0, fade = 0, narrowed = 0, exitRead = 0;
@@ -113,7 +121,26 @@ export function summarize(lock: Lock, grade: Grade): ForwardSummary {
     return { state, locked: tokens.length, read, unread: tokens.length - read, faded: fade, to, exitNarrowed: narrowed, exitRead };
   });
   const alive = rows.find((row) => row.state === 'Alive')!;
+  const flows = f2 ? flowRows.map((level) => {
+    const tokens = lock.tokens.filter((token) => level === 'LP removed' ? token.flow?.lp === 'removed' : token.flow?.level === level);
+    let read = 0, fade = 0;
+    for (const token of tokens) {
+      const outcome = faded(token, graded.get(token.mint));
+      if (outcome == null) continue;
+      read++;
+      if (outcome) fade++;
+    }
+    return { level, locked: tokens.length, read, faded: fade };
+  }) : undefined;
+  const steady = flows?.find((row) => row.level === 'Steady');
+  const flowTests = flows && steady ? flowHypotheses.map(({ id, level }) => {
+    const row = flows.find((item) => item.level === level)!;
+    const p = row.read && steady.read
+      ? fisherGreater(row.faded, row.read - row.faded, steady.faded, steady.read - steady.faded) : null;
+    return { id, level, against: 'Steady' as FlowLevel, k: row.faded, n: row.read, baseK: steady.faded, baseN: steady.read, p, supported: p != null && p < m.forward.alpha };
+  }) : undefined;
   return {
+    ...(flows ? { flows, flowTests } : {}),
     lock: lock.id, snapshotAsOf: lock.snapshotAsOf, horizon: grade.horizon, hours: grade.hours, gradedAt: grade.gradedAt,
     methodology: lock.methodology, rules: lock.rules,
     rows,
@@ -141,7 +168,10 @@ export function readGrades(): Grade[] {
 }
 
 /** Every graded lock, newest lock first and shorter horizon first. Missing files mean an empty list, never an error. */
-export function forwardResults(): { locks: { id: string; snapshotAsOf: string; tokens: number; states: { state: State; count: number }[]; due: number[] }[]; graded: ForwardSummary[] } {
+export function forwardResults(): {
+  locks: { id: string; snapshotAsOf: string; tokens: number; states: { state: State; count: number }[]; due: number[]; flows: Partial<Record<FlowLevel, number>> | null }[];
+  graded: ForwardSummary[];
+} {
   try {
     const locks = readLocks();
     const grades = readGrades();
@@ -152,8 +182,13 @@ export function forwardResults(): { locks: { id: string; snapshotAsOf: string; t
     return {
       locks: locks.map((lock) => ({
         id: lock.id, snapshotAsOf: lock.snapshotAsOf, tokens: lock.tokens.length,
-        states: lockStates.map((state) => ({ state, count: lock.tokens.filter((token) => token.state === state).length })).filter((item) => item.count),
+        states: lockStatesF2.map((state) => ({ state, count: lock.tokens.filter((token) => token.state === state).length })).filter((item) => item.count),
         due: m.forward.horizons.filter((h) => !grades.some((g) => g.lock === lock.id && g.horizon === h)),
+        flows: lock.rules === 'F1' ? null : lock.tokens.reduce<Partial<Record<FlowLevel, number>>>((acc, token) => {
+          const level = token.flow?.level ?? 'Unknown';
+          acc[level] = (acc[level] ?? 0) + 1;
+          return acc;
+        }, {}),
       })).reverse(),
       graded,
     };

@@ -67,6 +67,43 @@ describe('summarize', () => {
   it('counts a $1K position that lost an Exit level', () => expect(row('Zombie').exitNarrowed).toBe(8));
 });
 
+describe('summarize under rules F2', () => {
+  const flow = (level: 'Inflow' | 'Steady' | 'Outflow' | 'Unknown', lp: 'removed' | null = null) => ({ level, change: null, lp, hours: 6 });
+  const tokens: LockToken[] = [
+    ...Array.from({ length: 10 }, (_, i) => ({ ...token(`o${i}`, 'Alive'), flow: flow('Outflow', i === 0 ? 'removed' : null) })),
+    ...Array.from({ length: 20 }, (_, i) => ({ ...token(`s${i}`, 'Alive'), flow: flow('Steady') })),
+    ...Array.from({ length: 4 }, (_, i) => ({ ...token(`i${i}`, 'Golden'), flow: flow('Inflow') })),
+    { ...token('u', 'Alive'), flow: flow('Unknown') },
+  ];
+  const lock: Lock = { id: 'F', snapshotAsOf: '2026-12-14T00:00:00.000Z', lockedAt: '', methodology: m.version, rules: 'F2', tokens };
+  const grade: Grade = {
+    lock: 'F', horizon: 24, gradedAt: '', hours: 24, methodology: m.version,
+    tokens: tokens.map((t) => graded(t.mint, /^o[0-8]$/.test(t.mint) || t.mint === 's0' ? 100 : 100000, 50)),
+  };
+  const summary = summarize(lock, grade);
+  it('counts fade by flow level and LP removed', () => {
+    expect(summary.flows).toEqual([
+      { level: 'Inflow', locked: 4, read: 4, faded: 0 },
+      { level: 'Steady', locked: 20, read: 20, faded: 1 },
+      { level: 'Outflow', locked: 10, read: 10, faded: 9 },
+      { level: 'LP removed', locked: 1, read: 1, faded: 1 },
+    ]);
+  });
+  it('tests H3 and H4 against Steady', () => {
+    expect(summary.flowTests![0]).toMatchObject({ id: 'H3', level: 'Outflow', k: 9, n: 10, baseK: 1, baseN: 20, supported: true });
+    expect(summary.flowTests![1]).toMatchObject({ id: 'H4', level: 'Inflow', k: 0, n: 4, supported: false });
+  });
+  it('reports Golden as its own row and keeps H1 and H2', () => {
+    expect(summary.rows.find((row) => row.state === 'Golden')).toMatchObject({ locked: 4, read: 4 });
+    expect(summary.tests.map((test) => test.id)).toEqual(['H1', 'H2']);
+  });
+  it('adds nothing to an F1 lock', () => {
+    const f1 = summarize({ ...lock, rules: 'F1' }, grade);
+    expect(f1.flows).toBeUndefined();
+    expect(f1.rows.some((row) => row.state === 'Golden')).toBe(false);
+  });
+});
+
 describe('exitTrend', async () => {
   const { exitTrend } = await import('../server/exit.ts');
   const at = '2026-12-13T00:00:00.000Z';

@@ -195,7 +195,7 @@ function forwardRead(seed: string): Pulse['forward'] {
   const { locks, graded } = forwardResults();
   const pendingLock = locks.find((lock) => lock.due.length);
   const pending = pendingLock ? {
-    lock: pendingLock.id, snapshotAsOf: pendingLock.snapshotAsOf, due: pendingLock.due, tokens: pendingLock.tokens, states: pendingLock.states,
+    lock: pendingLock.id, snapshotAsOf: pendingLock.snapshotAsOf, due: pendingLock.due, tokens: pendingLock.tokens, states: pendingLock.states, flows: pendingLock.flows,
     dueAt: pendingLock.due.map((h) => new Date(Date.parse(pendingLock.snapshotAsOf) + h * 3600000).toISOString()),
   } : null;
   const newest = graded.filter((item) => item.lock === graded[0]?.lock).at(-1);
@@ -206,6 +206,13 @@ function forwardRead(seed: string): Pulse['forward'] {
     for (const test of newest.tests) {
       const line = say('FWD_RESULT', 'pulse_forward', {
         id: slot.text(test.id), state: slot.text(test.state), k: slot.count(test.k), n: slot.count(test.n || null),
+        base_k: slot.count(test.baseK), base_n: slot.count(test.baseN || null), then: slot.time(newest.snapshotAsOf), hours: slot.num(newest.hours),
+      }, seed);
+      if (line) text.push(`${line} ${say(test.supported ? 'FWD_SUPPORTED' : 'FWD_NOT_SUPPORTED', 'pulse_forward', {}, seed) ?? ''}`.trim());
+    }
+    for (const test of newest.flowTests ?? []) {
+      const line = say('FWD_FLOW_RESULT', 'pulse_forward', {
+        id: slot.text(test.id), level: slot.text(test.level), k: slot.count(test.k), n: slot.count(test.n || null),
         base_k: slot.count(test.baseK), base_n: slot.count(test.baseN || null), then: slot.time(newest.snapshotAsOf), hours: slot.num(newest.hours),
       }, seed);
       if (line) text.push(`${line} ${say(test.supported ? 'FWD_SUPPORTED' : 'FWD_NOT_SUPPORTED', 'pulse_forward', {}, seed) ?? ''}`.trim());
@@ -225,6 +232,12 @@ function forwardRead(seed: string): Pulse['forward'] {
     const due = new Date(Date.parse(pending.snapshotAsOf) + pending.due[0] * 3600000);
     const line = say('COV_FORWARD_PENDING', 'pulse_forward', { tokens: slot.count(lock.tokens), then: slot.time(pending.snapshotAsOf), due: slot.time(due) }, seed);
     if (line) text.push(line);
+    if (pending.flows) {
+      const flowLine = say('COV_FORWARD_FLOW_PENDING', 'pulse_forward', {
+        inflow: slot.count(pending.flows.Inflow ?? 0), outflow: slot.count(pending.flows.Outflow ?? 0), steady: slot.count(pending.flows.Steady ?? 0),
+      }, seed);
+      if (flowLine) text.push(flowLine);
+    }
   }
   if (!newest && !pending) return null;
   const empty = { lock: '', snapshotAsOf: '', horizon: 0, hours: 0, gradedAt: '', methodology: '', rules: '', rows: [], tests: [] };

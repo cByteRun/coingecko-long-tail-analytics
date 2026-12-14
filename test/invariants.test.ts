@@ -124,7 +124,7 @@ describe('classifier and Methodology oracle agree', () => {
     for (const c of readCases()) {
       const expected = oracleState({
         metrics: c.metrics,
-        previous: c.previous ? { state: c.previous.state, metrics: c.previous.metrics ?? { ...base(), reserveUsd: c.previous.reserveUsd } } : null,
+        previous: c.previous ? { state: c.previous.state, code: c.previous.code, reserveHigh: c.previous.reserveHigh, metrics: c.previous.metrics ?? { ...base(), reserveUsd: c.previous.reserveUsd } } : null,
         ageHours: poolAge(c.token.poolCreatedAt, Date.parse(c.snapshot.asOf)),
       });
       expect(expected.state, c.id).toBe(c.expected.state);

@@ -6,8 +6,8 @@ Token Pulse publishes heuristic findings, so it owes the reader four answers. Is
 
 | Question | Method | Source | Measured so far |
 | --- | --- | --- | --- |
-| Is the state right? | Blind hand labels against the model | [`validation/labels.csv`](../validation/labels.csv) | 0 hand labels. 8 frozen cases reviewed by an agent, not counted as labels |
-| Does a finding reproduce? | Real observations frozen with their inputs and replayed | [`validation/cases/`](../validation/cases/), [cases.test.ts](../test/cases.test.ts) | 8 of 8 cases replay in `pnpm test` |
+| Is the state right? | Blind hand labels against the model | [`validation/labels.csv`](../validation/labels.csv) | 0 hand labels. 11 frozen cases reviewed by an agent, not counted as labels |
+| Does a finding reproduce? | Real observations frozen with their inputs and replayed | [`validation/cases/`](../validation/cases/), [cases.test.ts](../test/cases.test.ts) | 11 of 11 cases replay in `pnpm test`; 09–11 also pin Liquidity Flow |
 | Do the rules do what Methodology says? | Each cutoff tested at its parameter and just below it, the state rules in their documented order, and 3,000 seeded random observations checked for invariants | [methodology.test.ts](../test/methodology.test.ts) | 31 tests in `pnpm test`. Synthetic inputs |
 | Are tokens to watch graded by their rule? | Golden conditions at their parameters, edition ranks recomputed, and 1,000 seeded synthetic tokens across 25 editions checked for grade, gap count, standout ranks and wording | [watch.test.ts](../test/watch.test.ts) | 25 tests in `pnpm test`, including the Screener and Autopsy lens for tokens on and off the watchlist. Synthetic inputs |
 | Do the classifier and Methodology agree, at the cutoffs too? | An oracle written from the Methodology tables against the classifier on 6,000 seeded observations placed on, one step below and one step above every cutoff, and on every frozen case. Screener rows built as the server builds them are checked for score, code, floors, reference position, grade and Golden checks | [invariants.ts](../scripts/invariants.ts), [invariants.test.ts](../test/invariants.test.ts) | 19 tests in `pnpm test`, v0.10. Synthetic inputs and 8 frozen cases |
@@ -15,7 +15,7 @@ Token Pulse publishes heuristic findings, so it owes the reader four answers. Is
 | Does Methodology describe the code? | Parameters with values, version, code families, contexts, signal rows and labels.csv columns compared with the code | [docs.test.ts](../test/docs.test.ts) | 12 tests in `pnpm test` |
 | Does the text match the data? | Automatic checks on every generated clause | [render.ts](../server/copy/render.ts), [copy.test.ts](../test/copy.test.ts) | Running on every request and in `pnpm test` |
 | Does one finding read the same everywhere? | Screener row, its preview read, the Autopsy read, PNG card and X draft built from each frozen case without a network; the running API compared by the format check | [sync.test.ts](../test/sync.test.ts), [check-formats.ts](../scripts/check-formats.ts) | 8 of 8 cases agree on state, score and both Exit levels in `pnpm test`, v0.8. Running API: 8 of 8 cases pass 15 of 15 checks, v0.3, snapshot 2026-12-12 19:29 UTC |
-| Does a state tell what comes next? | States locked in the repository before their outcome, graded 24h and 48h later by pre-registered rules F1 | [`validation/forward/`](../validation/forward/), [forward.ts](../server/forward.ts), [forward.test.ts](../test/forward.test.ts) | 1 lock of 727 states, 2026-12-13 14:21 UTC, v0.10 (graded under F1 as locked), OpenTimestamps proof 16:05 UTC. 24h graded: Zombie faded 6 of 13 against Alive 181 of 273 (H1 p 0.96), Declining 82 of 141 (H2 p 0.96), neither supported. 48h due 2026-12-15 14:21 UTC |
+| Does a state tell what comes next? | States locked in the repository before their outcome, graded 24h and 48h later by pre-registered rules F1 | [`validation/forward/`](../validation/forward/), [forward.ts](../server/forward.ts), [forward.test.ts](../test/forward.test.ts) | 2 locks. F2 lock of 859 states and their Liquidity Flow, 2026-12-14 19:49 UTC, v0.14, H3 and H4 added, not yet graded. F1 lock of 727 states, 2026-12-13 14:21 UTC, v0.10 (graded under F1 as locked), OpenTimestamps proof 16:05 UTC. 24h graded: Zombie faded 6 of 13 against Alive 181 of 273 (H1 p 0.96), Declining 82 of 141 (H2 p 0.96), neither supported. 48h due 2026-12-15 14:21 UTC |
 | Is a move more than snapshot noise? | Every move between classified states read against the token's next snapshot: held, went back or moved on | [confirm.ts](../server/lifecycle/confirm.ts), [move-check.ts](../scripts/move-check.ts), [confirm.test.ts](../test/confirm.test.ts) | Whole history to 2026-12-13 14:36 UTC, states as recorded: 1,457 of 2,131 moves read again held, 499 went back. Alive → Declining 192 of 797; all other move types 1,265 of 1,334. See [Move confirmation](#move-confirmation) |
 | Do the rules stay quiet on healthy markets? | Eight deep Solana markets with the expected reading written and hashed before scoring (rules C1) | [`validation/controls/`](../validation/controls/), [controls.ts](../scripts/controls.ts), [controls.test.ts](../test/controls.test.ts) | Fresh read 2026-12-13 16:04 UTC, v0.11: 8 of 8 as expected. First read 14:52 UTC: 7 of 8 under v0.10 (ORCA read Reviving), 8 of 8 under v0.11 on the same recording. No control read Zombie or Dormant |
 | Does a liquidity reading come before fading? | [Liquidity Flow](METHODOLOGY.md#liquidity-flow) markers at one snapshot against the state 6h and 12h later, through the running API | [flow-check.ts](../scripts/flow-check.ts), [liquidity.test.ts](../test/liquidity.test.ts) | One day of history, v0.14: Outflow faded 13 of 15 at 12h against Steady 27 of 99, Inflow 6 of 12. Token-readings, overlapping anchors. See [Liquidity Flow track record](#liquidity-flow-track-record) |
@@ -78,6 +78,7 @@ The sample grows until each group reaches its target, 30–50 rows in total. The
 | Score = 2 | Tokens decided by the threshold | 5 | 0 | 01, 04 (v0.1+), 03 |
 | Liquid references | Large reserve and many wallets | 5 | 0 | 06, 07 |
 | Pools under 24h old | Launch activity resembles Zombie signals | 5 | 0 | 01, 04 |
+| Liquidity Flow | Inflow, Outflow and LP removed read from two stored readings | 3 | 0 | 09, 10, 11 |
 | Declining | Reserve and volume-decay rules | 5 | 0 | 02, 08 |
 | Reviving | Rarest state | 3 | 0 | 03 |
 | Dormant | Sanity check | 3 | 0 | — |
@@ -116,7 +117,7 @@ pnpm validate:formats <mint> [apiBase]
 
 ### Cases
 
-Cases 01–07 are from snapshot 2026-12-12 18:53 UTC (id 166), trade samples read 17 minutes later. Case 08 is from 19:29 UTC, sample read 6 minutes later. All use the Analyst key.
+Cases 01–07 are from snapshot 2026-12-12 18:53 UTC (id 166), trade samples read 17 minutes later. Case 08 is from 19:29 UTC, sample read 6 minutes later. Cases 09–11 are from snapshot 2026-12-14 19:49 UTC (id 2150), trade samples read 11 minutes later, frozen against a stopped copy of the database; each also holds the same token's observation at 13:55 UTC for [Liquidity Flow](METHODOLOGY.md#liquidity-flow) and the reserve high and rule code the snapshot classified against. All use the Analyst key.
 
 | Case | Token | Group | Question | Stored at the snapshot | Current, v0.3 | Exit, v0.3 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -128,6 +129,9 @@ Cases 01–07 are from snapshot 2026-12-12 18:53 UTC (id 166), trade samples rea
 | [06](../validation/cases/06-bome.json) | BOME | liquid control | Bot-like repetition on a $8M reserve: no Zombie? | Alive, 1 of 5 | Alive, 1 of 5 | Low, 101% |
 | [07](../validation/cases/07-zec.json) | ZEC | liquid control | Second control: no false alarm? | Alive, 1 of 5 | Alive, 1 of 5 | Low, 166% |
 | [08](../validation/cases/08-jimothy.json) | Jimothy | transition, confirmed | Is Declining a lasting reading once the decay repeats? | Declining, volume (v0.1) | Declining, volume, −61% after −60% | Medium, 18% |
+| [09](../validation/cases/09-ordilink.json) | ORDILINK | liquidity, PumpSwap | Is the Outflow a price fall or liquidity removed, and does Declining name its reason? | Declining, reserve 49% under its 24h high (v0.14) | Declining, reserve; Outflow −39%: price −38%, depth −1.9%, no LP reading | Medium, 13% |
+| [10](../validation/cases/10-elon.json) | ELON | liquidity, PumpSwap | A Zombie losing liquidity: does the flow read LP removed rather than a price fall? | Zombie, 3 of 5 (v0.14) | Zombie, 3 of 5; Outflow −29%: price −24%, depth −7.3%, LP removed | High, 8.1% |
+| [11](../validation/cases/11-mask.json) | MASK | liquidity, Meteora | Does an Inflow on a pool that is not constant-product stay a reserve change, with no split and no claim about who added it? | Alive (v0.14) | Alive; Inflow +13%, no price and depth split | Low, holder larger than the reserve |
 
 ### Review: state and text separately
 
@@ -188,6 +192,7 @@ Result on 2026-12-12, local API on a copy of the snapshot database: v0.1, all 7 
 | 4 | 02, 03, 05 | Non-Zombie cards said "0 of 5 Zombie signals" and no reason | The card did not explain itself without the dashboard | `CARD_STATE` with the rule reason and window | Fixed |
 | 5 | 03, 06, 07 | Cards printed the Autopsy recount score | Card and Screener could disagree | Cards use `snapshotScore` | Fixed |
 | 6 | 05 | A share under 0.05% printed as 0.0% | Read as zero | Printed as <0.1% | Fixed |
+| 7 | 09 | `freeze-case` kept the previous reading but not the 24h reserve high and rule code the snapshot classified against. ORDILINK, stored Declining by the reserve rule (49% under its 24h high), replayed Alive from the case alone | A case could disagree with its own snapshot for want of an input, not a rule change | Cases frozen from 2026-12-14 hold `previous.reserveHigh` and `previous.code`; replay and the oracle read them when present. Cases 01–08 lack them and replay as before | Fixed before 09–11 were committed |
 | 7 | 06, 07 | Exit counts the main pool reserve only, and unlabeled exchange wallets count as holders | Exit Low on both liquid references | Planned: reserve of the token's top pools, known custody labels | Open |
 | 8 | 03 | Reviving decided on 9 trades from 5 wallets in 6h | A state on very thin evidence | Candidate: minimum 6h trades for Reviving | Open |
 | 9 | 04 | A $15 reserve receives a lifecycle state | Any state is noise at that size | Candidate: minimum reserve for classification | Open |
@@ -347,10 +352,25 @@ Written on 2026-12-13, before the first lock. A change to these rules is a new r
 
 Limits: one lock is one market day, and its tokens share that day's conditions. Many locked Alive tokens are young pools that fade within a day too, so H1 and H2 compare rates, not absolute fates. Fading by reserve or silence is not a price outcome and says nothing about the people behind a pool.
 
+### Rules F2
+
+Written on 2026-12-14 before 20:00 UTC, before the first F2 lock, and committed with it. F2 keeps every F1 rule, H1 and H2 included, and adds the [Liquidity Flow](METHODOLOGY.md#liquidity-flow) each token showed at the lock. Locks made under F1 stay graded under F1.
+
+1. **Lock.** As F1. Each locked token also carries its Liquidity Flow at the lock: the level (Inflow, Steady, Outflow or Unknown), the reserve change, the LP reading and the hours between the two readings, computed by `server/lifecycle/liquidity.ts` against the stored snapshot nearest `liquidityFlow.hours` (6h) earlier, within `liquidityFlow.toleranceHours` (1h). Golden is reported as its own row.
+2. **Grade and outcome.** As F1: the same horizons, window, fade rule and not-re-read rule.
+3. **Hypotheses added.** Each compares a flow level with tokens locked Steady on the share that faded, by the one-sided Fisher exact test of F1, supported at p below `forward.alpha` (0.05):
+   - **H3.** Outflow fades more often than Steady.
+   - **H4.** Inflow fades more often than Steady.
+4. **Described, not tested.** Tokens locked with LP removed and the share that faded; Golden tokens and the share that faded.
+5. **Reporting.** As F1. Market Pulse shows H3 and H4 next to H1 and H2 once graded.
+
+Why these two: in the [Liquidity Flow track record](#liquidity-flow-track-record), read on stored snapshots and in-sample, Outflow and Inflow both came before fading more often than Steady. H3 and H4 test that on states and flows written down before their outcome. Unknown flows (no comparable reading) are left out of H3 and H4. A flow is a reserve change, not a trade direction, and a faded pool says nothing about the people behind it.
+
 ### Locks and grades
 
 | Lock (snapshot) | Methodology | Tokens | 24h grade | 48h grade |
 | --- | --- | ---: | --- | --- |
+| 2026-12-14 19:49 UTC, locked 20:00 UTC, rules **F2**, SHA-256 `261d270f…`, OpenTimestamps proof 20:02 UTC | v0.14 | 859: Alive 346, Declining 50, Dormant 452, Zombie 10, Reviving 1. Liquidity Flow against 13:55 UTC: Steady 61, Outflow 15, Inflow 9, Unknown 774 (no reading 6h earlier); LP removed 2 | Window 2026-12-15 19:49 UTC to 2026-12-16 07:49 UTC; it opens before the submission deadline (23:59 UTC) | Window 2026-12-16 19:49 UTC to 2026-12-17 07:49 UTC |
 | 2026-12-13 14:21 UTC, locked 14:27 UTC, SHA-256 `9da258a0…` | v0.10 | 727: Alive 273, Declining 141, Dormant 300, Zombie 13 | Graded 2026-12-14 14:51 UTC (24.5h), 727 of 727 pools re-read. Faded: Zombie 6 of 13, Declining 82 of 141, Alive 181 of 273, Dormant 296 of 300. H1 p 0.96, H2 p 0.96: **neither supported** | Window 2026-12-15 14:21 to 2026-12-16 02:21 UTC |
 
 **Independent timestamp.** The lock commit (`46f2497`, 14:35 UTC) was not pushed when it was made, so the push time cannot serve as the public timestamp F1 asks for. To make up for it, the lock file was stamped with [OpenTimestamps](https://opentimestamps.org) at 2026-12-13 16:05 UTC, before either grade window: `validation/forward/locks/2026-12-13T1421Z.json.ots` holds the proof of SHA-256 `9da258a0…`, submitted to four public calendars. Check it with `uvx --from opentimestamps-client ots verify validation/forward/locks/2026-12-13T1421Z.json.ots`; once a calendar anchors it in a Bitcoin block, `ots upgrade` adds the block. The stamp proves the file existed by 16:05 UTC, 1h44m after its snapshot and about 22h before the 24h window opens.
@@ -401,7 +421,7 @@ Run 2026-12-14 19:40 UTC, v0.14, snapshots 2026-12-13 19:19 → 2026-12-14 19:33
 
 **Reading.** In this one day of history, tokens with an Outflow faded more often than Steady ones at both horizons, and so did tokens with an Inflow: a large reserve move either way came before fading more often than a steady pool. That is why the screens never present Inflow as a reason to enter, and why every Liquidity map shows what became of earlier flows next to the current ones. Most Exit Medium and Low pools are unread later, because their tokens fall to Unknown below the reserve or trade floor. The anchors overlap in tokens and cover one day, so these are counts, not rates; no probability is claimed.
 
-**Next.** Repeat after 48h and 7 days of history with non-overlapping anchors; add Golden once Golden states fall inside the anchors; freeze one Inflow, one Outflow with LP removed and one Golden-with-entries token as cases with `pnpm validate:freeze` against a stopped copy of the database. Candidates from the 2026-12-14 19:33 UTC snapshot: ORDILINK (PumpSwap, Outflow −45%, depth −6.4%: LP removed), ELON (PumpSwap, Zombie, Outflow −33%, LP removed), MASK (Meteora, Alive, Inflow +28%, 4 of 6 large entries holding). Not frozen yet.
+**Next.** Repeat after 48h and 7 days of history with non-overlapping anchors; add Golden once Golden states fall inside the anchors; freeze one Inflow, one Outflow with LP removed and one Golden-with-entries token as cases with `pnpm validate:freeze` against a stopped copy of the database. Frozen on 2026-12-14 from the 19:49 UTC snapshot as cases [09–11](#cases): ORDILINK, ELON, MASK. Between 19:33 and 19:49 UTC ORDILINK's depth part moved from −6.4% to −1.9%, so at the frozen snapshot its Outflow is a price fall, not LP removed; the case keeps that reading. No Golden-with-entries token was in the snapshot. The flows are also tested forward: [rules F2](#rules-f2), H3 and H4.
 
 ## Text faithfulness
 
@@ -466,6 +486,7 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 
 | Date | Version | Entry | Scoreboard before → after |
 | --- | --- | --- | --- |
+| 2026-12-14 | v0.14 | Liquidity Flow tested forward: [rules F2](#rules-f2) written before the lock, adding H3 (Outflow fades more often than Steady) and H4 (Inflow fades more often than Steady). F2 lock of the 19:49 UTC snapshot made at 20:00 UTC from a stopped copy of the database, SHA-256 `261d270f…`, OpenTimestamps proof submitted at 20:02 UTC. Frozen cases 09–11 (ORDILINK, ELON, MASK) from the same copy; discrepancy 7 found and fixed while freezing. `pnpm test` 478 of 478. Agent work, no labels | No Scoreboard change, 0 labels |
 | 2026-12-15 | v0.14 | [Liquidity Flow](METHODOLOGY.md#liquidity-flow) added as evidence: no state rule reads it, so stored states, frozen cases and controls do not move. `pnpm test` 448 of 448, including 9 new rule tests in liquidity.test.ts. First [track record](#liquidity-flow-track-record) through the running API: Outflow faded 13 of 15 at 12h, Steady 27 of 99, Inflow 6 of 12. Cases to freeze named, not frozen: freezing needs a stopped copy of the database. Agent work, no labels | No Scoreboard change, 0 labels |
 | 2026-12-15 | v0.14 | Golden takes two snapshots ([Golden setup and confirmation](METHODOLOGY.md#golden-setup-and-confirmation)): a setup on six checks read from `trades/range` and `holders_chart`, Golden only if the large entries hold and the reserve stays within 5% at the next snapshot. `pnpm validate:replay --write`: 8 of 8 frozen cases keep state, rule, score and Exit Capacity; only the version field moved (none was Golden). Controls C1 replayed for v0.14: verdicts identical to v0.13 on both recordings. Live setup and Golden counts not yet recorded. Agent work, no labels | New v0.14 row, 0 labels |
 | 2026-12-14 | v0.12 | Token Autopsy reads trades from CoinGecko `trades/range` over a time window ([Trade window](METHODOLOGY.md#trade-window)). `pnpm validate:replay --write`: 8 of 8 frozen cases keep state, rule, score and Exit Capacity; only the version field moved. Controls C1 replayed for v0.12: 8 of 8 on both recordings. `pnpm test` 430 of 430. Agent work, no labels | New v0.12 row, 0 labels |

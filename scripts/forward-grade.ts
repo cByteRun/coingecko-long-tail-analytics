@@ -66,6 +66,10 @@ for (const lock of readLocks()) {
     for (const test of summary.tests) {
       console.log(`${test.id} ${test.state} faded more often than ${test.against}: ${test.k} of ${test.n} against ${test.baseK} of ${test.baseN}, one-sided Fisher p ${test.p?.toFixed(4) ?? 'n/a'}, ${test.supported ? 'supported' : 'not supported'}.`);
     }
+    for (const row of summary.flows ?? []) console.log(`Liquidity Flow ${row.level}: ${row.locked} locked, ${row.read} re-read, ${row.faded} of ${row.read} faded.`);
+    for (const test of summary.flowTests ?? []) {
+      console.log(`${test.id} ${test.level} faded more often than ${test.against}: ${test.k} of ${test.n} against ${test.baseK} of ${test.baseN}, one-sided Fisher p ${test.p?.toFixed(4) ?? 'n/a'}, ${test.supported ? 'supported' : 'not supported'}.`);
+    }
   }
 }
 process.exit(0);
