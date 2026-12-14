@@ -408,6 +408,7 @@ Filled from `labels.csv`, one row per methodology version. Cells stay `—` unti
 | v0.9 | 0 | — | — | — | — | — | — |
 | v0.10 | 0 | — | — | — | — | — | — |
 | v0.11 | 0 | — | — | — | — | — | — |
+| v0.12 | 0 | — | — | — | — | — | — |
 
 Hand label (rows) against model state (columns), for the latest version:
 
@@ -435,6 +436,7 @@ Effect of each version on one snapshot, from stored metrics. These are model out
 
 | Date | Version | Entry | Scoreboard before → after |
 | --- | --- | --- | --- |
+| 2026-12-14 | v0.12 | Token Autopsy reads trades from CoinGecko `trades/range` over a time window ([Trade window](METHODOLOGY.md#trade-window)). `pnpm validate:replay --write`: 8 of 8 frozen cases keep state, rule, score and Exit Capacity; only the version field moved. Controls C1 replayed for v0.12: 8 of 8 on both recordings. `pnpm test` 430 of 430. Agent work, no labels | New v0.12 row, 0 labels |
 | 2026-12-14 | v0.11 | Graded lock 2026-12-13T1421Z at 24.5h (`pnpm forward:grade`, 14:51 UTC), 727 of 727 pools re-read. H1 and H2 not supported: Zombie faded 6 of 13, Declining 82 of 141, Alive 181 of 273. Post-hoc split by pool age (Alive under 24h 168 of 211, older 13 of 62) recorded as a hypothesis for the next lock. Agent work, no labels | No Scoreboard change |
 | 2026-12-14 | v0.11 | Agent review of how findings are read, no state change. Links from findings pin the snapshot and the move ([Pinned findings](METHODOLOGY.md#pinned-findings)); checked on MOONCAT, whose 20:19 UTC Alive → Declining move was followed by Declining → Reviving at 20:37 UTC, and the pinned page names it. Token Autopsy tags every block At snapshot or Read on open and names when the stored and trade-sample signal counts differ (BEAT: 2 stored, 3 in the sample). Who traded is compared around a move only from `structure.compareMinTrades` (100) trades a side: CBUCKS had 263 before and 37 after its Declining → Alive move, where the busiest-five share had read 28% → 98%; it now reads one 300-trade window at 26%. Lifecycle Feed counts what is new since the reader's last read; with the last read at the previous snapshot it matches the snapshot line (3 new, 3 read again: 1 held, 1 went back, 1 moved on) | No Scoreboard change: states, scores and labels are unchanged |
 | 2026-12-14 | v0.11 | Daily Research opens with [the current read](DAILY_RESEARCH.md#the-current-read), rewritten with every snapshot, and [Lifecycle Feed](LIFECYCLE_FEED.md) moves to `/feed` with a newest-snapshot line; both read one set of move events. Consistency check across two real snapshots, trending scope: at 20:04 UTC the Now block, the feed and Market Pulse Did the calls hold all read 121 moves, 116 read again (100 held, 6 went back, 10 moved on), 5 new; at 20:19 UTC, with no manual edit, all three read 123 moves, 120 read again (103 held, 6 went back, 11 moved on), 3 new and 5 read again for the first time (4 held, 1 moved on). The no-event case is covered by unit tests only. No state moves. Agent work, no labels | 0 → 0 blind labels |

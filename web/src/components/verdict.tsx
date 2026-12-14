@@ -50,7 +50,7 @@ export function MoveVerdict({ data, onShare }: { data: Autopsy; onShare: () => v
   const ruled = rule?.rule ? rule : null;
   const [headline, reserve] = story.text;
   const { sources } = data;
-  const sample = sources.trades ? `${sources.trades.count} trades, ${dateTime(sources.trades.from)}–${dateTime(sources.trades.to).split(', ')[1]} UTC` : undefined;
+  const sample = sources.trades ? `${sources.trades.complete ? 'all ' : ''}${sources.trades.count} trades, ${dateTime(sources.trades.from)}–${dateTime(sources.trades.to).split(', ')[1]} UTC` : undefined;
   // With a move, the reserve line leads only when the reserve is the rule's metric; who traded only when the server
   // marks it material; pools only when a share shifted or every pool faded. Without a move, state and reserve lead.
   const showReserve = !lastMove || ruled?.label === 'Pool reserve';

@@ -52,7 +52,7 @@ function ShareMeter({ label, wallets, now, before, color, signal }: {
 }
 
 /** Who made the volume in the CoinGecko trade sample: shares of volume, before and after the move when it splits. */
-function WhoTraded({ windows, concentration, readAt, kept, sides }: { windows: StructureWindow[]; concentration?: Signal; readAt?: string | null; kept?: boolean; sides?: { before: number; after: number } }) {
+function WhoTraded({ windows, concentration, readAt, kept, sides, complete }: { windows: StructureWindow[]; concentration?: Signal; readAt?: string | null; kept?: boolean; sides?: { before: number; after: number }; complete?: boolean }) {
   const now = windows.at(-1)!;
   const before = windows.length > 1 ? windows[0] : null;
   return (
@@ -61,8 +61,8 @@ function WhoTraded({ windows, concentration, readAt, kept, sides }: { windows: S
         <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase"><Users className="size-3.5 text-primary" /> Who made the volume <SourceTag kind={kept ? 'kept' : 'live'} at={readAt} className="tracking-normal normal-case" /></p>
         <p className="mt-0.5 text-[11.5px] text-muted-foreground num">
           {before
-            ? <>Trade sample split at the move: {count(before.trades)} trades before, {count(now.trades)} after</>
-            : <>{count(now.trades)} sampled trades · {count(now.wallets)} wallets · {usd(now.volumeUsd)} · {time(now.from)}–{time(now.to)} UTC</>}
+            ? <>{complete ? 'Every listed trade of the window' : 'Trade sample'}, split at the move: {count(before.trades)} trades before, {count(now.trades)} after</>
+            : <>{complete ? `all ${count(now.trades)} listed trades` : `${count(now.trades)} sampled trades`} · {count(now.wallets)} wallets · {usd(now.volumeUsd)} · {time(now.from)}–{time(now.to)} UTC</>}
         </p>
         {!before && sides && sides.before > 0 && (
           <p className="mt-1 text-[11px] text-muted-foreground num">At the move: {count(sides.before)} trades before, {count(sides.after)} after. Sides are compared from {count(methodology.structure.compareMinTrades)} trades each.</p>
@@ -161,7 +161,7 @@ export function TradingStructure({ structure, signals = [], sample, sources, mov
           </details>
         )}
         <div className={cn('grid gap-3', windows.length > 0 && gauges.length > 0 && 'lg:grid-cols-2')}>
-          {windows.length > 0 && <WhoTraded windows={windows} concentration={sample?.find((signal) => signal.key === 'concentration')} readAt={sources?.readAt} kept={sources?.kept} sides={structure.sample.sides} />}
+          {windows.length > 0 && <WhoTraded windows={windows} concentration={sample?.find((signal) => signal.key === 'concentration')} readAt={sources?.readAt} kept={sources?.kept} sides={structure.sample.sides} complete={!!sources?.trades?.complete} />}
           {gauges.length > 0 && (
             <section className="grid content-start gap-3 rounded-xl border bg-background/45 p-3.5">
               <header>

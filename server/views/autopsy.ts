@@ -60,12 +60,43 @@ export async function liveRow(mint: string): Promise<TokenRow> {
   return row;
 }
 
-async function tradesOf(pool: string): Promise<Trade[]> {
-  const response = await cg(`${solana}/pools/${pool}/trades`, {}, 5 * 60000);
-  return (response?.data ?? []).map(({ attributes: a }: any) => ({
-    at: a.block_timestamp, kind: a.kind === 'sell' ? 'sell' : 'buy', usd: num(a.volume_in_usd) ?? 0,
-    wallet: a.tx_from_address, tx: a.tx_hash,
-  })).filter((trade: Trade) => trade.wallet && trade.usd > 0);
+const tradeRow = ({ attributes: a }: any): Trade => ({
+  at: a.block_timestamp, kind: a.kind === 'sell' ? 'sell' : 'buy', usd: num(a.volume_in_usd) ?? 0,
+  wallet: a.tx_from_address, tx: a.tx_hash,
+});
+
+/** How the trades were read: every trade of a time window (`complete`), the newest pages of it, or the latest sample. */
+export type TradeRead = { source: 'window' | 'sample'; complete: boolean; from: string | null };
+
+/**
+ * Trades of the pool from CoinGecko `trades/range` over the trade window, docs/METHODOLOGY.md#trade-window, paged by
+ * cursor up to `tradeWindow.pages`. Falls back to the latest-trades sample when the range cannot be read.
+ */
+async function tradesOf(pool: string, moveAt: string | null): Promise<{ trades: Trade[]; read: TradeRead }> {
+  const { hours, beforeMoveHours, maxHours, pages } = methodology.tradeWindow;
+  const now = Date.now();
+  const move = moveAt ? Date.parse(moveAt) : NaN;
+  const reach = Number.isFinite(move) ? Math.max(hours * 3600000, now - move + beforeMoveHours * 3600000) : hours * 3600000;
+  const from = Math.floor((now - Math.min(reach, maxHours * 3600000)) / 1000);
+  // Minute-rounded `to` lets a page be cached across opens within the same minute.
+  const to = Math.floor(now / 60000) * 60;
+  const valid = (trade: Trade) => !!trade.wallet && trade.usd > 0;
+  try {
+    const trades: Trade[] = [];
+    let cursor: string | null = null;
+    // Stop paging before the evidence wait runs out: what was read is kept and named as not complete.
+    const deadline = now + evidenceWaitMs - 1000;
+    for (let page = 0; page < pages && (page === 0 || Date.now() < deadline); page++) {
+      const response: any = await cg(`${solana}/pools/${pool}/trades/range`, { from, to, ...(cursor ? { cursor } : {}) }, 5 * 60000);
+      trades.push(...(response?.data ?? []).map(tradeRow));
+      cursor = response?.meta?.next_cursor ?? null;
+      if (!cursor) break;
+    }
+    return { trades: trades.filter(valid), read: { source: 'window', complete: !cursor, from: new Date(from * 1000).toISOString() } };
+  } catch {
+    const response = await cg(`${solana}/pools/${pool}/trades`, {}, 5 * 60000);
+    return { trades: (response?.data ?? []).map(tradeRow).filter(valid), read: { source: 'sample', complete: false, from: null } };
+  }
 }
 
 async function candlesOf(pool: string, aggregate = 4, limit = 42): Promise<Candle[]> {
@@ -214,8 +245,8 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const database = await db();
   const [stored] = await database.select().from(tokens).where(eq(tokens.mint, mint));
   const archived = !!observed && snapshot?.id !== latestId;
-  const [trades, candles, allHistory, moves, tokenInfo, topHolders, poolInputs, later, liquidityResponse] = await Promise.all([
-    archived ? [] as Trade[] : optionalEvidence(tradesOf(token.pool), [] as Trade[]),
+  const [tradeRead, candles, allHistory, moves, tokenInfo, topHolders, poolInputs, later, liquidityResponse] = await Promise.all([
+    archived ? { trades: [] as Trade[], read: null as TradeRead | null } : optionalEvidence<{ trades: Trade[]; read: TradeRead | null }>(tradesOf(token.pool, token.changedAt), { trades: [], read: null }),
     archived ? [] : optionalEvidence(candlesOf(token.pool), []),
     tokenHistory(mint),
     recentTransitions(20, undefined, mint, until),
@@ -227,6 +258,9 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     !archived && sourceMode() === 'pro'
       ? optionalEvidence(cg(`${solana}/pools/${token.pool}/liquidity_events`, {}, 30 * 60000), null) : null,
   ]);
+  const { trades } = tradeRead;
+  // Kept evidence is the read stored with its move: its coverage is not recorded, so it is named as a sample.
+  let window: TradeRead | null = tradeRead.read;
   const history = allHistory.filter((row) => row.asOf <= until);
   // The event this page explains: the move a finding names, else the last move. Every block that compares around a move
   // reads this one, so a pinned link and its share card never mix the named move with a newer one.
@@ -239,6 +273,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const kept = focus ? await storedEvidence(mint, new Date(focus.at)) : null;
   const keptUsed = archived && !!kept;
   if (keptUsed) {
+    window = { source: 'sample', complete: false, from: null };
     trades.push(...kept.trades);
     poolInputs.push(...kept.pools);
   } else if (!archived && focus && !kept && trades.some((trade) => Date.parse(trade.at) < Date.parse(focus.at))
@@ -355,7 +390,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const beforeRow = atIndex > 0 ? history[atIndex - 1] : null;
   const structure = tradingStructure({
     before: beforeRow ? beforeRow.metrics as Metrics : null, at: atRow ? atRow.metrics as Metrics : null, now: token.metrics,
-    moveAt: atRow ? moveAt : null, trades,
+    moveAt: atRow ? moveAt : null, trades, complete: !!window?.complete,
     pools: atRow ? { before: (beforeRow?.metrics as Metrics | undefined)?.pool ?? null, at: (atRow.metrics as Metrics).pool ?? null, now: token.pool } : undefined,
     seed, state: focusAt ? undefined : token.state, asOf: info.asOf,
   });
@@ -364,7 +399,8 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const times = trades.map((trade) => Date.parse(trade.at));
   const sampleWindow = trades.length ? { count: trades.length, from: new Date(Math.min(...times)).toISOString(), to: new Date(Math.max(...times)).toISOString() } : null;
   const sources = {
-    snapshotAt: info.asOf, readAt, archived, kept: keptUsed, trades: sampleWindow,
+    snapshotAt: info.asOf, readAt, archived, kept: keptUsed,
+    trades: sampleWindow && { ...sampleWindow, source: window?.source ?? 'sample', complete: !!window?.complete, windowFrom: window?.from ?? null },
     text: [
       say('SRC_SNAPSHOT', 'autopsy_source', { at: slot.time(info.asOf) }, seed),
       keptUsed

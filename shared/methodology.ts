@@ -1,6 +1,6 @@
 /** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/METHODOLOGY.md#parameters. */
 export const methodology = {
-  version: 'v0.11',
+  version: 'v0.12',
   /** Below this reserve, rolling trades cannot establish the current state of an active pool. */
   minLifecycleReserve: 1000,
   /** Fewer trades than this in 24h and the pool is Unknown, not classified. */
@@ -100,6 +100,12 @@ export const methodology = {
    * repeat wallet made at least `oneWayTrades` trades, all buys or all sells.
    */
   structure: { changeMin: 0.25, windowMinTrades: 20, compareMinTrades: 100, oneWayTrades: 5 },
+  /**
+   * Trade window read by Token Autopsy from CoinGecko `trades/range`, docs/METHODOLOGY.md#trade-window: the last `hours`,
+   * reaching back to `beforeMoveHours` before a move inside `maxHours`, at most `pages` pages of 100 trades, newest first.
+   * When the range cannot be read, the latest-trades sample (up to 300) is used and named as a sample.
+   */
+  tradeWindow: { hours: 24, beforeMoveHours: 6, maxHours: 48, pages: 10 },
   /**
    * Questions to the move, docs/METHODOLOGY.md#questions-to-the-move. Traders are compared over two stored windows of
    * `windowHours` that do not overlap; a reading may sit up to `toleranceMinutes` off the window. Read only by Token Autopsy.

@@ -581,7 +581,11 @@ export interface AutopsySources {
   archived: boolean;
   /** A stored snapshot showing the evidence kept with its move: `readAt` is that first read, not now. */
   kept: boolean;
-  trades: { count: number; from: string; to: string } | null;
+  /**
+   * The trades read: `window` is CoinGecko `trades/range` from `windowFrom`, `complete` when every trade in it was read;
+   * `sample` is the latest-trades sample or evidence kept with a move.
+   */
+  trades: { count: number; from: string; to: string; source: 'window' | 'sample'; complete: boolean; windowFrom: string | null } | null;
   /** Generated lines: what is stored, what was read now, and whether the two signal counts differ. */
   text: string[];
 }

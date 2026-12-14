@@ -195,6 +195,7 @@ export const templates: Template[] = [
     'In the trade sample, the five busiest wallets made {{top_before}} of volume before the move ({{n_before}} trades) and {{top_after}} after it ({{n_after}} trades); wallets that both bought and sold made {{two_before}} and {{two_after}}.'),
   t('COV_STRUCT_THIN', 'autopsy_structure',
     'The trade sample splits at the move into {{n_before}} trades before it and {{n_after}} after it. With fewer than {{min}} trades on one side, the five busiest wallets\' share is not compared: in a small sample it is high by count alone.'),
+  t('STRUCT_WINDOW', 'autopsy_structure', 'In all {{n}} trades CoinGecko lists from {{from}} to {{to}}, the five busiest wallets made {{top}} of volume and wallets that both bought and sold made {{two}}.'),
   t('STRUCT_SAMPLE', 'autopsy_structure', 'In {{n}} sampled trades from {{from}} to {{to}}, the five busiest wallets made {{top}} of volume and wallets that both bought and sold made {{two}}.'),
   t('COV_STRUCT_AFTER', 'autopsy_structure',
     'The trade sample ({{n}} trades, {{from}} to {{to}}) holds fewer than {{min}} trades on one side of the move, so it describes trading now: the five busiest wallets made {{top}} of volume, two-sided wallets {{two}}.'),

@@ -61,7 +61,7 @@ export function windowStats(label: StructureWindow['label'], trades: Trade[]): S
   };
 }
 
-export function tradingStructure({ before, at, now, moveAt, trades, pools, seed, state, asOf }: {
+export function tradingStructure({ before, at, now, moveAt, trades, complete = false, pools, seed, state, asOf }: {
   /** The current state and its snapshot time, named when no move is recorded. */
   state?: string; asOf?: string | null;
   before: Metrics | null; at: Metrics | null; now: Metrics;
@@ -69,8 +69,10 @@ export function tradingStructure({ before, at, now, moveAt, trades, pools, seed,
   pools?: { before: string | null; at: string | null; now: string | null };
   /** Time of the last move, or null without one. */
   moveAt: string | null;
-  /** The CoinGecko trade sample, any order. */
+  /** The CoinGecko trades read, any order. */
   trades: Trade[];
+  /** True when `trades` holds every trade of its time window (`trades/range` read to its end). */
+  complete?: boolean;
   seed: string;
 }): StructureRead {
   const rows = measures.map(({ key, label, value, slot: kind }) => {
@@ -143,7 +145,7 @@ export function tradingStructure({ before, at, now, moveAt, trades, pools, seed,
     const w = windows[0];
     brief = say('STRUCT_BRIEF', 'autopsy_structure', { top: slot.pct(w.top5Share), n: slot.count(w.trades) }, seed) || null;
     composition = text.length;
-    const line = say(coverage === 'after' ? 'COV_STRUCT_AFTER' : 'STRUCT_SAMPLE', 'autopsy_structure', {
+    const line = say(coverage === 'after' ? 'COV_STRUCT_AFTER' : complete ? 'STRUCT_WINDOW' : 'STRUCT_SAMPLE', 'autopsy_structure', {
       n: slot.count(w.trades), from: slot.time(w.from), to: slot.time(w.to), top: slot.pct(w.top5Share), two: slot.pct(w.twoSidedShare),
       min: slot.count(m.structure.windowMinTrades),
     }, seed);
