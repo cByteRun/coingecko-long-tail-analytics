@@ -88,10 +88,17 @@ describe('one finding on every surface (frozen real cases)', () => {
       it('the X draft names the state, the score and the holder Exit level from Autopsy', () => {
         expect(post[0]).toContain(token.state);
         if (token.state === 'Zombie') expect(post[0]).toContain(`${token.score} of ${m.signalCount}`);
-        const exitLine = post.find((line) => line.includes('Exit Capacity'));
-        expect(exitLine).toBeDefined();
-        expect(exitLine).toContain(`Exit Capacity ${exit.level}`);
-        expect(exitLine).toMatch(/estimate by reserve/i);
+        // A move post (a move into the state read) leads with the move, its recorded rule and its outcome; the position against the reserve is supporting
+        // context and joins when it fits. A state post always carries it.
+        const exitLine = post.find((line) => /Exit (Capacity )?(High|Medium|Low|Unknown)/.test(line));
+        const intoState = lastMove && lastMove.to === token.state ? lastMove : null;
+        if (!intoState) expect(exitLine).toBeDefined();
+        if (exitLine) {
+          expect(exitLine).toContain(exit.level === 'Unknown' ? `position: Exit ${probeExit(c.metrics.reserveUsd).level}` : `Exit Capacity ${exit.level}`);
+          expect(exitLine).toMatch(/estimate by reserve/i);
+        }
+        // The recorded reason of the move, not the snapshot's own reason, explains it.
+        if (intoState) expect(post.some((line) => line.includes(intoState.reason.slice(1, 25)))).toBe(true);
       });
 
       it('the X draft fits one post with attribution and keeps every required notice', () => {

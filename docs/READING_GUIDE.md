@@ -53,6 +53,7 @@ The examples come from the 2026-12-14 00:14 UTC snapshot, CoinGecko trending vie
 | Zombie a day earlier: 2 of 5 still Zombie | Forward Test | Track Record re-reads states, and its small samples are shown as `k of n`. The Forward Test has rules locked before the outcome and decides what a state says about the next day |
 | Screener: Exit Low for $1K | Autopsy: Exit High | Different positions. The Screener uses the fixed $1K reference. Autopsy also shows an estimated holder position, which can be smaller |
 | What changed in the market: traders −44% | What changed at the move: Wallets 24h 153 → 154 | Different windows. The 24h wallet counts come from readings minutes apart, so they share almost all of their 24 hours and barely move. The traders answer compares two 6h windows that share no hour, the 6h to the move and the 6h before it, so it shows the change that the 24h count smooths away |
+| Share card and X draft of a move: volume rate −51% | The newest snapshot: −56% | Different moments. A move share prints the reason recorded at the move (MET at 01:49 UTC), not a later reading. Token Autopsy tags Why the rule fired with the move's snapshot for the same reason. The newest value appears in the Trading Structure and Before / At move sections |
 | Daily Research Zombie share | Market Pulse Zombie share | The published edition against the newest snapshot. **Since publication** on Daily Research shows both |
 
 ## Moves that flip

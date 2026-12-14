@@ -8,6 +8,7 @@ import { fitPost, fitsPost } from '../../shared/share.ts';
 import type { Autopsy, LineKind, ResearchReport, State, SurvivalStudy, WatchGrade } from '../../shared/types.ts';
 import { constants, rates, strongestHits } from '../copy/narratives.ts';
 import { say, slot, type Slots } from '../copy/render.ts';
+import { probeExit } from '../exit.ts';
 
 type Node = { type: string; props: Record<string, unknown> };
 const h = (type: string, style: Record<string, unknown>, ...children: (Node | string | null)[]): Node =>
@@ -215,10 +216,21 @@ const exitZones = () => [
 ];
 const lowerFirst = (text: string) => text.replace(/^([⁣]?)([A-Z])(?=[a-z])/, (_, open: string, letter: string) => open + letter.toLowerCase());
 const strip = (text: string | null | undefined) => (text ? text.replace(/\.\s*$/, '') : null);
+/** The first sentence of a stored reason, for a post that cannot hold all of it. */
+const firstSentence = (text: string | null | undefined) => (text ? text.split(/(?<=\.)\s+(?=[A-Z\u2063])/)[0] : null);
+/** The main clause of the first sentence, before a comma or semicolon: the rule's metric and its value. */
+const firstClause = (text: string | null | undefined) => (text ? firstSentence(text)!.split(/[,;]\s/)[0] : null);
 
-export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, watch, durability, pin, questions }: Autopsy) {
-  // The event the card reads: the move a finding pins, else the last move into the state read here. A pinned move that
-  // a later move left behind keeps its own direction; the grade, signals and state of the snapshot then stay off the card.
+/**
+ * What a token share says, before it is drawn. docs/METHODOLOGY.md#share-card-and-x-draft.
+ *
+ * A share is a finding with its evidence. With a move in focus (the move a link pins, else the last move into the state
+ * read here) the finding is the move as recorded: its direction and time, the rule reason stored with it and the metric
+ * pairs before and at it, what State Durability saw after it, and what changed in the market around it. Nothing on a
+ * move share is read from a later snapshot's metrics. Without a move the finding is the state, its grade or its signals.
+ * Exit Capacity is supporting context on both: the holder estimate, else the reference position, never an empty meter.
+ */
+export function tokenShareModel({ token, exit, meta, snapshotScore, lastMove, watch, durability, pin, questions }: Autopsy) {
   const moved = pin?.move ?? (lastMove && lastMove.to === token.state ? lastMove : null);
   const past = !!moved && moved.to !== token.state;
   const after = pin?.newer[0] ?? null;
@@ -228,17 +240,24 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, w
   const ticker = Array.from(token.symbol.trim() || token.mint.slice(0, 8)).slice(0, 18).join('');
   const mint = `${token.mint.slice(0, 4)}…${token.mint.slice(-4)}`;
   const seed = `${token.mint}|${meta.asOf}|card`;
-  const hits = token.state === 'Unknown' || past ? [] : strongestHits(token.signals);
-  const zombie = !past && token.state === 'Zombie';
-  const reason = past ? moved.reason : token.reason;
+  // The move recorded at the snapshot viewed carries that snapshot's signal count; an earlier move keeps its own reason only.
+  const atSnapshot = !!moved && !!meta.asOf && Date.parse(moved.at) === Date.parse(meta.asOf);
+  const zombie = moved ? moved.to === 'Zombie' : token.state === 'Zombie';
+  const hits = moved || token.state === 'Unknown' ? [] : strongestHits(token.signals);
+  const reason = moved ? moved.reason : token.reason;
   const { rateRatio, walletShare, quietEarlier } = rates(token.metrics);
   const gaps = watch?.checks.filter((check) => !check.met) ?? [];
   const gapNames = gaps.map((check) => say(`WATCH_CHECK_${check.key.toUpperCase()}`, 'watch_condition', {}, seed))
     .filter((name): name is string => !!name).map(lowerFirst);
+  const probe = probeExit(exit.reserveUsd);
+  // How the move did after it, from State Durability, only when its run is the move's own run.
+  const run = moved && !after && durability?.move && Date.parse(durability.move.at) === Date.parse(moved.at) ? durability : null;
   const slots: Slots = {
     ...constants,
-    ticker: slot.ticker(ticker), state: slot.text(shownState), score: slot.count(token.state === 'Unknown' ? null : snapshotScore),
+    ticker: slot.ticker(ticker), state: slot.text(shownState),
+    score: slot.count(token.state === 'Unknown' || (moved && !atSnapshot) ? null : snapshotScore),
     level: slot.text(exit.level), share: slot.pct(exit.shareOfReserve), reserve_usd: slot.usd(exit.reserveUsd),
+    probe_level: slot.text(probe.level === 'Unknown' ? null : probe.level), probe_share: slot.pct(probe.share),
     signal: slot.text(hits[0]?.label.toLowerCase()), as_of: slot.time(meta.asOf),
     from_state: slot.text(moved?.from), moved_at: slot.time(moved?.at),
     reason: slot.text(strip(reason)),
@@ -248,76 +267,129 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, w
     wallets_24h: slot.count(token.metrics.wallets.h24),
     buyers: slot.count(token.metrics.buyers24h), sellers: slot.count(token.metrics.sellers24h),
     probe_usd: slot.usd(methodology.positionProbeUsd),
-    // Zombie: the strongest fired signal. Other states: the rule reason, which names the metric and window.
-    evidence: slot.text(zombie && hits.length ? lowerFirst(strip(hits[0].evidence)!) : strip(reason ? lowerFirst(reason) : null)),
+    run_snapshots: slot.count(run?.snapshots), run_hours: slot.num(run?.hours),
+    // Zombie state: the strongest fired signal. A move: the reason recorded with it. Other states: the rule reason.
+    evidence: slot.text(!moved && zombie && hits.length ? lowerFirst(strip(hits[0].evidence)!) : strip(reason ? lowerFirst(reason) : null)),
+    first_reason: slot.text(strip(firstSentence(reason))),
+    first_clause: slot.text(strip(firstClause(reason))),
+    // The move's time without its date when it falls on the snapshot's date, which the snapshot line already prints.
+    moved_time: slot.text(moved && meta.asOf && moved.at.slice(0, 10) === meta.asOf.slice(0, 10) ? `${moved.at.slice(11, 16)} UTC` : null),
   };
-  const headline = say(golden ? 'CARD_HEAD_GOLDEN' : grade ? 'CARD_HEAD_WATCH_GRADE'
-    : zombie ? 'CARD_HEAD_ZOMBIE' : moved ? 'CARD_HEAD_MOVE' : 'CARD_HEAD_STATE', 'card_dek', slots, seed) ?? '';
-  const zombieNote = snapshotScore >= methodology.zombieScore || zombie ? say('NOTE_ZOMBIE', 'x_post', {}, seed) : null;
-  // Zombie posts already count the signals in the first line, so the why line is optional there.
+  const zombieNote = zombie || (!moved && snapshotScore >= methodology.zombieScore) || (atSnapshot && snapshotScore >= methodology.zombieScore)
+    ? say('NOTE_ZOMBIE', 'x_post', {}, seed) : null;
+  const stamp = say('SNAPSHOT', 'x_post', slots, seed);
+  // Exit lines, longest first. Without holder data the reference position is sized instead of printing Unknown.
+  const holderKnown = exit.level !== 'Unknown';
+  const exitLines = (holderKnown
+    ? [say('POST_EXIT', 'x_post', slots, seed), say('POST_EXIT_SHORT', 'x_post', slots, seed), say('POST_EXIT_SHORT', 'x_post', { ...slots, reserve_usd: null }, seed)]
+    : [say('POST_EXIT_PROBE', 'x_post', slots, seed), say('POST_EXIT_PROBE', 'x_post', { ...slots, reserve_usd: null }, seed)])
+    .filter((line): line is string => !!line);
+  const exitMeter = holderKnown
+    ? { title: 'Exit Capacity · holder estimate', meter: { value: exit.shareOfReserve, text: exit.headline, zones: exitZones() } }
+    : probe.share != null
+      ? { title: `Exit Capacity · ${format(methodology.positionProbeUsd, 'usd')} reference`, meter: { value: probe.share, text: say('READ_TAG_PROBE', 'read_tag', { probe_usd: slots.probe_usd, level: slots.probe_level }, seed) ?? '', zones: exitZones() } }
+      : null;
+
+  if (moved) {
+    // The headline names the move and the rule's main clause; the full recorded reason is the first column below it.
+    const headline = say('CARD_HEAD_MOVE', 'card_dek', { ...slots, reason: slots.first_clause }, seed) ?? '';
+    const dek = after ? say('CARD_DEK_LATER', 'card_dek', slots, seed) : durability?.text[0] ?? null;
+    // A move recorded at the snapshot shown takes its time from the snapshot line, which every post carries.
+    const headCode = zombie && atSnapshot ? 'POST_TOKEN_MOVE_ZOMBIE' : 'POST_TOKEN_MOVE';
+    const heads = (atSnapshot ? [say(headCode, 'x_post', { ...slots, moved_at: null }, seed)]
+      : [say(headCode, 'x_post', slots, seed), say('POST_TOKEN_MOVE_TIME', 'x_post', slots, seed)]).filter((line): line is string => !!line);
+    const later = after ? say('POST_LATER', 'x_post', slots, seed) : null;
+    const outcomeCode = run ? { held: 'POST_RUN_HELD', reverted: 'POST_RUN_REVERTED', onward: 'POST_RUN_ONWARD', pending: 'POST_RUN_PENDING' }[run.move!.check] : null;
+    const outcomes = outcomeCode ? [say(outcomeCode, 'x_post', slots, seed), outcomeCode === 'POST_RUN_HELD' ? say('POST_RUN_HELD_SHORT', 'x_post', slots, seed) : null]
+      .filter((line): line is string => !!line) : [];
+    const whyLines = [
+      say('POST_RULE', 'x_post', slots, seed), say('POST_RULE', 'x_post', { ...slots, evidence: slots.first_reason }, seed),
+      say('POST_RULE_SHORT', 'x_post', slots, seed), say('POST_RULE_SHORT', 'x_post', { ...slots, evidence: slots.first_reason }, seed),
+      say('POST_RULE_SHORT', 'x_post', { ...slots, evidence: slots.first_clause }, seed),
+    ].filter((line, index, all): line is string => !!line && all.indexOf(line) === index);
+    const market = !past && questions?.lead ? questions : null;
+    const marketLine = market ? say('POST_MARKET', 'x_post', { finding: slot.text(strip(market.lead!.text)) }, seed) : null;
+    // The longest head, why and outcome lines that fit together, in that order of preference: the reason is kept whole longest.
+    const combos = whyLines.flatMap((why) => heads.flatMap((head) => (outcomes.length ? outcomes : [null]).map((outcome) => ({ head, why, outcome }))));
+    const pick = combos.find(({ head, why, outcome }) => fitsPost([head, later, why, outcome, zombieNote, stamp])) ?? combos.at(-1)
+      ?? { head: heads.at(-1) ?? null, why: null, outcome: outcomes.at(-1) ?? null };
+    const { head, why, outcome } = pick;
+    const required = (line: string | null) => [head, later, line, outcome, zombieNote, stamp];
+    // The move, why and how it did are the post; the market line comes next, then the position against the reserve.
+    const post = fitPost([
+      { text: head, required: true },
+      { text: later, required: true },
+      { text: why, required: true },
+      { text: outcome, required: true },
+      { text: marketLine, required: false },
+      { text: exitLines.find((line) => fitsPost([...required(why), marketLine, line]) || fitsPost([...required(why), line])) ?? null, required: false },
+      { text: zombieNote, required: true },
+      { text: stamp, required: true },
+    ]);
+    const changes = (moved.changes ?? []).filter((pair) => pair.before !== pair.after);
+    const columns: Column[] = [{ title: 'Why the rule fired', lines: [moved.reason] }];
+    if (market) columns.push({ title: 'What changed in the market', lines: [
+      market.lead!.text,
+      ...market.rows.filter((row) => row.kind === 'finding' && row.key !== market.lead!.key && row.key !== 'next').map((row) => ({ text: row.answer, kind: 'caveat' as const })),
+    ] });
+    if (changes.length) columns.push({ title: 'Recorded at the move', pairs: changes });
+    if (columns.length < 3 && exitMeter) columns.push(exitMeter);
+    const exitShown = columns.includes(exitMeter!) || post.some((line) => /Exit /.test(line));
+    return {
+      headline, dek, state: shownState, post,
+      card: {
+        label: 'Token Autopsy', asOf: meta.asOf, grade, subject: { title: `$${ticker}`, sub: mint },
+        state: { from: moved.from, to: shownState }, headline, dek, columns: columns.slice(0, 3),
+        notices: [zombie ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, exitShown ? say('NOTE_EXIT', 'notice', {}, seed) : null, say('NOTE_MARKS', 'notice', {}, seed)],
+      } satisfies CardModel,
+    };
+  }
+
+  // No move in focus: the state, its grade or its signals.
+  const headline = say(golden ? 'CARD_HEAD_GOLDEN' : grade ? 'CARD_HEAD_WATCH_GRADE' : zombie ? 'CARD_HEAD_ZOMBIE' : 'CARD_HEAD_STATE', 'card_dek', slots, seed) ?? '';
   const postSlots = grade ? { ...slots, ticker: slot.ticker(Array.from(ticker).slice(0, 10).join('')) } : slots;
-  const head = say(past ? 'POST_TOKEN_MOVE' : grade ? 'POST_TOKEN_WATCH_GRADE' : zombie ? 'POST_TOKEN_ZOMBIE' : 'POST_TOKEN_STATE', 'x_post', postSlots, seed);
-  // What was recorded after a pinned move, so a reader of an older finding sees that it has since moved on.
-  const later = after ? say('POST_LATER', 'x_post', slots, seed) : null;
-  const dek = after ? say('CARD_DEK_LATER', 'card_dek', slots, seed) : durability?.text[0] ?? null;
+  const head = say(grade ? 'POST_TOKEN_WATCH_GRADE' : zombie ? 'POST_TOKEN_ZOMBIE' : 'POST_TOKEN_STATE', 'x_post', postSlots, seed);
+  const dek = durability?.text[0] ?? null;
   const why = say(golden ? 'POST_GOLDEN_CHECKS' : grade === 'Clean' ? 'POST_CLEAN_CHECKS'
     : grade === 'Revival' ? 'POST_REVIVAL_CHECKS' : 'POST_WHY', 'x_post', slots, seed);
-  const stamp = say('SNAPSHOT', 'x_post', slots, seed);
-  const fullExit = say('POST_EXIT', 'x_post', slots, seed);
-  // Shorter exit lines, in order, until the required lines, the footer and a page link fit one post.
-  const exitLines = grade ? [fullExit, say('POST_WATCH_HOLDER', 'x_post', slots, seed), say('POST_WATCH_HOLDER_SHORT', 'x_post', slots, seed)]
-    : [fullExit, say('POST_EXIT_SHORT', 'x_post', slots, seed), say('POST_EXIT_SHORT', 'x_post', { ...slots, reserve_usd: null }, seed)];
+  const gradeExit = grade && holderKnown ? [say('POST_WATCH_HOLDER', 'x_post', slots, seed), say('POST_WATCH_HOLDER_SHORT', 'x_post', slots, seed)] : [];
+  const stateExit = [...exitLines.slice(0, 1), ...gradeExit, ...exitLines.slice(1)].filter((line): line is string => !!line);
   const shortWhy = golden ? say('POST_GOLDEN_CHECKS', 'x_post', { ...slots, buyers: null, sellers: null }, seed)
     : grade === 'Revival' ? say('POST_REVIVAL_CHECKS', 'x_post', { ...slots, wallet_share: null }, seed)
       : grade === 'Clean' ? say('POST_WATCH_GAPS_SHORT', 'x_post', slots, seed) : null;
   const buyerGap = grade === 'Clean' && gaps.length === 1 && gaps[0].key === 'buyers'
     ? say('POST_CLEAN_BUYER_GAP', 'x_post', slots, seed) : null;
-  // What changed in the market around the move (Questions to the move): the most telling answer, then the other answers.
-  // Only for the move the page explains, so a pinned older move never borrows the answers of a newer one.
-  const market = moved && !past && !grade && questions?.lead ? [
-    questions.lead.text,
-    ...questions.rows.filter((row) => row.kind === 'finding' && row.key !== questions.lead!.key && row.key !== 'next')
-      .map((row) => ({ text: row.answer, kind: 'caveat' as const })),
-  ] : null;
   const options = [buyerGap, why, shortWhy].filter((line): line is string => !!line);
   if (!options.length) options.push('');
-  // What changed in the market is the story of the move, so when the post cannot hold every line it keeps the market line
-  // and leaves the position against the reserve to the card and the page. Exit is supporting context there.
-  const marketLine = market ? say('POST_MARKET', 'x_post', { finding: slot.text(strip(questions!.lead!.text)) }, seed) : null;
-  const tries = options.flatMap((reason) => [...exitLines, null].map((line) => ({ reason, line })));
-  const fit = (withMarket: boolean) => tries.find(({ reason, line }) => (line || withMarket)
-    && fitsPost([head, later, zombie ? null : reason, withMarket ? marketLine : null, line, zombieNote, stamp]));
-  const compact = (marketLine ? fit(true) : null) ?? fit(false);
-  const withMarket = !!marketLine && !!compact && fitsPost([head, later, zombie ? null : compact.reason, marketLine, compact.line, zombieNote, stamp]);
+  const compact = options.flatMap((reasonLine) => stateExit.map((line) => ({ reasonLine, line })))
+    .find(({ reasonLine, line }) => fitsPost([head, zombie ? null : reasonLine, line, zombieNote, stamp]));
   const post = fitPost([
     { text: head, required: true },
-    { text: later, required: true },
-    // After a pinned move, the later move outranks the why line, which stays on the card.
-    { text: compact?.reason ?? shortWhy ?? why, required: !zombie && !later },
-    { text: withMarket ? marketLine : null, required: true },
-    { text: compact ? compact.line : exitLines.at(-1), required: true },
+    { text: compact?.reasonLine ?? shortWhy ?? why, required: !zombie },
+    { text: compact?.line ?? stateExit.at(-1), required: true },
     { text: zombieNote, required: true },
     { text: stamp, required: true },
   ]);
   const whyLines = zombie && hits.length ? hits.slice(0, 3).map((hit) => hit.evidence) : [reason].filter((line): line is string => !!line);
-  const changes = (moved?.changes ?? []).filter((pair) => pair.before !== pair.after);
-  const png = await renderModel({
-    label: 'Token Autopsy', asOf: meta.asOf, grade,
-    subject: { title: `$${ticker}`, sub: mint },
-    state: { from: moved?.from ?? null, to: shownState },
-    headline,
-    // State Durability, the same line as Token Autopsy and the share link preview.
-    dek,
-    columns: [
-      grade && watch ? { title: golden ? 'Why Golden' : 'Golden checks', checks: watch.checks, grade }
-        : { title: zombie ? 'Why: Zombie signals that fired' : past ? 'Why the rule fired' : 'Why this state', lines: whyLines },
-      ...(market ? [{ title: 'What changed in the market', lines: market }] : []),
-      ...(!grade && changes.length ? [{ title: 'What changed at the move', pairs: changes }] : []),
-      ...(!market || !changes.length || grade ? [{ title: 'Exit Capacity · position vs. reserve', meter: { value: exit.shareOfReserve, text: exit.headline, zones: exitZones() } }] : []),
-    ].slice(0, 3),
-    notices: [zombieNote ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, !market || !changes.length || grade ? say('NOTE_EXIT', 'notice', {}, seed) : null, say('NOTE_MARKS', 'notice', {}, seed)],
-  });
-  return { headline, dek, state: shownState, post, png: png.toString('base64') };
+  const columns: Column[] = [
+    grade && watch ? { title: golden ? 'Why Golden' : 'Golden checks', checks: watch.checks, grade }
+      : { title: zombie ? 'Why: Zombie signals that fired' : 'Why this state', lines: whyLines },
+    ...(exitMeter ? [exitMeter] : []),
+  ];
+  return {
+    headline, dek, state: shownState, post,
+    card: {
+      label: 'Token Autopsy', asOf: meta.asOf, grade, subject: { title: `$${ticker}`, sub: mint },
+      state: { from: null, to: shownState }, headline, dek, columns,
+      notices: [zombieNote ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, exitMeter ? say('NOTE_EXIT', 'notice', {}, seed) : null, say('NOTE_MARKS', 'notice', {}, seed)],
+    } satisfies CardModel,
+  };
+}
+
+export async function tokenShare(view: Autopsy) {
+  const { card, ...model } = tokenShareModel(view);
+  const png = await renderModel(card);
+  return { ...model, png: png.toString('base64') };
 }
 
 export async function survivalShare({ insight, meta, takeaways, launchpads }: SurvivalStudy, scope: string[]) {

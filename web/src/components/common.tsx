@@ -328,8 +328,8 @@ export function SourceTag({ kind, at, detail, className }: { kind: 'snapshot' | 
 }
 
 /** The source tag of one kind of Token Autopsy evidence, chosen by shared/sources.ts; nothing when the view has none. */
-export function EvidenceTag({ sources, of, detail, className }: { sources: AutopsySources & { liquidity?: 'coingecko' | 'snapshots' }; of: EvidenceKind; detail?: string; className?: string }) {
-  const source = evidenceSource(sources, of);
+export function EvidenceTag({ sources, of, moveAt, detail, className }: { sources: AutopsySources & { liquidity?: 'coingecko' | 'snapshots' }; of: EvidenceKind; moveAt?: string | null; detail?: string; className?: string }) {
+  const source = evidenceSource(sources, of, moveAt);
   return source ? <SourceTag kind={source.kind} at={source.at} detail={detail} className={className} /> : null;
 }
 

@@ -292,7 +292,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `COV_` | Missing data | `COV_FIRST_WEEK` |
 | `WALLET_` | Wallet Check summary, points and notes | `WALLET_HEADLINE_MOVED` |
 | `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION`, `SNAPSHOT` | Study limits, required notices, card lines, data credit and snapshot time | `NOTE_ZOMBIE` |
-| `POST_` | X draft lines: the move or state, why, what changed in the market, the position against the reserve, tokens to watch | `POST_WHY`, `POST_MARKET` |
+| `POST_` | X draft lines: the move or state, why (the rule recorded with the move), how the move held, what changed in the market, the position against the reserve, tokens to watch | `POST_WHY`, `POST_RULE`, `POST_RUN_HELD`, `POST_MARKET`, `POST_EXIT_PROBE` |
 | `PLAIN_`, `READ_` | States in plain words; the three steps of the lifecycle read | `PLAIN_ZOMBIE`, `READ_MKT_POSITION` |
 
 ### Where each text appears
@@ -350,10 +350,21 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `read_position` (`READ_PROBE_*`) | Token Screener shows the approximate USD limit of the reference position’s reserve band, or explains missing reserve data. Limits are the pool reserve multiplied by the existing Exit Capacity parameters. The result is an estimate by reserve. | `tokens[].probe.impact`, `tokens[].read.position` |
 | `state_tag`, `state_plain` | State cards, Autopsy state badge, plain-words box of the read | `glossary`, `read.plain` |
 
+### Share card and X draft
+
 Cards and posts follow the three product questions in order: how the token or cohort changed, which signals explain it, and what the pool says about a position.
 
-- **Token card** (`tokenShare` in [card.ts](../server/media/card.ts)). The headline is `CARD_HEAD_ZOMBIE` (signal count and reserve), `CARD_HEAD_MOVE` (the last move into the current state, with its reason) or `CARD_HEAD_STATE`. Under it: the state pills of the move, up to three fired signals (their `evidence` text), the metric pairs before and after the move, and an Exit Capacity bar with the `exit.high` and `exit.medium` zones and the generated `exit.headline`.
-- **Token post.** `POST_TOKEN_ZOMBIE` (state, signal count and the state before the move) or `POST_TOKEN_STATE`; `POST_WHY` (required outside Zombie: the rule reason; optional for Zombie: the strongest fired signal); `POST_EXIT` with "estimate by reserve", or `POST_EXIT_SHORT` when the full line would leave no room for the page link; the Zombie notice; `SNAPSHOT`. The PNG carries the full position figures.
+A token share is built once by `tokenShareModel` in [card.ts](../server/media/card.ts) and then drawn, so the PNG, the X draft and the share dialog read one model. Its invariants are tested in [share.test.ts](../test/share.test.ts):
+
+- **A move is told as recorded.** With a move in focus (the pinned move, else the last move into the current state), the headline, the X draft and the first card column print the reason stored with the move (`transitions.reason`) and the card prints the metric pairs stored with it. No figure of a later snapshot's metrics appears under the move's direction and time. Example (MET, Alive → Declining at 2026-12-14 01:49 UTC): the draft says −51%, as recorded, even when the 02:21 snapshot reads −56%.
+- **The grade is a chip.** A Golden, Clean or Revival grade of the snapshot viewed never replaces the move as the headline or the first column.
+- **How the move did.** The draft names how the move held when State Durability measures that same move: `POST_RUN_HELD` (later snapshots and hours), `POST_RUN_PENDING`, `POST_RUN_REVERTED`, `POST_RUN_ONWARD`. A later move is named with `POST_LATER` instead.
+- **No empty position.** Without a holder estimate the card and the draft size the reference position (`POST_EXIT_PROBE`, "$1K reference" meter) and never print Exit Unknown. Exit Capacity is optional on a move draft and joins only when the move, its rule and its outcome fit.
+
+- **Token card, move** (`tokenShare` in [card.ts](../server/media/card.ts)). Headline `CARD_HEAD_MOVE`: the move, its time and the main clause of the recorded reason. Under it `CARD_DEK_LATER` or the State Durability line. Columns: Why the rule fired (the whole recorded reason), What changed in the market (`questions.lead` and the other answers, only for the move the page explains), Recorded at the move (stored metric pairs), then the Exit Capacity meter if a column is free.
+- **Token card, state.** `CARD_HEAD_ZOMBIE` (signal count and reserve), `CARD_HEAD_GOLDEN`, `CARD_HEAD_WATCH_GRADE` or `CARD_HEAD_STATE`; up to three fired signals or the rule reason or the Golden checks; the holder Exit Capacity meter, else the reference meter.
+- **Token post, move.** `POST_TOKEN_MOVE` (without the time when the move is the snapshot's own, `POST_TOKEN_MOVE_TIME` with the time only when the date is the snapshot's) or `POST_TOKEN_MOVE_ZOMBIE`; `POST_LATER`; `POST_RULE` with the recorded reason, shortened to its first sentence or main clause (`POST_RULE_SHORT`) only when the post would not fit; `POST_RUN_*`; optional `POST_MARKET`; optional `POST_EXIT*` or `POST_EXIT_PROBE`; the Zombie notice; `SNAPSHOT`.
+- **Token post, state.** `POST_TOKEN_ZOMBIE` (state, signal count and the state before the move) or `POST_TOKEN_STATE`; `POST_WHY` (required outside Zombie: the rule reason; optional for Zombie: the strongest fired signal); `POST_EXIT` with "estimate by reserve", `POST_EXIT_SHORT` when the full line would leave no room for the page link, or `POST_EXIT_PROBE` without a holder estimate; the Zombie notice; `SNAPSHOT`. The PNG carries the full position figures.
 - **Survival card and post.** `CARD_HEAD_COHORT`, a stacked bar of the three shares, the takeaways with caveats drawn quieter, and the alive rate by launchpad with its classified n. The post is `POST_COHORT`, optional `POST_TAKEAWAY` (first finding), `NOTE_COHORT`, optional filters and `SNAPSHOT`.
 - **Daily Research card and post.** The stored title and dek, three KPIs with their change, evidence lines and tokens to watch. The post (`researchPost`, served as `share` on `/api/research/:id`) is `POST_RESEARCH`, optional `POST_WATCH` and one evidence line, the Zombie notice and `SNAPSHOT`.
 

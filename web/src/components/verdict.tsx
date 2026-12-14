@@ -80,7 +80,7 @@ export function MoveVerdict({ data, onShare }: { data: Autopsy; onShare: () => v
         {/* The key finding in one sentence: how long the state has held, since the move or since the first reading. */}
         {headline && <p className="mt-2 text-[17px] leading-snug font-semibold text-foreground"><Marked text={headline} /></p>}
         {lastMove && <p className="mt-1 flex items-start gap-1.5 text-[12px] text-muted-foreground"><Clock3 className="mt-0.5 size-3.5 shrink-0" /><span>{data.event?.text[0] ? <Marked text={data.event.text[0]} /> : <>Move recorded {dateTime(lastMove.at)} UTC</>}</span></p>}
-        <Finding kind="change" label={<>{lastMove ? 'Why the rule fired' : `Why ${token.state}`} <SourceTag kind="snapshot" at={sources.snapshotAt} className="ml-1 tracking-normal normal-case" /></>} className="mt-3">
+        <Finding kind="change" label={<>{lastMove ? 'Why the rule fired' : `Why ${token.state}`} <EvidenceTag sources={sources} of="rule" moveAt={lastMove?.at} className="ml-1 tracking-normal normal-case" /></>} className="mt-3">
           <Marked text={lastMove?.reason || token.reason || token.why} />
           <Link to="#token-evidence" className="mt-1.5 flex w-fit items-center gap-1 text-[11.5px] font-medium text-primary hover:underline">{lastMove ? 'Signals behind the state' : 'Signals that fired'} <ArrowRight className="size-3" /></Link>
         </Finding>

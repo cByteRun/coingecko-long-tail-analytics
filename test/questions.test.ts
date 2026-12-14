@@ -92,6 +92,15 @@ describe('Evidence source labels', () => {
     expect(evidenceSource(view, 'pools')).toBeNull();
   });
 
+  it('labels the rule reason with the snapshot of the move it was recorded at, not the snapshot viewed', () => {
+    // MIHAO: Declining → Alive recorded at 16:25, page opened on the 02:05 snapshot.
+    const moveAt = '2026-12-13T16:25:05.835Z';
+    for (const view of [{ archived: true, kept: false }, { archived: false, kept: false }]) {
+      expect(evidenceSource({ ...base, ...view }, 'rule', moveAt)).toEqual({ kind: 'snapshot', at: moveAt });
+    }
+    expect(evidenceSource({ ...base, archived: false, kept: false }, 'rule', null)).toEqual({ kind: 'snapshot', at: base.snapshotAt });
+  });
+
   it('labels liquidity events by where they came from', () => {
     expect(evidenceSource({ ...base, archived: false, kept: false, liquidity: 'coingecko' }, 'liquidity')?.kind).toBe('live');
     expect(evidenceSource({ ...base, archived: false, kept: false, liquidity: 'snapshots' }, 'liquidity')?.kind).toBe('snapshot');
