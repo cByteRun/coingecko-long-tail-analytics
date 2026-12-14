@@ -286,7 +286,7 @@ function SourcesBar({ data }: { data: AutopsyData }) {
 
 function EvidenceLog({ data }: { data: AutopsyData }) {
   const tone: Record<string, string> = {
-    'State Transition': 'bg-declining/20 text-declining', 'Liquidity Remove': 'bg-zombie/20 text-zombie', 'Liquidity Add': 'bg-alive/20 text-alive',
+    'State Transition': 'bg-declining/20 text-declining', 'Liquidity Remove': 'bg-zombie/20 text-zombie', 'Liquidity Add': 'bg-alive/20 text-alive', 'Reserve Change': 'bg-muted text-foreground/80',
     'Large Sell': 'bg-zombie/20 text-zombie', 'Large Buy': 'bg-alive/20 text-alive',
   };
   return (
@@ -300,7 +300,7 @@ function EvidenceLog({ data }: { data: AutopsyData }) {
               <TableRow key={index}>
                 <TableCell>{dateTime(item.at)}</TableCell>
                 <TableCell><span className={cn('rounded px-2 py-0.5 text-[11.5px] font-medium', tone[item.kind])}>{item.kind}</span></TableCell>
-                <TableCell className={item.kind === 'State Transition' ? 'min-w-[220px] whitespace-normal leading-relaxed' : 'max-w-[300px] truncate'} title={item.detail}><Marked text={item.detail} /></TableCell>
+                <TableCell className={item.kind === 'State Transition' || item.kind === 'Reserve Change' ? 'min-w-[220px] whitespace-normal leading-relaxed' : 'max-w-[300px] truncate'} title={item.detail}><Marked text={item.detail} /></TableCell>
                 <TableCell>{item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-primary">{item.source} <ArrowUpRight className="size-3.5" /></a> : <span className="inline-flex items-center gap-1"><Activity className="size-3.5 text-primary" />{item.source}</span>}</TableCell>
               </TableRow>
             ))}

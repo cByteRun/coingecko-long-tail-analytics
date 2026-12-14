@@ -173,6 +173,34 @@ it.each(['Golden', 'Clean'] as const)('keeps %s evidence and room for a source l
   expect(Buffer.from(share.png, 'base64').subarray(1, 4).toString()).toBe('PNG');
 });
 
+describe('a pinned finding a later move left behind', () => {
+  // Illustrative: a frozen case's observation with a pinned Alive → Declining move and a later move into its state.
+  const c = cases.find((item) => item.transition) ?? cases[0];
+  const token = row(c);
+  const pinned = { ...move(c, token) ?? {}, from: 'Alive', to: token.state === 'Declining' ? 'Zombie' : 'Declining', at: '2026-12-12T10:00:00.000Z', reason: 'pinned reason' } as Transition;
+  const later = { ...pinned, from: pinned.to, to: token.state, at: c.snapshot.asOf } as Transition;
+  const exit = exitEstimate(c.holders, c.metrics.reserveUsd, 'pin');
+
+  it('names the pinned move and the later one, not the snapshot state as the finding', async () => {
+    const share = await tokenShare({ token, exit, snapshotScore: token.score, lastMove: pinned, meta: { asOf: c.snapshot.asOf },
+      pin: { move: pinned, newer: [later], current: false } } as unknown as Autopsy);
+    const post = share.post.map(plain);
+    expect(post[0]).toContain(`${pinned.from} → ${pinned.to}`);
+    expect(post.some((line) => line.includes(`Later: ${later.from} → ${later.to}`))).toBe(true);
+    expect(share.state).toBe(pinned.to);
+    expect(plain(share.dek ?? '')).toMatch(/Recorded after this move: 1 more/);
+    // The card font has no arrow glyph.
+    expect(`${share.headline} ${share.dek}`).not.toContain('→');
+    expect(fitsPost(share.post)).toBe(true);
+  }, 30000);
+
+  it('reads the pinned move in the token read', () => {
+    const read = tokenRead({ token, lastMove: pinned, pinned: true, asOf: c.snapshot.asOf });
+    expect(read.visual.move).toMatchObject({ from: pinned.from, to: pinned.to });
+    expect(plain(read.what)).toContain(pinned.to);
+  });
+});
+
 describe('frozen case inputs are locked', () => {
   // SHA-256 of each case without `expected`. Inputs are real CoinGecko observations; only `pnpm validate:replay --write`
   // may change `expected`. A new case adds its line here when it is frozen.

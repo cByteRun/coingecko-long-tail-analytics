@@ -31,6 +31,8 @@ interface TokenInput {
   token: TokenRow;
   lastMove: (Pick<Transition, 'from' | 'to' | 'at'> & Partial<Pick<Transition, 'changes'>>) | null;
   asOf: string | null;
+  /** The move was named by a finding: it is read even when a later move left its state. */
+  pinned?: boolean;
   /** Holder position from Token Autopsy; without it the read sizes a reference position against the reserve. */
   exit?: Pick<Autopsy['exit'], 'level' | 'shareOfReserve' | 'text' | 'headline'>;
 }
@@ -52,12 +54,12 @@ export function referencePosition(reserve: number | null, seed: string) {
  * Token read: the move (or the current state when there is none), the signals or rule reason behind it,
  * the metric pairs at the move and a position against the main pool reserve.
  */
-export function tokenRead({ token, lastMove, asOf, exit }: TokenInput): LifecycleRead {
+export function tokenRead({ token, lastMove, asOf, exit, pinned = false }: TokenInput): LifecycleRead {
   const seed = `${token.mint}|${asOf}|read`;
-  const moved = lastMove && lastMove.to === token.state ? lastMove : null;
+  const moved = lastMove && (pinned || lastMove.to === token.state) ? lastMove : null;
   const ticker = slot.ticker(token.symbol || token.mint.slice(0, 6));
   const what = moved
-    ? say('READ_TOKEN_MOVE', 'read_what', { ticker, from_state: slot.text(moved.from), state: slot.text(token.state), moved_at: slot.time(moved.at) }, seed)
+    ? say('READ_TOKEN_MOVE', 'read_what', { ticker, from_state: slot.text(moved.from), state: slot.text(moved.to), moved_at: slot.time(moved.at) }, seed)
     : say('READ_TOKEN_STATE', 'read_what', { ticker, state: slot.text(token.state), as_of: slot.time(asOf) }, seed);
   const zombie = token.state === 'Zombie';
   const hits = zombie ? strongestHits(token.signals) : [];
@@ -82,7 +84,7 @@ export function tokenRead({ token, lastMove, asOf, exit }: TokenInput): Lifecycl
     positionKind: exitKind(level),
     plain: { state: token.state, ...glossary[token.state] },
     tags: {
-      what: moved ? tag('READ_TAG_MOVE', { from_state: slot.text(moved.from), state: slot.text(token.state) }, seed) : tag('READ_TAG_STATE', { state: slot.text(token.state) }, seed),
+      what: moved ? tag('READ_TAG_MOVE', { from_state: slot.text(moved.from), state: slot.text(moved.to) }, seed) : tag('READ_TAG_STATE', { state: slot.text(token.state) }, seed),
       why: token.state === 'Unknown' ? glossary.Unknown.tag
         : zombie ? tag('READ_TAG_SIGNALS', { ...constants, score: slot.count(token.score) }, seed) : tag('READ_TAG_RULE', { rule: slot.text(glossary[token.state].tag) }, seed),
       position: level === 'Unknown' ? tag('COV_TAG_EXIT', {}, seed)
@@ -90,7 +92,7 @@ export function tokenRead({ token, lastMove, asOf, exit }: TokenInput): Lifecycl
     },
     notices: notices(zombie || token.score >= m.zombieScore, level !== 'Unknown', seed),
     visual: {
-      move: { from: moved?.from ?? null, to: token.state, at: moved?.at ?? null, token: { mint: token.mint, symbol: token.symbol, image: token.image } },
+      move: { from: moved?.from ?? null, to: moved?.to ?? token.state, at: moved?.at ?? null, token: { mint: token.mint, symbol: token.symbol, image: token.image } },
       signals: {
         fired, total: m.signalCount, needed: m.zombieScore,
         items: token.signals.map((signal) => ({ key: signal.key, label: signal.label, hit: signal.hit })),

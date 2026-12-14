@@ -18,18 +18,22 @@ const formatted = (value: Slot | null) => (value ? format(value) : null);
  * and the last move's metrics before it, at it and now. See docs/METHODOLOGY.md#the-lifecycle-story.
  */
 export function lifecycleStory(history: StoryObservation[], moves: Transition[], now: { metrics: Metrics; score: number; state: State; asOf: string | null },
-  positionUsd: number | null, seed: string): LifecycleStory {
+  positionUsd: number | null, seed: string, focus?: Transition | null): LifecycleStory {
   const position = positionUsd != null && positionUsd > 0 ? { usd: positionUsd, basis: 'holder' as const } : { usd: m.positionProbeUsd, basis: 'reference' as const };
   const share = (reserve: number | null) => (reserve != null && reserve > 0 ? position.usd / reserve : null);
   const points = history.map((row) => ({
     t: row.asOf.getTime(), state: row.state, reserve: row.metrics.reserveUsd, volume24h: row.metrics.volume.h24,
     wallets24h: row.metrics.wallets.h24, trades24h: row.metrics.trades.h24, score: row.score, positionShare: share(row.metrics.reserveUsd),
   }));
+  // Before / At move compare the move in focus (a pinned finding, else the last move); the run since counts from the last move.
+  const indexOf = (move: Transition | null) => (move ? history.findIndex((row) => row.asOf.getTime() === Date.parse(move.at)) : -1);
   const last = moves[0] ?? null;
-  const lastAt = last ? Date.parse(last.at) : null;
-  const atIndex = lastAt == null ? -1 : history.findIndex((row) => row.asOf.getTime() === lastAt);
+  const shown = focus === undefined ? last : focus;
+  const atIndex = indexOf(shown);
   const at = atIndex >= 0 ? history[atIndex] : null;
   const before = atIndex > 0 ? history[atIndex - 1] : null;
+  const runIndex = indexOf(last);
+  const run = runIndex >= 0 ? history[runIndex] : null;
   const rows: [string, (x: Metrics, score: number) => Slot | null][] = [
     ['Pool reserve', (x) => slot.usd(x.reserveUsd)],
     ['Volume 24h', (x) => slot.usd(x.volume.h24)],
@@ -52,7 +56,7 @@ export function lifecycleStory(history: StoryObservation[], moves: Transition[],
   })).sort((a, b) => Number(!!b.rule) - Number(!!a.rule));
 
   const nowTime = now.asOf ? Date.parse(now.asOf) : history.at(-1)?.asOf.getTime() ?? null;
-  const start = at ?? history[0] ?? null;
+  const start = run ?? history[0] ?? null;
   const since = start && nowTime != null ? {
     at: start.asOf.toISOString(), state: now.state,
     snapshots: history.filter((row) => row.asOf.getTime() > start.asOf.getTime()).length,
@@ -61,7 +65,7 @@ export function lifecycleStory(history: StoryObservation[], moves: Transition[],
   const text: string[] = [];
   if (since) {
     const slots = { state: slot.text(since.state), at: slot.time(since.at), snapshots: slot.count(since.snapshots), hours: slot.num(since.hours), total: slot.count(history.length) };
-    const code = !last || !at ? 'STORY_NO_MOVE' : since.snapshots ? 'STORY_SINCE' : 'STORY_SINCE_NEW';
+    const code = !last || !run ? 'STORY_NO_MOVE' : since.snapshots ? 'STORY_SINCE' : 'STORY_SINCE_NEW';
     const line = say(code, 'autopsy_story', slots, seed);
     if (line) text.push(line);
     const from = start.metrics.reserveUsd;

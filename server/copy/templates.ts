@@ -11,7 +11,7 @@ export type Context =
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
   | 'watch_coverage' | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
   | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position' | 'read_tag'
-  | 'card_dek' | 'x_post' | 'notice' | 'feed_summary' | 'research_now' | 'autopsy_source' | 'autopsy_pin';
+  | 'card_dek' | 'x_post' | 'notice' | 'feed_summary' | 'research_now' | 'autopsy_source' | 'autopsy_pin' | 'autopsy_evidence';
 
 export interface Template {
   code: string;
@@ -569,6 +569,13 @@ export const templates: Template[] = [
     '{{score}} of {{signals_total}} Zombie signals fire on a {{reserve_usd}} pool: trading activity runs far ahead of the liquidity behind it.',
     '{{score}} of {{signals_total}} Zombie signals fire: trading activity runs far ahead of the liquidity behind it.'),
   t('CARD_HEAD_MOVE', 'card_dek', 'Moved from {{from_state}} to {{state}} at {{moved_at}}. {{reason}}.', 'Moved from {{from_state}} to {{state}} at {{moved_at}}.'),
+  // Token Autopsy evidence table: liquidity events CoinGecko returned with a transaction, or reserve changes between snapshots.
+  t('EVID_LIQ_ADD', 'autopsy_evidence', '{{usd}} added to the pool'),
+  t('EVID_LIQ_REMOVE', 'autopsy_evidence', '{{usd}} removed from the pool'),
+  t('EVID_RESERVE_UP', 'autopsy_evidence', 'Pool reserve rose {{usd}} ({{change}}) to {{reserve_usd}} between snapshots, in USD; no liquidity event is linked', 'Pool reserve rose {{usd}} between snapshots, in USD; no liquidity event is linked'),
+  t('EVID_RESERVE_DOWN', 'autopsy_evidence', 'Pool reserve fell {{usd}} ({{change}}) to {{reserve_usd}} between snapshots, in USD. A price move changes it too; no removal is linked', 'Pool reserve fell {{usd}} between snapshots, in USD. A price move changes it too; no removal is linked'),
+  // Card text: the card font has no arrow glyph, so moves read "from … to …".
+  t('CARD_DEK_LATER', 'card_dek', 'Recorded after this move: {{n}} more; the last, from {{next_from}} to {{next_to}}, at {{next_at}}.'),
   t('CARD_HEAD_STATE', 'card_dek', 'Reads {{state}} in this snapshot. {{reason}}.', 'Reads {{state}} in this snapshot.'),
   t('CARD_HEAD_GOLDEN', 'card_dek', 'Golden in this snapshot. {{reason}}.', 'Golden in this snapshot.'),
   t('CARD_HEAD_WATCH_GRADE', 'card_dek', 'Watch grade: {{grade}}. {{reason}}.', 'Watch grade: {{grade}}.'),
@@ -579,6 +586,8 @@ export const templates: Template[] = [
     '{{ticker}} (Solana): {{state}}, {{score}} of {{signals_total}} Zombie signals (was {{from_state}}).',
     '{{ticker}} (Solana): {{state}}, {{score}} of {{signals_total}} Zombie signals.'),
   t('POST_TOKEN_STATE', 'x_post', '{{ticker}} (Solana): {{state}} (was {{from_state}}).', '{{ticker}} (Solana): {{state}}.'),
+  t('POST_TOKEN_MOVE', 'x_post', '{{ticker}} (Solana): {{from_state}} → {{state}} at {{moved_at}}.'),
+  t('POST_LATER', 'x_post', '⏭ Later: {{next_from}} → {{next_to}} at {{next_at}}.'),
   t('POST_TOKEN_WATCH_GRADE', 'x_post', '{{ticker}} (Solana): {{state}} · {{grade}}.'),
   t('POST_CLEAN_CHECKS', 'x_post', '{{score}} Zombie signals. Golden gaps: {{gaps}}.'),
   t('POST_CLEAN_BUYER_GAP', 'x_post', '{{score}} Zombie signals. Golden gap: {{buyers}} buyers vs {{sellers}} sellers in 24h.'),

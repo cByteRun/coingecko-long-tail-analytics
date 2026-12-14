@@ -420,7 +420,7 @@ export interface LiquidityEvent {
 
 export interface EvidenceItem {
   at: string;
-  kind: 'State Transition' | 'Liquidity Remove' | 'Liquidity Add' | 'Large Sell' | 'Large Buy';
+  kind: 'State Transition' | 'Liquidity Remove' | 'Liquidity Add' | 'Reserve Change' | 'Large Sell' | 'Large Buy';
   detail: string;
   source: 'Token Pulse' | 'Solscan' | 'GeckoTerminal';
   url: string | null;

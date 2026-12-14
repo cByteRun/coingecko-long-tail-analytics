@@ -107,9 +107,10 @@ app.get('/api/survival/share', async (c) => {
   return c.json(await survivalShare(await survival(filters), scope));
 });
 // Share links that unfurl on X and in chat apps: Open Graph page and the same PNG card as the share dialog.
-const shareCard = async (id: string, snapshot: number | undefined) => {
-  const view = await autopsy(id, snapshot);
-  const card = await cachedCard(`${id}|${view.meta.snapshotId ?? view.meta.asOf}`, () => tokenShare(view));
+const shareCard = async (id: string, snapshot: number | undefined, move: string | undefined) => {
+  const view = await autopsy(id, snapshot, move);
+  // The pinned move is part of the key: two findings on one token at one snapshot are two cards.
+  const card = await cachedCard(`${id}|${view.meta.snapshotId ?? view.meta.asOf}|${view.pin?.move?.at ?? ''}`, () => tokenShare(view));
   return { view, card };
 };
 /** Public origin for absolute share URLs: PUBLIC_ORIGIN when set, else the forwarded or requested host. */
@@ -125,22 +126,23 @@ app.get('/api/share/token/:mint', async (c) => {
   const id = mint.parse(c.req.param('mint'));
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
-  const { view, card } = await shareCard(id, selected.data);
-  const at = view.meta.snapshotId ? `?snapshot=${view.meta.snapshotId}` : '';
   const pinned = moveParam(c.req.query('move'));
-  const target = `/autopsy/${id}${at}${at && pinned ? `&move=${encodeURIComponent(pinned)}` : ''}`;
+  const { view, card } = await shareCard(id, selected.data, pinned);
+  const at = view.meta.snapshotId ? `?snapshot=${view.meta.snapshotId}` : '';
+  const query = `${at}${at && pinned ? `&move=${encodeURIComponent(pinned)}` : ''}`;
+  const target = `/autopsy/${id}${query}`;
   c.header('content-security-policy', unfurlCsp);
   c.header('cache-control', 'public, max-age=600');
   return c.html(unfurlHtml({
-    title: `$${(view.token.symbol || id.slice(0, 6)).toUpperCase()} · ${view.token.state} · Token Pulse`,
-    description: [card.headline, view.durability.text[0]].filter(Boolean).join(' '), image: `/api/share/token/${id}/card.png${at}`, target, origin: publicOrigin(c),
+    title: `$${(view.token.symbol || id.slice(0, 6)).toUpperCase()} · ${view.pin?.move ? `${view.pin.move.from} → ${view.pin.move.to}` : card.state} · Token Pulse`,
+    description: [card.headline, card.dek].filter(Boolean).join(' '), image: `/api/share/token/${id}/card.png${query}`, target, origin: publicOrigin(c),
   }));
 });
 app.get('/api/share/token/:mint/card.png', async (c) => {
   const id = mint.parse(c.req.param('mint'));
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
-  const { card } = await shareCard(id, selected.data);
+  const { card } = await shareCard(id, selected.data, moveParam(c.req.query('move')));
   return c.body(new Uint8Array(Buffer.from(card.png, 'base64')), 200, {
     'content-type': 'image/png', 'cache-control': selected.data ? 'public, max-age=86400' : 'public, max-age=600', 'cross-origin-resource-policy': 'cross-origin',
   });

@@ -35,6 +35,13 @@ describe('lifecycleStory', () => {
     expect(story.text[0]).toMatch(/Zombie.*since.*held through.*2.*later snapshots/);
     expect(story.text[1]).toMatch(/\$50K.*\$20K.*−60%/);
   });
+  it('compares around a pinned move when a later move followed it, and counts the run from the later move', () => {
+    const later = [...history, obs(5, 'Dormant', 10000, 1), obs(6, 'Dormant', 10000, 1)];
+    const moves = [move(5, 'Zombie', 'Dormant'), move(2, 'Alive', 'Zombie')];
+    const pinned = lifecycleStory(later, moves, { metrics: metrics(10000), score: 1, state: 'Dormant', asOf: at(6).toISOString() }, null, 's', moves[1]);
+    expect(pinned.compare.find((row) => row.label === 'Pool reserve')).toMatchObject({ before: '$90K', at: '$50K', now: '$10K' });
+    expect(pinned.since).toMatchObject({ state: 'Dormant', snapshots: 1, hours: 1 });
+  });
   it('without a move describes the whole history', () => {
     const quiet = lifecycleStory(history.slice(0, 2), [], { metrics: metrics(90000), score: 0, state: 'Alive', asOf: at(1).toISOString() }, 5000, 's');
     expect(quiet.position.basis).toBe('holder');

@@ -216,40 +216,50 @@ const exitZones = () => [
 const lowerFirst = (text: string) => text.replace(/^([⁣]?)([A-Z])(?=[a-z])/, (_, open: string, letter: string) => open + letter.toLowerCase());
 const strip = (text: string | null | undefined) => (text ? text.replace(/\.\s*$/, '') : null);
 
-export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, watch, durability }: Autopsy) {
-  const grade = watch?.grade ?? undefined;
+export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, watch, durability, pin }: Autopsy) {
+  // The event the card reads: the move a finding pins, else the last move into the state read here. A pinned move that
+  // a later move left behind keeps its own direction; the grade, signals and state of the snapshot then stay off the card.
+  const moved = pin?.move ?? (lastMove && lastMove.to === token.state ? lastMove : null);
+  const past = !!moved && moved.to !== token.state;
+  const after = pin?.newer[0] ?? null;
+  const shownState = moved?.to ?? token.state;
+  const grade = past ? undefined : watch?.grade ?? undefined;
   const golden = grade === 'Golden';
   const ticker = Array.from(token.symbol.trim() || token.mint.slice(0, 8)).slice(0, 18).join('');
   const mint = `${token.mint.slice(0, 4)}…${token.mint.slice(-4)}`;
   const seed = `${token.mint}|${meta.asOf}|card`;
-  const hits = token.state === 'Unknown' ? [] : strongestHits(token.signals);
-  const zombie = token.state === 'Zombie';
-  const moved = lastMove && lastMove.to === token.state ? lastMove : null;
+  const hits = token.state === 'Unknown' || past ? [] : strongestHits(token.signals);
+  const zombie = !past && token.state === 'Zombie';
+  const reason = past ? moved.reason : token.reason;
   const { rateRatio, walletShare, quietEarlier } = rates(token.metrics);
   const gaps = watch?.checks.filter((check) => !check.met) ?? [];
   const gapNames = gaps.map((check) => say(`WATCH_CHECK_${check.key.toUpperCase()}`, 'watch_condition', {}, seed))
     .filter((name): name is string => !!name).map(lowerFirst);
   const slots: Slots = {
     ...constants,
-    ticker: slot.ticker(ticker), state: slot.text(token.state), score: slot.count(token.state === 'Unknown' ? null : snapshotScore),
+    ticker: slot.ticker(ticker), state: slot.text(shownState), score: slot.count(token.state === 'Unknown' ? null : snapshotScore),
     level: slot.text(exit.level), share: slot.pct(exit.shareOfReserve), reserve_usd: slot.usd(exit.reserveUsd),
     signal: slot.text(hits[0]?.label.toLowerCase()), as_of: slot.time(meta.asOf),
     from_state: slot.text(moved?.from), moved_at: slot.time(moved?.at),
-    reason: slot.text(strip(token.reason)),
+    reason: slot.text(strip(reason)),
+    n: slot.count(pin?.newer.length), next_from: slot.text(after?.from), next_to: slot.text(after?.to), next_at: slot.time(after?.at),
     grade: slot.text(grade), gaps: slot.text(gapNames.join(', ')), missed: slot.count(gaps.length),
     rate_ratio: slot.x(rateRatio), wallet_share: slot.pct(walletShare), volume_6h_quiet: slot.usd(quietEarlier ? token.metrics.volume.h6 : null),
     wallets_24h: slot.count(token.metrics.wallets.h24),
     buyers: slot.count(token.metrics.buyers24h), sellers: slot.count(token.metrics.sellers24h),
     probe_usd: slot.usd(methodology.positionProbeUsd),
     // Zombie: the strongest fired signal. Other states: the rule reason, which names the metric and window.
-    evidence: slot.text(zombie && hits.length ? lowerFirst(strip(hits[0].evidence)!) : strip(token.reason ? lowerFirst(token.reason) : null)),
+    evidence: slot.text(zombie && hits.length ? lowerFirst(strip(hits[0].evidence)!) : strip(reason ? lowerFirst(reason) : null)),
   };
   const headline = say(golden ? 'CARD_HEAD_GOLDEN' : grade ? 'CARD_HEAD_WATCH_GRADE'
     : zombie ? 'CARD_HEAD_ZOMBIE' : moved ? 'CARD_HEAD_MOVE' : 'CARD_HEAD_STATE', 'card_dek', slots, seed) ?? '';
   const zombieNote = snapshotScore >= methodology.zombieScore || zombie ? say('NOTE_ZOMBIE', 'x_post', {}, seed) : null;
   // Zombie posts already count the signals in the first line, so the why line is optional there.
   const postSlots = grade ? { ...slots, ticker: slot.ticker(Array.from(ticker).slice(0, 10).join('')) } : slots;
-  const head = say(grade ? 'POST_TOKEN_WATCH_GRADE' : zombie ? 'POST_TOKEN_ZOMBIE' : 'POST_TOKEN_STATE', 'x_post', postSlots, seed);
+  const head = say(past ? 'POST_TOKEN_MOVE' : grade ? 'POST_TOKEN_WATCH_GRADE' : zombie ? 'POST_TOKEN_ZOMBIE' : 'POST_TOKEN_STATE', 'x_post', postSlots, seed);
+  // What was recorded after a pinned move, so a reader of an older finding sees that it has since moved on.
+  const later = after ? say('POST_LATER', 'x_post', slots, seed) : null;
+  const dek = after ? say('CARD_DEK_LATER', 'card_dek', slots, seed) : durability?.text[0] ?? null;
   const why = say(golden ? 'POST_GOLDEN_CHECKS' : grade === 'Clean' ? 'POST_CLEAN_CHECKS'
     : grade === 'Revival' ? 'POST_REVIVAL_CHECKS' : 'POST_WHY', 'x_post', slots, seed);
   const stamp = say('SNAPSHOT', 'x_post', slots, seed);
@@ -265,32 +275,34 @@ export async function tokenShare({ token, exit, meta, snapshotScore, lastMove, w
   const options = [buyerGap, why, shortWhy].filter((line): line is string => !!line);
   if (!options.length) options.push('');
   const compact = options.flatMap((reason) => exitLines.map((line) => ({ reason, line })))
-    .find(({ reason, line }) => fitsPost([head, zombie ? null : reason, line, zombieNote, stamp]));
+    .find(({ reason, line }) => fitsPost([head, later, zombie ? null : reason, line, zombieNote, stamp]));
   const post = fitPost([
     { text: head, required: true },
-    { text: compact?.reason ?? shortWhy ?? why, required: !zombie },
+    { text: later, required: true },
+    // After a pinned move, the later move outranks the why line, which stays on the card.
+    { text: compact?.reason ?? shortWhy ?? why, required: !zombie && !later },
     { text: compact?.line ?? exitLines.at(-1), required: true },
     { text: zombieNote, required: true },
     { text: stamp, required: true },
   ]);
-  const whyLines = zombie && hits.length ? hits.slice(0, 3).map((hit) => hit.evidence) : [token.reason].filter((line): line is string => !!line);
+  const whyLines = zombie && hits.length ? hits.slice(0, 3).map((hit) => hit.evidence) : [reason].filter((line): line is string => !!line);
   const changes = (moved?.changes ?? []).filter((pair) => pair.before !== pair.after);
   const png = await renderModel({
     label: 'Token Autopsy', asOf: meta.asOf, grade,
     subject: { title: `$${ticker}`, sub: mint },
-    state: { from: moved?.from ?? null, to: token.state },
+    state: { from: moved?.from ?? null, to: shownState },
     headline,
     // State Durability, the same line as Token Autopsy and the share link preview.
-    dek: durability?.text[0] ?? null,
+    dek,
     columns: [
       grade && watch ? { title: golden ? 'Why Golden' : 'Golden checks', checks: watch.checks, grade }
-        : { title: zombie ? 'Why: Zombie signals that fired' : 'Why this state', lines: whyLines },
+        : { title: zombie ? 'Why: Zombie signals that fired' : past ? 'Why the rule fired' : 'Why this state', lines: whyLines },
       ...(!grade && changes.length ? [{ title: 'What changed at the move', pairs: changes }] : []),
       { title: 'Exit Capacity · top holder', meter: { value: exit.shareOfReserve, text: exit.headline, zones: exitZones() } },
     ],
     notices: [zombieNote ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, say('NOTE_EXIT', 'notice', {}, seed), say('NOTE_MARKS', 'notice', {}, seed)],
   });
-  return { headline, post, png: png.toString('base64') };
+  return { headline, dek, state: shownState, post, png: png.toString('base64') };
 }
 
 export async function survivalShare({ insight, meta, takeaways, launchpads }: SurvivalStudy, scope: string[]) {

@@ -221,6 +221,12 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     pinnedMove && archived ? recentTransitions(20, new Date(until.getTime() + 1), mint) : [] as Transition[],
   ]);
   const history = allHistory.filter((row) => row.asOf <= until);
+  // The event this page explains: the move a finding names, else the last move. Every block that compares around a move
+  // reads this one, so a pinned link and its share card never mix the named move with a newer one.
+  const pinned = pinnedMove ? moves.find((move) => Date.parse(move.at) === Date.parse(pinnedMove)) ?? null : null;
+  const focus = pinned ?? moves[0] ?? null;
+  // Before / At move compares need a move into the state read here, or a pinned move that may since have been followed.
+  const focusAt = focus && (pinned || focus.to === token.state) ? focus.at : null;
   const attributes = tokenInfo?.data?.attributes;
   const details = (stored?.info ?? (attributes && {
     categories: attributes.categories ?? [], description: attributes.description, holders: attributes.holders,
@@ -245,8 +251,8 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     .map((holder: any) => ({ value: num(holder.value), percentage: num(holder.percentage), label: holder.label ?? null }));
   const exit = exitEstimate(holders, reserve, seed);
   const { level } = exit;
-  // Exit over time: the observation before the last move, or the first one recorded, against the reserve now.
-  const lastAt = moves[0] ? Date.parse(moves[0].at) : null;
+  // Exit over time: the observation before the move in focus, or the first one recorded, against the reserve now.
+  const lastAt = focus ? Date.parse(focus.at) : null;
   const earlier = (lastAt != null ? [...history].reverse().find((row) => row.asOf.getTime() < lastAt) : history[0]) ?? null;
   const earlierAt = earlier && earlier.asOf.toISOString() !== info.asOf ? earlier : null;
   exit.trend = exitTrend(exit.holderValueUsd, earlierAt
@@ -260,15 +266,24 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   if (!firstState) timeline.push({ state: token.state, at: info.asOf ?? new Date().toISOString() });
 
   const liquidity = await liquidityEvents(token.pool, history.map((row) => ({ asOf: row.asOf, metrics: row.metrics as Metrics })), archived);
-  const transitionEvidence = moves.slice(0, 2).map((move): EvidenceItem => ({
+  const transitionEvidence = [...new Set([focus, ...moves].filter((move): move is Transition => !!move))].slice(0, 2).map((move): EvidenceItem => ({
     at: move.at, kind: 'State Transition', detail: move.detail, source: 'Token Pulse', url: null,
   }));
   const otherEvidence: EvidenceItem[] = [
-    ...liquidity.map((event): EvidenceItem => ({
-      at: event.at, kind: event.kind === 'add' ? 'Liquidity Add' : 'Liquidity Remove',
-      detail: `${event.usd >= 0 ? '+' : '−'}${usd(Math.abs(event.usd))} ${event.kind === 'add' ? 'added to' : 'removed from'} pool${event.source === 'snapshots' ? ' (reserve change between snapshots)' : ''}`,
-      source: event.tx ? 'Solscan' : 'Token Pulse', url: event.tx ? `https://solscan.io/tx/${event.tx}` : null,
-    })),
+    // A CoinGecko liquidity event names an add or a removal with its transaction. A reserve change between snapshots is
+    // read in USD, so a price move changes it too: it is called a reserve change, never a removal.
+    ...liquidity.map((event): EvidenceItem => {
+      const reported = event.source === 'snapshots' ? null : event.kind;
+      const before = event.after != null ? event.after - event.usd : null;
+      const code = reported ? (reported === 'add' ? 'EVID_LIQ_ADD' : 'EVID_LIQ_REMOVE') : event.usd >= 0 ? 'EVID_RESERVE_UP' : 'EVID_RESERVE_DOWN';
+      return {
+        at: event.at, kind: reported ? (reported === 'add' ? 'Liquidity Add' : 'Liquidity Remove') : 'Reserve Change',
+        detail: say(code, 'autopsy_evidence', {
+          usd: slot.usd(Math.abs(event.usd)), change: slot.change(before ? event.usd / before : null), reserve_usd: slot.usd(event.after),
+        }, `${seed}|${event.at}`) ?? '',
+        source: event.tx ? 'Solscan' : 'Token Pulse', url: event.tx ? `https://solscan.io/tx/${event.tx}` : null,
+      };
+    }),
     ...[...trades].sort((a, b) => b.usd - a.usd).slice(0, 4).map((trade): EvidenceItem => ({
       at: trade.at, kind: trade.kind === 'sell' ? 'Large Sell' : 'Large Buy',
       detail: `${usd(trade.usd)} ${trade.kind} by ${trade.wallet.slice(0, 4)}…${trade.wallet.slice(-4)}`,
@@ -295,19 +310,20 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   ]);
 
   const story = lifecycleStory(history.map((row) => ({ asOf: row.asOf, state: row.state as State, metrics: row.metrics as Metrics, score: row.score, code: row.code })),
-    moves, { metrics: token.metrics, score: token.score, state: token.state, asOf: info.asOf }, exit.holderValueUsd, seed);
+    moves, { metrics: token.metrics, score: token.score, state: token.state, asOf: info.asOf }, exit.holderValueUsd, seed, focus);
 
-  // State Durability: the current run, recent churn and how the last move's type held across the stored history.
-  const lastClassified = moves.find((move) => move.from !== 'Unknown' && move.to !== 'Unknown');
+  // State Durability: the current run, recent churn and how the move in focus (else the last classified one) held.
+  const classifiedMove = (move: Transition | null) => (move && move.from !== 'Unknown' && move.to !== 'Unknown' ? move : null);
+  const lastClassified = classifiedMove(focus) ?? moves.find((move) => classifiedMove(move));
   const baseChecks = lastClassified ? await moveChecks(new Date(0), until, { from: lastClassified.from, to: lastClassified.to }) : [];
   const durability = stateDurability({
     state: token.state, history: history.map((row) => ({ asOf: row.asOf, state: row.state as State })), moves,
     base: lastClassified ? { ...tally(baseChecks.map((row) => row.check)), since: baseChecks.map((row) => row.at).sort()[0] ?? null } : null,
-    asOf: info.asOf, seed,
+    asOf: info.asOf, seed, focus: lastClassified ?? null,
   });
 
-  // Trading structure around the last move: the observation before it, at it and now, and the trade sample split at it.
-  const moveAt = moves[0] && moves[0].to === token.state ? moves[0].at : null;
+  // Trading structure around the move in focus: the observation before it, at it and now, and the trade sample split at it.
+  const moveAt = focusAt;
   const atIndex = moveAt ? history.findIndex((row) => row.asOf.getTime() === Date.parse(moveAt)) : -1;
   const atRow = atIndex >= 0 ? history[atIndex] : null;
   const beforeRow = atIndex > 0 ? history[atIndex - 1] : null;
@@ -315,7 +331,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     before: beforeRow ? beforeRow.metrics as Metrics : null, at: atRow ? atRow.metrics as Metrics : null, now: token.metrics,
     moveAt: atRow ? moveAt : null, trades,
     pools: atRow ? { before: (beforeRow?.metrics as Metrics | undefined)?.pool ?? null, at: (atRow.metrics as Metrics).pool ?? null, now: token.pool } : undefined,
-    seed, state: moves[0]?.to === token.state ? undefined : token.state, asOf: info.asOf,
+    seed, state: focusAt ? undefined : token.state, asOf: info.asOf,
   });
 
   // Where each piece of evidence comes from, said by the server so the page never reads two sources as one set.
@@ -364,8 +380,8 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     volumePrior24h: volume.prior,
     holdersChange: null,
     timeline,
-    lastMove: moves[0] ?? null,
-    read: tokenRead({ token, exit, lastMove: moves[0] ?? null, asOf: info.asOf }),
+    lastMove: focus,
+    read: tokenRead({ token, exit, lastMove: focus, pinned: !!pinned, asOf: info.asOf }),
     glossary: stateGlossary(seed),
     candles,
     reserveHistory: history.filter((row) => (row.metrics as Metrics).reserveUsd != null)

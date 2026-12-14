@@ -220,7 +220,7 @@ An absent value stays absent: it is not read as zero, a rule that needs it does 
 | Wallet holding with a thin pool or no pool | Left out of the shares, or no state | `WALLET_THIN`, `WALLET_NO_POOL` |
 | First observation of a token | Reviving needs an earlier 18h without volume. The reserve rule and volume Declining cannot fire: both need a previous reading | Reason omits the previous state |
 | No holder data | Exit Unknown | `EXIT_BASIS_NONE`, `EXIT_UNKNOWN` |
-| Keyless mode | No top holders or liquidity events | `EXIT_BASIS_TOP10`, reserve changes as events |
+| Keyless mode | No top holders or liquidity events | `EXIT_BASIS_TOP10`, reserve changes between snapshots as `Reserve Change` (`EVID_RESERVE_*`), never named a removal |
 | Comparison snapshot too recent | No delta | `COV_FIRST_WEEK`, or the delta clause is left out |
 | Sample under its floor | No rate | `COV_FEW_SECTORS`, `COV_ONLY_MEME`, `COV_MEME_SMALL`, `COV_D1_PENDING` |
 
@@ -275,6 +275,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `GOLD_` | Token Autopsy Golden over time: the run of the four checks and the latest check to change | `GOLD_RUN` |
 | `STRUCT_` | Token Autopsy Trading structure around the move | `STRUCT_AT_MOVE` |
 | `SEG_` | Market Pulse Lifecycle moves by sector and launchpad: which segment moved, held or went into Zombie, against the view | `SEG_MOVED` |
+| `EVID_` | Token Autopsy Evidence Log: a liquidity add or removal CoinGecko returned with its transaction, or a USD reserve change between snapshots, which a price move also causes | `EVID_RESERVE_DOWN` |
 | `SRC_` | Token Autopsy: where each piece of evidence comes from, the snapshot or a read when the page opened | `SRC_LIVE` |
 | `PIN_` | Token Autopsy opened from a finding: the move it names, its snapshot and the moves recorded after it | `PIN_NEWER` |
 | `DUR_` | Token Autopsy State Durability: the level, the last move's outcome and its move type's base rate | `DUR_SETTLED` |
@@ -298,6 +299,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `signal` | Autopsy Key Evidence | `signals[].evidence` |
 | `state_reason` | Autopsy, transitions, Screener tooltip | `why`, transition `reason` |
 | `transition` | Market Pulse transition details and Autopsy Evidence Log | `transitions[].detail`, `evidence[].detail` |
+| `autopsy_evidence` | Token Autopsy Evidence Log liquidity rows. `Liquidity Add` and `Liquidity Remove` (`EVID_LIQ_*`) only for an event CoinGecko returned, with its Solscan transaction. Otherwise a change of at least `liquidityEvent` in the USD reserve between two snapshots is a `Reserve Change` (`EVID_RESERVE_*`) that says no removal is linked | `evidence[].detail`, `evidence[].kind` |
 | `state_short` | Screener "Why" column | `reason` |
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
 | `exit_basis`, `exit_headline`, `exit_comparison`, `autopsy_exit` | Exit Capacity card above the shared scale, three-step read and Risk line. The reserve comparison explains how the reference and estimated holder grades differ or agree, with explicit fallback for missing inputs. | `exit.holderBasis`, `exit.headline`, `exit.text` |
@@ -336,6 +338,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `wallet_headline`, `wallet_body`, `wallet_point`, `wallet_note` | Wallet Check summary and How to read this | `narrative` |
 | `wallet_reason`, `wallet_exit` | Wallet Check holdings, Why and Exit Capacity columns | `holdings[].reason`, `holdings[].exitText` |
 | `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
+| `POST_TOKEN_MOVE`, `POST_LATER`, `CARD_DEK_LATER` | Token exports of a [pinned finding](#pinned-findings). The card and the draft read the pinned move, not a later one. When a later move left its state, the draft names the move with its time (`POST_TOKEN_MOVE`), the card shows its reason and no snapshot grade or signals. When moves were recorded after it, the draft and the line under the card headline name the last of them (`POST_LATER`, `CARD_DEK_LATER`); the share link uses that line as its description | `GET /api/tokens/{mint}/share?snapshot=&move=`, `/api/share/token/{mint}` |
 | `CARD_HEAD_GOLDEN`, `CARD_HEAD_WATCH_GRADE`, `POST_TOKEN_WATCH_GRADE`, `POST_GOLDEN_CHECKS`, `POST_CLEAN_*`, `POST_REVIVAL_CHECKS`, `POST_WATCH_*` | Token exports show the snapshot’s Golden, Clean or Revival grade. The PNG uses the same `watch.checks` as Autopsy, labels passed checks and gaps, and keeps the holder comparison separate. The X draft carries the Golden checks, the Clean signal count and gaps, or the Revival volume comparison. If buyer balance is the only Clean gap, the draft can show both counts. Compact wording reserves space for the holder estimate, time, attribution and evidence link. | `GET /api/tokens/{mint}/share` |
 | `read_what`, `read_why`, `read_position`, `read_tag` | The read on Market Pulse, Token Autopsy, Daily Research and the Token Screener preview | `read`, `tokens[].read`, `/api/tokens/:mint/read` |
 | `read_position` (`READ_PROBE_*`) | Token Screener shows the approximate USD limit of the reference position’s reserve band, or explains missing reserve data. Limits are the pool reserve multiplied by the existing Exit Capacity parameters. The result is an estimate by reserve. | `tokens[].probe.impact`, `tokens[].read.position` |
@@ -395,6 +398,8 @@ The server ([autopsy.ts](../server/views/autopsy.ts) `pinOf`) opens the pinned s
 | Moves were recorded after the named one, in the same snapshot window or later; the last one is named | `PIN_NEWER` |
 | The named move is not in the token's stored history up to that snapshot | `PIN_MOVE_MISSING` |
 
+One move is the page's focus: the pinned move, else the last move ([autopsy.ts](../server/views/autopsy.ts) `focus`). Before / At move, Trading Structure, Exit over time, Pool Migration, the read, the move in State Durability and the Evidence Log all compare around it, so a newer move never replaces the one the finding named. The run since the last move and the current state stay their own lines. The share card, the X draft and the unfurling link carry the move as well (`move` in the card cache key).
+
 A pinned snapshot other than the newest is a stored snapshot, so it follows [Two sources on one page](#two-sources-on-one-page): nothing is read from CoinGecko on open. The page offers the latest observation one click away. A link without a snapshot, such as a token search, opens the latest observation.
 
 ## Two sources on one page
@@ -412,7 +417,7 @@ A stored snapshot other than the newest (`?snapshot=`) reads nothing from CoinGe
 
 ## The lifecycle story
 
-Token Autopsy opens with the token over time ([story.ts](../server/views/story.ts), API `story`). Every stored observation of the token up to the viewed snapshot is one point; recorded moves are drawn where they happened. The last move is shown with the metrics of the observation before it, at it and now. One position, the holder estimate or else the `positionProbeUsd` reference, is held fixed across all points and drawn against the reserve inside the `exit.high` and `exit.medium` bands, so its change comes from the reserve alone. The text counts snapshots and hours since the last move and the reserve change since. Tokens read only live have one point and no story yet.
+Token Autopsy opens with the token over time ([story.ts](../server/views/story.ts), API `story`). Every stored observation of the token up to the viewed snapshot is one point; recorded moves are drawn where they happened. The move in focus, a [pinned](#pinned-findings) move or else the last move, is shown with the metrics of the observation before it, at it and now. One position, the holder estimate or else the `positionProbeUsd` reference, is held fixed across all points and drawn against the reserve inside the `exit.high` and `exit.medium` bands, so its change comes from the reserve alone. The text counts snapshots and hours since the last move and the reserve change since. Tokens read only live have one point and no story yet.
 
 **The move first.** Token Autopsy opens with the move, the rule that recorded it and what the next snapshot showed, before any other evidence. The row of the comparison that carries the rule recorded at the move (its state code: reserve for `STATE_DECLINING_RESERVE`, the 6h ÷ 24h volume rate for the volume rules, Alive and Reviving, Zombie signals for `STATE_ZOMBIE`, trades for Dormant and few trades) is marked and listed first; the other metrics open on request. For the reserve rule the base is shown too: the highest stored reserve of the `reserveWindowHours` before the move, and the change from it at the move. The block's headline is the story's first line (`STORY_SINCE`, or `STORY_NO_MOVE` without a recorded move): how long the state has held, in later snapshots and hours. The outcome card names the next snapshot's read (Move confirmation) and links to State Durability, whose level, Settled rule and base rate appear only in that card. Without a recorded move there is no outcome card and the block reads state → signals that fired → how long it has held; the evidence section is titled Evidence for this state and Trading Structure shows only Now. Who traded and Which pool each show one brief line without windows, dates or pool addresses (`structure.brief`: `STRUCT_BRIEF`, `STRUCT_BRIEF_SPLIT`; `poolActivity.brief`: `POOLS_BRIEF_*`, or the coverage line when the pools cannot be compared); the full sentences stay in their cards. Pool Migration opens as a card only when a pool share shifted or every pool faded, and is one status line otherwise.
 

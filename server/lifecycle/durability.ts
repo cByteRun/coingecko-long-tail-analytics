@@ -22,7 +22,7 @@ export function durabilityLevel({ state, observed, snapshots, hours, recentMoves
 /** Moves between classified states, newest first, with their time. */
 export interface DurabilityMove { from: State; to: State; at: string }
 
-export function stateDurability({ state, history, moves, base, asOf, seed }: {
+export function stateDurability({ state, history, moves, base, asOf, seed, focus }: {
   state: State;
   /** Stored observations up to the viewed snapshot, oldest first. */
   history: { asOf: Date; state: State }[];
@@ -32,6 +32,8 @@ export function stateDurability({ state, history, moves, base, asOf, seed }: {
   base: (MoveTally & { since: string | null }) | null;
   asOf: string | null;
   seed: string;
+  /** The classified move the page explains, when a finding names one; otherwise the last classified move is read. */
+  focus?: DurabilityMove | null;
 }): StateDurability {
   const now = asOf ? Date.parse(asOf) : history.at(-1)?.asOf.getTime() ?? null;
   const classified = moves.filter((move) => move.from !== 'Unknown' && move.to !== 'Unknown');
@@ -44,7 +46,7 @@ export function stateDurability({ state, history, moves, base, asOf, seed }: {
   const hours = start != null && now != null ? Math.round((now - start) / 360000) / 10 : null;
   const level = durabilityLevel({ state, observed: history.length > 0, snapshots, hours, recentMoves });
 
-  const lastClassified = classified[0] ?? null;
+  const lastClassified = focus && focus.from !== 'Unknown' && focus.to !== 'Unknown' ? focus : classified[0] ?? null;
   const next = lastClassified ? history.find((row) => row.asOf.getTime() > Date.parse(lastClassified.at))?.state ?? null : null;
   const move = lastClassified ? { from: lastClassified.from, to: lastClassified.to, at: lastClassified.at, check: moveCheck(lastClassified.from, lastClassified.to, next) } : null;
   const read = base ? base.held + base.reverted + base.onward : 0;

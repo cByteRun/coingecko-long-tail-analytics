@@ -88,3 +88,16 @@ describe('stateDurability', () => {
     expect(plain(live.text)).toMatch(/No durability yet/);
   });
 });
+
+describe('stateDurability with a pinned move', () => {
+  it('reads the outcome of the pinned move, not the later one', () => {
+    const history = run(['Alive', 'Declining', 'Declining', 'Zombie']);
+    const moves = [
+      { from: 'Declining' as State, to: 'Zombie' as State, at: at(3).toISOString() },
+      { from: 'Alive' as State, to: 'Declining' as State, at: at(1).toISOString() },
+    ];
+    const result = stateDurability({ state: 'Zombie', history, moves, asOf: at(3).toISOString(), seed: 'x', base: null, focus: moves[1] });
+    expect(result.move).toMatchObject({ from: 'Alive', to: 'Declining', check: 'held' });
+    expect(result.since).toBe(at(3).toISOString());
+  });
+});

@@ -22,6 +22,16 @@ Start with the [judging criteria](docs/BRIEF.md#what-judges-look-for). Each feat
 
 Use the CoinGecko Pump.fun study as published, with its sample and cutoff. Keep Token Pulse cohort results tied to their own inputs and snapshot. Describe anomaly scores as counts of heuristic signals and state that manipulation is unproven. Reserve probability claims for calibrated models. Use Unknown for insufficient classification inputs. Real CoinGecko snapshots power the interface and exports. Clearly label synthetic examples in documentation.
 
+### Local database safety
+
+`data/pglite` holds the only snapshot history, which the forward test grades against. PGlite allows one process per directory: a second process corrupts the WAL, and the database then stops opening.
+
+- **Never open the live directory from a second process.** That includes a script, a test or a one-off `node` call while `pnpm dev` or `pnpm start` runs. `server/db/client.ts` writes `data/pglite.lock` with the owner's PID and refuses a second opener; do not delete a lock whose process is alive.
+- **Work on a copy.** Stop the server first, then copy, for example `cp -a data/pglite data/pglite-copy-$(date -u +%Y%m%dT%H%MZ)`, restart the server and run the script with `PGLITE_DIR=<copy>`. A copy taken while the server runs may not open.
+- **Back up before risky work.** Before a migration, a `--write` or `--fill` run, or any repair, take a stopped copy and keep it until the result is checked. Never edit, move or delete `data/pglite` itself without the owner's approval.
+- **When it will not open,** do not point `.env` at a new empty directory: the server would start a fresh history. Keep the damaged directory, repair a copy, and switch only after the copy opens and its snapshot, state and transition counts check out.
+- **`PGLITE_DIR` changes need a full restart** of `pnpm dev`. `node --watch` keeps the environment of its parent process.
+
 ## Analytics and generated text
 
 Judges score the accuracy of the analysis first. Each published sentence must trace to a rule in [Methodology](docs/METHODOLOGY.md), and the [validation ledger](docs/VALIDATION.md) must show how well it holds.
