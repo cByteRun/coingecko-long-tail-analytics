@@ -36,7 +36,14 @@ export const slot = {
   time: (value: string | Date | null | undefined): Slot | null => (value ? { kind: 'time', value: new Date(value).toISOString() } : null),
 };
 
-const compact = (value: number, digits: number) => new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: digits }).format(value);
+// Building an Intl.NumberFormat costs far more than formatting with one, so each is built once.
+const compactFormats = new Map<number, Intl.NumberFormat>();
+const compact = (value: number, digits: number) => {
+  let formatter = compactFormats.get(digits);
+  if (!formatter) compactFormats.set(digits, formatter = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: digits }));
+  return formatter.format(value);
+};
+const counts = new Intl.NumberFormat('en-US');
 const percent = (value: number) => {
   const scaled = Math.abs(value * 100);
   // A share that rounds to zero is still above zero: say so instead of printing 0.0%.
@@ -57,7 +64,7 @@ export function format({ kind, value }: Slot): string {
     case 'change': return `${value > 0 ? '+' : value < 0 ? '−' : ''}${percent(Math.abs(value))}`;
     case 'pp': return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(1)} pp`;
     case 'points': return `${Math.abs(value).toFixed(1)} pp`;
-    case 'count': return Math.round(value).toLocaleString('en-US');
+    case 'count': return counts.format(Math.round(value));
     case 'x': return `${Math.abs(value) < 1 ? value.toFixed(2) : value.toFixed(1)}×`;
     case 'num': return value.toFixed(1);
     default: return String(value);
@@ -74,7 +81,12 @@ export function hash(text: string) {
   return value;
 }
 
-const placeholders = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]);
+const parsed = new Map<string, string[]>();
+const placeholders = (text: string) => {
+  let names = parsed.get(text);
+  if (!names) parsed.set(text, names = [...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]));
+  return names;
+};
 
 /** Literal digits a template may contain: time windows, survival days and top-N wallet groups. */
 const allowedLiterals = /\b\d+h\b|\bD\d+\+?|\b[Tt]op-\d+\b/g;
@@ -100,13 +112,23 @@ const upperFirst = (text: string) => {
   return text.slice(0, index) + text.charAt(index).toUpperCase() + text.slice(index + 1);
 };
 
+let index: Map<string, (typeof templates)[number]> | undefined;
+/** Templates by code and context; the first entry wins, as `find` did. */
+const templateIndex = () => {
+  if (!index) {
+    index = new Map();
+    for (const template of templates) if (!index.has(`${template.code}|${template.context}`)) index.set(`${template.code}|${template.context}`, template);
+  }
+  return index;
+};
+
 /**
  * Render one code in one context. The richest variant whose slots are all present is chosen,
  * ties broken by a weighted stable hash of code, context and seed. Returns null when no variant qualifies
  * or the result fails a check.
  */
 export function say(code: string, context: Context, slots: Slots, seed: string): string | null {
-  const entry = templates.find((template) => template.code === code && template.context === context);
+  const entry = templateIndex().get(`${code}|${context}`);
   if (!entry) throw new Error(`No template for ${code} in ${context}`);
   const eligible = entry.variants.filter((variant) => placeholders(variant.text).every((name) => slots[name] != null));
   if (!eligible.length) return null;

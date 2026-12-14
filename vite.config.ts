@@ -10,5 +10,16 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./web/src', import.meta.url)), '@shared': fileURLToPath(new URL('./shared', import.meta.url)) } },
   server: { port: 5173, proxy: { '/api': { target: `http://127.0.0.1:${port}`, changeOrigin: true, xfwd: true } } },
-  build: { outDir: 'dist', emptyOutDir: true },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    // The framework changes less often than the app, so it gets its own chunk and stays in the browser cache across releases.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'framework', test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|@tanstack[\\/][^\\/]+)[\\/]/, priority: 10 }],
+        },
+      },
+    },
+  },
 });

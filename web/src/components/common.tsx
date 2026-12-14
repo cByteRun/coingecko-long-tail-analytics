@@ -64,7 +64,7 @@ export function TokenAvatar({ image, symbol, mint, size = 28, className }: { ima
     return () => clearTimeout(timer);
   }, [source, loaded]);
   return source ? (
-    <img src={source} alt="" width={size} height={size} referrerPolicy="no-referrer" onLoad={() => setLoaded(source)} onError={() => setFailed((list) => [...list, source])}
+    <img src={source} alt="" width={size} height={size} decoding="async" referrerPolicy="no-referrer" onLoad={() => setLoaded(source)} onError={() => setFailed((list) => [...list, source])}
       className={cn('shrink-0 rounded-full bg-muted object-cover ring-1 ring-white/10', className)} style={{ width: size, height: size }} />
   ) : (
     <span className={cn('grid shrink-0 place-items-center rounded-full font-bold ring-1 ring-white/10', className)}

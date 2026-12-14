@@ -123,6 +123,7 @@ token-pulse/
 │   ├── index.ts                    [implemented]  local HTTP server and scheduler
 │   ├── app.ts                      [implemented]  HTTP routes and response policy
 │   ├── coingecko.ts                [implemented]  SDK, public fallback, queue and LRU
+│   ├── read-cache.ts               [implemented]  bounded process-local caches for application reads, dropped on data writes
 │   ├── snapshot.ts                 [implemented]  collection and persistence
 │   ├── store.ts                    [implemented]  database queries
 │   ├── db/                         [implemented]  database clients and schema
@@ -144,6 +145,7 @@ token-pulse/
 │   ├── views/survival.ts           [implemented]  Survival Study: active at an age per cohort and per launchpad, curves, flow
 │   ├── lifecycle/retention.ts      [implemented]  Does Golden hold Alive: one reading per token, Golden against other Alive, Fisher exact test
 │   ├── views/feed.ts               [implemented]  move events shared by Lifecycle Feed (/feed) and Daily Research: newest moves, reasons, outcomes and the newest snapshot's changes
+│   ├── views/cached.ts             [implemented]  per-snapshot caches of the common screen reads and warm-up after collection
 │   ├── views/now.ts                [implemented]  Daily Research current read of the newest snapshot (docs/DAILY_RESEARCH.md)
 │   ├── views/confirm.ts            [implemented]  move confirmation tally and generated lines for Market Pulse and Token Screener
 │   ├── controls.ts                 [implemented]  controls C1: scores recorded pools responses of pre-registered deep markets
@@ -182,7 +184,7 @@ token-pulse/
 
 1. The collector pages through trending and new Solana pools. Analyst mode seeds age buckets through Megafilter. Batch pool reads refresh previously observed markets.
 2. The collector groups observations by mint, retains source labels and keeps the main pool among overlapping observations: the largest active pool with at least `mainPoolActiveShare` of the largest reserve, else the largest reserve. Metadata enrichment supplies sector and holder context.
-3. The lifecycle rules use pool metrics and previous observations for state, score and explanation. A changed state creates a transition row. The collector prunes token state rows older than 35 days.
+3. The lifecycle rules use pool metrics and previous observations for state, score and explanation. A changed state creates a transition row. The snapshot row, its states and its transitions are written in one transaction, so no reader sees a partial snapshot. The collector prunes token state rows older than 35 days.
 4. Market Pulse, Token Screener and Survival Study aggregate saved data. Autopsy loads recent trades, candles and metadata on demand, with additional holder and liquidity evidence when available. Autopsy keeps the two sources apart in its response: `token.signals` and `snapshotScore` are stored with the snapshot and decide the state; `sample` recounts the signals on the trade sample read when the page opened, and `sources` gives the snapshot time, the read time, the sample size and interval, and generated lines (`autopsy_source`). A stored snapshot other than the newest reads nothing on open (`sources.archived`). Links from findings carry `?snapshot=&move=`; the response's `pin` names that move and any move recorded after it ([Pinned findings](METHODOLOGY.md#pinned-findings)). See [Two sources on one page](METHODOLOGY.md#two-sources-on-one-page).
 5. Wallet Check reads a wallet's balances on request, takes the state of each held token from the latest snapshot or a live read of its pools, and returns the summary without storing the address.
 6. After each snapshot the collector writes a new Daily Research edition when the latest is `reportEditionHours` (6h) older; a snapshot gets at most one edition. Reading a report adds a "Since publication" block computed from the snapshots stored after it, never saved with the report. A report UUID refers to a stored payload, from which PNG artwork is rendered. Token and cohort cards produce both their text and artwork from the same current analysis.
@@ -191,7 +193,7 @@ The local scheduler uses a default 15-minute interval. It checks frequently and 
 
 ## CoinGecko API and caching
 
-Successful responses are held in a process-local LRU of up to 2,000 entries. The cache key is the upstream path and query string. Identical pending calls share a promise. Requests are serialized and spaced by mode, with backoff for rate limiting. Runtime instances keep independent caches. Postgres persists product observations, independently of the response TTLs. [Implementation](../server/coingecko.ts)
+Successful responses are held in a process-local LRU of up to 2,000 entries. The cache key is the API mode, upstream path and normalized query. Identical pending calls share a promise. Analyst has up to four requests in flight with 150 ms between starts. Public calls are serial with 2.6 seconds between starts. Both modes back off on rate limits. Runtime instances keep independent caches. Postgres persists product observations independently of the response TTLs. [Implementation](../server/coingecko.ts)
 
 | API call | Cache TTL | Access or caller |
 | --- | --- | --- |
@@ -228,7 +230,7 @@ Short paths in the table are relative to `/onchain/networks/solana`. Keyless mod
 | `POST /api/research` | Create a report from the latest snapshot, or return the edition already written for it |
 | `POST /api/snapshots/refresh`, `GET /api/cron/snapshot` | Trigger collection. Refresh is local only (403 on a hosted deployment) and limited to 4 an hour. The hosted cron requires `CRON_SECRET` and answers 503 without it |
 
-Write routes accept the app's own origin only. Application responses default to `Cache-Control: no-store`. The report PNG uses `public, max-age=31536000, immutable`. TanStack Query keeps its own client query state and refetch intervals. [Route implementation](../server/app.ts) · [Client queries](../web/src/lib/api.ts)
+Write routes accept the app's own origin only. GET reads of `/api/pulse`, `/api/tokens`, `/api/feed`, `/api/survival` and `/api/research` use `Cache-Control: private, no-cache` with a weak ETag, so a repeat read of an unchanged snapshot answers 304 without a body. Other application responses default to `no-store`, Wallet Check included. JSON responses are gzip-compressed and every API response carries `Server-Timing`. The report PNG uses `public, max-age=31536000, immutable`. Process-local caches ([read cache](../server/read-cache.ts), [view cache](../server/views/cached.ts)) hold snapshot rows, move events and the common Pulse, Screener, Feed and Daily Research results for up to 5 minutes, keyed by the newest snapshot ID. Collection and report writes drop them in the writing process; a read that started before the change is not kept. After each local snapshot and on start the server computes the default screens once. Token Autopsy results are kept 10 seconds, keyed by mint, snapshot and move. Reads with a visit time, a watchlist or `movedSince` are computed per request. Golden retention reads only snapshots newer than those it holds. TanStack Query keeps its own client query state and refetch intervals. Explicitly pinned Screener queries do not poll. Screen modules load when their route opens; Market Pulse is fetched with the shell, and React, React Router and TanStack Query ship in a separate `framework` chunk. [Route implementation](../server/app.ts) · [Client queries](../web/src/lib/api.ts)
 
 ## Share links
 
@@ -256,7 +258,7 @@ The [track brief](BRIEF.md#what-to-submit) disqualifies leaked API keys, and its
 | --- | --- | --- |
 | Never commit API keys (brief) | `.env` and `/data/` are ignored. `.env.example` keeps `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET` empty. No tracked file holds a `CG-` key or a database URL with a password | `repository hygiene` |
 | The key stays private (access terms) | Only the server reads `COINGECKO_API`. Browser code reads no environment and calls no CoinGecko host. The browser talks to `/api` only (`connect-src 'self'`) | `keeps the key on the server` |
-| No one else spends the key (access terms) | Write routes accept the app's own origin only, matched exactly, so `localhost.example.com` fails. Wallet Check accepts `application/json` only, which other sites cannot send without a CORS preflight that fails. Limits: 6 checks a minute and 60 a day per connection, 2,000 a day overall. Hosted collection runs only on the cron with `CRON_SECRET`. All CoinGecko calls go through one serialized queue | `API key protection` |
+| No one else spends the key (access terms) | Write routes accept the app's own origin only, matched exactly, so `localhost.example.com` fails. Wallet Check accepts `application/json` only, which other sites cannot send without a CORS preflight that fails. Limits: 6 checks a minute and 60 a day per connection, 2,000 a day overall. Hosted collection runs only on the cron with `CRON_SECRET`. All CoinGecko calls go through the shared, paced client | `API key protection` |
 | Wallet addresses stay private | The address travels in a POST body, never a URL. It is not returned, logged or stored in the database. Balances are read past the shared response cache and kept 10 minutes under a SHA-256 of the address, without the address. Upstream errors are reduced to their status. The connection asks only for the public address: no signature, no transaction, nothing in browser storage. Rate limits key on a hash of the IP | `wallet privacy` |
 | No content from token creators runs in the app | The browser loads images only from CoinGecko and two platform CDNs (page CSP). The server reads metadata and images only from IPFS gateways, Arweave and Irys over https, without redirects, within 5 s, up to 64 KB of JSON or 256 KB of image. It serves only PNG, JPEG, WebP, GIF or AVIF, checked by their first bytes, never SVG. Monograms contain only letters and digits | `token icons` |
 | Pages resist injection and framing | Page CSP: scripts, styles, fonts and requests from the app only, images from the icon hosts. API responses: `nosniff`, `no-referrer`, `DENY` framing and `default-src 'none'` | `sends protective headers`, `allows page images from the icon hosts only` |

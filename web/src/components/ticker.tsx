@@ -1,17 +1,14 @@
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, ChevronUp, Database, FileText, Skull, Sparkles, Star } from 'lucide-react';
-import type { TokenRow } from '@shared/types';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { usePulse, useTokens } from '@/lib/api';
+import { usePulse } from '@/lib/api';
 import { ago, count, dateTime, pct } from '@/lib/format';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 import { Marked, StateBadge, TokenAvatar } from './common';
 import { GradeChip, grades } from './watch';
 
-const gradeRank = { Golden: 3, Revival: 2, Clean: 1 } as const;
-const maxWatch = 10;
 const maxMoves = 8;
 
 /** Star that adds a token to the personal watchlist, or removes it. */
@@ -55,14 +52,10 @@ function TokenItem({ row, children }: { row: { mint: string; symbol: string; ima
  */
 export function InsightTicker() {
   const pulse = usePulse('7');
-  const tokens = useTokens();
   const watchlist = useWatchlist();
   const data = pulse.data;
   const asOf = data?.meta.asOf ?? null;
-  const watch = useMemo(() => (tokens.data?.tokens ?? [])
-    .filter((row): row is TokenRow & { lens: NonNullable<TokenRow['lens']> & { grade: NonNullable<NonNullable<TokenRow['lens']>['grade']> } } => !!row.lens?.grade)
-    .sort((a, b) => gradeRank[b.lens.grade] - gradeRank[a.lens.grade] || (a.trendingRank ?? 999) - (b.trendingRank ?? 999))
-    .slice(0, maxWatch), [tokens.data]);
+  const watch = data?.watch?.ticker ?? [];
   const moves = (data?.transitions ?? []).slice(0, maxMoves);
 
   const groups: ReactNode[] = [];
@@ -99,7 +92,7 @@ export function InsightTicker() {
       <Group key="watch" icon={Sparkles} label="Latest snapshot · Tokens to watch" to="/screener?trending=watch&sort=grade" tone="text-[#f5c84c]">
         {watch.map((row) => (
           <TokenItem key={row.mint} row={row}>
-            <GradeChip grade={row.lens.grade} className="text-[10.5px]" />
+            <GradeChip grade={row.grade} className="text-[10.5px]" />
             <StateBadge state={row.state} className="px-1.5 text-[10.5px]" />
           </TokenItem>
         ))}
@@ -112,7 +105,7 @@ export function InsightTicker() {
   const duration = `${Math.max(45, (moves.length + watch.length + 4) * 6)}s`;
 
   return (
-    <footer aria-label="Snapshot insights" className="insight-ticker fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t bg-background/92 pr-2 backdrop-blur-md">
+    <footer aria-label="Snapshot insights" className="insight-ticker fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t bg-background/95 pr-2">
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer"
         title={asOf ? `Data from the CoinGecko API, snapshot ${dateTime(asOf)} UTC` : 'Data from the CoinGecko API'}
         className="ticker-source flex h-full shrink-0 items-center gap-2 border-r pr-3 pl-3 text-[11.5px] leading-tight">
@@ -129,7 +122,7 @@ export function InsightTicker() {
               {run}
               <div className="ticker-copy flex shrink-0 items-center" aria-hidden="true" inert>{groups}</div>
             </div>
-          : <p className="px-2 text-[12px] text-muted-foreground">{pulse.isPending || tokens.isPending ? 'Loading the latest snapshot…' : 'Findings appear here once a snapshot is collected.'}</p>}
+          : <p className="px-2 text-[12px] text-muted-foreground">{pulse.isPending ? 'Loading the latest snapshot…' : 'Findings appear here once a snapshot is collected.'}</p>}
       </div>
 
       <DropdownMenu>

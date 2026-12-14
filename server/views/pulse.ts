@@ -12,6 +12,7 @@ import { lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTr
 import { stateDurability } from '../lifecycle/durability.ts';
 import { goldenHold } from '../lifecycle/retention.ts';
 import { tally } from '../lifecycle/confirm.ts';
+import { probeExit } from '../exit.ts';
 import { isBondingCurve } from '../universe/pools.ts';
 import { segmentFindings, segmentMoves, viewTotals } from './segments.ts';
 import { ageDays, compareLabel, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
@@ -254,8 +255,16 @@ function snapshotWatch(rows: TokenRow[], asOf: Date, baseline: { rows: TokenRow[
   const currentGrades = ranked.map((row) => ({ row, grade: watchGrade(row) }));
   const earlier = baseline?.rows.filter(isSnapshotWatch).map((row) => ({ row, grade: watchGrade(row) }));
   const currentByMint = new Map(rows.map((row) => [row.mint, row]));
+  const exitCounts: NonNullable<PulseWatch['exitCounts']> = {};
+  for (const row of trending) {
+    const { level } = probeExit(row.metrics.reserveUsd);
+    exitCounts[level] = (exitCounts[level] ?? 0) + 1;
+  }
   return {
     trending: trending.length,
+    exitCounts,
+    ticker: watchGrades.flatMap((grade) => currentGrades.filter((entry) => entry.grade === grade)
+      .map(({ row: { mint, symbol, image, state } }) => ({ mint, symbol, image, state, grade }))).slice(0, 10),
     coverage: watchCoverage(trending, asOf),
     grades: watchGrades.map((grade) => {
       const group = currentGrades.filter((entry) => entry.grade === grade);
@@ -353,7 +362,10 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     into: allStates.filter((state) => state !== 'Unknown').map((state) => ({ state, count: into(state) })),
     text: say(scoped.length ? 'BRIEF_MOVES' : 'BRIEF_QUIET', 'pulse_brief', briefSlots, snapshot.asOf.toISOString()) ?? '',
   } : null;
-  const windowMoves = (await recentTransitions(400, since, undefined, snapshot.asOf, true)).filter((move) => inView.has(move.mint));
+  // The 24h moves feed the card below; without a visit window they are also the brief's window, so they are read once.
+  let dayRead: ReturnType<typeof recentTransitions> | undefined;
+  const dayMoves = () => (dayRead ??= recentTransitions(400, new Date(now - day), undefined, snapshot.asOf, true));
+  const windowMoves = (await (sinceVisit ? recentTransitions(400, since, undefined, snapshot.asOf, true) : dayMoves())).filter((move) => inView.has(move.mint));
   // Latest move insight: the newest move a later snapshot has read again, so its outcome is known; else the newest.
   let latestMove: Pulse['latestMove'] = null;
   const readAgain = await moveChecks(since, snapshot.asOf);
@@ -423,7 +435,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     sectors,
     launchpads,
     // The card names the 24h before the snapshot and sits beside the brief, so it lists the same view's tokens.
-    transitions: (await recentTransitions(400, new Date(now - day), undefined, snapshot.asOf, true)).filter((move) => inView.has(move.mint)).slice(0, 5),
+    transitions: (await dayMoves()).filter((move) => inView.has(move.mint)).slice(0, 5),
     research: await latestResearch(snapshot.asOf, snapshot.id === history[0]?.id),
   };
 }

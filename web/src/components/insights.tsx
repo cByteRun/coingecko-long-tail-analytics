@@ -1,12 +1,12 @@
 import { findingPath } from '@/components/path';
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useLocation, type Location } from 'react-router';
 import {
   Activity, ArrowLeftRight, Bookmark, Droplet, FileSearch, Footprints, Layers, ListTree, Scale, Skull, Star,
 } from 'lucide-react';
-import type { Autopsy, ExitLevel, TokenRow, WatchGrade } from '@shared/types';
+import type { Autopsy } from '@shared/types';
 import { methodology } from '@shared/methodology';
-import { useAutopsy, usePulse, useTokens } from '@/lib/api';
+import { useAutopsy, usePulse } from '@/lib/api';
 import { Marked, stateColor } from '@/components/common';
 import { DurabilityChip, durabilityTone } from '@/components/durability';
 import { count, usd } from '@/lib/format';
@@ -22,25 +22,6 @@ export function isCurrent(to: string, location: Location) {
   const here = new URLSearchParams(location.search);
   if (!target.search) return !location.hash && !here.has('watch') && !here.has('trending') && !here.has('state') && !here.has('exit');
   return [...target.searchParams].every(([key, value]) => here.get(key) === value) && !location.hash;
-}
-
-/** Counts behind the rail badges: the trending tokens of the selected or latest snapshot, the population Daily Research reads. */
-function useLensCounts(snapshot?: string) {
-  const tokens = useTokens(snapshot);
-  return useMemo(() => {
-    const trending = (tokens.data?.tokens ?? []).filter((row) => row.trendingRank != null);
-    const by = <K extends string>(key: (row: TokenRow) => K | null | undefined) => trending.reduce<Partial<Record<K, number>>>((acc, row) => {
-      const value = key(row);
-      if (value) acc[value] = (acc[value] ?? 0) + 1;
-      return acc;
-    }, {});
-    return {
-      ready: !!tokens.data?.meta.asOf,
-      trending: trending.length,
-      exit: by<ExitLevel>((row) => row.probe?.level),
-      grade: by<WatchGrade>((row) => row.lens?.grade),
-    };
-  }, [tokens.data]);
 }
 
 const group = 'px-3 pb-1 text-[10.5px] font-semibold tracking-[0.09em] text-muted-foreground uppercase';
@@ -147,7 +128,7 @@ export function InsightRail() {
   const onPulse = location.pathname === '/pulse';
   const snapshot = onPulse ? new URLSearchParams(location.search).get('snapshot') ?? undefined : undefined;
   const pulse = usePulse('7', 'trending', snapshot);
-  const counts = useLensCounts(snapshot);
+  const counts = pulse.data?.watch;
   const watchlist = useWatchlist();
   const drafts = useSavedDrafts();
   const anchors = useScreenAnchors(location);
@@ -160,7 +141,8 @@ export function InsightRail() {
   const probe = usd(methodology.positionProbeUsd);
   // On a token the rail reads the same Autopsy query the screen already loaded, so it adds no request.
   const tokenMint = onToken ? location.pathname.split('/')[2] : undefined;
-  const tokenView = useAutopsy(tokenMint, new URLSearchParams(location.search).get('snapshot') ?? undefined);
+  const params = new URLSearchParams(location.search);
+  const tokenView = useAutopsy(tokenMint, params.get('snapshot') || undefined, params.get('move') || undefined);
   const latest = pulse.data?.latestMove;
   return (
     <aside className="insight-rail sticky top-[60px] hidden h-[calc(100vh-60px-var(--ticker-h))] w-[232px] shrink-0 flex-col overflow-y-auto border-r bg-background/90 px-2 py-3 scrollbar-thin lg:flex">
@@ -198,14 +180,14 @@ export function InsightRail() {
 
         {!onToken && <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
           <p className={group}>Key insights</p>
-          <RailLink to="/pulse#lifecycle-mix" icon={Activity} title="Which state grew" hint={<Marked text={read?.answers?.mix ?? 'Six states in this snapshot'} />} badge={counts.ready ? count(counts.trending) : undefined} />
+          <RailLink to="/pulse#lifecycle-mix" icon={Activity} title="Which state grew" hint={<Marked text={read?.answers?.mix ?? 'Six states in this snapshot'} />} badge={counts ? count(counts.trending) : undefined} />
           <RailLink to="/screener?trending=1&state=Zombie&sort=score" icon={Skull} title="Why tokens read Zombie" hint={<Marked text={read?.tags.why ?? 'Zombie signals that fired'} />} badge={insight?.zombies} />
           <RailLink to="/feed" icon={ArrowLeftRight} title="Lifecycle Feed" hint="Every move today, and did it hold" />
           <RailLink to="/research#edition-evidence" icon={Layers} title="Daily Research" hint={pulse.data?.research ? <Marked text={pulse.data.research.title} /> : "Today's edition and its evidence"} />
           <RailLink to="/pulse#why-it-matters" icon={FileSearch} title="Why it matters" hint="Sources behind the read" />
           <RailLink to="/screener?trending=1&exit=Low&sort=liquidity" icon={Scale} title="Position vs. reserve" hint={<Marked text={read?.tags.position ?? `Exit Capacity of ${probe}, estimate by reserve`} />}>
-            {counts.ready && (['High', 'Medium', 'Low'] as const).map((level) => (
-              <MiniChip key={level} to={`/screener?trending=1&exit=${level}&sort=liquidity`} label={level} value={counts.exit[level]} tone={exitTone[level]}
+            {counts?.exitCounts && (['High', 'Medium', 'Low'] as const).map((level) => (
+              <MiniChip key={level} to={`/screener?trending=1&exit=${level}&sort=liquidity`} label={level} value={counts.exitCounts?.[level]} tone={exitTone[level]}
                 title={`Trending tokens where a ${probe} position is at Exit Capacity ${level}`} />
             ))}
           </RailLink>

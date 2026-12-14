@@ -91,12 +91,10 @@ async function poolSet(mint: string, main: string): Promise<PoolInput[]> {
  * CoinGecko liquidity events of the pool when they can be read (`read`), else reserve changes between stored snapshots.
  * Only a CoinGecko event names an add or a removal; a reserve change between snapshots is read in USD.
  */
-async function liquidityEvents(pool: string, history: { asOf: Date; metrics: Metrics }[], archived: boolean): Promise<{ events: LiquidityEvent[]; read: boolean }> {
-  if (!archived && sourceMode() === 'pro') {
+function liquidityEvents(response: { data?: { attributes: any }[] } | null, history: { asOf: Date; metrics: Metrics }[]): { events: LiquidityEvent[]; read: boolean } {
+  if (response) {
     try {
-      const response = await optionalEvidence(cg(`${solana}/pools/${pool}/liquidity_events`, {}, 30 * 60000), null);
-      if (!response) throw new Error('Liquidity events unavailable.');
-      const events = (response?.data ?? []).slice(0, liquidityEventsRead).map(({ attributes: a }: any) => ({
+      const events = (response.data ?? []).slice(0, liquidityEventsRead).map(({ attributes: a }): LiquidityEvent => ({
         at: a.block_timestamp, kind: a.kind,
         usd: (num(a.base_token_amount) ?? 0) * (num(a.base_token_price_in_usd) ?? 0) + (num(a.quote_token_amount) ?? 0) * (num(a.quote_token_price_in_usd) ?? 0),
         after: null, source: 'coingecko', tx: a.tx_hash ?? null,
@@ -216,7 +214,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const database = await db();
   const [stored] = await database.select().from(tokens).where(eq(tokens.mint, mint));
   const archived = !!observed && snapshot?.id !== latestId;
-  const [trades, candles, allHistory, moves, tokenInfo, topHolders, poolInputs, later] = await Promise.all([
+  const [trades, candles, allHistory, moves, tokenInfo, topHolders, poolInputs, later, liquidityResponse] = await Promise.all([
     archived ? [] as Trade[] : optionalEvidence(tradesOf(token.pool), [] as Trade[]),
     archived ? [] : optionalEvidence(candlesOf(token.pool), []),
     tokenHistory(mint),
@@ -226,6 +224,8 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
       ? optionalEvidence(cg(`${solana}/tokens/${mint}/top_holders`, { holders: 10 }, 3600000), null) : null,
     archived ? [] as PoolInput[] : optionalEvidence(poolSet(mint, token.pool), [] as PoolInput[]),
     pinnedMove && archived ? recentTransitions(20, new Date(until.getTime() + 1), mint) : [] as Transition[],
+    !archived && sourceMode() === 'pro'
+      ? optionalEvidence(cg(`${solana}/pools/${token.pool}/liquidity_events`, {}, 30 * 60000), null) : null,
   ]);
   const history = allHistory.filter((row) => row.asOf <= until);
   // The event this page explains: the move a finding names, else the last move. Every block that compares around a move
@@ -285,7 +285,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   for (const move of [...moves].reverse()) timeline.push({ state: move.to, at: move.at });
   if (!firstState) timeline.push({ state: token.state, at: info.asOf ?? new Date().toISOString() });
 
-  const { events: liquidity, read: liquidityRead } = await liquidityEvents(token.pool, history.map((row) => ({ asOf: row.asOf, metrics: row.metrics as Metrics })), archived);
+  const { events: liquidity, read: liquidityRead } = liquidityEvents(liquidityResponse, history.map((row) => ({ asOf: row.asOf, metrics: row.metrics as Metrics })));
   const transitionEvidence = [...new Set([focus, ...moves].filter((move): move is Transition => !!move))].slice(0, 2).map((move): EvidenceItem => ({
     at: move.at, kind: 'State Transition', detail: move.detail, source: 'Token Pulse', url: null,
   }));

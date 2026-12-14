@@ -130,7 +130,7 @@ What each figure means and why two of them can differ (a published edition again
 
 ## How CoinGecko API is used
 
-The [server client](server/coingecko.ts) uses the official TypeScript SDK with an Analyst key, or public GeckoTerminal endpoints without one. The browser calls only Hono. Upstream responses sit in a **server-side in-memory LRU** (2,000 entries, keyed by path and query; identical concurrent requests share one promise). **Persistent snapshots** (observations, transitions and reports) live in Postgres, apart from that cache. Paths use `{solana}` for `/onchain/networks/solana`.
+The [server client](server/coingecko.ts) uses the official TypeScript SDK with an Analyst key, or public GeckoTerminal endpoints without one. The browser calls only Hono. Upstream responses sit in a **server-side in-memory LRU** (2,000 entries, keyed by API mode, path and normalized query). Identical concurrent reads share one promise. The Analyst client overlaps up to four calls with starts paced at 150 ms or more apart. Public calls run one at a time, at least 2.6 seconds apart. **Persistent snapshots** (observations, transitions and reports) live in Postgres. Paths use `{solana}` for `/onchain/networks/solana`.
 
 | Endpoint | Data · TTL | Product use and user value | Organizer goal |
 | --- | --- | --- | --- |
@@ -145,7 +145,7 @@ The [server client](server/coingecko.ts) uses the official TypeScript SDK with a
 | `{solana}/tokens/{mint}/top_holders` | Up to ten holders · 60 min, Analyst | Holder position for Exit Capacity | Actionable interpretation |
 | `/onchain/wallets/{address}/balances` | Holdings, USD value, pool reserve · 10 min, Analyst, cached without the address | Wallet Check | Wallet-level insight |
 
-**HTTP caching.** The daily report PNG has a versioned one-year cache. Other API responses default to `no-store` ([HTTP rules](docs/ARCHITECTURE.md#application-api)). CoinGecko attribution with the snapshot time appears on every screen, card and post.
+**Application and HTTP caching.** Collection publishes a snapshot, its states and its transitions in one transaction, then drops the server's read caches. Common Market Pulse, Token Screener, Lifecycle Feed and Daily Research results are kept per newest snapshot for up to 5 minutes and computed again after each snapshot and on server start, so the first reader does not wait. Token Autopsy keeps its 10-second window because it reads live trades. Reads with a visit time or a watchlist are computed per request. Snapshot reads are gzip-compressed and sent with `private, no-cache` and a weak ETag, so an unchanged repeat read answers 304. Wallet Check and write routes stay `no-store`. Every API response carries `Server-Timing`. The daily report PNG has a versioned one-year HTTP cache. CoinGecko attribution with the snapshot time appears on every screen, card and post. [HTTP rules](docs/ARCHITECTURE.md#application-api)
 
 ## How Solana is used
 

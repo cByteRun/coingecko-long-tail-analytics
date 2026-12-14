@@ -2,6 +2,7 @@ import { methodology as m } from '../../shared/methodology.ts';
 import type { LifecycleFeed, MoveEvent, SnapshotDelta, TokenRow } from '../../shared/types.ts';
 import { say, slot } from '../copy/render.ts';
 import { tally } from '../lifecycle/confirm.ts';
+import { readCache } from '../read-cache.ts';
 import { latestSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHistory, type SnapshotRef } from '../store.ts';
 
 /**
@@ -9,7 +10,13 @@ import { latestSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHi
  * observation showed and when, the state now, and whether this snapshot recorded it. Shared by the Lifecycle Feed and
  * the Daily Research current read, so a count in one opens to the same tokens in the other. docs/LIFECYCLE_FEED.md
  */
-export async function moveEvents(snapshot: SnapshotRef) {
+export function moveEvents(snapshot: SnapshotRef) {
+  // The events of a snapshot do not depend on the reader, so every feed variant and Daily Research share one read.
+  return snapshotEvents(`${snapshot.id}|${snapshot.asOf.toISOString()}`, () => loadMoveEvents(snapshot));
+}
+const snapshotEvents = readCache<Awaited<ReturnType<typeof loadMoveEvents>>>(4, 5 * 60_000);
+
+async function loadMoveEvents(snapshot: SnapshotRef) {
   const since = new Date(snapshot.asOf.getTime() - m.feed.hours * 3600000);
   const [moves, checks, rows, history] = await Promise.all([
     recentTransitions(m.feed.scan, since, undefined, snapshot.asOf, true),

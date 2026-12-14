@@ -5,9 +5,11 @@ import { cleanArchivedEvidence, legacyCode, stateReason, stateShort, transitionD
 import { format, slot, type Slot } from './copy/render.ts';
 import { poolAge, zombieSignals } from './detectors/zombie.ts';
 import { moveCheck, type MoveCheck } from './lifecycle/confirm.ts';
+import type { HoldRow } from './lifecycle/retention.ts';
 import { sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
 import { eventEvidence, snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
+import { readCache } from './read-cache.ts';
 
 export interface SnapshotRef { id: number; asOf: Date; source: string }
 
@@ -87,7 +89,18 @@ export async function meta(snapshot: SnapshotRef | null): Promise<Meta> {
   };
 }
 
-export async function rowsOf(snapshotId: number, until?: Date): Promise<(TokenRow & { transitionTo: State | null })[]> {
+type SnapshotRow = TokenRow & { transitionTo: State | null };
+// Token metadata can be refreshed by collection, even when the observation itself is historical.
+// Collection drops the cache when it writes; the TTL bounds staleness for instances that did not collect.
+const cachedSnapshotRows = readCache<SnapshotRow[]>(12, 5 * 60_000);
+
+export async function rowsOf(snapshotId: number, until?: Date): Promise<SnapshotRow[]> {
+  const rows = await cachedSnapshotRows(`${snapshotId}|${until?.getTime() ?? ''}`, () => loadRows(snapshotId, until));
+  // Autopsy may enrich the token profile in place. Keep that change local to the requesting view.
+  return rows.map((row) => ({ ...row }));
+}
+
+async function loadRows(snapshotId: number, until?: Date): Promise<SnapshotRow[]> {
   const database = await db();
   const rows = await database.select().from(tokenStates).innerJoin(tokens, eq(tokens.mint, tokenStates.mint))
     .where(eq(tokenStates.snapshotId, snapshotId));
@@ -201,18 +214,44 @@ export async function tokenHistory(mint: string) {
     .from(tokenStates).where(eq(tokenStates.mint, mint)).orderBy(tokenStates.asOf);
 }
 
-/** Compact rows for Golden retention: state, score and the four Golden inputs of every stored observation. */
-export async function holdRows(until: Date) {
+/**
+ * Hold rows by snapshot id. A stored observation never changes, every row of a snapshot shares its time, snapshot ids grow
+ * with time, and collection removes old history whole snapshots at a time. So the cache reads only snapshots newer than
+ * the last one it holds and drops those below the oldest id still stored.
+ */
+const holdBySnapshot = new Map<number, HoldRow[]>();
+let holdSync: Promise<void> = Promise.resolve();
+
+async function syncHoldRows() {
   const database = await db();
-  const result = await database.execute<{ mint: string; as_of: string; state: string; score: number; reserve: number | null; wallets24: number | null; buyers: number | null; sellers: number | null }>(sql`
-    select mint, as_of, state, score, (metrics->>'reserveUsd')::float8 as reserve, (metrics->'wallets'->>'h24')::float8 as wallets24,
+  const [{ oldest }] = (await database.execute<{ oldest: number | null }>(sql`select min(snapshot_id) as oldest from token_states`)).rows;
+  for (const id of holdBySnapshot.keys()) if (oldest == null || id < Number(oldest)) holdBySnapshot.delete(id);
+  const known = Math.max(0, ...holdBySnapshot.keys());
+  const result = await database.execute<{ snapshot_id: number; mint: string; as_of: string; state: string; score: number; reserve: number | null; wallets24: number | null; buyers: number | null; sellers: number | null }>(sql`
+    select snapshot_id, mint, as_of, state, score, (metrics->>'reserveUsd')::float8 as reserve, (metrics->'wallets'->>'h24')::float8 as wallets24,
       (metrics->>'buyers24h')::float8 as buyers, (metrics->>'sellers24h')::float8 as sellers
-    from token_states where as_of <= ${until}`);
-  return result.rows.map((row) => ({
-    mint: row.mint, t: new Date(row.as_of).getTime(), state: row.state as State, score: Number(row.score),
-    reserve: row.reserve == null ? null : Number(row.reserve), wallets24: row.wallets24 == null ? null : Number(row.wallets24),
-    buyers: row.buyers == null ? null : Number(row.buyers), sellers: row.sellers == null ? null : Number(row.sellers),
-  }));
+    from token_states where snapshot_id > ${known}`);
+  for (const row of result.rows) {
+    const id = Number(row.snapshot_id);
+    const list = holdBySnapshot.get(id) ?? [];
+    list.push({
+      mint: row.mint, t: new Date(row.as_of).getTime(), state: row.state as State, score: Number(row.score),
+      reserve: row.reserve == null ? null : Number(row.reserve), wallets24: row.wallets24 == null ? null : Number(row.wallets24),
+      buyers: row.buyers == null ? null : Number(row.buyers), sellers: row.sellers == null ? null : Number(row.sellers),
+    });
+    holdBySnapshot.set(id, list);
+  }
+}
+
+/** Compact rows for Golden retention: state, score and the four Golden inputs of every stored observation up to `until`. */
+export async function holdRows(until: Date): Promise<HoldRow[]> {
+  // One update at a time, so two readers never add the same snapshot twice.
+  holdSync = holdSync.catch(() => undefined).then(syncHoldRows);
+  await holdSync;
+  const limit = until.getTime();
+  const rows: HoldRow[] = [];
+  for (const list of holdBySnapshot.values()) if (list[0] && list[0].t <= limit) for (const row of list) rows.push(row);
+  return rows;
 }
 
 /** Sum of a metric over trending tokens for every snapshot in a window. */
@@ -256,10 +295,14 @@ export async function heldSince(mints: string[], until: Date): Promise<Map<strin
   for (let index = 0; index < mints.length; index += 500) {
     const chunk = mints.slice(index, index + 500);
     if (!chunk.length) continue;
+    const list = sql.join(chunk.map((mint) => sql`${mint}`), sql`, `);
+    // One pass over the tokens' observations instead of a count per token.
     const result = await database.execute<{ mint: string; since: string; later: number }>(sql`
-      select run.mint, run.since, (select count(*)::int from token_states s where s.mint = run.mint and s.as_of > run.since and s.as_of <= ${until}) as later
-      from (select s.mint, coalesce((select max(t.as_of) from transitions t where t.mint = s.mint and t.as_of <= ${until}), min(s.as_of)) as since
-        from token_states s where s.mint in (${sql.join(chunk.map((mint) => sql`${mint}`), sql`, `)}) and s.as_of <= ${until} group by s.mint) run`);
+      with obs as (select mint, as_of from token_states where mint in (${list}) and as_of <= ${until}),
+      moved as (select mint, max(as_of) as last from transitions where mint in (${list}) and as_of <= ${until} group by mint),
+      run as (select o.mint, coalesce(m.last, min(o.as_of)) as since from obs o left join moved m on m.mint = o.mint group by o.mint, m.last)
+      select run.mint, run.since, (count(*) filter (where obs.as_of > run.since))::int as later
+      from run join obs on obs.mint = run.mint group by run.mint, run.since`);
     for (const row of result.rows) map.set(row.mint, { since: new Date(row.since).toISOString(), snapshots: Number(row.later) });
   }
   return map;

@@ -7,6 +7,7 @@ import { snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
 import { classify } from './lifecycle/classify.ts';
 import { trackedMints } from './tracked.ts';
 import { ensureDailyReport } from './media/daily.ts';
+import { invalidateReads } from './read-cache.ts';
 import { mainPool, launchpadOf, normalizeList, sectorOf, type PoolObservation } from './universe/pools.ts';
 import type { Metrics, Source, State } from '../shared/types.ts';
 
@@ -133,10 +134,6 @@ async function collect() {
   }
   if (!seen.size) throw new Error(`Snapshot failed: ${errors.join('; ') || 'no pools returned'}`);
 
-  const [snapshot] = await database.insert(snapshots).values({
-    asOf: now, source: sourceMode(), payload: { trending: trending.found.map((pool) => pool.mint), requests: 0, errors, methodology: m.version },
-  }).returning({ id: snapshots.id });
-
   const mints = [...seen.keys()];
   const existing = new Map((await database.select().from(tokens).where(inArray(tokens.mint, mints))).map((row) => [row.mint, row]));
   const previous = new Map<string, { state: State; metrics: Metrics; reserveHigh: number | null }>();
@@ -152,23 +149,20 @@ async function collect() {
     for (const row of result.rows) previous.set(row.mint, { state: row.state, metrics: row.metrics, reserveHigh: row.reserve_high == null ? null : Number(row.reserve_high) });
   }
 
-  const stateRows: (typeof tokenStates.$inferInsert)[] = [];
+  const tokenRows: (typeof tokens.$inferInsert)[] = [];
+  const stateRows: Omit<typeof tokenStates.$inferInsert, 'snapshotId'>[] = [];
   const transitionRows: (typeof transitions.$inferInsert)[] = [];
   for (const [mint, { observation: o, sources, rank }] of seen) {
     const old = existing.get(mint);
-    const merged = [...new Set([...(old?.sources ?? []), ...sources])];
-    await database.insert(tokens).values({
+    tokenRows.push({
       mint, pool: o.pool, symbol: o.symbol, name: o.name, image: o.image, dex: o.dex, launchpad: launchpadOf(mint, o.dex),
-      poolCreatedAt: o.poolCreatedAt ? new Date(o.poolCreatedAt) : null, firstSeenAt: now, sources: merged,
-    }).onConflictDoUpdate({
-      target: tokens.mint,
-      set: { pool: o.pool, dex: o.dex, sources: merged, ...(o.image && !old?.image ? { image: o.image } : {}) },
+      poolCreatedAt: o.poolCreatedAt ? new Date(o.poolCreatedAt) : null, firstSeenAt: now, sources: [...new Set([...(old?.sources ?? []), ...sources])],
     });
     const before = previous.get(mint);
     const result = classify(o.metrics, before ? { state: before.state, reserveUsd: before.metrics.reserveUsd, reserveHigh: before.reserveHigh, metrics: before.metrics } : null,
       o.poolCreatedAt, now.getTime(), `${mint}|${now.toISOString()}`);
     stateRows.push({
-      snapshotId: snapshot.id, mint, asOf: now, state: result.state, score: result.score, trendingRank: rank,
+      mint, asOf: now, state: result.state, score: result.score, trendingRank: rank,
       // The main pool is stored with the metrics, so a later read can tell a pool change from a market change.
       signals: result.signals, metrics: { ...o.metrics, pool: o.pool }, code: result.code, why: result.why,
     });
@@ -176,11 +170,29 @@ async function collect() {
       transitionRows.push({ mint, asOf: now, fromState: before.state, toState: result.state, reason: result.why });
     }
   }
-  for (let index = 0; index < stateRows.length; index += 200) await database.insert(tokenStates).values(stateRows.slice(index, index + 200));
-  if (transitionRows.length) await database.insert(transitions).values(transitionRows);
+  // One statement per 200 tokens. An existing image is kept; a missing one is filled from this observation.
+  for (let index = 0; index < tokenRows.length; index += 200) {
+    await database.insert(tokens).values(tokenRows.slice(index, index + 200)).onConflictDoUpdate({
+      target: tokens.mint,
+      set: { pool: sql`excluded.pool`, dex: sql`excluded.dex`, sources: sql`excluded.sources`, image: sql`coalesce(${tokens.image}, excluded.image)` },
+    });
+  }
+  // The snapshot, its states and its transitions appear together, so no reader sees a snapshot without its rows.
+  const snapshot = await database.transaction(async (tx) => {
+    const [created] = await tx.insert(snapshots).values({
+      asOf: now, source: sourceMode(), payload: { trending: trending.found.map((pool) => pool.mint), requests: 0, errors, methodology: m.version },
+    }).returning({ id: snapshots.id });
+    for (let index = 0; index < stateRows.length; index += 200) {
+      await tx.insert(tokenStates).values(stateRows.slice(index, index + 200).map((row) => ({ ...row, snapshotId: created.id })));
+    }
+    if (transitionRows.length) await tx.insert(transitions).values(transitionRows);
+    return created;
+  });
+  invalidateReads();
   await database.delete(tokenStates).where(sql`${tokenStates.asOf} < now() - interval '35 days'`);
 
   await enrichInfo(pro ? 80 : 6);
   await ensureDailyReport();
+  invalidateReads();
   return { id: snapshot.id, asOf: now.toISOString(), tokens: seen.size, transitions: transitionRows.length, errors };
 }

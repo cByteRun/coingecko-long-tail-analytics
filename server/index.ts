@@ -7,6 +7,7 @@ import { iconHosts } from './icons.ts';
 import { pageCsp } from './security.ts';
 import { latestSnapshot } from './store.ts';
 import { takeSnapshot } from './snapshot.ts';
+import { warmReads } from './views/cached.ts';
 
 const port = Number(process.env.PORT ?? process.env.API_PORT ?? 8787);
 const interval = Number(process.env.SNAPSHOT_INTERVAL_MINUTES ?? 15) * 60000;
@@ -31,12 +32,20 @@ serve({ fetch: app.fetch, port, hostname: process.env.HOST ?? '127.0.0.1' }, ({ 
   console.log(`Token Pulse API on http://127.0.0.1:${bound}`);
 });
 
+let warmed = false;
 async function tick() {
   try {
     const last = await latestSnapshot();
-    if (last && Date.now() - last.asOf.getTime() < interval * 0.9) return;
+    if (last && Date.now() - last.asOf.getTime() < interval * 0.9) {
+      // A restart keeps the snapshot but not the caches: compute the default screens once.
+      if (!warmed) await warmReads();
+      warmed = true;
+      return;
+    }
     const result = await takeSnapshot();
     console.log(`Snapshot ${result.asOf}: ${result.tokens} tokens, ${result.transitions} transitions${result.errors.length ? `, ${result.errors.length} source errors` : ''}`);
+    await warmReads();
+    warmed = true;
   } catch (error) {
     console.error('Snapshot failed:', (error as Error).message);
   }
@@ -44,4 +53,6 @@ async function tick() {
 if (interval > 0) {
   void tick();
   setInterval(tick, Math.min(interval, 5 * 60000)).unref();
+} else {
+  void warmReads();
 }

@@ -14,11 +14,33 @@ let client: Coingecko | undefined;
 const cache = new LRUCache<string, { value: unknown }>({ max: 2000 });
 const pending = new Map<string, Promise<unknown>>();
 
-/** Requests run one by one. The public API allows a handful of calls per minute, Analyst allows 500. */
-let chain: Promise<unknown> = Promise.resolve();
+/** Keep public requests serial; Analyst can overlap four reads while pacing their starts. */
+const lanes: Promise<unknown>[] = Array.from({ length: 4 }, () => Promise.resolve());
+let nextLane = 0;
+let starts = Promise.resolve();
 let last = 0;
+let pausedUntil = 0;
 const spacing = () => (sourceMode() === 'pro' ? 150 : 2600);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function pace() {
+  starts = starts.then(async () => {
+    let gap = Math.max(last + spacing(), pausedUntil) - Date.now();
+    while (gap > 0) {
+      await wait(gap);
+      gap = Math.max(last + spacing(), pausedUntil) - Date.now();
+    }
+    last = Date.now();
+  });
+  return starts;
+}
+
+function enqueue(path: string, query: Query) {
+  const lane = sourceMode() === 'pro' ? nextLane++ % lanes.length : 0;
+  const task = lanes[lane].then(() => request(path, query));
+  lanes[lane] = task.catch(() => undefined);
+  return task;
+}
 
 export class CoinGeckoError extends Error {
   status: number;
@@ -30,12 +52,10 @@ export class CoinGeckoError extends Error {
 
 async function request(path: string, query: Query): Promise<unknown> {
   for (let attempt = 0; ; attempt++) {
-    const gap = last + spacing() - Date.now();
-    if (gap > 0) await wait(gap);
-    last = Date.now();
+    await pace();
     try {
       if (sourceMode() === 'pro') {
-        client ??= new Coingecko({ proAPIKey: key(), environment: 'pro', timeout: 15000, maxRetries: 2 });
+        client ??= new Coingecko({ proAPIKey: key(), environment: 'pro', timeout: 15000, maxRetries: 0 });
         return await client.get(path, { query });
       }
       if (!path.startsWith('/onchain/')) throw new CoinGeckoError(403, 'This endpoint needs COINGECKO_API.');
@@ -50,8 +70,12 @@ async function request(path: string, query: Query): Promise<unknown> {
       return await response.json();
     } catch (error) {
       const status = (error as { status?: number }).status;
-      if (status === 429 && attempt < 4) {
-        await wait(5000 * (attempt + 1));
+      if (status === 429) {
+        pausedUntil = Math.max(pausedUntil, Date.now() + 5000 * (attempt + 1));
+        if (attempt < 4) continue;
+      }
+      if (sourceMode() === 'pro' && attempt < 2 && (error instanceof Coingecko.APIConnectionError || status === 408 || status === 409 || (status !== undefined && status >= 500))) {
+        await wait(500 * 2 ** attempt);
         continue;
       }
       throw error;
@@ -64,18 +88,20 @@ async function request(path: string, query: Query): Promise<unknown> {
  * (a wallet address). The caller decides what, if anything, to keep.
  */
 export function cgUncached<T = any>(path: string, query: Query = {}): Promise<T> {
-  const task = (chain = chain.catch(() => undefined).then(() => request(path, query)));
-  return task as Promise<T>;
+  return enqueue(path, query) as Promise<T>;
 }
 
 /** Cached GET through the shared queue. */
 export function cg<T = any>(path: string, query: Query = {}, ttlMs = 10 * 60000): Promise<T> {
-  const id = path + '?' + new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)])).toString();
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) if (value !== undefined) params.set(name, String(value));
+  params.sort();
+  const id = `${sourceMode()}|${path}?${params}`;
   const hit = cache.get(id);
   if (hit) return Promise.resolve(hit.value as T);
   const running = pending.get(id);
   if (running) return running as Promise<T>;
-  const task = (chain = chain.catch(() => undefined).then(() => request(path, query)))
+  const task = enqueue(path, query)
     .then((value) => {
       cache.set(id, { value }, { ttl: ttlMs });
       return value as T;

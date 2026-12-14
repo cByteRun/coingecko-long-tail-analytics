@@ -1,17 +1,20 @@
 import type { ResearchReport } from '../shared/types.ts';
 import { Hono } from 'hono';
+import { compress } from 'hono/compress';
+import { etag } from 'hono/etag';
+import { timing } from 'hono/timing';
 import { z } from 'zod';
 import { CoinGeckoError } from './coingecko.ts';
 import { researchCard, researchPost, survivalShare, tokenShare } from './media/card.ts';
 import { createReport, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
 import { takeSnapshot } from './snapshot.ts';
-import { autopsy, NotFound, tokenChart } from './views/autopsy.ts';
+import { NotFound, tokenChart } from './views/autopsy.ts';
 import { pulse } from './views/pulse.ts';
 import { lifecycleFeed } from './views/feed.ts';
-import { researchNow } from './views/now.ts';
 import { screener, rowRead } from './views/screener.ts';
 import { survival } from './views/survival.ts';
 import { cachedCard, unfurlHtml } from './media/unfurl.ts';
+import { cachedAutopsy, cachedFeed, cachedPulse, cachedResearchNow, cachedScreener, warmReads } from './views/cached.ts';
 import { walletAddress, walletCheck, WalletUnavailable } from './wallet.ts';
 import { iconFor, monogram, storedSymbol } from './icons.ts';
 import { clientKey, limiters, limits, sameOrigin, securityHeaders } from './security.ts';
@@ -19,14 +22,23 @@ import { clientKey, limiters, limits, sameOrigin, securityHeaders } from './secu
 const mint = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
 const uuid = z.string().uuid();
 const snapshotId = z.coerce.number().int().positive().max(2147483647).optional();
+const readAutopsy = cachedAutopsy;
+/** Snapshot reads the browser may keep and revalidate with an ETag; everything else stays `no-store`. */
+const revalidated = /^\/api\/(pulse|tokens|feed|survival|research)(\/|$)/;
 
 export const app = new Hono();
 
+app.use('/api/*', timing({ total: true, enabled: true, autoEnd: true }));
 app.use('/api/*', securityHeaders);
+// JSON compresses about ninefold; images and small bodies pass through unchanged.
+app.use('/api/*', compress());
 app.use('/api/*', async (c, next) => {
   await next();
-  if (!c.res.headers.has('cache-control')) c.header('cache-control', 'no-store');
+  if (c.res.headers.has('cache-control')) return;
+  c.header('cache-control', c.req.method === 'GET' && revalidated.test(c.req.path) ? 'private, no-cache' : 'no-store');
 });
+// A repeated read of an unchanged snapshot answers 304 without the body. Weak, because the body may be compressed.
+app.use('/api/*', etag({ weak: true }));
 
 app.get('/api/pulse', async (c) => {
   const compareDays = Math.min(90, Math.max(1, Number(c.req.query('compare') ?? 7) || 7));
@@ -35,13 +47,18 @@ app.get('/api/pulse', async (c) => {
   // The previous visit arrives as an ISO time from the reader's browser; anything else is ignored.
   const since = new Date(c.req.query('since') ?? '');
   const scope = c.req.query('scope');
-  return c.json(await pulse(compareDays, scope === 'all' || scope === 'watch' ? scope : 'trending', selected.data,
-    Number.isNaN(since.getTime()) ? undefined : since));
+  const view = scope === 'all' || scope === 'watch' ? scope : 'trending';
+  const data = Number.isNaN(since.getTime())
+    ? await cachedPulse(compareDays, view, selected.data)
+    : await pulse(compareDays, view, selected.data, since);
+  return c.json(data);
 });
 app.get('/api/feed', async (c) => {
   const list = c.req.query('mints');
   const mints = list ? new Set(list.split(',').slice(0, 200).map((id) => mint.parse(id))) : undefined;
-  return c.json(await lifecycleFeed(c.req.query('scope') === 'all' ? 'all' : 'trending', mints, moveParam(c.req.query('read'))));
+  const scope = c.req.query('scope') === 'all' ? 'all' : 'trending';
+  const readAt = moveParam(c.req.query('read'));
+  return c.json(mints || readAt ? await lifecycleFeed(scope, mints, readAt) : await cachedFeed(scope));
 });
 app.get('/api/tokens', async (c) => {
   try {
@@ -53,8 +70,11 @@ app.get('/api/tokens', async (c) => {
     const then = snapshotId.safeParse(c.req.query('then'));
     if (!then.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
     const thenScope = c.req.query('thenScope');
-    const data = await screener(selected.data, movedSince, then.data === undefined ? undefined
-      : { id: then.data, scope: thenScope === 'all' || thenScope === 'watch' ? thenScope : 'trending' });
+    const comparison: Parameters<typeof screener>[2] = then.data === undefined ? undefined
+      : { id: then.data, scope: thenScope === 'all' || thenScope === 'watch' ? thenScope : 'trending' };
+    const data = movedSince
+      ? await screener(selected.data, movedSince, comparison)
+      : await cachedScreener(selected.data, comparison);
     if (selected.data !== undefined && !data.meta.asOf) return c.json({ error: 'That snapshot is no longer available.' }, 404);
     return c.json(data);
   } catch (error) {
@@ -80,7 +100,7 @@ app.get('/api/tokens/:mint/icon', async (c) => {
 app.get('/api/tokens/:mint/share', async (c) => {
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
-  return c.json(await tokenShare(await autopsy(mint.parse(c.req.param('mint')), selected.data, moveParam(c.req.query('move')))));
+  return c.json(await tokenShare(await readAutopsy(mint.parse(c.req.param('mint')), selected.data, moveParam(c.req.query('move')))));
 });
 app.get('/api/tokens/:mint/read', async (c) => {
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
@@ -91,7 +111,7 @@ app.get('/api/tokens/:mint/read', async (c) => {
 app.get('/api/tokens/:mint', async (c) => {
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
-  return c.json(await autopsy(mint.parse(c.req.param('mint')), selected.data, moveParam(c.req.query('move'))));
+  return c.json(await readAutopsy(mint.parse(c.req.param('mint')), selected.data, moveParam(c.req.query('move'))));
 });
 /** The move a finding names: an ISO time, ignored when it does not parse. */
 const moveParam = (value: string | undefined) => (value && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : undefined);
@@ -108,7 +128,7 @@ app.get('/api/survival/share', async (c) => {
 });
 // Share links that unfurl on X and in chat apps: Open Graph page and the same PNG card as the share dialog.
 const shareCard = async (id: string, snapshot: number | undefined, move: string | undefined) => {
-  const view = await autopsy(id, snapshot, move);
+  const view = await readAutopsy(id, snapshot, move);
   // The pinned move is part of the key: two findings on one token at one snapshot are two cards.
   const card = await cachedCard(`${id}|${view.meta.snapshotId ?? view.meta.asOf}|${view.pin?.move?.at ?? ''}`, () => tokenShare(view));
   return { view, card };
@@ -166,7 +186,7 @@ const withUpdate = async (stored: ResearchReport | null) => {
 };
 // The published edition stays as published; `now` is the read of the newest snapshot, rendered on request.
 app.get('/api/research', async (c) => {
-  const [report, library, now] = await Promise.all([readReport().then(withUpdate), listReports(), researchNow()]);
+  const [report, library, now] = await Promise.all([readReport().then(withUpdate), listReports(), cachedResearchNow()]);
   return c.json({ report, library, now });
 });
 app.get('/api/research/:id', async (c) => {
@@ -196,7 +216,9 @@ app.post('/api/snapshots/refresh', async (c) => {
   // A hosted deployment collects on its cron only, so a visitor cannot spend the API key on collection.
   if (process.env.VERCEL) return c.json({ error: 'Snapshots run on the hourly schedule.' }, 403);
   if (!limiters.refresh.take('refresh')) return c.json({ error: 'A snapshot ran recently. Try again later.' }, 429);
-  return c.json(await takeSnapshot());
+  const result = await takeSnapshot();
+  void warmReads();
+  return c.json(result);
 });
 app.get('/api/cron/snapshot', async (c) => {
   const secret = process.env.CRON_SECRET;

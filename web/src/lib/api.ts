@@ -57,8 +57,10 @@ export const useTokenMove = (mint: string, snapshotId: number | undefined) => us
   queryFn: ({ signal }) => get<{ read: LifecycleRead }>(`/api/tokens/${mint}/read?snapshot=${snapshotId}`, signal),
 });
 
-export const useTokens = (snapshot?: string, movedSince?: string, then?: string) => useQuery({
+export const useTokens = (snapshot?: string, movedSince?: string, then?: string, enabled = true) => useQuery({
   queryKey: ['tokens', snapshot, movedSince, then], ...live, placeholderData: undefined, retry: false, networkMode: 'always',
+  enabled,
+  refetchInterval: snapshot ? false : live.refetchInterval,
   queryFn: async ({ signal }) => {
     const timeout = AbortSignal.timeout(tokenLoadTimeoutSeconds * 1000);
     try {
@@ -110,6 +112,6 @@ export const useResearch = (id?: string) => useQuery({
 });
 
 export const useTokenChart = (mint: string | undefined, pool: string | undefined) => useQuery({
-  queryKey: ['chart', mint], enabled: !!mint && !!pool, refetchInterval: 120000,
-  queryFn: () => get<{ candles: Candle[]; reserveHistory: { t: number; reserve: number }[] }>(`/api/tokens/${mint}/chart?pool=${pool}`),
+  queryKey: ['chart', mint, pool], enabled: !!mint && !!pool, refetchInterval: 120000,
+  queryFn: ({ signal }) => get<{ candles: Candle[]; reserveHistory: { t: number; reserve: number }[] }>(`/api/tokens/${mint}/chart?pool=${pool}`, signal),
 });

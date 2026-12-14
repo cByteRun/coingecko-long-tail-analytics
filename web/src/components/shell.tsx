@@ -225,7 +225,7 @@ function ScreenTab({ to, icon: Icon, label }: { to: string; icon: typeof BarChar
 function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
-  const tokens = useTokens();
+  const tokens = useTokens(undefined, undefined, undefined, open);
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = tokens.data?.tokens ?? [];

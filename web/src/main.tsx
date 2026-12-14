@@ -4,31 +4,29 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Shell } from '@/components/shell';
-import { MarketPulse } from '@/screens/MarketPulse';
-import { Screener } from '@/screens/Screener';
-import { Autopsy } from '@/screens/Autopsy';
-import { Survival } from '@/screens/Survival';
-import { Research } from '@/screens/Research';
-import { Feed } from '@/screens/Feed';
-import { Saved } from '@/screens/Saved';
-import { Wallet } from '@/screens/Wallet';
+import { LoadingPanel } from '@/components/loading';
 import './styles/globals.css';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30000, refetchOnWindowFocus: false } } });
 
+const marketPulse = () => import('@/screens/MarketPulse');
+// Market Pulse is the landing screen: fetch its module alongside the shell instead of after the first render.
+if (location.pathname === '/' || location.pathname === '/pulse') void marketPulse().catch(() => undefined);
+
 const router = createBrowserRouter([
   {
     element: <Shell />,
+    hydrateFallbackElement: <LoadingPanel title="Loading Token Pulse…" />,
     children: [
       { index: true, element: <Navigate to="/pulse" replace /> },
-      { path: 'pulse', element: <MarketPulse /> },
-      { path: 'screener', element: <Screener /> },
-      { path: 'autopsy/:mint?', element: <Autopsy /> },
-      { path: 'survival', element: <Survival /> },
-      { path: 'feed', element: <Feed /> },
-      { path: 'research/:id?', element: <Research /> },
-      { path: 'saved', element: <Saved /> },
-      { path: 'wallet', element: <Wallet /> },
+      { path: 'pulse', lazy: async () => ({ Component: (await marketPulse()).MarketPulse }) },
+      { path: 'screener', lazy: async () => ({ Component: (await import('@/screens/Screener')).Screener }) },
+      { path: 'autopsy/:mint?', lazy: async () => ({ Component: (await import('@/screens/Autopsy')).Autopsy }) },
+      { path: 'survival', lazy: async () => ({ Component: (await import('@/screens/Survival')).Survival }) },
+      { path: 'feed', lazy: async () => ({ Component: (await import('@/screens/Feed')).Feed }) },
+      { path: 'research/:id?', lazy: async () => ({ Component: (await import('@/screens/Research')).Research }) },
+      { path: 'saved', lazy: async () => ({ Component: (await import('@/screens/Saved')).Saved }) },
+      { path: 'wallet', lazy: async () => ({ Component: (await import('@/screens/Wallet')).Wallet }) },
       { path: '*', element: <Navigate to="/pulse" replace /> },
     ],
   },
