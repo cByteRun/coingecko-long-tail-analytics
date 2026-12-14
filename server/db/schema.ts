@@ -1,5 +1,5 @@
-import { index, integer, jsonb, pgTable, serial, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { Metrics, Signal, Source } from '../../shared/types.ts';
+import { index, integer, jsonb, pgTable, serial, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import type { Candle, Metrics, Signal, Source, Trade } from '../../shared/types.ts';
 
 export const tokens = pgTable('tokens', {
   mint: text('mint').primaryKey(),
@@ -21,7 +21,8 @@ export const snapshots = pgTable('snapshots', {
   id: serial('id').primaryKey(),
   asOf: timestamp('as_of', { withTimezone: true }).notNull(),
   source: text('source').notNull(),
-  payload: jsonb('payload').$type<{ trending: string[]; requests: number; errors: string[] }>().notNull(),
+  /** `methodology`: the version that classified this snapshot; absent on snapshots taken before it was recorded. */
+  payload: jsonb('payload').$type<{ trending: string[]; requests: number; errors: string[]; methodology?: string }>().notNull(),
 }, (table) => [index('snapshots_as_of').on(table.asOf)]);
 
 export const tokenStates = pgTable('token_states', {
@@ -46,6 +47,20 @@ export const transitions = pgTable('transitions', {
   toState: text('to_state').notNull(),
   reason: text('reason').notNull(),
 }, (table) => [index('transitions_as_of').on(table.asOf), index('transitions_mint').on(table.mint)]);
+
+/**
+ * Evidence read from CoinGecko for one lifecycle move and kept with it: the trade sample and hourly volume of the token's
+ * pools, as first read after the move from a finding that names it. Snapshots stay the base for every move; this keeps
+ * the costlier reads for the moves readers open, so an older finding still shows them with their own read time.
+ */
+export const eventEvidence = pgTable('event_evidence', {
+  id: serial('id').primaryKey(),
+  mint: text('mint').notNull(),
+  moveAt: timestamp('move_at', { withTimezone: true }).notNull(),
+  readAt: timestamp('read_at', { withTimezone: true }).notNull(),
+  trades: jsonb('trades').$type<Trade[]>().notNull(),
+  pools: jsonb('pools').$type<{ pool: string; dex: string; main: boolean; reserveUsd: number | null; candles: Candle[] }[]>().notNull(),
+}, (table) => [uniqueIndex('event_evidence_move').on(table.mint, table.moveAt)]);
 
 export const reports = pgTable('reports', {
   id: uuid('id').primaryKey(),

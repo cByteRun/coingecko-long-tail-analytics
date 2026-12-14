@@ -262,10 +262,11 @@ Not covered: in-memory limits and caches are per process, so several serverless 
 | Table | Data |
 | --- | --- |
 | `tokens` | Mint, main pool, name, symbol, launchpad, DEX, sector, timestamps, sources and optional metadata |
-| `snapshots` | Timestamp, access mode, trending mints and upstream errors |
+| `snapshots` | Timestamp, access mode, trending mints, upstream errors and the methodology version that classified it (from migration `0002`; older rows have none) |
 | `token_states` | Snapshot ID, mint, state, rule code, score, trending rank, signal evidence, metric windows and generated reason |
 | `transitions` | Mint, timestamp, previous state, next state and reason |
 | `reports` | UUID, timestamp and saved research payload including findings, source numbers, series and post text |
+| `event_evidence` | Mint, move time (unique together), read time, the trade sample and the compared pools with hourly candles, as first read after the move ([The event record](METHODOLOGY.md#the-event-record)) |
 
 Generated text is stored where its subject is stored: the state reason and signal evidence in `token_states`, transition reasons in `transitions` and the whole report in `reports`. Screens, cards and X drafts render the rest on request from the same snapshot with a fixed variant seed. [Text generation](METHODOLOGY.md#text-generation)
 

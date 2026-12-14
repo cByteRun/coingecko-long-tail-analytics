@@ -276,7 +276,9 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `STRUCT_` | Token Autopsy Trading structure around the move | `STRUCT_AT_MOVE` |
 | `SEG_` | Market Pulse Lifecycle moves by sector and launchpad: which segment moved, held or went into Zombie, against the view | `SEG_MOVED` |
 | `EVID_` | Token Autopsy Evidence Log: a liquidity add or removal CoinGecko returned with its transaction, or a USD reserve change between snapshots, which a price move also causes | `EVID_RESERVE_DOWN` |
-| `SRC_` | Token Autopsy: where each piece of evidence comes from, the snapshot or a read when the page opened | `SRC_LIVE` |
+| `SRC_` | Token Autopsy: where each piece of evidence comes from, the snapshot, a read when the page opened or the read kept with the move | `SRC_LIVE` |
+| `EVENT_` | Token Autopsy: when the move was recorded and by which methodology version | `EVENT_VERSION_OLD` |
+| `REVISIT_` | Token Autopsy: when the next reading is due and which rule metric would change the state | `REVISIT_RULE` |
 | `PIN_` | Token Autopsy opened from a finding: the move it names, its snapshot and the moves recorded after it | `PIN_NEWER` |
 | `DUR_` | Token Autopsy State Durability: the level, the last move's outcome and its move type's base rate | `DUR_SETTLED` |
 | `STORY_` | Token Autopsy Lifecycle Story: how long the state has held since the last move and what the reserve did since | `STORY_SINCE` |
@@ -299,6 +301,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `signal` | Autopsy Key Evidence | `signals[].evidence` |
 | `state_reason` | Autopsy, transitions, Screener tooltip | `why`, transition `reason` |
 | `transition` | Market Pulse transition details and Autopsy Evidence Log | `transitions[].detail`, `evidence[].detail` |
+| `autopsy_event` | Token Autopsy first block, under the move: when it was recorded and by which methodology version (`EVENT_VERSION*`) | `event.text` |
+| `autopsy_revisit` | Token Autopsy first block, Next reading: the next stored observation on archived views, or the next snapshot time and nearest rule cutoff on live views (`REVISIT_*`) | `revisit.text` |
 | `autopsy_evidence` | Token Autopsy Evidence Log liquidity rows. `Liquidity Add` and `Liquidity Remove` (`EVID_LIQ_*`) only for an event CoinGecko returned, with its Solscan transaction. Otherwise a change of at least `liquidityEvent` in the USD reserve between two snapshots is a `Reserve Change` (`EVID_RESERVE_*`) that says no removal is linked | `evidence[].detail`, `evidence[].kind` |
 | `state_short` | Screener "Why" column | `reason` |
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
@@ -315,7 +319,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `exit_trend` | Autopsy Exit Capacity, Exit over time: the holder estimate (or the $1K reference position without one) against the main pool reserve at the observation before the last move, or the first recorded one, and against the reserve now, with both levels | `exit.trend` |
 | `autopsy_watch` | Lifecycle Story, Conditions for a different state: the distance to the rules that would change the state, not a forecast | `summary[2].text` |
 | `autopsy_pin` | Token Autopsy pinned-finding bar above the sources bar, shown when the page is opened with `?snapshot=&move=`. See [Pinned findings](#pinned-findings) | `pin.text`, `pin.move`, `pin.newer`, `pin.current` |
-| `autopsy_source` | Token Autopsy sources bar under the token strip: what is stored at the snapshot (`SRC_SNAPSHOT`), what was read from CoinGecko when the page opened (`SRC_LIVE`) or that a stored snapshot has no such reads (`SRC_ARCHIVED`), and when the stored and trade-sample signal counts differ (`SRC_SCORE_DIFF`). See [Two sources on one page](#two-sources-on-one-page) | `sources.text`, `sources.readAt`, `sources.trades` |
+| `autopsy_source` | Token Autopsy sources bar under the token strip: what is stored at the snapshot (`SRC_SNAPSHOT`), what was read from CoinGecko when the page opened (`SRC_LIVE`), the read kept with the move on a stored snapshot (`SRC_KEPT`) or that a stored snapshot has no such reads (`SRC_ARCHIVED`), and when the stored and trade-sample signal counts differ (`SRC_SCORE_DIFF`). See [Two sources on one page](#two-sources-on-one-page) | `sources.text`, `sources.readAt`, `sources.trades` |
 | `pulse_headline`, `pulse_body`, `pulse_point`, `pulse_matters` | Market Pulse Daily Brief headline and body, Why It Matters. The headline counts tokens in view that moved between classified states in the brief window (`MKT_MOVES_*`), and falls back to the Zombie count (`MKT_PULSE_*`) when none moved. The body opens with how many states of the Track Record snapshot held (`MKT_PULSE_HELD`) | `narrative` |
 | Stored transition reason | Market Pulse latest transition in the selected universe and brief window | `featuredTransition.reason` |
 | `pulse_brief` | Market Pulse Daily Brief, sentence above the lifecycle-move tiles | `brief.text` |
@@ -402,6 +406,24 @@ One move is the page's focus: the pinned move, else the last move ([autopsy.ts](
 
 A pinned snapshot other than the newest is a stored snapshot, so it follows [Two sources on one page](#two-sources-on-one-page): nothing is read from CoinGecko on open. The page offers the latest observation one click away. A link without a snapshot, such as a token search, opens the latest observation.
 
+## The event record
+
+The object of a finding is one event: a token's move between two states at one snapshot. Its key is `mint|move time`; the move's time is the snapshot that recorded it ([autopsy.ts](../server/views/autopsy.ts) `eventRecord`, API `event`).
+
+| Part | Where it comes from | Changes with a later view |
+| --- | --- | --- |
+| From, to, time, reason | `transitions`, written once by the snapshot | No |
+| Before / At move metrics | The stored observations before and at the move (`story.compare`) | No |
+| Methodology version | The `methodology` field the snapshot stored (`snapshots.payload`); snapshots taken before it was recorded read `EVENT_VERSION_UNKNOWN`, and an older version reads `EVENT_VERSION_OLD` with the version now | No |
+| Trades and hourly pool volume | `event_evidence`: the first read after the move, kept once per event (below) | No, once kept |
+| What came after | Later snapshots up to the view's `as of`: next reading, later moves, base rate ([State Durability](#state-durability)) | Yes |
+
+A view with a later `as of` sees more of what came after; the event stays the same.
+
+**Evidence kept with the event.** Snapshots are the base for every move. Trades and hourly pool volume cost more requests, so they are kept only for events a reader opens: when Token Autopsy reads them at the newest snapshot for a move in focus, the trade sample reaches back before the move, and the move is at most `pools.windowMaxHours` old, the server stores that read once (`event_evidence`, unique by mint and move time). It is never replaced: a later read is a separate observation with its own time. A stored snapshot then shows the kept read, tagged with its time, instead of empty blocks. The trade sample is CoinGecko's last 300 trades, so the interval it covers is shown with it.
+
+**Next reading.** On a live view the first block shows when the next market snapshot is due (`REVISIT_PENDING` for a move awaiting its first read, else `REVISIT_NEXT`; `SNAPSHOT_INTERVAL_MINUTES` after the newest market snapshot), or says the time is unavailable (`REVISIT_UNSCHEDULED`). Where the inputs allow, it shows the nearest rule cutoff (`REVISIT_RULE`, from [Margins to the next state](#margins-to-the-next-state)). An archived view names the first stored observation of the token after the viewed snapshot (`REVISIT_ARCHIVED`), or says none is stored yet (`REVISIT_ARCHIVED_GAP`).
+
 ## Two sources on one page
 
 Token Autopsy shows two sources, and every block is tagged with its source ([autopsy.ts](../server/views/autopsy.ts), API `sources`):
@@ -409,11 +431,12 @@ Token Autopsy shows two sources, and every block is tagged with its source ([aut
 | Source | Tag | What comes from it | Decides the state |
 | --- | --- | --- | --- |
 | Stored at the snapshot | **At snapshot HH:MM UTC** | State, reason, rule code, Zombie signals and score (`token.signals`, `snapshotScore`), pool metrics and their table, history, moves, State Durability, Lifecycle Story, watch grade | Yes |
+| Kept with the move: the first read after it, on a stored snapshot | **Kept with move, read HH:MM UTC** | The same trade sample and hourly pool volume, as first read after the move (see [The event record](#the-event-record)); holders and candles are not kept | No |
 | Read from CoinGecko when the page opened | **Read on open HH:MM UTC** | The trade sample (with its size and real interval), signals recounted on it (`sample`), Who made the volume, Wallet Concentration, Repeating Trade Pattern, the Evidence Log's large trades, hourly pool volume (Pool Migration, with the window and the last finished hour read), holders (Exit Capacity's holder estimate), 7-day candles | No |
 
 `token.signals` are the stored signals that made the state, so the first block, Key Evidence, Measures behind the state and the PNG card and X draft all read the same count. The recount on the trade sample travels apart as `sample` and is shown next to the stored count. When the two differ, `SRC_SCORE_DIFF` says so and names the stored count as the one the state rests on until the next snapshot. Concentration is measured only on a trade sample, so it appears on the Who made the volume panel with the read-on-open tag.
 
-A stored snapshot other than the newest (`?snapshot=`) reads nothing from CoinGecko. `SRC_ARCHIVED` says so, Pool Migration reads `COV_POOLS_ARCHIVED` instead of comparing pools, and the read-on-open blocks stay empty. Without a recorded move into the current state, Trading Structure's note (`COV_STRUCT_NO_MOVE`) says the measures show the snapshot alone; the Lifecycle Story labels its run Since the first observation.
+A stored snapshot other than the newest (`?snapshot=`) reads nothing from CoinGecko. When evidence was kept with the move in focus, the page shows it with its read time and `SRC_KEPT` says it is that read, not today's. Otherwise `SRC_ARCHIVED` says so, Pool Migration reads `COV_POOLS_ARCHIVED` instead of comparing pools, and the read-on-open blocks stay empty. Without a recorded move into the current state, Trading Structure's note (`COV_STRUCT_NO_MOVE`) says the measures show the snapshot alone; the Lifecycle Story labels its run Since the first observation.
 
 ## The lifecycle story
 

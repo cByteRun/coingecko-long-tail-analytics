@@ -37,6 +37,7 @@ The examples come from the 2026-12-14 00:14 UTC snapshot, CoinGecko trending vie
 | **Day-old launches trading** | Launch-cohort tokens aged 1 to 2 days that are not Dormant | Classified launch-cohort tokens of that age | One snapshot | Market Pulse survival note, Daily Research edition | 28 of 164 at 00:14 |
 | **Active at an age** (Survival curve D1+, D7+ …) | Launch-cohort tokens **at least** that age that are Alive, Reviving or Declining | Classified launch-cohort tokens of at least that age | One snapshot | Survival Study | — |
 | **Exit Capacity, $1K reference** | A fixed $1K position against the main pool reserve: High ≤ 10%, Medium ≤ 35%, Low above | One token | One snapshot | Token Screener, Market Pulse rail | — |
+| **Kept with move** (source tag) | Trades and hourly pool volume first read after a move, kept with it | One event | The read's own time, shown on the tag | Token Autopsy on a stored snapshot | — |
 | **Exit Capacity, holder estimate** | An estimated top-holder position against the same reserve | One token | Read on open | Token Autopsy, share card | WAHA: $136 is 5.0% of a $2.7K reserve |
 | **Anomaly Score** | Count of Zombie signals that fired, 0 to 5. A count of heuristics, not proof of manipulation | One token | 24h trade data | Every screen | — |
 

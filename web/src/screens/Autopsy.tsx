@@ -137,7 +137,7 @@ function WhyPanel({ data }: { data: AutopsyData }) {
         <p className="mt-2.5 text-[14.5px] leading-relaxed text-foreground/85"><Marked text={data.narrative.why} /></p>
       </div>
       <div className="border-white/10 lg:border-l lg:pl-6">
-        <p className="mb-2 flex flex-wrap items-center gap-2 text-[16px] font-semibold">Key Evidence <SourceTag kind="snapshot" at={data.sources.snapshotAt} detail={`${data.snapshotScore} of ${methodology.signalCount} signals`} />{data.sample && <SourceTag kind="live" at={data.sources.readAt} detail={`trade sample: ${data.sample.score} of ${methodology.signalCount}`} />}</p>
+        <p className="mb-2 flex flex-wrap items-center gap-2 text-[16px] font-semibold">Key Evidence <SourceTag kind="snapshot" at={data.sources.snapshotAt} detail={`${data.snapshotScore} of ${methodology.signalCount} signals`} />{data.sample && <SourceTag kind={data.sources.kept ? 'kept' : 'live'} at={data.sources.readAt} detail={`trade sample: ${data.sample.score} of ${methodology.signalCount}`} />}</p>
         <div className="grid gap-2.5 sm:grid-cols-2">
           {evidence.map((signal, index) => {
             const Icon = signalIcon[signal.key];
@@ -184,7 +184,7 @@ function Wallets({ data }: { data: AutopsyData }) {
   const ring = [{ value: top5Share ?? 0 }, { value: 1 - (top5Share ?? 0) }];
   return (
     <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Wallet Concentration {!data.sources.archived && <SourceTag kind="live" at={data.sources.readAt} />} <InfoTip>Share of USD volume by sender wallet in the last {data.trades.count} trades of the main pool (CoinGecko pool trades).</InfoTip></CardTitle><CardDescription>Trading volume by wallet ({data.trades.window}).</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle>Wallet Concentration {(!data.sources.archived || data.sources.kept) && <SourceTag kind={data.sources.kept ? 'kept' : 'live'} at={data.sources.readAt} />} <InfoTip>Share of USD volume by sender wallet in the last {data.trades.count} trades of the main pool (CoinGecko pool trades).</InfoTip></CardTitle><CardDescription>Trading volume by wallet ({data.trades.window}).</CardDescription></CardHeader>
       <CardContent className="mt-1 grid items-center gap-3 min-[480px]:grid-cols-[130px_minmax(0,1fr)]">
         {top.length === 0 ? <Empty className="col-span-2 h-[150px]">No trades returned for this pool.</Empty> : (
           <>
@@ -212,7 +212,7 @@ function Repeating({ data }: { data: AutopsyData }) {
   const { size, count: repeated, share, series } = data.repeating;
   return (
     <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Repeating Trade Pattern {!data.sources.archived && <SourceTag kind="live" at={data.sources.readAt} />} <InfoTip>Trade sizes rounded to two significant digits. The most frequent size and trades within ±{pct(methodology.repeatBand, 0)} of it are highlighted as repeats.</InfoTip></CardTitle><CardDescription>Sampled trade sizes, repeats highlighted.</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle>Repeating Trade Pattern {(!data.sources.archived || data.sources.kept) && <SourceTag kind={data.sources.kept ? 'kept' : 'live'} at={data.sources.readAt} />} <InfoTip>Trade sizes rounded to two significant digits. The most frequent size and trades within ±{pct(methodology.repeatBand, 0)} of it are highlighted as repeats.</InfoTip></CardTitle><CardDescription>Sampled trade sizes, repeats highlighted.</CardDescription></CardHeader>
       <CardContent className="mt-2">
         {series.length === 0 ? <Empty className="h-[160px]">No trades returned for this pool.</Empty> : (
           <>
@@ -238,7 +238,7 @@ function ExitGauge({ data }: { data: AutopsyData }) {
   const positionScale = data.read.visual.exit;
   return (
     <Card id="exit-capacity" tabIndex={-1} className="h-full scroll-mt-16 focus-visible:outline-2 focus-visible:outline-primary">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity {!data.sources.archived && <SourceTag kind="live" at={data.sources.readAt} detail="holders" />} <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>Holder estimate and Token Screener reference position against the same pool reserve.</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity {data.meta.snapshotId != null && reserveUsd != null && <SourceTag kind="snapshot" at={data.sources.snapshotAt} detail="pool reserve" />} <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>Holder estimate and Token Screener reference position against the same pool reserve.</CardDescription></CardHeader>
       <CardContent className="mt-1">
         <Finding kind={level === 'Unknown' ? 'caveat' : level === 'High' ? 'finding' : 'risk'} size="sm" label="What this means for position size" className="mb-3"><Marked text={text} /></Finding>
         {positionScale && <ExitPositionScale exit={positionScale} reserve={reserveUsd} holderUsd={holderValueUsd} bands={positionBands} />}
@@ -276,9 +276,9 @@ function SourcesBar({ data }: { data: AutopsyData }) {
   return (
     <section aria-label="Data sources" className="panel grid gap-2 px-4 py-2.5 text-[12px] md:grid-cols-2">
       <p className="flex min-w-0 items-start gap-2"><SourceTag kind="snapshot" at={sources.snapshotAt} /><span className="text-foreground/80"><Marked text={stored} /></span></p>
-      {second && (sources.archived
+      {second && (sources.archived && !sources.kept
         ? <Finding kind="caveat" size="sm" label="Stored snapshot"><Marked text={second} /></Finding>
-        : <p className="flex min-w-0 items-start gap-2"><SourceTag kind="live" at={sources.readAt} /><span className="text-foreground/80"><Marked text={second} /></span></p>)}
+        : <p className="flex min-w-0 items-start gap-2"><SourceTag kind={sources.kept ? 'kept' : 'live'} at={sources.readAt} /><span className="text-foreground/80"><Marked text={second} /></span></p>)}
       {diff && <Finding kind="caveat" size="sm" className="md:col-span-2" label="Two signal counts"><Marked text={diff} /></Finding>}
     </section>
   );

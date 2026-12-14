@@ -11,7 +11,7 @@ export type Context =
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note'
   | 'watch_coverage' | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
   | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position' | 'read_tag'
-  | 'card_dek' | 'x_post' | 'notice' | 'feed_summary' | 'research_now' | 'autopsy_source' | 'autopsy_pin' | 'autopsy_evidence';
+  | 'card_dek' | 'x_post' | 'notice' | 'feed_summary' | 'research_now' | 'autopsy_source' | 'autopsy_pin' | 'autopsy_evidence' | 'autopsy_event' | 'autopsy_revisit';
 
 export interface Template {
   code: string;
@@ -135,6 +135,21 @@ export const templates: Template[] = [
     'Trades ({{n}}, {{from}} to {{to}}), hourly pool volume and holders were read from CoinGecko at {{read_at}}, after the snapshot: they describe trading now and do not change the stored state.',
     'Hourly pool volume and holders were read from CoinGecko at {{read_at}}, after the snapshot; CoinGecko returned no trade sample. They do not change the stored state.'),
   t('SRC_ARCHIVED', 'autopsy_source', 'This is the stored {{at}} snapshot. Trades, pool volume and holders are read only for the newest snapshot, so the sections built on them are empty here.'),
+  t('SRC_KEPT', 'autopsy_source',
+    'Trades ({{n}}, {{from}} to {{to}}) and hourly pool volume were first read at {{read_at}} and kept with this move; the {{at}} snapshot shows that read. A read made today would be a separate observation.',
+    'Hourly pool volume was first read at {{read_at}} and kept with this move; the {{at}} snapshot shows that read. A read made today would be a separate observation.'),
+  // Token Autopsy, the event as recorded and why come back, docs/METHODOLOGY.md#the-event-record.
+  t('EVENT_VERSION', 'autopsy_event', 'Recorded at {{at}} by methodology {{version}}, the rules in use now.'),
+  t('EVENT_VERSION_OLD', 'autopsy_event', 'Recorded at {{at}} by methodology {{version}}; the rules now are {{current}}, so the same data read today could classify differently.'),
+  t('EVENT_VERSION_UNKNOWN', 'autopsy_event', 'Recorded at {{at}}, before snapshots kept their methodology version; the rules now are {{current}}.'),
+  t('REVISIT_PENDING', 'autopsy_revisit', 'The next snapshot, due about {{next_at}}, gives this move its first reading.'),
+  t('REVISIT_NEXT', 'autopsy_revisit', 'The next snapshot is due about {{next_at}}.'),
+  t('REVISIT_ARCHIVED', 'autopsy_revisit', 'The next stored observation for this token is at {{next_at}}.'),
+  t('REVISIT_ARCHIVED_GAP', 'autopsy_revisit', 'No later observation for this token is stored yet.'),
+  t('REVISIT_UNSCHEDULED', 'autopsy_revisit', 'No next snapshot time is available.'),
+  t('REVISIT_RULE', 'autopsy_revisit', 'To leave {{state}}, {{rule}} has to cross {{cutoff}}; it reads {{value}} now.'),
+  t('SRC_SCORE_DIFF_KEPT', 'autopsy_source',
+    'The stored state counts {{stored}} of {{total}} Zombie signals; the trade sample kept with the move counts {{sample}}. The state rests on the stored count.'),
   t('SRC_SCORE_DIFF', 'autopsy_source',
     'The stored state counts {{stored}} of {{total}} Zombie signals; the trade sample read now counts {{sample}}. The state rests on the stored count until the next snapshot.'),
   // Token Autopsy opened from a finding, docs/METHODOLOGY.md#pinned-findings.

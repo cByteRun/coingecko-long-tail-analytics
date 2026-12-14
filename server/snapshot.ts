@@ -134,7 +134,7 @@ async function collect() {
   if (!seen.size) throw new Error(`Snapshot failed: ${errors.join('; ') || 'no pools returned'}`);
 
   const [snapshot] = await database.insert(snapshots).values({
-    asOf: now, source: sourceMode(), payload: { trending: trending.found.map((pool) => pool.mint), requests: 0, errors },
+    asOf: now, source: sourceMode(), payload: { trending: trending.found.map((pool) => pool.mint), requests: 0, errors, methodology: m.version },
   }).returning({ id: snapshots.id });
 
   const mints = [...seen.keys()];

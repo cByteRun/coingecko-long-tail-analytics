@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { methodology } from '../shared/methodology.ts';
 import type { Meta, Metrics, Sector, Signal, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
 import { cleanArchivedEvidence, legacyCode, stateReason, stateShort, transitionDetail } from './copy/narratives.ts';
@@ -7,7 +7,7 @@ import { poolAge, zombieSignals } from './detectors/zombie.ts';
 import { moveCheck, type MoveCheck } from './lifecycle/confirm.ts';
 import { sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
-import { snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
+import { eventEvidence, snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
 
 export interface SnapshotRef { id: number; asOf: Date; source: string }
 
@@ -31,6 +31,26 @@ export async function snapshotsTaken(from: Date, until: Date): Promise<number> {
   const [row] = await database.select({ n: sql<number>`count(*)::int` }).from(snapshots)
     .where(sql`${snapshots.asOf} > ${from} and ${snapshots.asOf} <= ${until} and exists (select 1 from token_states s where s.snapshot_id = ${snapshots.id})`);
   return Number(row?.n ?? 0);
+}
+
+/** The methodology version recorded with the snapshot taken at `asOf`; null for snapshots taken before versions were recorded. */
+export async function snapshotVersion(asOf: Date): Promise<string | null> {
+  const database = await db();
+  const [row] = await database.select({ payload: snapshots.payload }).from(snapshots).where(eq(snapshots.asOf, asOf)).limit(1);
+  return row?.payload?.methodology ?? null;
+}
+
+/** Evidence stored with a move, or null. */
+export async function storedEvidence(mint: string, moveAt: Date) {
+  const database = await db();
+  const [row] = await database.select().from(eventEvidence).where(and(eq(eventEvidence.mint, mint), eq(eventEvidence.moveAt, moveAt))).limit(1);
+  return row ?? null;
+}
+
+/** Keeps the first read after a move; a later read never replaces it. */
+export async function storeEvidence(row: typeof eventEvidence.$inferInsert) {
+  const database = await db();
+  await database.insert(eventEvidence).values(row).onConflictDoNothing();
 }
 
 /** Snapshot closest to the target time among snapshots at least `minAgeMs` older than the reference. */

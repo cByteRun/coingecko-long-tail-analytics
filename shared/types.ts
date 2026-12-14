@@ -574,6 +574,8 @@ export interface AutopsySources {
   /** When trades, hourly pool volume and holders were read; null for a stored snapshot other than the newest. */
   readAt: string | null;
   archived: boolean;
+  /** A stored snapshot showing the evidence kept with its move: `readAt` is that first read, not now. */
+  kept: boolean;
   trades: { count: number; from: string; to: string } | null;
   /** Generated lines: what is stored, what was read now, and whether the two signal counts differ. */
   text: string[];
@@ -596,6 +598,10 @@ export interface Autopsy {
   meta: Meta;
   /** Set when the page was opened from a finding with `?snapshot=&move=`. */
   pin: AutopsyPin | null;
+  /** The move this page explains, as recorded, with the methodology version of its snapshot (null before versions were kept). */
+  event: { key: string; from: State; to: State; at: string; reason: string; version: string | null; current: string; text: string[] } | null;
+  /** Newest snapshot only: when the next reading is due and the rule metric nearest to changing the state. */
+  revisit: { nextAt: string | null; rule: { label: string; value: string; cutoff: string } | null; text: string[] } | null;
   sources: AutopsySources;
   /** Zombie signals recounted on the trade sample read now; null without a sample. `token.signals` are the stored ones. */
   sample: { signals: Signal[]; score: number } | null;

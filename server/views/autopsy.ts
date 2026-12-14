@@ -18,7 +18,7 @@ import { stateMargins } from '../lifecycle/margins.ts';
 import { tally } from '../lifecycle/confirm.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { tokenLens } from '../copy/watch.ts';
-import { latestSnapshot, latestTokenSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, tokenHistory } from '../store.ts';
+import { latestSnapshot, latestTokenSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, snapshotVersion, storedEvidence, storeEvidence, tokenHistory } from '../store.ts';
 import { dexName, mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
 const usd = (value: number) => '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -210,14 +210,14 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const [stored] = await database.select().from(tokens).where(eq(tokens.mint, mint));
   const archived = !!observed && snapshot?.id !== latestId;
   const [trades, candles, allHistory, moves, tokenInfo, topHolders, poolInputs, later] = await Promise.all([
-    archived ? [] : optionalEvidence(tradesOf(token.pool), []),
+    archived ? [] as Trade[] : optionalEvidence(tradesOf(token.pool), [] as Trade[]),
     archived ? [] : optionalEvidence(candlesOf(token.pool), []),
     tokenHistory(mint),
     recentTransitions(20, undefined, mint, until),
     stored?.info || archived ? null : optionalEvidence(cg(`${solana}/tokens/${mint}/info`, {}, 6 * 3600000), null),
     !archived && sourceMode() === 'pro'
       ? optionalEvidence(cg(`${solana}/tokens/${mint}/top_holders`, { holders: 10 }, 3600000), null) : null,
-    archived ? [] : optionalEvidence(poolSet(mint, token.pool), [] as PoolInput[]),
+    archived ? [] as PoolInput[] : optionalEvidence(poolSet(mint, token.pool), [] as PoolInput[]),
     pinnedMove && archived ? recentTransitions(20, new Date(until.getTime() + 1), mint) : [] as Transition[],
   ]);
   const history = allHistory.filter((row) => row.asOf <= until);
@@ -227,6 +227,17 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const focus = pinned ?? moves[0] ?? null;
   // Before / At move compares need a move into the state read here, or a pinned move that may since have been followed.
   const focusAt = focus && (pinned || focus.to === token.state) ? focus.at : null;
+  // Evidence kept with the move: a stored snapshot shows the trades and pool volume first read after the move, with that
+  // read's own time. The newest snapshot reads them now, and keeps the first read of a move the read brackets.
+  const kept = focus ? await storedEvidence(mint, new Date(focus.at)) : null;
+  const keptUsed = archived && !!kept;
+  if (keptUsed) {
+    trades.push(...kept.trades);
+    poolInputs.push(...kept.pools);
+  } else if (!archived && focus && !kept && trades.some((trade) => Date.parse(trade.at) < Date.parse(focus.at))
+    && Date.now() - Date.parse(focus.at) <= methodology.pools.windowMaxHours * 3600000) {
+    void storeEvidence({ mint, moveAt: new Date(focus.at), readAt: new Date(), trades, pools: poolInputs }).catch(() => undefined);
+  }
   const attributes = tokenInfo?.data?.attributes;
   const details = (stored?.info ?? (attributes && {
     categories: attributes.categories ?? [], description: attributes.description, holders: attributes.holders,
@@ -236,7 +247,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   if (details && token.sector === 'Unclassified') token.sector = sectorOf(details.categories ?? [], token.launchpad);
   // Two sources on one page: the stored row (state, reason, signals, score) decides the state; the trade sample read now
   // recounts the signals as context. `token` keeps the stored values; the recount travels apart as `sample`.
-  const readAt = archived ? null : new Date().toISOString();
+  const readAt = keptUsed ? kept.readAt.toISOString() : archived ? null : new Date().toISOString();
   const signals = zombieSignals(token.metrics, trades, poolAge(token.poolCreatedAt, Date.parse(info.asOf ?? new Date().toISOString())));
   const score = scoreOf(signals);
   const storedSignals = token.signals?.length ? token.signals : signals;
@@ -343,30 +354,42 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const times = trades.map((trade) => Date.parse(trade.at));
   const sampleWindow = trades.length ? { count: trades.length, from: new Date(Math.min(...times)).toISOString(), to: new Date(Math.max(...times)).toISOString() } : null;
   const sources = {
-    snapshotAt: info.asOf, readAt, archived, trades: sampleWindow,
+    snapshotAt: info.asOf, readAt, archived, kept: keptUsed, trades: sampleWindow,
     text: [
       say('SRC_SNAPSHOT', 'autopsy_source', { at: slot.time(info.asOf) }, seed),
-      archived
+      keptUsed
+        ? say('SRC_KEPT', 'autopsy_source', { read_at: slot.time(readAt), n: slot.count(sampleWindow?.count), from: slot.time(sampleWindow?.from), to: slot.time(sampleWindow?.to), at: slot.time(info.asOf) }, seed)
+        : archived
         ? say('SRC_ARCHIVED', 'autopsy_source', { at: slot.time(info.asOf) }, seed)
         : say('SRC_LIVE', 'autopsy_source', { read_at: slot.time(readAt), n: slot.count(sampleWindow?.count), from: slot.time(sampleWindow?.from), to: slot.time(sampleWindow?.to) }, seed),
       trades.length && score !== token.score
-        ? say('SRC_SCORE_DIFF', 'autopsy_source', { stored: slot.count(token.score), sample: slot.count(score), total: slot.count(methodology.signalCount) }, seed)
+        ? say(keptUsed ? 'SRC_SCORE_DIFF_KEPT' : 'SRC_SCORE_DIFF', 'autopsy_source', { stored: slot.count(token.score), sample: slot.count(score), total: slot.count(methodology.signalCount) }, seed)
         : null,
     ].filter((line): line is string => !!line),
   };
+
+  const margins = stateMargins({
+    state: token.state, metrics: token.metrics, score: token.score, seed,
+    // The classifier's reserve high: the highest stored reserve of the window before this reading.
+    reserveHigh: history.filter((row) => row.asOf < until && row.asOf.getTime() >= until.getTime() - methodology.reserveWindowHours * 3600000)
+      .reduce<number | null>((high, row) => Math.max(high ?? 0, (row.metrics as Metrics).reserveUsd ?? 0) || high, null),
+  });
+  const event = focus ? eventRecord(mint, focus, await snapshotVersion(new Date(focus.at)), seed) : null;
+  const revisit = revisitRead({
+    state: token.state, latest: !archived, asOf: latest?.asOf.toISOString() ?? null,
+    archivedNextAt: archived ? allHistory.find((row) => row.asOf > until)?.asOf.toISOString() : undefined,
+    check: durability.move?.check ?? null, margins, seed,
+  });
 
   return {
     meta: info,
     story,
     durability,
     structure,
-    margins: stateMargins({
-      state: token.state, metrics: token.metrics, score: token.score, seed,
-      // The classifier's reserve high: the highest stored reserve of the window before this reading.
-      reserveHigh: history.filter((row) => row.asOf < until && row.asOf.getTime() >= until.getTime() - methodology.reserveWindowHours * 3600000)
-        .reduce<number | null>((high, row) => Math.max(high ?? 0, (row.metrics as Metrics).reserveUsd ?? 0) || high, null),
-    }),
-    poolActivity: poolActivity({ pools: poolInputs, moveAt: atRow ? moveAt : null, now: archived ? until.getTime() : Date.now(), seed, archived }),
+    margins,
+    poolActivity: poolActivity({ pools: poolInputs, moveAt: atRow ? moveAt : null, now: keptUsed ? Date.parse(readAt!) : archived ? until.getTime() : Date.now(), seed, archived: archived && !keptUsed }),
+    event,
+    revisit,
     sources,
     pin: pinOf({ moveAt: pinnedMove ?? null, snapshot: snapshot ?? null, latest: latest ?? null, moves, later, seed }),
     sample: trades.length ? { signals, score } : null,
@@ -409,6 +432,46 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
       ] : []),
     ],
   };
+}
+
+/**
+ * The event this page explains, as recorded: the move, its reason and the methodology version that classified the
+ * snapshot it was recorded at. A later view may see more of what came after; the event itself stays the same.
+ */
+export function eventRecord(mint: string, move: Transition, version: string | null, seed: string): NonNullable<Autopsy['event']> {
+  const slots = { version: slot.text(version), current: slot.text(methodology.version), at: slot.time(move.at) };
+  const code = !version ? 'EVENT_VERSION_UNKNOWN' : version === methodology.version ? 'EVENT_VERSION' : 'EVENT_VERSION_OLD';
+  return {
+    key: `${mint}|${move.at}`, from: move.from, to: move.to, at: move.at, reason: move.reason, version, current: methodology.version,
+    text: [say(code, 'autopsy_event', slots, `${seed}|event`)].filter((line): line is string => !!line),
+  };
+}
+
+// Snapshots are taken on this interval (server/index.ts); the next one is due about this long after the newest.
+const snapshotMinutes = Number(process.env.SNAPSHOT_INTERVAL_MINUTES ?? 15);
+
+/**
+ * The next stored observation after an archived view, or the next scheduled snapshot on the live view.
+ */
+export function revisitRead({ state, latest, asOf, archivedNextAt, check, margins, seed }: {
+  state: State; latest: boolean; asOf: string | null; archivedNextAt?: string; check: string | null; margins: { rows: { label: string; value: string; cutoff: string; nearest: boolean }[] }; seed: string;
+}): NonNullable<Autopsy['revisit']> {
+  const seedKey = `${seed}|revisit`;
+  if (!latest) {
+    const text = say(archivedNextAt ? 'REVISIT_ARCHIVED' : 'REVISIT_ARCHIVED_GAP', 'autopsy_revisit', { next_at: slot.time(archivedNextAt) }, seedKey);
+    return { nextAt: archivedNextAt ?? null, rule: null, text: text ? [text] : [] };
+  }
+  const scheduled = !!asOf && Number.isFinite(snapshotMinutes) && snapshotMinutes > 0;
+  const nextAt = scheduled ? new Date(Date.parse(asOf) + snapshotMinutes * 60000).toISOString() : null;
+  const code = !nextAt ? 'REVISIT_UNSCHEDULED' : check === 'pending' ? 'REVISIT_PENDING' : 'REVISIT_NEXT';
+  const rule = margins.rows.find((row) => row.nearest) ?? null;
+  const text = [
+    say(code, 'autopsy_revisit', { next_at: slot.time(nextAt) }, seedKey),
+    rule ? say('REVISIT_RULE', 'autopsy_revisit', {
+      state: slot.text(state), rule: slot.text(rule.label.replace(/,.*$/, '')), value: slot.text(rule.value), cutoff: slot.text(rule.cutoff),
+    }, `${seed}|revisit`) : null,
+  ].filter((line): line is string => !!line);
+  return { nextAt, rule: rule && { label: rule.label, value: rule.value, cutoff: rule.cutoff }, text };
 }
 
 /** Light chart for the Screener side panel: hourly candles for 48h and reserve history from snapshots. */
