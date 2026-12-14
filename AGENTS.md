@@ -64,6 +64,19 @@ Judges score the accuracy of the analysis first. Each published sentence must tr
 9. Run `pnpm validate:formats <mint>` on the demo case and on each new case before a release, and record the result in Format check.
 10. **Forward test.** Lock with `pnpm forward:lock` against a copy of the database within an hour of a snapshot, then commit and push `validation/forward/` at once. Grade with `pnpm forward:grade` inside each window and record every graded horizon in [Locks and grades](docs/VALIDATION.md#locks-and-grades), whatever it shows. Never edit a lock or grade file, and never change the F1 rules for an existing lock.
 
+## Keeping the changelog
+
+[CHANGELOG.md](CHANGELOG.md) tells a reader what changed for them and when. It summarizes the work; the commit history and the methodology [Version history](docs/METHODOLOGY.md#version-history) keep the detail.
+
+1. **When.** Add the entry in the same change as the work: the commit or pull request that changes a screen, an API response, a generated text, a rule or parameter, the schema, storage, caching, collection, a CLI command or the setup. Skip refactors, tests, typo fixes and docs edits that change nothing a reader sees or runs.
+2. **Where.** New entries go under `## Unreleased` at the top. When the work is merged into `main`, move them into the block for that date, `## YYYY-MM-DD` in UTC, newest first. Add to an existing date block instead of creating a second one.
+3. **Groups.** Use `### Added`, `### Changed`, `### Fixed`, `### Removed`, in that order, and leave out an empty group. Added is a new screen, route, command, parameter or table. Changed is different behavior of something that exists, including speed and size. Fixed is wrong output or a failure corrected. Removed is something a reader or a script can no longer use.
+4. **Entry.** One bullet per change a reader would notice: `- **Short title** — what changed and what it means for the reader, in past tense or as a fact.` Use the UI names, API paths, commands and parameter keys as written in code. Group several commits for one change into one bullet.
+5. **Links.** In a dated block, end the bullet with its commits as short SHAs linked to the commit on GitHub: `([abc1234](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/abc1234))`. Entries under Unreleased have no links yet; add them when you date the block.
+6. **Required notes.** Name the methodology version when results move (`methodology v0.12`) and keep the figures in the Version history, not here. Name a new migration (`migration 0004`). Start the bullet with `**Breaking:**` when an API field, route, parameter or command is removed or renamed. Give before and after figures for performance and size changes, with what was measured.
+7. **Truth.** Describe what the code does now. Report validation results as they are, and do not announce planned work: it goes in when it ships.
+8. **Never rewrite a dated block** except to fix a wrong fact or a broken link.
+
 ## Writing and maintaining the README
 
 Write repository documentation in English. Use the product’s UI names and preserve API paths, source labels and command names as written in code.
@@ -77,6 +90,7 @@ Write repository documentation in English. Use the product’s UI names and pres
 
 | Document | Owns | Update when |
 | --- | --- | --- |
+| [CHANGELOG.md](CHANGELOG.md) | What changed for the reader, by date | Any change a reader sees or runs, in the same commit ([rules](#keeping-the-changelog)) |
 | [README.md](README.md) | Product case, opportunities, quickstart, judging map, demo and integrations | User-visible features, setup, endpoints, TTLs or submission links change |
 | [Product concept](docs/CONCEPT.md) | Organizer goals, audience, hypotheses, scope, a methodology summary and the product validation plan | The audience, criteria or MVP scope changes, or the summary no longer matches Methodology |
 | [Methodology](docs/METHODOLOGY.md) | Data model, metrics, Zombie Detector, state flow, Exit Capacity, findings, missing data, text generation and parameters | A metric, rule, parameter, template or screen text changes |

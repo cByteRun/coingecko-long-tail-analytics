@@ -178,5 +178,6 @@ The [server client](server/coingecko.ts) uses the official TypeScript SDK with a
 - [Validation ledger](docs/VALIDATION.md) · frozen cases, controls, forward test, scoreboard
 - [Architecture](docs/ARCHITECTURE.md) · runtime, screens and components, storage, cache
 - [Daily Research](docs/DAILY_RESEARCH.md) · [Lifecycle Feed](docs/LIFECYCLE_FEED.md) · [Repository instructions](AGENTS.md)
+- [Changelog](CHANGELOG.md) · what changed, by date
 
-**Built during the track.** Repository history starts on December 8, 2026. All of it was built for this track: Solana snapshot collection, lifecycle classification, seven research screens, the validation suite and the forward test, and evidence-backed exports for X.
+**Built during the track.** Repository history starts on December 8, 2026. The [changelog](CHANGELOG.md) lists the changes by date. All of it was built for this track: Solana snapshot collection, lifecycle classification, seven research screens, the validation suite and the forward test, and evidence-backed exports for X.

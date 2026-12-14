@@ -1,0 +1,99 @@
+# Changelog
+
+All notable changes to Token Pulse are recorded here, newest first, grouped by date (UTC). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): each date lists **Added**, **Changed**, **Fixed** and **Removed**, in that order, and leaves out empty groups. Token Pulse ships from `main` and has no release numbers; analytical rules carry the methodology version from [shared/methodology.ts](shared/methodology.ts), whose full record is the [Version history](docs/METHODOLOGY.md#version-history). How to write an entry: [Changelog rules](AGENTS.md#keeping-the-changelog).
+
+## Unreleased
+
+### Added
+
+- **Shared data version** — every snapshot, enrichment pass and Daily Research edition moves the `data_version` sequence (migration `0003`). Each server instance checks it on a screen read and drops its caches when it moved, so new snapshots and new token metadata show on every instance from its next request instead of after a cache TTL.
+- **Golden retention in SQL** — `goldenPicks` picks each token's reading inside the database, so only four counts leave it instead of the whole history. `test/golden-sql.test.ts` checks that it picks the same readings as the TypeScript rule, edge values included. Results unchanged (methodology v0.11).
+- **Hosted history cap** — new parameter `history: { days: 35, hostedRows: 350,000 }`. On a hosted Postgres at most 350,000 token states are kept, whole snapshots, oldest first, so a 1 GB Neon free database never fills and collection never stops on a failed write. Local PGlite keeps 35 days as before.
+- **`token_states_as_of` index** — migration `0003`; pruning and time windows read by index instead of scanning every stored state.
+
+### Changed
+
+- **Refresh order in SQL** — the collector orders refresh candidates in the database and reads only the chosen pools, about 0.15 MB a snapshot instead of every known token (5.2 MB). Among candidates last read at the same time the order is now by mint instead of arbitrary.
+- **Smaller `/api/tokens`** — rows leave out signal evidence (`ScreenerPage`); Token Autopsy still sends it. 535 KB → 444 KB gzip for 1,340 tokens.
+- **Neon connection** — `.env.example` asks for the pooled connection string; the Postgres pool times out a connection after 15 seconds.
+
+## 2026-12-14
+
+### Added
+
+- **Lifecycle Feed screen** — every move of the last 24h with its recorded reason and what the next snapshot showed, and what is new since the reader's last visit ([e7b9767](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/e7b9767), [9035b23](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/9035b23), [c39251b](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/c39251b)).
+- **Moves by sector and launchpad** — Market Pulse compares moves, held moves and moves into Zombie per segment, each row opening its tokens in Token Screener ([cad9c9f](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/cad9c9f), [c895442](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/c895442)).
+- **Event evidence** — the trade sample and pool candles first read after a move are stored with it (migration `0002`), so an older finding keeps its evidence; Token Autopsy shows the next readings after the move ([41aa5ed](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/41aa5ed)).
+- **Market changes around a move** — Token Autopsy explains what changed in the market before and at the move, and summarizes state durability ([895a9b4](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/895a9b4), [9ebd77d](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/9ebd77d)).
+- **PGlite lock** — the server writes `data/pglite.lock` with its PID and refuses a second process on the same directory ([994eae0](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/994eae0)).
+
+### Changed
+
+- **Confirmed moves first** — findings lead with moves a later snapshot read again ([53a4941](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/53a4941)).
+- **Faster screens** — snapshot views are cached and computed again after each snapshot; a snapshot, its states and its transitions are written in one transaction; API reads are gzip-compressed and revalidated with ETags; screen modules load on demand. Market Pulse 1.35 s → 12 ms, Token Screener 3.7 s and 5 MB → 70 ms and 535 KB, Lifecycle Feed and Daily Research 1.5 s → under 15 ms ([46d0300](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/46d0300)).
+- **README screenshots** refreshed from the running product ([33dc567](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/33dc567)).
+
+### Fixed
+
+- **Pinned moves** — transition evidence stays tied to its snapshot and move across screens and exports ([9955a2f](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/9955a2f), [994eae0](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/994eae0)).
+- **Recorded reasons in exports** — cards and X drafts keep the reason stored with the transition ([8fa83fb](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/8fa83fb)).
+- **Evidence matches rule inputs** — lifecycle evidence names the same metrics and windows the rules read ([1f95658](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/1f95658)).
+
+## 2026-12-13
+
+### Added
+
+- **Forward validation** — states of a snapshot are locked in `validation/forward/` before their outcome and graded at 24h and 48h by pre-registered rules; first lock at 2026-12-13 14:21 UTC ([46f2497](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/46f2497)).
+- **Daily Brief and Track Record** — Market Pulse opens with the moves since the last visit and what became of yesterday's states ([1cf5349](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/1cf5349)).
+- **Daily Research editions** — an immutable edition every 6h with a "Since publication" block ([962a9c1](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/962a9c1), [a24bd19](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/a24bd19)).
+- **Tokens to watch** — Golden, Revival and Clean grades in Token Screener, Token Autopsy and Market Pulse, with grade history and Golden coverage (methodology v0.9) ([6fb91e7](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/6fb91e7), [70dd67e](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/70dd67e), [78549b1](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/78549b1)).
+- **State durability and move confirmation** — whether a move held, went back or moved on at the next snapshot ([827243a](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/827243a), [f9982ae](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/f9982ae)).
+- **Shell** — screen tabs, Key insights rail and the snapshot ticker ([1c7b169](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/1c7b169)).
+- **Snapshot audit** — `pnpm validate:snapshot` checks a stored snapshot against the rules ([8687928](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/8687928)).
+- **Screener presets** and a snapshot watchlist ([8ca2848](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/8ca2848)).
+
+### Changed
+
+- **Reserve rule** — Declining compares the reserve with its 24h high instead of the previous snapshot; Reviving on a first observation needs an earlier 18h without volume (methodology v0.11). Moves held at the next snapshot 919 of 1,468 → 1,002 of 1,221.
+- **Methodology v0.4 to v0.10** — thin reserves read Unknown, trending and all-observed scopes, comparisons of matching age, Golden grades and Reviving after a quiet pool. Figures in the [Version history](docs/METHODOLOGY.md#version-history).
+- **Lead with the read** — main screens, cards and X drafts open with what happened, why and the position ([816701b](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/816701b), [0d34fb8](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/0d34fb8)).
+- **Marked values** — snapshot values in generated text are marked, and findings have their own visual style ([ec902ac](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/ec902ac), [cf6bc03](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/cf6bc03)).
+
+### Fixed
+
+- **Exit Capacity** — reference and holder positions are told apart and explained at both sizes ([e69f7e2](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/e69f7e2), [9c9fb77](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/9c9fb77)).
+- **Snapshot loading** recovers after an error, and token reads stay available ([afdd3ed](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/afdd3ed), [25cd2b5](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/25cd2b5)).
+- **Findings from Screener to share** keep their lifecycle evidence ([647c4ea](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/647c4ea)).
+
+## 2026-12-12
+
+### Added
+
+- **Token Pulse** — Market Pulse, Token Screener, Token Autopsy and Survival Study rebuilt on React with live CoinGecko data and stored snapshots (migration `0000`) ([9d8690c](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/9d8690c), [31ceeda](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/31ceeda)).
+- **Generated text** — every verdict, reason and post is built from rule codes and templates (migration `0001`), with the Methodology, validation ledger and wording rules (methodology v0) ([536a230](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/536a230), [0e2ae98](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/0e2ae98)).
+- **Validation tools** — frozen real cases, format checks and persistence reads ([c8471e3](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/c8471e3)).
+- **Wallet Check** — a read-only wallet read that asks only for the public address and never stores it (methodology v0.3) ([53831a6](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/53831a6)).
+- **Share cards** — token and survival PNG cards and X drafts with CoinGecko attribution ([a31c8f1](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/a31c8f1)).
+- **Saved drafts** and navigation between retained snapshots ([b190137](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/b190137)).
+
+### Changed
+
+- **Pivot to lifecycle states** — the product moved from the Alpha Desk terminal to token lifecycle research with six states and the Zombie Detector ([c5d4ad7](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/c5d4ad7), [252e30a](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/252e30a)).
+- **Methodology v0.1 to v0.3** — fixes found by frozen cases, Declining confirmed over two readings, and the main pool chosen among pools that traded.
+- **Market Pulse scopes** — CoinGecko Trending by default, all observed tokens as an option ([609f205](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/609f205), [49225c8](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/49225c8)).
+
+### Fixed
+
+- **Screener loading** is bounded and offers a retry ([31ca86c](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/31ca86c)).
+- **Share previews** and X sharing with snapshot metrics ([917563e](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/917563e), [5cfbfd1](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/5cfbfd1)).
+
+## 2026-12-08
+
+### Added
+
+- **Solana Alpha Desk** — the first workspace: refreshable Solana snapshots, a market and DEX dashboard and launch survival targets, superseded on 2026-12-12 ([bb94173](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/bb94173), [ae43d27](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/ae43d27), [7fd51ed](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/7fd51ed), [ee0a5ee](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/ee0a5ee)).
+- **Terminal design** — color palette, typography, design tokens and module illustrations ([580ed4d](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/580ed4d), [e2cfcb6](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/e2cfcb6)).
+
+### Changed
+
+- **Workspace layout** — client and server in one flat repository ([67e3d33](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/67e3d33)).
