@@ -1,6 +1,5 @@
 import { methodology as m } from '../../shared/methodology.ts';
-import type { GoldenHold, Metrics, State, TokenRow } from '../../shared/types.ts';
-import { goldenChecks } from '../copy/watch.ts';
+import type { GoldenHold, State } from '../../shared/types.ts';
 import { probeExit } from '../exit.ts';
 import { fisherGreater } from '../forward.ts';
 import { say, slot } from '../copy/render.ts';
@@ -8,17 +7,14 @@ import { say, slot } from '../copy/render.ts';
 /**
  * Golden and Alive retention, docs/METHODOLOGY.md#does-golden-hold-alive. One observation per token: its first
  * Golden reading in Alive, else its first Alive reading, that has a later reading `goldenHold.hours` on (within
- * `goldenHold.toleranceHours`). The tokens are split by whether all four Golden checks passed at that reading, and compared on whether the later reading is still Alive.
+ * `goldenHold.toleranceHours`). The tokens are split by whether the reading was Golden (the rule in force when it was stored), and compared on whether the later reading is still Alive.
  * The comparable pair keeps only tokens at Exit High, since depth is one of the Golden checks.
- * Exploratory: the current rules are re-applied to stored history, and the test was not registered before the data.
+ * Exploratory: read on stored history, and the test was not registered before the data.
  */
-export interface HoldRow {
-  mint: string; t: number; state: State; score: number;
-  reserve: number | null; wallets24: number | null; buyers: number | null; sellers: number | null;
-}
+export interface HoldRow { mint: string; t: number; state: State; reserve: number | null }
 
 interface Group { n: number; held: number }
-/** One token's picked reading: whether all four Golden checks passed, whether it was at Exit High, and whether the later reading was Alive. */
+/** One token's picked reading: whether it was Golden, whether it was at Exit High, and whether the later reading was Alive. */
 export interface HoldPick { golden: boolean; high: boolean; held: boolean }
 
 export function goldenHold(rows: HoldRow[], seed: string): GoldenHold {
@@ -48,8 +44,7 @@ export function holdPicks(rows: HoldRow[]): HoldPick[] {
       while (later < list.length && list[later].t < row.t + span) later++;
       const next = list[later];
       if (!next || next.t > row.t + span + tolerance) continue;
-      const metrics = { reserveUsd: row.reserve, wallets: { h24: row.wallets24 }, buyers24h: row.buyers, sellers24h: row.sellers } as Metrics;
-      readable.push({ row, next, golden: Object.values(goldenChecks({ score: row.score, metrics } as TokenRow)).every(Boolean) });
+      readable.push({ row, next, golden: row.state === 'Golden' });
     }
     const pick = readable.find((entry) => entry.golden) ?? readable[0];
     if (!pick) continue;

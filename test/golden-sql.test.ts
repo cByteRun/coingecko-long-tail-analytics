@@ -23,17 +23,15 @@ const edge = m.positionProbeUsd / m.exit.high;
 let seed = 7;
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 const pick = <T,>(values: T[]) => values[Math.floor(random() * values.length)];
-const states: State[] = ['Alive', 'Alive', 'Alive', 'Declining', 'Zombie', 'Dormant', 'Unknown'];
+const states: State[] = ['Golden', 'Alive', 'Alive', 'Declining', 'Zombie', 'Dormant', 'Unknown'];
 
 const rows: HoldRow[] = [];
 for (let token = 0; token < 120; token++) {
   let t = start + Math.floor(random() * 4) * h;
   for (let reading = 0; reading < 8; reading++) {
     rows.push({
-      mint: `mint${token}`, t, state: pick(states), score: pick([0, 0, 1, 3]),
+      mint: `mint${token}`, t, state: pick(states),
       reserve: pick([null, 0, edge, edge * 0.999, edge * 3, 500]),
-      wallets24: pick([null, m.watch.goldenWallets, m.watch.goldenWallets - 1, 5000]),
-      buyers: pick([null, 0, 10, 20]), sellers: pick([null, 10, 20]),
     });
     // Later readings at, just inside and just past the horizon and its tolerance.
     t += pick([m.goldenHold.hours * h, m.goldenHold.hours * h - 60000, (m.goldenHold.hours + m.goldenHold.toleranceHours) * h,
@@ -45,8 +43,8 @@ beforeAll(async () => {
   const database = await db();
   for (let index = 0; index < rows.length; index += 200) {
     await database.insert(tokenStates).values(rows.slice(index, index + 200).map((row) => ({
-      snapshotId: 1, mint: row.mint, asOf: new Date(row.t), state: row.state, score: row.score, signals: [], why: '',
-      metrics: { reserveUsd: row.reserve, wallets: { h1: null, h6: null, h24: row.wallets24 }, buyers24h: row.buyers, sellers24h: row.sellers } as never,
+      snapshotId: 1, mint: row.mint, asOf: new Date(row.t), state: row.state, score: 0, signals: [], why: '',
+      metrics: { reserveUsd: row.reserve } as never,
     })));
   }
 });

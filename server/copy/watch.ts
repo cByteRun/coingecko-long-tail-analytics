@@ -1,8 +1,8 @@
 import { methodology as m } from '../../shared/methodology.ts';
-import type { ResearchReport, Signal, StandoutKey, TokenLens, TokenRow, WatchGrade, WatchLens, WatchRow } from '../../shared/types.ts';
+import type { GoldenStage, ResearchReport, Signal, StandoutKey, TokenLens, TokenRow, WatchGrade, WatchLens, WatchRow } from '../../shared/types.ts';
 import { probeExit } from '../exit.ts';
-import { goldenChecksOf } from '../lifecycle/classify.ts';
-import { constants, rates } from './narratives.ts';
+import { entryHolds, goldenChecksOf, goldenHold, goldenKeys } from '../lifecycle/flow.ts';
+import { constants, goldenSlots, rates } from './narratives.ts';
 import { join, say, slot, type Slot, type Slots } from './render.ts';
 
 const hourMs = 3600000;
@@ -18,25 +18,78 @@ export const buyerRatio = (row: TokenRow) => {
 /** The watchlist rule: Reviving, or Alive with at most `watchScore` Zombie signals. */
 export const watchable = (row: TokenRow) => row.state === 'Reviving' || row.state === 'Golden' || (row.state === 'Alive' && row.score <= m.watchScore);
 
-/** Each Golden condition, met or not. Missing inputs never meet a condition. */
-export function goldenChecks(row: TokenRow) {
-  return goldenChecksOf(row.score, row.metrics);
+/** Each Golden check, met or not. Missing inputs never meet a check. */
+export function goldenChecks(row: Pick<TokenRow, 'score' | 'metrics'>) {
+  return goldenChecksOf(row.score, row.metrics).checks;
 }
 
-/** Grade of a watchable token. Golden needs every condition; otherwise the state names the grade. */
+/** Grade of a watchable token: Golden is the Golden state, a setup confirmed at the next snapshot; otherwise the state names the grade. */
 export function watchGrade(row: TokenRow): WatchGrade {
-  const checks = goldenChecks(row);
-  if (Object.values(checks).every(Boolean)) return 'Golden';
+  if (row.state === 'Golden') return 'Golden';
   return row.state === 'Reviving' ? 'Revival' : 'Clean';
+}
+
+/** Slots for a Golden check line or stage: snapshot values, methodology constants and the Golden evidence. */
+function checkSlots(row: Pick<TokenRow, 'score' | 'metrics'>): Slots {
+  const probe = probeExit(row.metrics.reserveUsd);
+  return {
+    ...constants, ...goldenSlots(row.metrics),
+    score: slot.count(row.score), reserve_usd: slot.usd(row.metrics.reserveUsd), probe_share: slot.pct(probe.share),
+  };
+}
+
+/** The six Golden checks with this token's values; a check without its input is `missing`. */
+export function goldenCheckLines(row: Pick<TokenRow, 'score' | 'metrics' | 'mint'>, seed: string): WatchLens['checks'] {
+  const { checks, missing } = goldenChecksOf(row.score, row.metrics);
+  const slots = checkSlots(row);
+  return goldenKeys.map((key) => ({
+    key, met: checks[key], ...(missing.has(key) ? { missing: true } : {}),
+    text: say(`WATCH_CHECK_${key.toUpperCase()}`, 'watch_check', missing.has(key) ? { ...constants } : slots, seed) ?? '',
+  }));
+}
+
+/** Check names for a sentence, lower case except Zombie. */
+const checkNames = (keys: string[], seed: string) => keys.map((key) => say(`WATCH_CHECK_${key.toUpperCase()}`, 'watch_condition', {}, seed))
+  .filter((name): name is string => !!name).map((name) => name.replace(/^(?!Zombie)\w/, (letter) => letter.toLowerCase()));
+const listOf = (names: string[]) => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? null;
+
+/**
+ * Where a token stands on the way to Golden, docs/METHODOLOGY.md#golden-setup-and-confirmation: confirmed, a setup
+ * waiting for the next snapshot, a setup or Golden that did not hold, or a candidate with the checks it misses.
+ * Null for a token that fails the cheap checks and was never a setup.
+ */
+export function goldenStage(row: TokenRow, seed: string, since?: string | null): GoldenStage | null {
+  const lines = goldenCheckLines(row, seed);
+  const met = lines.filter((line) => line.met).length;
+  const g = row.metrics.golden;
+  const held = goldenHold(row.metrics);
+  const stage: GoldenStage['stage'] | null = row.state === 'Golden' ? 'confirmed' : row.code === 'STATE_ALIVE_GOLDEN_SETUP' ? 'setup'
+    : row.code === 'STATE_ALIVE_GOLDEN_LOST' ? 'lost' : g ? 'candidate' : null;
+  if (!stage) return null;
+  const base = checkSlots(row);
+  const gate = lines.filter((line) => (line.key === 'signals' || line.key === 'exit') && !line.met).map((line) => line.key);
+  const failed = stage === 'lost' ? [...gate, ...held.failed].map((key) => say(`GFAIL_${key.toUpperCase()}`, 'golden_fail', base, '')).filter(Boolean) : [];
+  const slots: Slots = {
+    ...base, conditions: slot.count(lines.length), met: slot.count(met), since: slot.time(since ?? null),
+    was: slot.text(row.previousState === 'Golden' ? 'Golden' : 'The Golden setup'),
+    failed: slot.text(failed.join('; ')),
+    missing: slot.text(listOf(checkNames(lines.filter((line) => !line.met && !line.missing).map((line) => line.key), seed))),
+    unread: slot.text(listOf(checkNames(lines.filter((line) => line.missing).map((line) => line.key), seed))),
+  };
+  const text = say(`GSTAGE_${stage.toUpperCase()}`, 'golden_stage', slots, seed) ?? '';
+  return {
+    stage, text, checks: lines, met, of: lines.length, setupAt: g?.setupAt ?? null, readAt: g?.readAt ?? null,
+    entries: g ? { held: g.entries.filter(entryHolds).length, of: g.entries.length, list: g.entries } : null,
+    hold: stage === 'confirmed' || stage === 'lost' ? { ok: held.ok, reserveChange: g?.reserveChange ?? null } : null,
+  };
 }
 
 /** Count every eligible candidate before the display limit is applied. */
 export function watchCoverage(trending: TokenRow[], asOf: Date): ResearchReport['watchCoverage'] {
   const candidates = trending.filter(watchable);
   if (!candidates.length) return undefined;
-  const checks = candidates.map(goldenChecks);
-  const exitHigh = checks.filter(({ exit }) => exit).length;
-  const golden = checks.filter((row) => Object.values(row).every(Boolean)).length;
+  const exitHigh = candidates.map(goldenChecks).filter(({ exit }) => exit).length;
+  const golden = candidates.filter((row) => row.state === 'Golden').length;
   return {
     candidates: candidates.length, exitHigh, golden,
     text: say('WATCH_COVERAGE', 'watch_coverage', {
@@ -107,24 +160,19 @@ export function watchLens(row: TokenRow, peers: TokenRow[], asOf: Date): WatchLe
     probe_share: slot.pct(probe.share), reserve_usd: slot.usd(row.metrics.reserveUsd),
     level: probe.level === 'Unknown' ? null : slot.text(probe.level),
   };
-  const met = goldenChecks(row);
-  const checks = (['signals', 'exit', 'wallets', 'buyers'] as const).map((key) => ({
-    key, met: met[key], text: say(`WATCH_CHECK_${key.toUpperCase()}`, 'watch_check', base, seed) ?? '',
-  }));
+  const checks = goldenCheckLines(row, seed);
   const grade = watchGrade(row);
   const { rateRatio, walletShare, quietEarlier } = rates(row.metrics);
-  const lead = grade === 'Golden' ? say('WATCH_GOLDEN', 'watch_reason', { ...base, conditions: slot.count(checks.length) }, seed)
+  const lead = grade === 'Golden' ? say('WATCH_GOLDEN', 'watch_reason', { ...base, ...checkSlots(row), conditions: slot.count(checks.length) }, seed)
     : grade === 'Revival' ? say('WATCH_REVIVAL', 'watch_reason', {
       rate_ratio: slot.x(rateRatio), wallet_share: slot.pct(walletShare), volume_6h_quiet: slot.usd(quietEarlier ? row.metrics.volume.h6 : null),
     }, seed)
       : say('WATCH_CLEAN', 'watch_reason', { ...base, fired: slot.text(fired.join(', ')) }, seed);
   const missed = checks.filter((check) => !check.met);
-  const missing = missed.map((check) => say(`WATCH_CHECK_${check.key.toUpperCase()}`, 'watch_condition', {}, seed))
-    // say() capitalizes the first letter; inside the list only the Zombie name keeps its capital.
-    .filter((name): name is string => !!name).map((name) => name.replace(/^(?!Zombie)\w/, (letter) => letter.toLowerCase()));
+  // say() capitalizes the first letter; inside the list only the Zombie name keeps its capital.
+  const missing = checkNames(missed.map((check) => check.key), seed);
   const gap = grade === 'Golden' || !missing.length ? null : say('WATCH_GAP', 'watch_reason', {
-    missed: slot.count(missed.length), conditions: slot.count(checks.length),
-    missing: slot.text(missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0]),
+    missed: slot.count(missed.length), conditions: slot.count(checks.length), missing: slot.text(listOf(missing)),
   }, seed);
 
   const ranked = measures.map(({ key, value }) => {

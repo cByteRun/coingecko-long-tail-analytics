@@ -1,5 +1,6 @@
 import { methodology as m } from '../../shared/methodology.ts';
 import type { Metrics, Signal, State, StateCode, TokenRow } from '../../shared/types.ts';
+import { entryHolds, flowEdge, twoWayShare } from '../lifecycle/flow.ts';
 import { join, say, slot, type Slot, type Slots } from './render.ts';
 
 /** Methodology constants every template may cite. */
@@ -21,8 +22,17 @@ export const constants: Slots = {
   d1_min: slot.count(m.d1Min),
   version: slot.text(m.version),
   probe_usd: slot.usd(m.positionProbeUsd),
-  golden_wallets: slot.count(m.watch.goldenWallets),
-  golden_score: slot.count(m.watch.goldenScore),
+  golden_signals: slot.count(m.golden.maxSignals),
+  golden_reserve: slot.usd(m.golden.minReserve),
+  flow_edge: slot.pct(m.golden.flowEdge),
+  flow_hours: slot.count(m.golden.flowHours),
+  max_two_way: slot.pct(m.golden.maxTwoWay),
+  entry_share: slot.pct(m.golden.entryShare),
+  min_entries: slot.count(m.golden.minEntries),
+  hold_conviction: slot.pct(m.golden.holdConviction),
+  holder_growth: slot.pct(m.golden.holderGrowth),
+  holder_hours: slot.count(m.golden.holderHours),
+  golden_reserve_drop: slot.pct(m.golden.reserveDrop),
   standout_share: slot.pct(m.watch.standoutShare),
   fade_drop: slot.pct(m.forward.fadeReserveDrop),
   reserve_window: slot.count(m.reserveWindowHours),
@@ -58,6 +68,27 @@ export const strongestHits = (signals: Signal[]) => signals.filter((signal) => s
 export const nearest = (signals: Signal[]) => signals.filter((signal) => signal.value != null && signal.threshold > 0)
   .sort((a, b) => b.value! / b.threshold - a.value! / a.threshold)[0] ?? null;
 
+/** A clean-flow edge for text: a change, or "buys only" when no one-way wallet sold. */
+const edgeSlot = (edge: number | null) => edge === Infinity ? slot.text('buys only') : slot.change(edge);
+
+/** Golden evidence of an observation as template slots, docs/METHODOLOGY.md#golden-setup-and-confirmation. Empty without a read. */
+export function goldenSlots(metrics: Metrics): Slots {
+  const g = metrics.golden;
+  if (!g) return {};
+  const whole = g.complete || g.read === 'hold';
+  return {
+    flow_1h: whole ? edgeSlot(flowEdge(g.flow1h)) : null,
+    flow_6h: whole ? edgeSlot(flowEdge(g.flow6h)) : null,
+    two_way_share: whole ? slot.pct(twoWayShare(g.flow6h)) : null,
+    entries: whole ? slot.count(g.entries.length) : null,
+    entries_held: whole ? slot.count(g.entries.filter(entryHolds).length) : null,
+    holder_change: slot.change(g.holderChange),
+    holders_now: slot.count(g.holders),
+    golden_reserve_change: g.read === 'hold' ? slot.change(g.reserveChange ?? null) : null,
+    setup_at: slot.time(g.setupAt),
+  };
+}
+
 export interface StateInput {
   code: StateCode;
   metrics: Metrics;
@@ -67,14 +98,22 @@ export interface StateInput {
   reserveChange?: number | null;
   /** 6h against 24h volume rate change in the token's previous observation. */
   previousRateChange?: number | null;
+  /** Golden checks that failed at a confirmation: `signals`, `exit`, `read`, `entries` or `reserve`. */
+  failed?: string[];
 }
 
-function stateSlots({ metrics, score, signals, previousState, reserveChange, previousRateChange }: StateInput, short: boolean): Slots {
+function stateSlots({ metrics, score, signals, previousState, reserveChange, previousRateChange, failed }: StateInput, short: boolean): Slots {
   const r = rates(metrics);
   const hits = strongestHits(signals);
   const evidence = (short ? hits.slice(0, 2) : hits).map((signal) => signal.evidence.charAt(0).toLowerCase() + signal.evidence.slice(1));
+  const golden = goldenSlots(metrics);
+  const base: Slots = { ...constants, ...golden, score: slot.count(score), reserve_usd: observedReserve(metrics.reserveUsd) };
+  const failures = (failed ?? []).map((key) => say(`GFAIL_${key.toUpperCase()}`, 'golden_fail', base, '')).filter(Boolean);
   return {
     ...constants,
+    ...golden,
+    was: slot.text(previousState === 'Golden' ? 'Golden' : 'The Golden setup'),
+    failed: slot.text((short ? failures.slice(0, 1) : failures).join('; ')),
     score: slot.count(score),
     trades_24h: slot.count(metrics.trades.h24),
     wallets_24h: slot.count(metrics.wallets.h24),

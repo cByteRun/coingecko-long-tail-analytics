@@ -235,25 +235,21 @@ export async function tokenHistory(mint: string) {
 
 /**
  * The picked reading of each token for Golden retention, by the rule of `holdPicks` in lifecycle/retention.ts, applied
- * inside the database: only the picks leave it, never the history. Same inputs as the JS rule: the four Golden checks on
- * metrics read as float8, the first later reading at least `goldenHold.hours` on and within the tolerance.
+ * inside the database: only the picks leave it, never the history. Same inputs as the JS rule: the stored Golden state,
+ * the reserve read as float8, the first later reading at least `goldenHold.hours` on and within the tolerance.
  */
 export async function goldenPicks(until: Date): Promise<HoldPick[]> {
   const database = await db();
   const span = methodology.goldenHold.hours * 3600000;
   const tolerance = methodology.goldenHold.toleranceHours * 3600000;
   const probe = methodology.positionProbeUsd;
-  const { goldenScore, goldenWallets, goldenBuyerRatio } = methodology.watch;
   const high = (column: string) => sql.raw(`coalesce(${column} > 0 and ${probe}::float8 / ${column} <= ${methodology.exit.high}::float8, false)`);
   const result = await database.execute<{ golden: boolean; high: boolean; held: boolean; n: number }>(sql`
     with alive as (
-      select mint, as_of, score, (metrics->>'reserveUsd')::float8 as reserve, (metrics->'wallets'->>'h24')::float8 as wallets24,
-        (metrics->>'buyers24h')::float8 as buyers, (metrics->>'sellers24h')::float8 as sellers
+      select mint, as_of, state, (metrics->>'reserveUsd')::float8 as reserve
       from token_states where state in ('Alive', 'Golden') and as_of <= ${until}
     ), readable as (
-      select a.mint, a.as_of, a.reserve, nxt.state in ('Alive', 'Golden') as held,
-        coalesce(a.score <= ${goldenScore} and ${high('a.reserve')} and a.wallets24 >= ${goldenWallets}::float8
-          and a.buyers > 0 and a.sellers is not null and a.buyers >= a.sellers * ${goldenBuyerRatio}::float8, false) as golden
+      select a.mint, a.as_of, a.reserve, nxt.state in ('Alive', 'Golden') as held, a.state = 'Golden' as golden
       from alive a
       join lateral (
         select n.state, n.as_of from token_states n

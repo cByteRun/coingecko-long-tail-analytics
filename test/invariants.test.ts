@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { methodology as m, states } from '../shared/methodology.ts';
 import { plain } from '../shared/marks.ts';
-import type { Metrics, State, TokenRow } from '../shared/types.ts';
+import type { GoldenEvidence, Metrics, State, StateCode, TokenRow } from '../shared/types.ts';
 import { rates } from '../server/copy/narratives.ts';
 import { tokenLens, watchable } from '../server/copy/watch.ts';
 import { poolAge } from '../server/detectors/zombie.ts';
@@ -71,13 +71,31 @@ function boundarySamples(count: number, seed: number) {
       // Return from silence: all 24h volume falls in the last 6h.
       case 8: metrics = { ...metrics, volume: { ...metrics.volume, h6: volume24 }, wallets: { ...metrics.wallets, h6: wallets24 } }; break;
     }
+    // Golden evidence on a third of the samples, each figure at its cutoff, a step either side or clear of it.
+    if (next() < 0.35) {
+      const read = pick(['setup', 'hold'] as const);
+      const edge = (1 + m.golden.flowEdge) * 1000 + nudge();
+      const golden: GoldenEvidence = {
+        read, readAt: pick([asOf.toISOString(), new Date(now - 30 * 60000).toISOString()]), from: created(6), to: asOf.toISOString(), trades: 300,
+        complete: next() < 0.85, setupAt: asOf.toISOString(),
+        flow1h: { buyUsd: edge, sellUsd: 1000, wallets: 50, twoWay: 5 },
+        flow6h: { buyUsd: pick([edge, 3000]), sellUsd: 1000, wallets: 100, twoWay: pick([m.golden.maxTwoWay * 100 - 1, m.golden.maxTwoWay * 100, 10]) },
+        entries: [{ wallet: 'A', boughtUsd: 1000, soldUsd: pick([0, (1 - m.golden.holdConviction) * 1000, (1 - m.golden.holdConviction) * 1000 + 1]), entryShare: 0.02 },
+          { wallet: 'B', boughtUsd: 1000, soldUsd: 0, entryShare: 0.02 }],
+        holders: 1000, holderChange: pick([m.golden.holderGrowth, m.golden.holderGrowth - 0.001, 0.1, null]),
+        ...(read === 'hold' ? { reserveChange: pick([-m.golden.reserveDrop, -m.golden.reserveDrop - 0.001, 0, null]) } : {}),
+      };
+      metrics = { ...metrics, reserveUsd: pick([reserve, m.golden.minReserve, m.golden.minReserve - 1, 400000]), golden };
+    }
     const previousState = pick(states) as State;
     // The previous reserve sits at the reserveDrop cutoff, one step either side or on it.
     const previousReserve = reserve / (1 - m.reserveDrop) + nudge();
+    const previousGolden = metrics.golden && next() < 0.7 ? { golden: { ...metrics.golden, read: 'setup' as const } } : {};
     const previous = next() < 0.25 ? null : {
       state: previousState,
+      code: (metrics.golden && next() < 0.5 ? 'STATE_ALIVE_GOLDEN_SETUP' : null) as StateCode | null,
       reserveUsd: previousReserve as number | null,
-      metrics: next() < 0.5 ? base({ reserveUsd: previousReserve, volume: { m5: 0, h1: 0, h6: next() < 0.5 ? 1000 : 4000, h24: 16000 } }) : null,
+      metrics: next() < 0.5 ? base({ reserveUsd: previousReserve, volume: { m5: 0, h1: 0, h6: next() < 0.5 ? 1000 : 4000, h24: 16000 }, ...previousGolden }) : null,
     };
     const age = pick([null, m.declineAgeHours + nudge(), m.revivalAgeHours + nudge(), m.expansionAgeHours - 0.5, 200]);
     return { metrics, previous, poolCreatedAt: age == null ? null : created(age) };
@@ -91,14 +109,14 @@ describe('classifier and Methodology oracle agree', () => {
     const seen = new Set<string>();
     for (const { metrics, previous, poolCreatedAt } of samples) {
       const result = classify(metrics, previous, poolCreatedAt, now);
-      const expected = oracleState({ metrics, previous: previous ? { state: previous.state, metrics: previous.metrics ?? { ...base(), reserveUsd: previous.reserveUsd } } : null, ageHours: poolAge(poolCreatedAt, now) });
+      const expected = oracleState({ metrics, previous: previous ? { state: previous.state, code: previous.code, metrics: previous.metrics ?? { ...base(), reserveUsd: previous.reserveUsd } } : null, ageHours: poolAge(poolCreatedAt, now), now });
       // The oracle reads the previous reserve from the previous metrics; give both the same reading.
       const again = classify(metrics, previous ? { ...previous, metrics: previous.metrics ?? { ...base(), reserveUsd: previous.reserveUsd } } : null, poolCreatedAt, now);
       expect(again.code, JSON.stringify({ metrics, previous, poolCreatedAt })).toBe(expected.code);
       seen.add(result.code);
     }
     // The generator reaches every rule that needs trades and a reserve, so agreement covers each branch after the data floors.
-    expect([...seen].sort()).toEqual(['STATE_ALIVE', 'STATE_DECLINING_HOLD', 'STATE_DECLINING_RESERVE', 'STATE_DECLINING_VOLUME', 'STATE_GOLDEN', 'STATE_REVIVING',
+    expect([...seen].sort()).toEqual(['STATE_ALIVE', 'STATE_ALIVE_GOLDEN_LOST', 'STATE_ALIVE_GOLDEN_SETUP', 'STATE_DECLINING_HOLD', 'STATE_DECLINING_RESERVE', 'STATE_DECLINING_VOLUME', 'STATE_GOLDEN', 'STATE_REVIVING',
       'STATE_UNKNOWN_FEW_TRADES', 'STATE_UNKNOWN_THIN_RESERVE', 'STATE_ZOMBIE']);
   });
 
@@ -168,13 +186,10 @@ describe('reasons name the value that decided them', () => {
     expect(plain(result.why)).toMatch(/%/);
   });
 
-  it('a Golden reason names the value of each of the four checks', () => {
+  it('a Golden reason names the setup, the six checks and the entries kept at the next snapshot', () => {
     const golden = screenerRows(1500, 7).find((row) => row.lens?.grade === 'Golden')!;
-    const reason = plain(golden.lens!.reason);
-    const { wallets, buyers24h, sellers24h } = golden.metrics;
-    for (const value of [wallets.h24, buyers24h, sellers24h]) expect(reason).toContain(value!.toLocaleString('en-US'));
-    expect(reason).toMatch(/0 Zombie signals/);
-    expect(reason).toMatch(/\$1K position at [\d.]+% of the \$[\d.]+[KM]? reserve/);
+    expect(plain(golden.lens!.reason)).toMatch(/setup of .* passed all 6 checks and held at the next snapshot, with \d+ of \d+ large entries kept/);
+    expect(plain(golden.why)).toMatch(/Held at the next snapshot: \d+ of \d+ large entries .* moved/);
   });
 });
 

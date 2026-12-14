@@ -1,25 +1,20 @@
 import { methodology as m } from '../../shared/methodology.ts';
-import type { GoldenHistory, GoldenKey, Metrics, State, TokenRow } from '../../shared/types.ts';
-import { goldenChecks } from '../copy/watch.ts';
+import type { GoldenHistory, GoldenKey, Metrics, State } from '../../shared/types.ts';
 import { say, slot } from '../copy/render.ts';
 import { templates } from '../copy/templates.ts';
+import { goldenChecksOf, goldenKeys as keys } from './flow.ts';
 
 /**
- * Golden over time, docs/METHODOLOGY.md#golden-over-time. The four Golden checks are re-applied to every stored
+ * Golden over time, docs/METHODOLOGY.md#golden-over-time. Each of the six Golden checks is applied to every stored
  * observation of the token, so a reader sees whether a check passes now, since when, and in how many snapshots.
- * A check without its input is `missing`, never failed. The current rules are applied to old observations.
+ * A check without its input is `missing`, never failed: the trade checks are read only for candidates.
+ * The Golden row is the stored state, which needs a setup confirmed at the next snapshot.
  */
-const keys: GoldenKey[] = ['signals', 'exit', 'wallets', 'buyers'];
-
-const inputMissing = (key: GoldenKey, x: Metrics) => key === 'exit' ? x.reserveUsd == null
-  : key === 'wallets' ? x.wallets.h24 == null : key === 'buyers' ? x.buyers24h == null || x.sellers24h == null : false;
-
 export function goldenHistory(history: { asOf: Date; state: State; score: number; metrics: Metrics }[], seed: string): GoldenHistory {
   const marks = history.map((row) => {
-    const checks = goldenChecks({ score: row.score, metrics: row.metrics } as TokenRow);
-    const per = Object.fromEntries(keys.map((key) => [key, inputMissing(key, row.metrics) ? 'missing' : checks[key] ? 'pass' : 'fail'])) as Record<GoldenKey, 'pass' | 'fail' | 'missing'>;
-    const all = keys.some((key) => per[key] === 'missing') ? 'missing' : keys.every((key) => per[key] === 'pass') ? 'pass' : 'fail';
-    return { t: row.asOf.getTime(), per, all: all as 'pass' | 'fail' | 'missing' };
+    const { checks, missing } = goldenChecksOf(row.score, row.metrics);
+    const per = Object.fromEntries(keys.map((key) => [key, missing.has(key) ? 'missing' : checks[key] ? 'pass' : 'fail'])) as Record<GoldenKey, 'pass' | 'fail' | 'missing'>;
+    return { t: row.asOf.getTime(), per, all: (row.state === 'Golden' ? 'pass' : 'fail') as 'pass' | 'fail' | 'missing' };
   });
   const last = history.at(-1)?.asOf.getTime() ?? null;
 
@@ -48,7 +43,7 @@ export function goldenHistory(history: { asOf: Date; state: State; score: number
     const code = golden.now === 'pass' ? (golden.changedAt ? 'GOLD_RUN' : 'GOLD_ALWAYS') : golden.passed ? 'GOLD_LOST' : 'GOLD_NEVER';
     const line = say(code, 'autopsy_golden', {
       since: slot.time(golden.since), snapshots: slot.count(golden.snapshots), hours: slot.num(golden.hours),
-      passed: slot.count(golden.passed), of: slot.count(golden.of), changed_at: slot.time(golden.changedAt),
+      passed: slot.count(golden.passed), of: slot.count(golden.of), changed_at: slot.time(golden.changedAt), conditions: slot.count(keys.length),
     }, seed);
     if (line) text.push(line);
     // The check that changed most recently, the likeliest reason the grade moved.

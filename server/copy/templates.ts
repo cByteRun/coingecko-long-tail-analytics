@@ -4,7 +4,7 @@
  */
 export type Context =
   | 'signal' | 'state_reason' | 'state_short' | 'transition'
-  | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'autopsy_structure' | 'autopsy_traders' | 'autopsy_golden' | 'autopsy_pools' | 'golden_hold' | 'autopsy_margins' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
+  | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'autopsy_structure' | 'autopsy_traders' | 'autopsy_golden' | 'golden_fail' | 'golden_stage' | 'autopsy_pools' | 'golden_hold' | 'autopsy_margins' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_confirm' | 'pulse_controls' | 'screener_headline' | 'pulse_forward' | 'pulse_flow'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
@@ -80,8 +80,13 @@ export const templates: Template[] = [
     'Still slowing after Declining: hourly volume of the last 6h is {{rate_change}} against the 24h average, and the state holds until it is less than {{decline_hold}} below.',
     'Still Declining with no volume in the last 6h; {{silent_trades_24h}} trades from {{wallets_24h}} wallets fell earlier in the 24h window. The state holds until the 6h rate is less than {{decline_hold}} below the 24h average.'),
   t('STATE_GOLDEN', 'state_reason',
-    'All four Golden checks pass: {{score}} of {{signals_total}} Zombie signals, a {{probe_usd}} position within {{exit_high}} of the {{reserve_usd}} reserve, {{wallets_24h}} wallets in 24h and {{buyers_24h}} buyers against {{sellers_24h}} sellers.',
-    '{{wallets_24h}} wallets in 24h, {{buyers_24h}} buyers against {{sellers_24h}} sellers, no Zombie signal and a {{reserve_usd}} reserve that holds a {{probe_usd}} position at Exit High: every Golden check passes.'),
+    'Held at the next snapshot: {{entries_held}} of {{entries}} large entries from the {{setup_at}} setup kept at least {{hold_conviction}} of their buys, and the {{reserve_usd}} reserve moved {{golden_reserve_change}} since the previous reading.',
+    'Held at the next snapshot: {{entries_held}} of {{entries}} large entries of the setup kept at least {{hold_conviction}} of their buys, and the reserve moved {{golden_reserve_change}} since the previous reading.'),
+  t('STATE_ALIVE_GOLDEN_SETUP', 'state_reason',
+    'Golden setup: clean net flow {{flow_1h}} in 1h and {{flow_6h}} in {{flow_hours}}h, {{two_way_share}} of wallets traded both ways, {{entries_held}} large entries holding, holders {{holder_change}} in {{holder_hours}}h and a {{reserve_usd}} reserve. Golden if the next snapshot finds the entries holding and the reserve within {{golden_reserve_drop}}.'),
+  t('STATE_ALIVE_GOLDEN_LOST', 'state_reason',
+    '{{was}} did not hold: {{failed}}. {{trades_24h}} trades from {{wallets_24h}} wallets in 24h, {{score}} of {{signals_total}} Zombie signals.',
+    '{{was}} did not hold: {{failed}}.'),
   t('STATE_ALIVE', 'state_reason',
     '{{trades_24h}} trades from {{wallets_24h}} wallets in 24h, {{score}} of {{signals_total}} Zombie signals.',
     '{{wallets_24h}} wallets made {{trades_24h}} trades in 24h. {{score}} of {{signals_total}} Zombie signals fired.',
@@ -99,7 +104,23 @@ export const templates: Template[] = [
   t('STATE_DECLINING_HOLD', 'state_short', 'Still slowing: 6h volume rate {{rate_change}} vs 24h, {{wallets_24h}} wallets'),
   t('STATE_DECLINING_VOLUME', 'state_short', '6h volume rate {{rate_change}} vs 24h, {{wallets_24h}} wallets',
     'No volume in 6h after {{silent_trades_24h}} trades in 24h'),
-  t('STATE_GOLDEN', 'state_short', '{{wallets_24h}} wallets, {{buyers_24h}} buyers vs {{sellers_24h}} sellers, no Zombie signal'),
+  t('STATE_GOLDEN', 'state_short', 'Held at the next snapshot: {{entries_held}} of {{entries}} entries kept, reserve {{golden_reserve_change}}', 'Held at the next snapshot: {{entries_held}} of {{entries}} entries kept'),
+  t('STATE_ALIVE_GOLDEN_SETUP', 'state_short', 'Golden setup: flow {{flow_6h}} in {{flow_hours}}h, {{entries_held}} entries holding, holders {{holder_change}}'),
+  t('STATE_ALIVE_GOLDEN_LOST', 'state_short', '{{was}} did not hold: {{failed}}'),
+
+  // Why a Golden confirmation failed, joined into {{failed}}.
+  t('GFAIL_SIGNALS', 'golden_fail', '{{score}} of {{signals_total}} Zombie signals fired'),
+  t('GFAIL_EXIT', 'golden_fail', 'the reserve is {{reserve_usd}}, under {{golden_reserve}}'),
+  t('GFAIL_READ', 'golden_fail', 'the trades since the previous snapshot could not be read whole'),
+  t('GFAIL_ENTRIES', 'golden_fail', '{{entries_held}} of {{entries}} large entries kept {{hold_conviction}} of their buys, {{min_entries}} needed', 'no large entry of the setup to follow'),
+  t('GFAIL_RESERVE', 'golden_fail', 'the reserve moved {{golden_reserve_change}} since the previous reading, the limit is {{golden_reserve_drop}}', 'no reserve change to compare'),
+
+  // Where a token stands on the way to Golden (Token Screener, Token Autopsy).
+  t('GSTAGE_CONFIRMED', 'golden_stage', 'Golden since {{since}}: the setup of {{setup_at}} held at the next snapshot and at each one since. It stays Golden while {{min_entries}} large entries keep {{hold_conviction}} of their buys and the reserve moves less than {{golden_reserve_drop}} between snapshots.',
+    'Golden: the setup of {{setup_at}} held at the next snapshot. It stays Golden while {{min_entries}} large entries keep {{hold_conviction}} of their buys and the reserve moves less than {{golden_reserve_drop}} between snapshots.'),
+  t('GSTAGE_SETUP', 'golden_stage', 'Golden setup at {{setup_at}}: all {{conditions}} checks pass. The next snapshot confirms it if {{min_entries}} large entries keep {{hold_conviction}} of their buys and the reserve stays within {{golden_reserve_drop}}.'),
+  t('GSTAGE_LOST', 'golden_stage', '{{was}} did not hold at this snapshot: {{failed}}. A new setup needs all {{conditions}} checks again.'),
+  t('GSTAGE_CANDIDATE', 'golden_stage', '{{met}} of {{conditions}} Golden checks pass. Short of a setup on {{missing}}.', '{{met}} of {{conditions}} Golden checks pass; {{unread}} not read for this snapshot.'),
   t('STATE_ALIVE', 'state_short', '{{trades_24h}} trades from {{wallets_24h}} wallets in 24h', '{{trades_24h}} trades in 24h'),
 
   // Token Autopsy.
@@ -362,8 +383,8 @@ export const templates: Template[] = [
   t('BASIS_FADED', 'autopsy_answer', 'Volume across {{pools}} pools changed {{change}} over {{hours}}h on each side of the move.'),
   t('BASIS_NARROW', 'autopsy_answer', 'The five busiest wallets made {{share}} of volume in {{n}} sampled trades.'),
   t('BASIS_BROAD', 'autopsy_answer',
-    'All four Golden checks pass now.',
-    'All four Golden checks pass now and in {{passed}} of {{of}} stored snapshots.'),
+    'Golden: the setup passed all {{conditions}} checks and held at the next snapshot.',
+    'Golden: the setup passed all {{conditions}} checks and held at the next snapshot; Golden in {{passed}} of {{of}} stored snapshots.'),
   t('BASIS_MIXED', 'autopsy_answer',
     '{{score}} of {{signals_total}} Zombie signals fire, without a Golden or a narrow reading.',
     '{{score}} of {{signals_total}} Zombie signals fire; the five busiest wallets made {{share}} of {{n}} sampled trades.'),
@@ -374,13 +395,13 @@ export const templates: Template[] = [
   // Does Golden hold Alive, docs/METHODOLOGY.md#does-golden-hold-alive. Exploratory, on stored history.
   t('GHOLD_RESULT', 'golden_hold', 'Of {{tokens}} tokens first read Alive and read again {{hours}}h later, Golden ones still read Alive in {{g_held}} of {{g_n}}, other Alive ones in {{o_held}} of {{o_n}}.'),
   t('GHOLD_COMPARABLE', 'golden_hold', 'Among tokens at Exit High only, so depth is equal: Golden {{g_held}} of {{g_n}}, other Alive {{o_held}} of {{o_n}}.'),
-  t('GHOLD_SUPPORTED', 'golden_hold', 'On the {{pair}} pair, Golden held Alive more often at a one-sided Fisher exact p of {{p}}, below {{alpha}}. Exploratory: the rules were re-applied to stored history, not registered before it.'),
+  t('GHOLD_SUPPORTED', 'golden_hold', 'On the {{pair}} pair, Golden held Alive more often at a one-sided Fisher exact p of {{p}}, below {{alpha}}. Exploratory: read on stored history, not registered before it.'),
   t('GHOLD_NOT_SUPPORTED', 'golden_hold', 'On the {{pair}} pair, the difference is not significant (one-sided Fisher exact p {{p}}, level {{alpha}}): Golden does not yet show that Alive holds better. Exploratory, on stored history.'),
   t('COV_GHOLD_THIN', 'golden_hold', 'Too few tokens to test at {{hours}}h: Golden ones still read Alive in {{g_held}} of {{golden}}, other Alive ones in {{o_held}} of {{other}}; the test needs {{min}} in each group, so no difference is claimed.'),
-  t('GOLD_RUN', 'autopsy_golden', 'All four Golden checks pass since {{since}}, {{snapshots}} snapshots over {{hours}}h; they passed in {{passed}} of {{of}} snapshots with their inputs.'),
-  t('GOLD_ALWAYS', 'autopsy_golden', 'All four Golden checks passed in every stored snapshot, {{passed}} of {{of}}.'),
-  t('GOLD_LOST', 'autopsy_golden', 'Not Golden now: all four checks passed in {{passed}} of {{of}} snapshots, and the current run without them began {{since}}.'),
-  t('GOLD_NEVER', 'autopsy_golden', 'All four Golden checks have not passed together in any of {{of}} stored snapshots.'),
+  t('GOLD_RUN', 'autopsy_golden', 'Golden since {{since}}, {{snapshots}} snapshots over {{hours}}h; Golden in {{passed}} of {{of}} stored snapshots.'),
+  t('GOLD_ALWAYS', 'autopsy_golden', 'Golden in every stored snapshot, {{passed}} of {{of}}.'),
+  t('GOLD_LOST', 'autopsy_golden', 'Not Golden now: Golden in {{passed}} of {{of}} stored snapshots, and the current run without it began {{since}}.'),
+  t('GOLD_NEVER', 'autopsy_golden', 'Not Golden in any of {{of}} stored snapshots.'),
   t('GOLD_CHECK_GAINED', 'autopsy_golden', 'Latest change: {{check}} started passing at {{at}} and has held for {{snapshots}} snapshots.'),
   t('GOLD_CHECK_LOST', 'autopsy_golden', 'Latest change: {{check}} stopped passing at {{at}}, {{snapshots}} snapshots ago.'),
   t('COV_GOLD_NO_HISTORY', 'autopsy_golden', 'No stored observation yet, so the Golden checks have no history.'),
@@ -424,7 +445,7 @@ export const templates: Template[] = [
     'Closest Zombie signal: {{signal}} at {{signal_ratio}} its threshold. Zombie needs {{zombie_score}} of {{signals_total}}.',
     'No Zombie signal is close: the nearest, {{signal}}, sits at {{signal_ratio}} its threshold.'),
   t('STATE_GOLDEN', 'autopsy_watch',
-    'Stays Golden while all four checks pass: no Zombie signal, Exit High for a {{probe_usd}} position, at least {{golden_wallets}} wallets in 24h and as many buyers as sellers. Any failed check reads Alive.'),
+    'Stays Golden while {{min_entries}} large entries of the setup keep {{hold_conviction}} of their buys, the reserve moves less than {{golden_reserve_drop}} between snapshots and no Zombie signal fires. The first failure reads Alive.'),
   t('STATE_ALIVE_CLEAR', 'autopsy_watch', 'No Zombie signal has a value to compare yet. Watch the next snapshots.'),
   t('STATE_DECLINING', 'autopsy_watch',
     'Reviving needs the 6h volume rate at {{revival_rate}} the earlier 18h. It is {{rate_ratio}} now.',
@@ -480,10 +501,10 @@ export const templates: Template[] = [
 
   // Tokens to watch: why the token is on the list (its grade) and the Golden conditions it meets or misses.
   t('WATCH_GOLDEN', 'watch_reason',
-    'Met all {{conditions}} Golden checks in this snapshot.',
-    'Met all {{conditions}} Golden checks in this snapshot: {{score}} Zombie signals, a {{probe_usd}} position at {{probe_share}} of the {{reserve_usd}} reserve, {{wallets_24h}} wallets and {{buyers}} buyers to {{sellers}} sellers in 24h.'),
+    'Golden: the setup of {{setup_at}} passed all {{conditions}} checks and held at the next snapshot, with {{entries_held}} of {{entries}} large entries kept.',
+    'Golden: the setup passed all {{conditions}} checks and held at the next snapshot.'),
   t('WATCH_COVERAGE', 'watch_coverage',
-    '{{exit_count}} of {{candidates}} candidates had Exit High for the {{probe_usd}} reference position. {{golden_count}} of {{candidates}} met all Golden checks.'),
+    '{{exit_count}} of {{candidates}} candidates had a reserve of at least {{golden_reserve}}. {{golden_count}} of {{candidates}} were Golden, a setup confirmed at the next snapshot.'),
   t('WATCH_REVIVAL', 'watch_reason',
     'Reviving: the 6h hourly volume rate is {{rate_ratio}} the rate of the earlier 18h, and {{wallet_share}} of 24h wallets traded in the last 6h.',
     'Reviving: the 6h hourly volume rate is {{rate_ratio}} the rate of the earlier 18h.',
@@ -504,12 +525,16 @@ export const templates: Template[] = [
   t('WATCH_GAP', 'watch_reason', 'Short of Golden on {{missed}} of {{conditions}}: {{missing}}.'),
   t('WATCH_CHECK_SIGNALS', 'watch_condition', 'Zombie signals'),
   t('WATCH_CHECK_EXIT', 'watch_condition', 'pool depth'),
-  t('WATCH_CHECK_WALLETS', 'watch_condition', 'wallet count'),
-  t('WATCH_CHECK_BUYERS', 'watch_condition', 'buyer balance'),
-  t('WATCH_CHECK_SIGNALS', 'watch_check', '{{score}} of {{signals_total}} Zombie signals, Golden allows {{golden_score}}'),
-  t('WATCH_CHECK_EXIT', 'watch_check', '{{probe_usd}} position: Exit {{level}}, {{probe_share}} of reserve, Golden needs High', '{{probe_usd}} position: no reserve to size it'),
-  t('WATCH_CHECK_WALLETS', 'watch_check', '{{wallets_24h}} wallets in 24h, Golden needs {{golden_wallets}}', 'No 24h wallet count'),
-  t('WATCH_CHECK_BUYERS', 'watch_check', '{{buyers}} buyers, {{sellers}} sellers in 24h, Golden needs at least as many buyers', 'No 24h buyer and seller counts'),
+  t('WATCH_CHECK_FLOW', 'watch_condition', 'clean net flow'),
+  t('WATCH_CHECK_TWOWAY', 'watch_condition', 'two-way wallets'),
+  t('WATCH_CHECK_ENTRIES', 'watch_condition', 'large entries held'),
+  t('WATCH_CHECK_HOLDERS', 'watch_condition', 'holder growth'),
+  t('WATCH_CHECK_SIGNALS', 'watch_check', '{{score}} of {{signals_total}} Zombie signals, Golden allows {{golden_signals}}'),
+  t('WATCH_CHECK_EXIT', 'watch_check', '{{reserve_usd}} reserve, Golden needs {{golden_reserve}}; a {{probe_usd}} position is {{probe_share}} of it', 'No reserve in the snapshot'),
+  t('WATCH_CHECK_FLOW', 'watch_check', 'One-way wallets bought {{flow_1h}} more than they sold in 1h and {{flow_6h}} in {{flow_hours}}h; Golden needs {{flow_edge}} in both', 'Needs every trade of the last {{flow_hours}}h, not read for this snapshot'),
+  t('WATCH_CHECK_TWOWAY', 'watch_check', '{{two_way_share}} of {{flow_hours}}h wallets both bought and sold; Golden needs under {{max_two_way}}', 'Needs every trade of the last {{flow_hours}}h, not read for this snapshot'),
+  t('WATCH_CHECK_ENTRIES', 'watch_check', '{{entries_held}} of {{entries}} wallets that bought at least {{entry_share}} of the reserve kept {{hold_conviction}} of it; Golden needs {{min_entries}}', 'Needs every trade of the last {{flow_hours}}h, not read for this snapshot'),
+  t('WATCH_CHECK_HOLDERS', 'watch_check', 'Holders {{holder_change}} over {{holder_hours}}h; Golden needs {{holder_growth}}', 'No holder count {{holder_hours}}h apart from CoinGecko holders_chart'),
 
   // Tokens to watch: what makes the token interesting, by its rank among the edition's trending tokens.
   t('STAND_LEAD', 'watch_interest', 'Top {{standout_share}} of {{n}} trending tokens on {{count}} of {{measures}} measures.'),
@@ -772,14 +797,14 @@ export const templates: Template[] = [
   t('POST_LATER', 'x_post', '⏭ Later: {{next_from}} → {{next_to}} at {{next_at}}.'),
   t('POST_TOKEN_WATCH_GRADE', 'x_post', '{{ticker}} (Solana): {{state}} · {{grade}}.'),
   t('POST_CLEAN_CHECKS', 'x_post', '{{score}} Zombie signals. Golden gaps: {{gaps}}.'),
-  t('POST_CLEAN_BUYER_GAP', 'x_post', '{{score}} Zombie signals. Golden gap: {{buyers}} buyers vs {{sellers}} sellers in 24h.'),
+  t('POST_CLEAN_FLOW_GAP', 'x_post', '{{score}} Zombie signals. Golden gap: clean net flow {{flow_6h}} in {{flow_hours}}h, {{flow_edge}} needed.'),
   t('POST_REVIVAL_CHECKS', 'x_post', '6h volume rate {{rate_ratio}} the prior 18h. {{wallet_share}} of 24h wallets active in the last 6h.',
     '6h volume rate {{rate_ratio}} the prior 18h.',
     '{{volume_6h_quiet}} traded in 6h after a quiet prior 18h. {{wallet_share}} of 24h wallets active in the last 6h.'),
   t('POST_WATCH_GAPS_SHORT', 'x_post', '{{score}} Zombie signals. {{missed}} Golden checks missed.'),
   t('POST_GOLDEN_CHECKS', 'x_post',
-    '{{score}} Zombie signals. {{probe_usd}} Exit High. {{wallets_24h}} wallets, {{buyers}} buyers ≥ {{sellers}} sellers in 24h.',
-    '{{score}} signals, {{probe_usd}} Exit High, {{wallets_24h}} wallets, buyers ≥ sellers (24h).'),
+    'Setup {{setup_at}}: clean flow {{flow_6h}} ({{flow_hours}}h), holders {{holder_change}}. Held at the next snapshot: {{entries_held}} of {{entries}} large entries kept.',
+    'Golden setup held at the next snapshot: {{entries_held}} of {{entries}} large entries kept.'),
   t('POST_WATCH_HOLDER', 'x_post', 'Holder: {{share}} of reserve, Exit Capacity {{level}} (estimate by reserve).',
     'Holder Exit Capacity {{level}} (estimate by reserve).'),
   t('POST_WATCH_HOLDER_SHORT', 'x_post', 'Holder {{level}}: {{share}} (estimate by reserve).',

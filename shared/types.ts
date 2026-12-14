@@ -4,7 +4,8 @@ export type State = (typeof states)[number];
 export type Source = 'trending' | 'new' | 'launch' | 'cohort';
 /** Lifecycle rule that matched, see docs/METHODOLOGY.md#lifecycle-states. */
 export type StateCode = 'STATE_UNKNOWN_NO_DATA' | 'STATE_DORMANT' | 'STATE_UNKNOWN_FEW_TRADES' | 'STATE_ZOMBIE' | 'STATE_REVIVING'
-  | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_DECLINING_HOLD' | 'STATE_ALIVE' | 'STATE_GOLDEN' | 'STATE_UNKNOWN_THIN_RESERVE';
+  | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_DECLINING_HOLD' | 'STATE_ALIVE' | 'STATE_GOLDEN' | 'STATE_UNKNOWN_THIN_RESERVE'
+  | 'STATE_ALIVE_GOLDEN_SETUP' | 'STATE_ALIVE_GOLDEN_LOST';
 export type Sector = 'Meme' | 'AI' | 'DeFi' | 'GameFi' | 'Social' | 'Infra' | 'Unclassified';
 
 export interface Signal {
@@ -34,6 +35,32 @@ export interface Metrics {
   sellers24h: number | null;
   /** Main pool the metrics were read from. Stored with observations from v0.11 on; absent before. */
   pool?: string;
+  /** Golden evidence read at the snapshot for Golden candidates (v0.14, Analyst key), docs/METHODOLOGY.md#golden-setup-and-confirmation. */
+  golden?: GoldenEvidence;
+}
+
+/** USD bought and sold by wallets that traded one way in a window; two-way wallets are counted, not summed. */
+export interface CleanFlow { buyUsd: number; sellUsd: number; wallets: number; twoWay: number }
+
+/** A wallet that bought at least `golden.entryShare` of the reserve in the setup window, with its totals since then. */
+export interface LargeEntry { wallet: string; boughtUsd: number; soldUsd: number; entryShare: number | null }
+
+export interface GoldenEvidence {
+  /** `setup`: the last `golden.flowHours` read whole; `hold`: the trades since the previous snapshot, added to the setup. */
+  read: 'setup' | 'hold';
+  readAt: string;
+  /** Trades read from CoinGecko `trades/range` and whether every page was read. */
+  from: string; to: string; trades: number; complete: boolean;
+  /** Time of the setup read these figures come from. */
+  setupAt: string;
+  /** Clean net flow at the setup, in the last 1h and the last `golden.flowHours`. */
+  flow1h: CleanFlow | null; flow6h: CleanFlow | null;
+  /** Large entries of the setup with their totals through this read, largest first. */
+  entries: LargeEntry[];
+  /** Holder count from CoinGecko `holders_chart` at the setup, and its change over `golden.holderHours`. */
+  holders: number | null; holderChange: number | null;
+  /** Hold reads: reserve change against the previous reading. */
+  reserveChange?: number | null;
 }
 
 export interface TokenRow {
@@ -77,6 +104,8 @@ export interface TokenRow {
   moveCheck?: { from: State; to: State; at: string; check: 'held' | 'reverted' | 'onward' | 'pending' };
   /** Token Screener only: the watch lens of a trending token on the watchlist, ranked against the snapshot's trending tokens. */
   lens?: TokenLens;
+  /** Token Screener only: the token's stage on the way to Golden, when it was read as a candidate or holds a Golden stage. */
+  golden?: GoldenStage;
 }
 
 export interface Transition {
@@ -419,6 +448,11 @@ export interface TopTraders {
     wallet: string; boughtUsd: number; soldUsd: number; netUsd: number; buys: number; sells: number; share: number | null;
     /** Net buyer, net seller, or about even: net within `traders.evenShare` of the wallet's window volume. */
     side: 'buy' | 'sell' | 'even';
+    /**
+     * Observed group, the Golden inputs: `entry` bought at least `golden.entryShare` of the reserve and sold at most
+     * 1 − `golden.holdConviction` of it; `twoWay` both bought and sold. Names a pattern, not a role.
+     */
+    group: 'entry' | 'twoWay' | null;
     /** The wallet's place among CoinGecko's ten largest holders now, when it is one of them. */
     holder: { rank: number | null; label: string | null; percentage: number | null; valueUsd: number | null } | null;
   }[];
@@ -471,7 +505,7 @@ export interface LifecycleStory {
   text: string[];
 }
 
-export type GoldenKey = 'signals' | 'exit' | 'wallets' | 'buyers';
+export type GoldenKey = 'signals' | 'exit' | 'flow' | 'twoWay' | 'entries' | 'holders';
 type GoldenMark = 'pass' | 'fail' | 'missing';
 interface GoldenRun {
   now: GoldenMark; since: string | null; snapshots: number; hours: number | null;
@@ -703,6 +737,8 @@ export interface Autopsy {
   structure: StructureRead;
   /** The four Golden checks across the token's stored observations. */
   goldenHistory: GoldenHistory;
+  /** The token's stage on the way to Golden at this snapshot, null when it was not read as a candidate. */
+  golden: GoldenStage | null;
   /** Volume of the token's pools before and after the last move. */
   poolActivity: PoolActivity;
   /** How far the current state sits from the rules that would move it. */
@@ -808,6 +844,24 @@ export interface ResearchUpdate {
   text: string[];
 }
 
+/**
+ * Where a token stands on the way to Golden (Token Screener, Token Autopsy), docs/METHODOLOGY.md#golden-setup-and-confirmation.
+ * `confirmed` is the Golden state; `setup` passed all six checks and waits for the next snapshot; `lost` was a setup or
+ * Golden that did not hold; `candidate` was read and misses a check.
+ */
+export interface GoldenStage {
+  stage: 'confirmed' | 'setup' | 'lost' | 'candidate';
+  /** Generated: what the stage rests on and what the next snapshot checks. */
+  text: string;
+  checks: WatchLens['checks'];
+  met: number; of: number;
+  setupAt: string | null; readAt: string | null;
+  /** Large entries of the setup and how many still hold. */
+  entries: { held: number; of: number; list: LargeEntry[] } | null;
+  /** The confirmation read of this snapshot (Golden or lost). */
+  hold: { ok: boolean; reserveChange: number | null } | null;
+}
+
 /** Grade of a token to watch: Golden meets every condition in `methodology.watch`, Revival is Reviving, Clean is Alive with few signals. */
 export type WatchGrade = 'Golden' | 'Revival' | 'Clean';
 export type StandoutKey = 'wallets' | 'volume' | 'reserve' | 'move' | 'fresh' | 'buyers' | 'age';
@@ -818,7 +872,7 @@ export interface WatchLens {
   /** Why to watch: the rule it met, and what keeps it short of Golden. */
   reason: string;
   /** The Golden conditions with this token's values. */
-  checks: { key: 'signals' | 'exit' | 'wallets' | 'buyers'; text: string; met: boolean }[];
+  checks: { key: GoldenKey; text: string; met: boolean; missing?: boolean }[];
   /** What makes it interesting: one summary line over the standouts. */
   interest: string;
   /** Metrics where the token ranks within the top `standoutShare` of the edition, best first. */

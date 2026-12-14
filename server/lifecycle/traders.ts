@@ -15,13 +15,15 @@ const num = (value: unknown) => {
  * trades Token Autopsy read, with what each bought and sold there, matched to CoinGecko's ten largest holders now.
  * Describes observed trading: it names no role and reads no profit, since CoinGecko `top_traders` is not available.
  */
-export function topTraders({ trades, holders, read, seed }: {
+export function topTraders({ trades, holders, read, seed, reserveUsd = null }: {
   trades: Trade[];
   /** CoinGecko `top_holders` rows (Analyst key), or null without them. */
   holders: HolderRow[] | null;
   /** How the trades were read: the whole window, or a sample. */
   read: { source: 'window' | 'sample'; complete: boolean } | null;
   seed: string;
+  /** Main-pool reserve at the snapshot, for the large-entry group of the Golden rule. */
+  reserveUsd?: number | null;
 }): TopTraders {
   const key = `${seed}|traders`;
   if (!trades.length) {
@@ -43,8 +45,11 @@ export function topTraders({ trades, holders, read, seed }: {
       const holder = holderOf.get(wallet);
       const net = row.bought - row.sold;
       const side: 'buy' | 'sell' | 'even' = Math.abs(net) <= m.traders.evenShare * (row.bought + row.sold) ? 'even' : net > 0 ? 'buy' : 'sell';
+      // Groups of the Golden rule, by what the wallet did in this window: a large entry still held, or both sides.
+      const entry = !!reserveUsd && row.bought >= m.golden.entryShare * reserveUsd && row.sold <= (1 - m.golden.holdConviction) * row.bought;
+      const group: 'entry' | 'twoWay' | null = entry ? 'entry' : row.buys > 0 && row.sells > 0 ? 'twoWay' : null;
       return {
-        wallet, boughtUsd: row.bought, soldUsd: row.sold, netUsd: net, side, buys: row.buys, sells: row.sells,
+        wallet, boughtUsd: row.bought, soldUsd: row.sold, netUsd: net, side, group, buys: row.buys, sells: row.sells,
         share: volume > 0 ? (row.bought + row.sold) / volume : null,
         holder: holder ? { rank: num(holder.rank), label: holder.label ?? null, percentage: num(holder.percentage), valueUsd: num(holder.value) } : null,
       };

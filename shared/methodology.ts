@@ -1,6 +1,6 @@
 /** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/METHODOLOGY.md#parameters. */
 export const methodology = {
-  version: 'v0.13',
+  version: 'v0.14',
   /** Below this reserve, rolling trades cannot establish the current state of an active pool. */
   minLifecycleReserve: 1000,
   /** Fewer trades than this in 24h and the pool is Unknown, not classified. */
@@ -145,13 +145,30 @@ export const methodology = {
   researchNow: { evidence: 3 },
   /** Watchlist: Alive tokens with at most this many signals. */
   watchScore: 1,
+  /** Tokens to watch: a metric stands out when the token ranks within the top `standoutShare` of the edition's trending tokens. */
+  watch: { rows: 4, standoutShare: 0.25, standoutsMax: 3, historyPoints: 48 },
   /**
-   * Golden state (v0.13), docs/METHODOLOGY.md#lifecycle-states, and tokens to watch. A token that would read Alive is Golden
-   * with no more than `goldenScore` Zombie signals, a `positionProbeUsd` position at Exit High,
-   * at least `goldenWallets` wallets in 24h and at least `goldenBuyerRatio` buyers per seller.
-   * A metric stands out when the token ranks within the top `standoutShare` of the edition's trending tokens.
+   * Golden (v0.14), docs/METHODOLOGY.md#golden-setup-and-confirmation. Two steps, so one burst of trades cannot make a token Golden.
+   * Golden Setup: a token that would read Alive passes all six checks on the trades of the last `flowHours` read from
+   * CoinGecko `trades/range` (every page, at most `pages`) and the holder count from `holders_chart`:
+   *   signals  — at most `maxSignals` Zombie signals;
+   *   exit     — reserve at least `minReserve`, so a `positionProbeUsd` position is a small share of it;
+   *   flow     — clean net flow: wallets that only bought or only sold (two-way wallets left out) bought at least
+   *              `flowEdge` more USD than they sold, in the last 1h and the last 6h;
+   *   twoWay   — wallets that both bought and sold in 6h are less than `maxTwoWay` of the 6h wallets;
+   *   entries  — at least `minEntries` wallets each bought at least `entryShare` of the reserve in 6h and kept at least
+   *              `holdConviction` of it (sold at most 1 − `holdConviction` of what they bought);
+   *   holders  — the holder count grew at least `holderGrowth` over `holderHours`.
+   * Golden (confirmed): at the next snapshot the large entries of the setup still hold (`holdConviction`, counted on the
+   * trades since the setup) and the reserve is no more than `reserveDrop` below the previous reading. Each later snapshot
+   * repeats that check; the first failure returns the token to Alive.
+   * Reads: Analyst key only. At most `candidates` tokens a snapshot, a token's setup read at most every `setupEveryMinutes`.
+   * Uncalibrated: values set from the product brief, to be checked on validation/labels.csv.
    */
-  watch: { rows: 4, goldenScore: 0, goldenWallets: 1000, goldenBuyerRatio: 1, standoutShare: 0.25, standoutsMax: 3, historyPoints: 48 },
+  golden: {
+    maxSignals: 0, minReserve: 30000, flowHours: 6, flowEdge: 0.2, maxTwoWay: 0.3, entryShare: 0.015, minEntries: 2,
+    holdConviction: 0.85, holderGrowth: 0.03, holderHours: 6, reserveDrop: 0.05, pages: 20, candidates: 40, setupEveryMinutes: 60,
+  },
   /** An active pool stands for the token only with at least this share of the token's largest pool reserve. */
   mainPoolActiveShare: 0.05,
   /**

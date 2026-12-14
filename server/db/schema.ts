@@ -22,7 +22,7 @@ export const snapshots = pgTable('snapshots', {
   asOf: timestamp('as_of', { withTimezone: true }).notNull(),
   source: text('source').notNull(),
   /** `methodology`: the version that classified this snapshot; absent on snapshots taken before it was recorded. */
-  payload: jsonb('payload').$type<{ trending: string[]; requests: number; errors: string[]; methodology?: string }>().notNull(),
+  payload: jsonb('payload').$type<{ trending: string[]; requests: number; errors: string[]; methodology?: string; goldenReads?: number }>().notNull(),
 }, (table) => [index('snapshots_as_of').on(table.asOf)]);
 
 export const tokenStates = pgTable('token_states', {

@@ -252,8 +252,19 @@ describe('invariants over seeded random observations', () => {
       wallets: { h1: 0, h6: maybe(Math.round(wallets24 * next())), h24: maybe(wallets24) },
       buyers24h: maybe(Math.round(wallets24 * next())), sellers24h: maybe(Math.round(wallets24 * next())),
     });
+    // A share of samples carries a hold read after a Golden setup, so the Golden branch is reached.
+    const golden = next() < 0.15;
+    if (golden) Object.assign(metrics, {
+      reserveUsd: span(m.golden.minReserve, 5e7),
+      golden: {
+        read: 'hold', readAt: new Date(now).toISOString(), from: new Date(now - 900000).toISOString(), to: new Date(now).toISOString(), trades: 50, complete: true,
+        setupAt: new Date(now - 900000).toISOString(), flow1h: null, flow6h: null, holders: null, holderChange: null, reserveChange: next() < 0.8 ? 0 : -0.5,
+        entries: [{ wallet: 'A', boughtUsd: 1000, soldUsd: 0, entryShare: 0.02 }, { wallet: 'B', boughtUsd: 1000, soldUsd: 0, entryShare: 0.02 }],
+      },
+    });
     const previousState = states[Math.floor(next() * states.length)] as State;
-    const previous = next() < 0.3 ? null : { state: previousState, reserveUsd: maybe(span(10, 5e7)), metrics: next() < 0.5 ? base() : null };
+    const previous = golden ? { state: 'Alive' as State, code: 'STATE_ALIVE_GOLDEN_SETUP' as const, reserveUsd: metrics.reserveUsd, metrics: null }
+      : next() < 0.3 ? null : { state: previousState, reserveUsd: maybe(span(10, 5e7)), metrics: next() < 0.5 ? base() : null };
     return { metrics, previous, poolCreatedAt: next() < 0.1 ? null : created(next() * 24 * 30), seed: `r${next()}` };
   });
 

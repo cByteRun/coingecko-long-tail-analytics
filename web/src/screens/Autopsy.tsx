@@ -24,6 +24,7 @@ import { AnswerCards } from '@/components/answer';
 import { MoveVerdict, SectionLabel, poolsMatter } from '@/components/verdict';
 import { TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
+import { GoldenLadder, GoldenStageChip } from '@/components/golden-stage';
 
 const signalIcon: Record<Signal['key'], typeof Repeat> = { repetition: Repeat, cycling: Activity, concentration: Users, turnover: Droplet, noExpansion: BarChart3 };
 const signalTone = ['border-alive/40 bg-alive/10', 'border-zombie/40 bg-zombie/10', 'border-alive/40 bg-alive/10', 'border-declining/40 bg-declining/10', 'border-dormant/40 bg-dormant/10'];
@@ -46,7 +47,7 @@ function HoldersCard({ data }: { data: AutopsyData }) {
   const change = (value: number | null) => <span className={cn('num', value == null ? 'text-muted-foreground' : value >= 0 ? 'text-alive' : 'text-zombie')}>{value == null ? '—' : `${value >= 0 ? '+' : '−'}${pct(Math.abs(value), 2)}`}</span>;
   return (
     <Card>
-      <CardHeader className="flex-col items-start gap-0"><CardTitle><Users className="size-5 text-primary" /> Holders over time <SourceTag kind="live" at={data.sources?.readAt ?? null} detail="CoinGecko holders_chart" /> <InfoTip>Holder count of the token from CoinGecko tokens/{'{mint}'}/holders_chart over the last {methodology.holders.days} days. A change compares the newest reading with the newest one at least 6h or 24h older. Volume that rises while holders stay flat can come from the same wallets trading again. No state reads this chart.</InfoTip></CardTitle>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle><Users className="size-5 text-primary" /> Holders over time <SourceTag kind="live" at={data.sources?.readAt ?? null} detail="CoinGecko holders_chart" /> <InfoTip>Holder count of the token from CoinGecko tokens/{'{mint}'}/holders_chart over the last {methodology.holders.days} days. A change compares the newest reading with the newest one at least 6h or 24h older. Volume that rises while holders stay flat can come from the same wallets trading again. The Golden holder check reads the same series at the snapshot: holders up at least {pct(methodology.golden.holderGrowth, 0)} over {methodology.golden.holderHours}h.</InfoTip></CardTitle>
         <CardDescription className="flex flex-wrap gap-x-4">
           <span>Now <strong className="num text-foreground">{count(points.at(-1)!.holders)}</strong></span>
           <span>6h {change(data.holdersChange6h)}</span><span>24h {change(data.holdersChange)}</span>
@@ -83,7 +84,7 @@ function TokenStrip({ data }: { data: AutopsyData }) {
       </div>
       <div className="flex shrink-0 items-center gap-2.5 rounded-lg border px-3 py-2" style={{ borderColor: `color-mix(in srgb, ${stateColor[token.state]} 50%, transparent)`, background: `color-mix(in srgb, ${stateColor[token.state]} 10%, transparent)` }}>
         <Icon className="size-5" style={{ color: stateColor[token.state] }} />
-        <span><span className="flex items-center gap-1.5 text-[15px] font-semibold">{token.state}{data.watch?.grade && <GradeChip grade={data.watch.grade} />}</span><span className="block text-[12px] text-foreground/80" title={data.glossary[token.state].text}>{data.glossary[token.state].tag}</span></span>
+        <span><span className="flex items-center gap-1.5 text-[15px] font-semibold">{token.state}{data.golden && data.golden.stage !== 'confirmed' ? <GoldenStageChip golden={data.golden} /> : data.watch?.grade && <GradeChip grade={data.watch.grade} />}</span><span className="block text-[12px] text-foreground/80" title={data.glossary[token.state].text}>{data.glossary[token.state].tag}</span></span>
       </div>
       <div className="grid min-w-0 basis-full grid-cols-2 gap-x-4 gap-y-3 border-white/10 sm:grid-cols-5 2xl:flex-1 2xl:border-l 2xl:pl-5">
         <Metric label="Price" value={price(token.metrics.priceUsd)} change={data.priceChange7d} suffix="(7D)" />
@@ -115,7 +116,7 @@ function WatchPanel({ data }: { data: AutopsyData }) {
   const golden = lens.grade === 'Golden';
   const evidence: Record<string, [string, string]> = {
     signals: ['#token-evidence', 'Key Evidence'], exit: ['#exit-capacity', 'Exit Capacity'],
-    wallets: ['#token-evidence', 'Key Evidence'], buyers: ['#token-evidence', 'Key Evidence'],
+    flow: ['#golden-stage', 'Golden setup'], twoWay: ['#top-traders', 'Top traders'], entries: ['#golden-stage', 'Golden setup'], holders: ['#holders', 'Holders over time'],
   };
   return (
     <section id="watch-grade" aria-labelledby="watch-grade-title" className={cn('signal-enter panel grid scroll-mt-16 gap-4 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)]', golden && 'border-[#f5c84c]/45 bg-[#f5c84c]/[0.035]')}>
@@ -245,7 +246,7 @@ function TopTradersCard({ data }: { data: AutopsyData }) {
     <Card id="top-traders" className="scroll-mt-16">
       <CardHeader className="flex-col items-start gap-0">
         <CardTitle className="flex items-center gap-2"><Crown className="size-4 text-[#f5c84c]" /> Whale &amp; Top Trader Activity <EvidenceTag sources={data.sources} of="trades" />
-          <InfoTip>The wallets with the most USD volume in the trades read from CoinGecko trades/range, with what each bought and sold there. Holder rank and share come from CoinGecko top_holders now (Analyst key). Window totals, not profit: CoinGecko top_traders is not available to this key. No role is named.</InfoTip></CardTitle>
+          <InfoTip>The wallets with the most USD volume in the trades read from CoinGecko trades/range, with what each bought and sold there. Group marks the two Golden inputs: a large entry bought at least {pct(methodology.golden.entryShare, 1)} of the reserve and sold at most {pct(1 - methodology.golden.holdConviction, 0)} of it; two-way bought and sold in the window. Holder rank and share come from CoinGecko top_holders now (Analyst key). Window totals, not profit: CoinGecko top_traders is not available to this key. No role is named.</InfoTip></CardTitle>
         <CardDescription>{window ? `${count(window.trades)} trades by ${count(window.wallets)} wallets, ${dateTime(window.from)} – ${time(window.to)} UTC · ${window.complete ? 'whole window' : 'sample'}` : 'No trades read for the main pool.'}</CardDescription>
       </CardHeader>
       <CardContent className="mt-2 grid gap-3">
@@ -253,10 +254,10 @@ function TopTradersCard({ data }: { data: AutopsyData }) {
         {traders.text.filter((_, i) => traders.kinds[i] === 'caveat').map((line) => <Finding key={line} kind="caveat" size="sm"><Marked text={line} /></Finding>)}
         {traders.rows.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-[12.5px]">
+            <table className="w-full min-w-[720px] text-[12.5px]">
               <thead><tr className="text-[11.5px] text-muted-foreground">
                 <th className="py-1 text-left font-normal">Wallet</th><th className="text-right font-normal">Bought</th><th className="text-right font-normal">Sold</th>
-                <th className="text-right font-normal">Net</th><th className="text-right font-normal">Trades</th><th className="text-right font-normal">Share of volume</th><th className="pl-3 text-left font-normal">Holds now</th>
+                <th className="text-right font-normal">Net</th><th className="text-right font-normal">Trades</th><th className="text-right font-normal">Share of volume</th><th className="pl-3 text-left font-normal">Group</th><th className="pl-3 text-left font-normal">Holds now</th>
               </tr></thead>
               <tbody>
                 {traders.rows.map((row) => (
@@ -268,6 +269,8 @@ function TopTradersCard({ data }: { data: AutopsyData }) {
                       {row.side === 'even' ? <span className="mr-1 rounded border border-white/15 px-1 text-[10.5px] font-medium">≈ even</span> : null}{row.netUsd > 0 ? '+' : row.netUsd < 0 ? '−' : ''}{usd(Math.abs(row.netUsd))}</td>
                     <td className="text-right num text-muted-foreground">{count(row.buys)} / {count(row.sells)}</td>
                     <td className="text-right num">{pct(row.share)}</td>
+                    <td className="pl-3 text-[11px]">{row.group === 'entry' ? <span className="rounded border border-golden/45 bg-golden/10 px-1.5 py-px font-semibold text-golden">Large entry held</span>
+                      : row.group === 'twoWay' ? <span className="rounded border border-[#a78bfa]/45 bg-[#a78bfa]/10 px-1.5 py-px text-[#c4b5fd]">Two-way</span> : <span className="text-muted-foreground">One way</span>}</td>
                     <td className="pl-3 text-[12px]">{row.holder
                       ? <span className="inline-flex items-center gap-1 rounded-full border border-[#f5c84c]/40 bg-[#f5c84c]/10 px-2 py-0.5 text-[#f5c84c]">#{row.holder.rank ?? '–'} holder · {pct(row.holder.percentage != null ? row.holder.percentage / 100 : null)}{row.holder.valueUsd != null && <> · {usd(row.holder.valueUsd)}</>}</span>
                       : <span className="text-muted-foreground">{traders.holdersRead ? 'Not in top 10' : 'Not read'}</span>}</td>
@@ -275,7 +278,7 @@ function TopTradersCard({ data }: { data: AutopsyData }) {
                 ))}
               </tbody>
             </table>
-            <p className="mt-1.5 text-[11px] text-muted-foreground">Trades column: buys / sells in the window. ≈ even: net within {pct(methodology.traders.evenShare, 0)} of the wallet’s window volume. Holds now: rank and share of supply among CoinGecko’s ten largest holders.</p>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">Trades column: buys / sells in the window. ≈ even: net within {pct(methodology.traders.evenShare, 0)} of the wallet’s window volume. Holds now: rank and share of supply among CoinGecko’s ten largest holders. Group: what the wallet did in this window, not who it is.</p>
           </div>
         )}
       </CardContent>
@@ -439,13 +442,14 @@ export function Autopsy() {
           <TopTradersCard data={data} />
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><DurabilityCard durability={data.durability} /><LifecycleStory data={data} moveShown /></div>
           {/* 3. Why the state reads as it does now: its signals, its distance to the cutoffs, and the Golden checks over time. */}
-          <SectionLabel step={data.questions ? '4' : '3'} title="The state now" hint="Signals behind the state" />
+          <SectionLabel step={data.questions ? '4' : '3'} title="The state now" hint={data.golden ? 'Signals behind the state · Golden setup and its confirmation' : 'Signals behind the state'} />
           <WhyPanel key={mint} data={data} />
+          {data.golden && <div id="golden-stage" className="scroll-mt-16"><GoldenLadder golden={data.golden} className="panel border-0 p-4" /></div>}
           {/* 4. Supporting context: Exit Capacity stays in view; the rest opens on request. */}
           <SectionLabel step={data.questions ? '5' : '4'} id="supporting-context" title="Supporting context" hint={data.lastMove ? 'Token profile · distance to the next state · Exit Capacity · more evidence on request' : 'Distance to the next state · Exit Capacity · more evidence on request'} />
           {data.lastMove && <TokenStrip data={data} />}
           <div className="grid gap-3 xl:grid-cols-2"><MarginsCard margins={data.margins} /><ExitGauge data={data} /></div>
-          {data.holdersHistory.length > 1 && <HoldersCard data={data} />}
+          {data.holdersHistory.length > 1 && <div id="holders" className="scroll-mt-16"><HoldersCard data={data} /></div>}
           <MoreSection title="More evidence" hint="Watch grade and Golden checks · wallets · repeated trades · volume against liquidity · evidence log"
             anchors={['#watch-grade']}>
             <WatchPanel data={data} />

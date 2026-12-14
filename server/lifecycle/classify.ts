@@ -2,22 +2,9 @@ import { methodology as m } from '../../shared/methodology.ts';
 import type { Metrics, Signal, State, StateCode } from '../../shared/types.ts';
 import { rates, stateReason, volumeDecay } from '../copy/narratives.ts';
 import { poolAge, scoreOf, zombieSignals } from '../detectors/zombie.ts';
-import { probeExit } from '../exit.ts';
+import { goldenChecksOf, goldenHold } from './flow.ts';
 
-/**
- * The four Golden checks, docs/METHODOLOGY.md#lifecycle-states: no Zombie signal past `goldenScore`, a `positionProbeUsd`
- * position at Exit High, at least `goldenWallets` wallets in 24h and at least `goldenBuyerRatio` buyers per seller.
- * Since v0.13 a token that would read Alive with every check passing reads Golden.
- */
-export function goldenChecksOf(score: number, metrics: Metrics) {
-  const { buyers24h: buyers, sellers24h: sellers, wallets } = metrics;
-  return {
-    signals: score <= m.watch.goldenScore,
-    exit: probeExit(metrics.reserveUsd).level === 'High',
-    wallets: wallets.h24 != null && wallets.h24 >= m.watch.goldenWallets,
-    buyers: buyers != null && sellers != null && buyers > 0 && buyers >= sellers * m.watch.goldenBuyerRatio,
-  };
-}
+export { goldenChecksOf } from './flow.ts';
 
 export interface Classification {
   state: State;
@@ -50,7 +37,7 @@ export function reserveBaseOf(history: { asOf: Date; reserveUsd: number | null }
  * stored for the token over `reserveWindowHours` before this observation; without it the previous reserve stands in.
  * `seed` (mint and snapshot time) fixes the wording variant of the reason.
  */
-export function classify(metrics: Metrics, previous: { state: State; reserveUsd: number | null; reserveHigh?: number | null; metrics?: Metrics | null } | null,
+export function classify(metrics: Metrics, previous: { state: State; code?: StateCode | null; reserveUsd: number | null; reserveHigh?: number | null; metrics?: Metrics | null } | null,
   poolCreatedAt: string | null, now = Date.now(), seed = ''): Classification {
   const signals = zombieSignals(metrics, undefined, poolAge(poolCreatedAt, now));
   const score = scoreOf(signals);
@@ -58,9 +45,9 @@ export function classify(metrics: Metrics, previous: { state: State; reserveUsd:
   const base = reserveBase(previous?.reserveHigh, previous?.reserveUsd);
   const reserveChange = base && reserveUsd != null ? reserveUsd / base - 1 : null;
   const previousRateChange = previous?.metrics ? rates(previous.metrics).rateChange : null;
-  const result = (state: State, code: StateCode): Classification => ({
+  const result = (state: State, code: StateCode, failed?: string[]): Classification => ({
     state, code, score, signals,
-    why: stateReason({ code, metrics, score, signals, previousState: previous?.state ?? null, reserveChange, previousRateChange }, seed),
+    why: stateReason({ code, metrics, score, signals, previousState: previous?.state ?? null, reserveChange, previousRateChange, failed }, seed),
   });
 
   if (reserveUsd == null || trades.h24 == null) return result('Unknown', 'STATE_UNKNOWN_NO_DATA');
@@ -84,6 +71,18 @@ export function classify(metrics: Metrics, previous: { state: State; reserveUsd:
   if (age >= m.declineAgeHours && volumeDecay(metrics) && confirmed) return result('Declining', 'STATE_DECLINING_VOLUME');
   // Hysteresis: leaving Declining takes a real recovery, not a step across the entry cutoff.
   if (previous?.state === 'Declining' && age >= m.declineAgeHours && volumeDecay(metrics, m.declineHoldRate)) return result('Declining', 'STATE_DECLINING_HOLD');
-  if (Object.values(goldenChecksOf(score, metrics)).every(Boolean)) return result('Golden', 'STATE_GOLDEN');
+  // Golden, docs/METHODOLOGY.md#golden-setup-and-confirmation: a setup is confirmed by the next snapshot, never by its own.
+  const { checks } = goldenChecksOf(score, metrics);
+  const wasSetup = previous?.code === 'STATE_ALIVE_GOLDEN_SETUP';
+  // A Golden reading of an earlier rule has no setup to hold, so the token is read as a new candidate.
+  const wasGolden = previous?.state === 'Golden' && !!previous.metrics?.golden;
+  if (wasSetup || wasGolden) {
+    const hold = goldenHold(metrics);
+    const gate = (['signals', 'exit'] as const).filter((key) => !checks[key]);
+    if (hold.ok && !gate.length) return result('Golden', 'STATE_GOLDEN');
+    return result('Alive', 'STATE_ALIVE_GOLDEN_LOST', [...gate, ...hold.failed]);
+  }
+  const fresh = metrics.golden?.read === 'setup' && Date.parse(metrics.golden.readAt) >= now - 60000;
+  if (fresh && Object.values(checks).every(Boolean)) return result('Alive', 'STATE_ALIVE_GOLDEN_SETUP');
   return result('Alive', 'STATE_ALIVE');
 }

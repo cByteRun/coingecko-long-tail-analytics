@@ -2,7 +2,7 @@ import type { LifecycleRead, ScreenerResponse, State } from '../../shared/types.
 import { methodology } from '../../shared/methodology.ts';
 import { durabilityLevel, inChurnWindow } from '../lifecycle/durability.ts';
 import { referencePosition, tokenRead } from '../copy/read.ts';
-import { tokenLens, watchable } from '../copy/watch.ts';
+import { goldenStage, tokenLens, watchable } from '../copy/watch.ts';
 import { heldSince, latestSnapshot, lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
 import { ageDays, day } from './common.ts';
 import { confirmation } from './confirm.ts';
@@ -84,7 +84,8 @@ export async function screener(snapshotId?: number, movedSince?: Date, then?: { 
       const lastMove = row.previousState && transitionTo && row.changedAt
         ? { from: row.previousState, to: transitionTo, at: row.changedAt } : null;
       const lens = row.trendingRank != null && watchable(row) ? tokenLens(row, trending, snapshot.asOf) : undefined;
-      return { ...row, probe: { share, level, impact }, read: tokenRead({ token: row, lastMove, asOf }), briefMove: briefByMint.get(row.mint), ...(held.has(row.mint) ? { held: held.get(row.mint) } : {}), durability: durabilityOf(row), ...(lastCheck.has(row.mint) ? { moveCheck: (({ from, to, at, check }) => ({ from, to, at, check }))(lastCheck.get(row.mint)!) } : {}), ...(thenState.has(row.mint) ? { thenState: thenState.get(row.mint) } : {}), ...(lens ? { lens } : {}) };
+      const golden = goldenStage(row, `${row.mint}|${asOf}|golden`, row.state === 'Golden' ? row.changedAt : null);
+      return { ...row, ...(golden ? { golden } : {}), probe: { share, level, impact }, read: tokenRead({ token: row, lastMove, asOf }), briefMove: briefByMint.get(row.mint), ...(held.has(row.mint) ? { held: held.get(row.mint) } : {}), durability: durabilityOf(row), ...(lastCheck.has(row.mint) ? { moveCheck: (({ from, to, at, check }) => ({ from, to, at, check }))(lastCheck.get(row.mint)!) } : {}), ...(thenState.has(row.mint) ? { thenState: thenState.get(row.mint) } : {}), ...(lens ? { lens } : {}) };
     }),
     context: {
       volume24h,

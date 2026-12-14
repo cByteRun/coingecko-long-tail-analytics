@@ -1,21 +1,21 @@
 import { Link } from 'react-router';
-import { Check, Leaf, Sparkles, Star, TrendingUp, X } from 'lucide-react';
+import { Check, Leaf, Minus, Sparkles, Star, TrendingUp, X } from 'lucide-react';
 import { useState } from 'react';
 import type { ResearchReport, State, TokenLens, WatchGrade, WatchLens } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { Marked, StateBadge, TokenAvatar } from '@/components/common';
-import { count, signedPct, usd } from '@/lib/format';
+import { signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { plain } from '@shared/marks';
 
 type Row = ResearchReport['watch'][number];
 
-/** Grade marks: Golden meets every condition of `methodology.watch`, Revival is Reviving, Clean is Alive with few signals. */
+/** Grade marks: Golden is the Golden state (a setup confirmed at the next snapshot), Revival is Reviving, Clean is Alive with few signals. */
 export const grades: Record<WatchGrade, { icon: typeof Check; tone: string; ring: string; definition: string }> = {
   Golden: {
     icon: Sparkles, tone: 'border-[#f5c84c]/55 bg-[#f5c84c]/12 text-[#f5c84c]', ring: 'ring-[#f5c84c]',
-    definition: `${methodology.watch.goldenScore} Zombie signals, a ${usd(methodology.positionProbeUsd)} position at Exit High, ${count(methodology.watch.goldenWallets)}+ wallets in 24h and at least as many buyers as sellers`,
+    definition: `Golden state: a setup that passed all six Golden checks (clean net flow, two-way wallets under ${Math.round(methodology.golden.maxTwoWay * 100)}%, ${methodology.golden.minEntries}+ large entries held, holders +${Math.round(methodology.golden.holderGrowth * 100)}% in ${methodology.golden.holderHours}h, ${usd(methodology.golden.minReserve)}+ reserve, no Zombie signal) and held at the next snapshot`,
   },
   Revival: {
     icon: TrendingUp, tone: 'border-reviving/45 bg-reviving/10 text-reviving', ring: 'ring-reviving',
@@ -59,13 +59,15 @@ export function GradedAvatar({ image, mint, symbol, grade, size = 38, className 
   );
 }
 
-/** The four Golden conditions, each met or not, with the token's value. */
+/** The six Golden checks, each met, not met or not read, with the token's value. */
 export function LensChecks({ lens, className }: { lens: Pick<WatchLens, 'checks'>; className?: string }) {
   return (
     <ul aria-label="Golden checks" className={cn('grid gap-1.5', className)}>
       {lens.checks.map((check) => (
         <li key={check.key} className="flex items-start gap-1.5 text-[11.5px] leading-snug">
-          {check.met ? <Check aria-label="Met" className="mt-px size-3.5 shrink-0 text-alive" /> : <X aria-label="Not met" className="mt-px size-3.5 shrink-0 text-zombie/80" />}
+          {check.met ? <Check aria-label="Met" className="mt-px size-3.5 shrink-0 text-alive" />
+            : check.missing ? <Minus aria-label="Not read" className="mt-px size-3.5 shrink-0 text-muted-foreground" />
+              : <X aria-label="Not met" className="mt-px size-3.5 shrink-0 text-zombie/80" />}
           <span className={check.met ? 'text-foreground/80' : 'text-muted-foreground'}><Marked text={check.text} /></span>
         </li>
       ))}

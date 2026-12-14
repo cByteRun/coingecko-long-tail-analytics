@@ -16,7 +16,7 @@
 import { sql } from 'drizzle-orm';
 import { methodology as m, states } from '../shared/methodology.ts';
 import { plain } from '../shared/marks.ts';
-import type { Metrics, State, TokenRow } from '../shared/types.ts';
+import type { Metrics, State, StateCode, TokenRow } from '../shared/types.ts';
 import { db } from '../server/db/client.ts';
 import { classify } from '../server/lifecycle/classify.ts';
 import { poolAge } from '../server/detectors/zombie.ts';
@@ -54,10 +54,10 @@ section('1. States follow the rules');
 const stored = (await database.execute<{ mint: string; state: State; code: string | null; score: number; metrics: Metrics; pool_created_at: string | null }>(sql`
   select s.mint, s.state, s.code, s.score, s.metrics, t.pool_created_at
   from token_states s join tokens t using (mint) where s.snapshot_id = ${snapshot.id}`)).rows;
-const before = new Map((await database.execute<{ mint: string; state: State; metrics: Metrics; reserve_high: number | null }>(sql`
+const before = new Map((await database.execute<{ mint: string; state: State; code: StateCode | null; metrics: Metrics; reserve_high: number | null }>(sql`
   select last.*, (select max((x.metrics->>'reserveUsd')::float8) from token_states x where x.mint = last.mint and x.as_of < ${asOf}
     and x.as_of >= ${new Date(now - m.reserveWindowHours * 3600000)}) as reserve_high
-  from (select distinct on (mint) mint, state, metrics from token_states
+  from (select distinct on (mint) mint, state, code, metrics from token_states
   where as_of < ${asOf} and mint in (select mint from token_states where snapshot_id = ${snapshot.id})
   order by mint, as_of desc) last`)).rows.map((row) => [row.mint, row]));
 const replay: string[] = [];
@@ -65,11 +65,11 @@ const oracle: string[] = [];
 for (const row of stored) {
   const previous = before.get(row.mint) ?? null;
   const created = row.pool_created_at ? new Date(row.pool_created_at).toISOString() : null;
-  const again = classify(row.metrics, previous ? { state: previous.state, reserveUsd: previous.metrics.reserveUsd, reserveHigh: previous.reserve_high, metrics: previous.metrics } : null, created, now);
+  const again = classify(row.metrics, previous ? { state: previous.state, code: previous.code, reserveUsd: previous.metrics.reserveUsd, reserveHigh: previous.reserve_high, metrics: previous.metrics } : null, created, now);
   if (again.state !== row.state || (row.code && again.code !== row.code) || again.score !== row.score) {
     replay.push(`${row.mint}: stored ${row.state}/${row.code}/${row.score}, rules give ${again.state}/${again.code}/${again.score}`);
   }
-  const expected = oracleState({ metrics: row.metrics, previous: previous ? { state: previous.state, metrics: previous.metrics, reserveHigh: previous.reserve_high } : null, ageHours: poolAge(created, now) });
+  const expected = oracleState({ metrics: row.metrics, previous: previous ? { state: previous.state, code: previous.code, metrics: previous.metrics, reserveHigh: previous.reserve_high } : null, ageHours: poolAge(created, now), now });
   if (expected.state !== again.state || expected.code !== again.code) oracle.push(`${row.mint}: classifier ${again.code}, Methodology table ${expected.code}`);
 }
 verdict('stored state, code and score reproduce from stored inputs', replay, stored.length);

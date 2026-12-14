@@ -7,8 +7,9 @@ import { goldenHold, type HoldRow } from '../server/lifecycle/retention.ts';
 const plain = (lines: string[]) => lines.join(' ').replace(/[⁠-⁤]/g, '');
 const h = 3600000;
 const deep = m.positionProbeUsd / m.exit.high * 2;
+/** A reading in `state`; `golden` turns an Alive reading into a Golden one. */
 const reading = (mint: string, hour: number, state: State, golden: boolean): HoldRow => ({
-  mint, t: hour * h, state, score: 0, reserve: deep, wallets24: golden ? m.watch.goldenWallets : 1, buyers: 10, sellers: 10,
+  mint, t: hour * h, state: golden && state === 'Alive' ? 'Golden' : state, reserve: deep,
 });
 /** A token read at 0h and again at the horizon. */
 const token = (mint: string, golden: boolean, later: State) => [reading(mint, 0, 'Alive', golden), reading(mint, m.goldenHold.hours, later, golden)];

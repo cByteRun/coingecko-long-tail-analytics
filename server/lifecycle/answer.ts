@@ -186,7 +186,7 @@ function basisText(input: AnswerInput, code: string, seed: string): string {
     before: code === 'BASIS_EMPTIED_EVENT' ? reserveSlot(reserveBefore) : slot.pct(main?.shareBefore), after: slot.pct(main?.shareAfter),
     pools: slot.count(pools.pools.length), change: slot.change(change), hours: slot.count(pools.window.hours),
     share: slot.pct(now && now.trades >= m.structure.compareMinTrades ? now.top5Share : null), n: slot.count(now?.trades),
-    passed: slot.count(golden.golden.of ? golden.golden.passed : null), of: slot.count(golden.golden.of || null),
+    passed: slot.count(golden.golden.of ? golden.golden.passed : null), of: slot.count(golden.golden.of || null), conditions: slot.count(golden.checks.length),
     evidence: slot.text(fired.map((signal) => signal.evidence).filter(Boolean).join('; ')),
   };
   return say(code, 'autopsy_answer', slots, seed) ?? '';

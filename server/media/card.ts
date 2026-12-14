@@ -6,7 +6,7 @@ import satori from 'satori';
 import { methodology } from '../../shared/methodology.ts';
 import { fitPost, fitsPost, xLength, xLimit } from '../../shared/share.ts';
 import type { Autopsy, LineKind, ResearchReport, State, SurvivalStudy, WatchGrade } from '../../shared/types.ts';
-import { constants, rates, strongestHits } from '../copy/narratives.ts';
+import { constants, goldenSlots, rates, strongestHits } from '../copy/narratives.ts';
 import { say, slot, type Slots } from '../copy/render.ts';
 import { probeExit } from '../exit.ts';
 
@@ -266,6 +266,7 @@ export function tokenShareModel({ token, exit, meta, snapshotScore, lastMove, wa
     rate_ratio: slot.x(rateRatio), wallet_share: slot.pct(walletShare), volume_6h_quiet: slot.usd(quietEarlier ? token.metrics.volume.h6 : null),
     wallets_24h: slot.count(token.metrics.wallets.h24),
     buyers: slot.count(token.metrics.buyers24h), sellers: slot.count(token.metrics.sellers24h),
+    ...goldenSlots(token.metrics),
     probe_usd: slot.usd(methodology.positionProbeUsd),
     run_snapshots: slot.count(run?.snapshots), run_hours: slot.num(run?.hours),
     // Zombie state: the strongest fired signal. A move: the reason recorded with it. Other states: the rule reason.
@@ -354,11 +355,11 @@ export function tokenShareModel({ token, exit, meta, snapshotScore, lastMove, wa
     : grade === 'Revival' ? 'POST_REVIVAL_CHECKS' : 'POST_WHY', 'x_post', slots, seed);
   const gradeExit = grade && holderKnown ? [say('POST_WATCH_HOLDER', 'x_post', slots, seed), say('POST_WATCH_HOLDER_SHORT', 'x_post', slots, seed)] : [];
   const stateExit = [...exitLines.slice(0, 1), ...gradeExit, ...exitLines.slice(1)].filter((line): line is string => !!line);
-  const shortWhy = golden ? say('POST_GOLDEN_CHECKS', 'x_post', { ...slots, buyers: null, sellers: null }, seed)
+  const shortWhy = golden ? say('POST_GOLDEN_CHECKS', 'x_post', { ...slots, setup_at: null }, seed)
     : grade === 'Revival' ? say('POST_REVIVAL_CHECKS', 'x_post', { ...slots, wallet_share: null }, seed)
       : grade === 'Clean' ? say('POST_WATCH_GAPS_SHORT', 'x_post', slots, seed) : null;
-  const buyerGap = grade === 'Clean' && gaps.length === 1 && gaps[0].key === 'buyers'
-    ? say('POST_CLEAN_BUYER_GAP', 'x_post', slots, seed) : null;
+  const buyerGap = grade === 'Clean' && gaps.length === 1 && gaps[0].key === 'flow'
+    ? say('POST_CLEAN_FLOW_GAP', 'x_post', slots, seed) : null;
   const options = [buyerGap, why, shortWhy].filter((line): line is string => !!line);
   if (!options.length) options.push('');
   const compact = options.flatMap((reasonLine) => stateExit.map((line) => ({ reasonLine, line })))

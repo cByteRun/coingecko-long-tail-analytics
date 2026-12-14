@@ -6,7 +6,7 @@ How a CoinGecko observation of a Solana pool becomes a lifecycle state, an Exit 
 
 | | |
 | --- | --- |
-| Version | `v0.13`, set in [shared/methodology.ts](../shared/methodology.ts) |
+| Version | `v0.14`, set in [shared/methodology.ts](../shared/methodology.ts) |
 | Calibration | None. Every parameter is a judgment value |
 | Labels | 0 hand labels. 8 frozen real cases replay in `pnpm test`, see [validation ledger](VALIDATION.md#frozen-cases) |
 | Text | Generated on the server from [templates](../server/copy/templates.ts). React adds no findings |
@@ -90,8 +90,12 @@ flowchart TD
   Q7 -- yes --> DV[Declining · STATE_DECLINING_VOLUME]
   Q7 -- no --> Q8{Was Declining and still below declineHoldRate?}
   Q8 -- yes --> DH[Declining · STATE_DECLINING_HOLD]
-  Q8 -- no --> Q9{All four Golden checks pass?}
-  Q9 -- yes --> G[Golden · STATE_GOLDEN]
+  Q8 -- no --> QG{Previous reading Golden setup or Golden?}
+  QG -- yes --> QH{Hold read whole, large entries held, reserve within golden.reserveDrop, no signal, reserve at least golden.minReserve?}
+  QH -- yes --> G[Golden · STATE_GOLDEN]
+  QH -- no --> GL[Alive · STATE_ALIVE_GOLDEN_LOST]
+  QG -- no --> Q9{Fresh setup read and all six Golden checks pass?}
+  Q9 -- yes --> GS[Alive · STATE_ALIVE_GOLDEN_SETUP]
   Q9 -- no --> A[Alive · STATE_ALIVE]
 ```
 
@@ -102,10 +106,12 @@ flowchart TD
 | Declining, reserve | Reserve ÷ highest stored reserve over the last `reserveWindowHours` (previous reading included) − 1 ≤ −`reserveDrop` |
 | Declining, volume | Age ≥ `declineAgeHours`, 6h hourly rate ≤ `declineRate` × 24h hourly rate, and either the previous state was Declining or the previous observation met the same rate condition |
 | Declining, no 6h volume | Same rules. A 6h window without volume is written as no volume with the trades and wallets that fell earlier in the 24h window, not as a −100% rate |
-| Golden | Every rule above failed, so the token would read Alive, and all four [Golden checks](#tokens-to-watch) pass on the same observation: score ≤ `watch.goldenScore`, a `positionProbeUsd` position at Exit High, 24h wallets ≥ `watch.goldenWallets` and 24h buyers ≥ `watch.goldenBuyerRatio` × sellers (buyers > 0). A missing input fails the check, so the token reads Alive. There is no hold rule: one failed check reads Alive at the next snapshot (since v0.13) |
+| Golden setup | Every rule above failed, the previous reading was neither a Golden setup nor Golden, a setup read of this snapshot exists (read within the last minute of classification) and all six [Golden checks](#golden-setup-and-confirmation) pass. The token reads Alive with code `STATE_ALIVE_GOLDEN_SETUP`: a setup is not yet Golden (since v0.14) |
+| Golden | Every rule above failed, the previous reading was a Golden setup or Golden, and at this snapshot: a whole hold read of the trades since the previous read, at least `golden.minEntries` of the setup's large entries still keep `golden.holdConviction` of their buys, the reserve fell no more than `golden.reserveDrop` since the previous reading, score ≤ `golden.maxSignals` and reserve ≥ `golden.minReserve` (since v0.14) |
+| Golden lost | Previous reading a Golden setup or Golden and any Golden condition above fails. Reads Alive with `STATE_ALIVE_GOLDEN_LOST`; the reason names each failed condition (`GFAIL_*`). A new setup needs all six checks again |
 | Declining, hold | Previous state Declining, age ≥ `declineAgeHours` and 6h hourly rate ≤ `declineHoldRate` × 24h hourly rate. Entering takes a 50% slowdown seen twice; leaving takes a recovery to within 25% of the average, so a rate near the cutoff does not flip the state each snapshot |
 
-**Golden** is a stronger Alive, not a separate track: it counts wherever Alive counts (Active, Does Golden hold Alive, Wallet Check clear, the watchlist), and the Tokens to watch grade Golden is the same four checks. The [forward test](VALIDATION.md#forward-test) groups of the existing lock were written under v0.12 and have no Golden; a Golden token at grade time is reported in its own column and its fade is read by the same F1 rules.
+**Golden** is a stronger Alive, not a separate track: it counts wherever Alive counts (Active, Does Golden hold Alive, Wallet Check clear, the watchlist), and the Tokens to watch grade Golden is the stored Golden state. It takes two snapshots: a setup, then a confirmation at the next snapshot, see [Golden setup and confirmation](#golden-setup-and-confirmation). The [forward test](VALIDATION.md#forward-test) groups of the existing lock were written under v0.12 and have no Golden; a Golden token at grade time is reported in its own column and its fade is read by the same F1 rules.
 
 **Active** means Golden, Alive, Reviving or Declining. Alive rates and survival curves count active tokens over tokens whose state is not Unknown.
 
@@ -174,20 +180,13 @@ Each Daily Research edition lists up to `watch.rows` tokens. Each row answers tw
 
 | Grade | Condition | Mark |
 | --- | --- | --- |
-| Golden | All four conditions below are met | Gold ring and corner mark on the avatar, row tinted |
+| Golden | The stored state is Golden: a setup that held at the next snapshot | Gold ring and corner mark on the avatar, row tinted |
 | Revival | Reviving and not Golden | Reviving-colored ring |
 | Clean | Alive and not Golden | Alive-colored ring |
 
-| Golden condition | Met when | Missing input |
-| --- | --- | --- |
-| Zombie signals | score ≤ `watch.goldenScore` | Signals without a value do not fire, as in the Zombie Detector |
-| Pool depth | A `positionProbeUsd` position is at Exit High against the main pool reserve (`probeExit`, the same figure as the Token Screener Exit column) | No reserve: not met |
-| Wallet count | 24h wallets ≥ `watch.goldenWallets` | Not met |
-| Buyer balance | 24h buyers ≥ `watch.goldenBuyerRatio` × 24h sellers, with at least one buyer | Either count missing: not met |
+The six conditions a card lists under the reason are the [Golden checks](#golden-setup-and-confirmation) of the snapshot, each met, not met or not read. The edition reports how many eligible trending candidates pass the reserve check and how many were Golden, before limiting the displayed rows. Daily Research shows subsequent lifecycle states in "Since publication".
 
-Golden records a pass on four observed checks in a single snapshot. Exit High is the minimum pool-depth check for the reference position. Wallet breadth and buyer/seller participation distinguish active pools that clear that minimum. The edition reports how many eligible trending candidates pass the depth check and how many meet every Golden condition, before limiting the displayed rows. CoinGecko supplies the main pool reserve, 24h wallets, and 24h buyer and seller counts. Those wallet groups can overlap. The signal score comes from the recorded lifecycle observation. Daily Research shows subsequent lifecycle states in "Since publication".
-
-**Why to watch** (`watch_reason`, `watch_check`, `watch_condition`). Golden gets `WATCH_GOLDEN`, Revival gets `WATCH_REVIVAL` with the 6h-to-earlier-18h rate ratio and the recent wallet share, and Clean gets `WATCH_CLEAN` with the score and the names of the fired signals. A token that is not Golden adds `WATCH_GAP`: how many of the four conditions it misses and their names. The card shows the values and requirements directly below the reason, marked met or not.
+**Why to watch** (`watch_reason`, `watch_check`, `watch_condition`). Golden gets `WATCH_GOLDEN`, Revival gets `WATCH_REVIVAL` with the 6h-to-earlier-18h rate ratio and the recent wallet share, and Clean gets `WATCH_CLEAN` with the score and the names of the fired signals. A token that is not Golden adds `WATCH_GAP`: how many of the six checks it misses and their names. The card shows the values and requirements directly below the reason, marked met or not.
 
 **What makes it interesting** (`watch_interest`, `watch_standout`, `watch_tag`, `watch_meaning`). The token is ranked on seven measures against every trending token in the same snapshot. Rank 1 is the largest value, tied values share a rank, and tokens without a value are left out of the count.
 
@@ -229,6 +228,7 @@ An absent value stays absent: it is not read as zero, a rule that needs it does 
 | No holder data | Exit Unknown | `EXIT_BASIS_NONE`, `EXIT_UNKNOWN` |
 | Keyless mode | No top holders or liquidity events | `EXIT_BASIS_TOP10`, reserve changes between snapshots as `Reserve Change` (`EVID_RESERVE_*`), never named a removal |
 | Comparison snapshot too recent | No delta | `COV_FIRST_WEEK`, or the delta clause is left out |
+| No Analyst key, or a Golden read stopped at the page limit | No Golden setup: the flow, two-way and entry checks are not read and never pass. A Golden token whose hold read is incomplete reads Alive | `STATE_ALIVE_GOLDEN_LOST`, `GFAIL_READ` |
 | Sample under its floor | No rate | `COV_FEW_SECTORS`, `COV_ONLY_MEME`, `COV_MEME_SMALL`, `COV_D1_PENDING` |
 
 ## Text generation
@@ -279,7 +279,9 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `MARGIN_` | Token Autopsy Margins to the next state: the nearest rule and its room | `MARGIN_NEAREST` |
 | `GHOLD_` | Market Pulse Does Golden hold Alive: Golden against other Alive tokens on whether Alive held | `GHOLD_RESULT` |
 | `POOLS_` | Token Autopsy Pool Migration: volume of the token's pools before and after the move, and depth across pools | `POOLS_MOVED_OUT` |
-| `GOLD_` | Token Autopsy Golden over time: the run of the four checks and the latest check to change | `GOLD_RUN` |
+| `GOLD_` | Token Autopsy Golden over time: the run of the Golden state and the latest check to change | `GOLD_RUN` |
+| `GFAIL_` | Why a Golden setup or Golden did not hold: each failed condition, joined into the `STATE_ALIVE_GOLDEN_LOST` reason | `GFAIL_ENTRIES` |
+| `GSTAGE_` | Golden stage of a token: Golden, setup, lost or candidate, with what the next snapshot checks | `GSTAGE_SETUP` |
 | `STRUCT_` | Token Autopsy Trading structure around the move | `STRUCT_AT_MOVE` |
 | `TRADERS_` | Token Autopsy Whale & Top Trader Activity: the busiest wallets of the trade window, their sides and the largest holders | `TRADERS_TOP` |
 | `SEG_` | Market Pulse Lifecycle moves by sector and launchpad: which segment moved, held or went into Zombie, against the view | `SEG_MOVED` |
@@ -324,7 +326,9 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `autopsy_answer` | Token Autopsy answer cards at the top of the page: headline, Hold and Basis verdict lines, Changes if, How often, position | `answer.headline`, `answer.hold`, `answer.basis` |
 | `golden_hold` | Market Pulse Did the calls hold: Does Golden hold Alive; Token Autopsy Golden over time footnote | `goldenHold.text`, `goldenHold.groups` |
 | `autopsy_pools` | Token Autopsy Pool Migration: verdict, shares per pool before and after the move, depth across pools, or `COV_POOLS_ARCHIVED` on a stored snapshot; the one-line brief (`POOLS_BRIEF_*`) in the first block's Which pool line | `poolActivity.text`, `poolActivity.pools`, `poolActivity.brief` |
-| `autopsy_golden` | Token Autopsy Tokens to watch panel, Golden over time: the run of the four checks and the latest change, with a strip per check | `goldenHistory.text`, `goldenHistory.points` |
+| `autopsy_golden` | Token Autopsy Tokens to watch panel, Golden over time: the run of the Golden state and the latest change, with a strip per check | `goldenHistory.text`, `goldenHistory.points` |
+| `golden_fail` | Clauses of the `STATE_ALIVE_GOLDEN_LOST` reason and of `GSTAGE_LOST`: each Golden condition that failed at this snapshot | `reason`, `golden.text` |
+| `golden_stage` | Token Screener row chip and side panel, Token Autopsy Golden stage card: the stage and what the next snapshot checks | `tokens[].golden.text`, `golden.text` |
 | `autopsy_traders` | Token Autopsy Whale & Top Trader Activity: the busiest wallets' share of window volume (`TRADERS_TOP`), how many bought more, sold more or about even (`TRADERS_SIDES`, `TRADERS_EVEN`), how many are among the ten largest holders (`TRADERS_HOLDERS*`), and the sample caveat (`TRADERS_SAMPLE`) or no trades (`TRADERS_NONE`) | `traders.text`, `traders.rows`, `traders.window` |
 | `autopsy_structure` | Token Autopsy Trading Structure: pool measures Before / At move / Now (Now only without a recorded move) and the trade sample split at the move, with Solscan examples; the one-line brief (`STRUCT_BRIEF` for the sample read now, `STRUCT_BRIEF_SPLIT` around the move) in the first block's Who traded line; the coverage notes `COV_STRUCT_NO_MOVE` and `COV_STRUCT_THIN` (`STRUCT_BRIEF_THIN`); the first block's line when trading evidence is material to the move | `structure.material`, `structure.materialSource`, `structure.note`, `structure.text`, `structure.rows`, `structure.sample`, `structure.brief` |
 | `autopsy_durability` | Token Autopsy State Durability card: the level with its run and its coverage gaps (`COV_DUR_GAPS`). The outcome box of the move verdict and Market Pulse's featured move: what the next snapshot showed with its time (`DUR_MOVE_*`), moves recorded after it (`DUR_LATER`) and how often that move type held across the stored history (`DUR_BASE`, `COV_DUR_BASE_THIN` below `confirmMin` read again). Token Screener rows show the same level as a chip (`durability`) | `durability.text`, `durability.outcome`, `durability.level` |
@@ -348,7 +352,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `pulse_segment` | Market Pulse Lifecycle moves by sector and launchpad, the finding above the rows. One line per segment kind and metric: the segment whose tokens moved most often (Moved), whose moves held least often when read again (Held when read again) or that sent the largest share of its tokens into Zombie (Into Zombie). Each line gives the segment's two counts and the same counts across the view. Segments below `segments.minTokens` tokens, or below `segments.minRead` moves read again for Held, are not compared; with one comparable segment the line gives its counts and says there is nothing to compare, and Held needs two segments with enough re-read moves. | `segments.text.sector`, `segments.text.launchpad` |
 | `report_*` | Daily Research | report fields |
 | `watch_coverage` | Daily Research candidate coverage before the display limit | `watchCoverage.text` |
-| `watch_reason`, `watch_check`, `watch_condition` | Daily Research Tokens to watch, "Why to watch" column: the grade reason, what keeps it short of Golden and the four conditions | `watch[].lens.reason`, `watch[].lens.checks`; Screener `tokens[].lens`; Autopsy `watch`, `summary` |
+| `watch_reason`, `watch_check`, `watch_condition` | Daily Research Tokens to watch, "Why to watch" column: the grade reason, what keeps it short of Golden and the six checks | `watch[].lens.reason`, `watch[].lens.checks`; Screener `tokens[].lens`; Autopsy `watch`, `summary` |
 | `watch_interest`, `watch_standout`, `watch_tag`, `watch_meaning` | Daily Research Tokens to watch, "What makes it interesting" column: the meaning of the strongest standouts, the standout count and the rank bars | `watch[].lens.interest`, `watch[].lens.standouts`; Screener `tokens[].lens`; Autopsy `watch`, `summary` |
 | `report_update` | Daily Research "Since publication" panel; first line on the Market Pulse Daily Research card. Trending Zombie count then and now, tokens that reached or left Zombie, and watchlist states among tokens read again. Daily Research draws these as figures and linked token rows with avatars, tickers, names and available new states inside the edition evidence card. Token in focus selects the first candidate with two recorded classified states that differ, preferring entries into the Zombie view. It shows both states, the latest stored reason, and the reference position against the latest main pool reserve, with links to Autopsy. | `update.zombies`, `update.entered`, `update.left`, `update.watchStability`, `update.spotlight`, `update.text`, `research.updateLine` |
 | `survival_*` | Survival Study insight, takeaways, week, limits. Each takeaway is `{ text, kind }`: a `COV_` code reads as a caveat, other codes as a finding (`lineKind` in render.ts) | `narrative`, `takeaways`, `week`, `limits` |
@@ -356,7 +360,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `wallet_reason`, `wallet_exit` | Wallet Check holdings, Why and Exit Capacity columns | `holdings[].reason`, `holdings[].exitText` |
 | `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
 | `POST_TOKEN_MOVE`, `POST_LATER`, `CARD_DEK_LATER` | Token exports of a [pinned finding](#pinned-findings). The card and the draft read the pinned move, not a later one. When a later move left its state, the draft names the move with its time (`POST_TOKEN_MOVE`), the card shows its reason and no snapshot grade or signals. When moves were recorded after it, the draft and the line under the card headline name the last of them (`POST_LATER`, `CARD_DEK_LATER`); the share link uses that line as its description | `GET /api/tokens/{mint}/share?snapshot=&move=`, `/api/share/token/{mint}` |
-| `CARD_HEAD_GOLDEN`, `CARD_HEAD_WATCH_GRADE`, `POST_TOKEN_WATCH_GRADE`, `POST_GOLDEN_CHECKS`, `POST_CLEAN_*`, `POST_REVIVAL_CHECKS`, `POST_WATCH_*` | Token exports show the snapshot’s Golden, Clean or Revival grade. The PNG uses the same `watch.checks` as Autopsy, labels passed checks and gaps, and keeps the holder comparison separate. The X draft carries the Golden checks, the Clean signal count and gaps, or the Revival volume comparison. If buyer balance is the only Clean gap, the draft can show both counts. Compact wording reserves space for the holder estimate, time, attribution and evidence link. | `GET /api/tokens/{mint}/share` |
+| `CARD_HEAD_GOLDEN`, `CARD_HEAD_WATCH_GRADE`, `POST_TOKEN_WATCH_GRADE`, `POST_GOLDEN_CHECKS`, `POST_CLEAN_*`, `POST_REVIVAL_CHECKS`, `POST_WATCH_*` | Token exports show the snapshot’s Golden, Clean or Revival grade. The PNG uses the same `watch.checks` as Autopsy, labels passed checks and gaps, and keeps the holder comparison separate. The X draft carries the Golden checks, the Clean signal count and gaps, or the Revival volume comparison. If clean flow is the only Clean gap, the draft shows the flow edge. Compact wording reserves space for the holder estimate, time, attribution and evidence link. | `GET /api/tokens/{mint}/share` |
 | `read_what`, `read_why`, `read_position`, `read_tag` | The read on Market Pulse, Token Autopsy, Daily Research and the Token Screener preview | `read`, `tokens[].read`, `/api/tokens/:mint/read` |
 | `read_position` (`READ_PROBE_*`) | Token Screener shows the approximate USD limit of the reference position’s reserve band, or explains missing reserve data. Limits are the pool reserve multiplied by the existing Exit Capacity parameters. The result is an estimate by reserve. | `tokens[].probe.impact`, `tokens[].read.position` |
 | `state_tag`, `state_plain` | State cards, Autopsy state badge, plain-words box of the read | `glossary`, `read.plain` |
@@ -505,9 +509,34 @@ A state is a reading on one side of a cutoff. Token Autopsy shows how far the re
 
 In any measured state, a token one signal short of `zombieScore` gets its own line (`MARGIN_ZOMBIE_ONE`). Other states have no single cutoff to measure (`COV_MARGIN_STATE`). Reviving needs a weak previous state, so it reads Alive or Declining at the next snapshot unless the token weakens again: its margins describe how clear the entry was. The reserve drop is read against the classifier's base (`reserveBaseOf`): the highest stored reserve of the window, or the previous reading when higher, even one older than the window. A rule at or past its cutoff is marked `past` and is never written as room away from it: an Alive token past the volume-decay cutoff holds because the rule needs the previous reading to meet it too and a pool at least `declineAgeHours` old (`MARGIN_DECAY_UNCONFIRMED`); any other rule past its cutoff gets `COV_MARGIN_PAST` and no room. A small margin is not a forecast; the volume decay rule also needs a confirming reading, which this view does not model.
 
+## Golden setup and confirmation
+
+Golden asks one question: did a clean, broad entry by large wallets into a deep pool survive the next snapshot? It takes two snapshots ([flow.ts](../server/lifecycle/flow.ts), reads in [golden-read.ts](../server/golden-read.ts)). Both reads need an Analyst key; in keyless mode no token can be Golden.
+
+**Candidates.** Only a token that would read Alive, with score ≤ `golden.maxSignals`, reserve ≥ `golden.minReserve` and at least `minTrades24h` trades, is read. Up to `golden.candidates` of them per snapshot, largest 24h volume first, are read at most every `golden.setupEveryMinutes`: the main pool's last `golden.flowHours` of trades from CoinGecko `trades/range` (at most `golden.pages` pages of 100) and the holder count from `holders_chart`. Between reads the previous setup evidence is shown but cannot make a new setup.
+
+**Groups.** Wallets are grouped by what they did in the window, never by a role. A wallet that both bought and sold is **two-way**: it is counted and left out of the flow sums. A wallet that bought at least `golden.entryShare` of the reserve is a **large entry**. CoinGecko `top_traders` answered 404 for this key on 2026-12-14, so the groups come from the trades read.
+
+| Check | Met when | Missing input |
+| --- | --- | --- |
+| No Zombie signal | score ≤ `golden.maxSignals` | Signals without a value do not fire |
+| Reserve | Main pool reserve ≥ `golden.minReserve`, so a `positionProbeUsd` position is about 3% of it | No reserve: not met |
+| Clean flow | In both the last hour and the last `golden.flowHours`, USD bought by one-way buyers ≥ (1 + `golden.flowEdge`) × USD sold by one-way sellers | No read, a read stopped at the page limit, or no one-way volume: not read |
+| Two-way share | Two-way wallets < `golden.maxTwoWay` of the window's wallets | Same |
+| Large entries | At least `golden.minEntries` large entries keep `golden.holdConviction` of their buys: sold at most 15% of what they bought | Same |
+| Holder growth | Holder count up at least `golden.holderGrowth` against the newest reading at least `golden.holderHours` old | No holder series: not read |
+
+**Setup** (`STATE_ALIVE_GOLDEN_SETUP`, state Alive): all six checks pass on a fresh setup read of this snapshot. A check that was not read never passes.
+
+**Confirmation** (`STATE_GOLDEN`): at the next snapshot the trades since the setup read are read again for the same large entries. The token reads Golden when the read is whole, at least `golden.minEntries` entries still keep `golden.holdConviction` of their buys across both reads, the reserve fell no more than `golden.reserveDrop` since the previous reading, and the score and reserve checks still pass. The same test repeats at each later snapshot, so Golden lasts while the entries hold. Otherwise the token reads Alive with `STATE_ALIVE_GOLDEN_LOST` and the failed conditions (`GFAIL_SIGNALS`, `GFAIL_EXIT`, `GFAIL_READ`, `GFAIL_ENTRIES`, `GFAIL_RESERVE`).
+
+**Stage.** Token Screener rows (`tokens[].golden`) and Token Autopsy (`golden`) show the stage: Golden, Setup, Lost or a candidate with `k of 6` checks (`GSTAGE_CONFIRMED`, `GSTAGE_SETUP`, `GSTAGE_LOST`, `GSTAGE_CANDIDATE`), with the large entries and whether each held.
+
+Blind spots. A wallet address is a route, not a person: one trader can split an entry across wallets, and an aggregator can make many traders look like one two-way wallet. A busy pool hits the page limit, and an incomplete read is not read rather than failed. The holder count is CoinGecko's and updates about every 15 minutes. The cutoffs are judgment values, not calibrated; whether Golden holds Alive more often is the question of the next section and of the forward test.
+
 ## Does Golden hold Alive
 
-Golden is meant to mark the strongest Alive tokens. Market Pulse tests whether they keep Alive longer ([retention.ts](../server/lifecycle/retention.ts), API `goldenHold` in `/api/pulse`). One reading per token, so a token read many times does not weigh more: its first Golden reading in Alive, else its first Alive reading, that has a later reading `goldenHold.hours` on within `goldenHold.toleranceHours`. The tokens split into Golden and other Alive, and into the same pair at Exit High only, since pool depth is one of the Golden checks. Each group gives `k of n` still Alive at the later reading. With at least `goldenHold.minGroup` tokens in each group, a one-sided Fisher exact test asks whether Golden held more often, on the Exit High pair when it is large enough, else on all Alive (`GHOLD_SUPPORTED`, `GHOLD_NOT_SUPPORTED`). Below that, the counts are shown and no difference is claimed (`COV_GHOLD_THIN`).
+Golden is meant to mark the strongest Alive tokens. Market Pulse tests whether they keep Alive longer ([retention.ts](../server/lifecycle/retention.ts), API `goldenHold` in `/api/pulse`). One reading per token, so a token read many times does not weigh more: its first Golden reading in Alive, else its first Alive reading, that has a later reading `goldenHold.hours` on within `goldenHold.toleranceHours`. The tokens split into Golden and other Alive, and into the same pair at Exit High only, since reserve depth is one of the Golden checks. Each group gives `k of n` still Alive at the later reading. With at least `goldenHold.minGroup` tokens in each group, a one-sided Fisher exact test asks whether Golden held more often, on the Exit High pair when it is large enough, else on all Alive (`GHOLD_SUPPORTED`, `GHOLD_NOT_SUPPORTED`). Below that, the counts are shown and no difference is claimed (`COV_GHOLD_THIN`).
 
 The server applies this pick in SQL (`goldenPicks` in [store.ts](../server/store.ts)), so only the picked readings leave the database; `holdPicks` applies the same rule in TypeScript, and `test/golden-sql.test.ts` checks that both pick the same readings, edge values included.
 
@@ -537,7 +566,7 @@ The verdict names volume shares, not a reason: a shift can follow a new pool, an
 
 ## Golden over time
 
-Golden is four checks on one snapshot. Token Autopsy shows them over time ([golden.ts](../server/lifecycle/golden.ts), API `goldenHistory`): the current rules are re-applied to every stored observation of the token, so each check, and all four together, has a status now (pass, fail, or missing when its input is absent), the time its current run began, the run's length in snapshots and hours, and `k of n` snapshots that passed among those with the input. The last `watch.historyPoints` observations are drawn as a strip per check. The text names the run of all four (`GOLD_RUN`, `GOLD_ALWAYS`, `GOLD_LOST`, `GOLD_NEVER`) and the most recent check to change (`GOLD_CHECK_GAINED`, `GOLD_CHECK_LOST`). A missing input is never counted as a failure. Whether a Golden run predicts that Alive holds is not yet tested; until it is, the history describes, it does not forecast.
+Golden is six checks at a setup, confirmed at the next snapshot. Token Autopsy shows them over time ([golden.ts](../server/lifecycle/golden.ts), API `goldenHistory`): the checks are re-applied to every stored observation of the token with the evidence stored with it, so each check, and the stored Golden state, has a status now (pass, fail, or missing when its input is absent), the time its current run began, the run's length in snapshots and hours, and `k of n` snapshots that passed among those with the input. The last `watch.historyPoints` observations are drawn as a strip per check. The text names the run of the Golden state (`GOLD_RUN`, `GOLD_ALWAYS`, `GOLD_LOST`, `GOLD_NEVER`) and the most recent check to change (`GOLD_CHECK_GAINED`, `GOLD_CHECK_LOST`). A missing input is never counted as a failure. Whether a Golden run predicts that Alive holds is not yet tested; until it is, the history describes, it does not forecast.
 
 ## Trading structure
 
@@ -655,11 +684,11 @@ A Token Screener filter and preset (`pattern=Accumulation`) and a tag in Partici
 
 Token Autopsy's Whale & Top Trader Activity card ranks the wallets of the trades it read (the [trade window](#trading-structure) from CoinGecko `trades/range`, or the sample when the range is not available) by USD volume and lists the first `traders.rows` (`topTraders` in [traders.ts](../server/lifecycle/traders.ts), API `traders`). For each wallet: USD bought and sold in the window, the net, buy and sell counts, its share of window volume and, when it is among CoinGecko's ten largest holders now (`tokens/{mint}/top_holders`, Analyst key), its rank, share of supply and value. A wallet whose net is within `traders.evenShare` of its own window volume **bought and sold about the same**: its trades moved volume without changing its position much. The text counts the three sides, the even wallets' share of volume and how many listed wallets still hold.
 
-Blind spots. Window totals are not profit: CoinGecko `tokens/{mint}/top_traders` answered 404 for this key on 2026-12-14, so no PnL is read. A busy pool hits the page limit and the window becomes a sample, named in the text (`TRADERS_SAMPLE`). The top-holder list holds ten wallets, so "Not in top 10" says nothing about smaller holdings. A wallet address is a route, not a person: one trader can use many wallets and an aggregator routes many traders through one. No role is named.
+Blind spots. Window totals are not profit: CoinGecko `tokens/{mint}/top_traders` answered 404 for this key on 2026-12-14, so no PnL is read. A busy pool hits the page limit and the window becomes a sample, named in the text (`TRADERS_SAMPLE`). The top-holder list holds ten wallets, so "Not in top 10" says nothing about smaller holdings. A wallet address is a route, not a person: one trader can use many wallets and an aggregator routes many traders through one. Each listed wallet also carries a group from the Golden rule: a large entry that held, two-way, or neither. No role is named.
 
 ## Holders over time
 
-Token Autopsy reads the token's holder count from CoinGecko `tokens/{mint}/holders_chart` over the last `holders.days` with an Analyst key (`holdersSeries` in [autopsy.ts](../server/views/autopsy.ts), API `holdersHistory`, `holdersChange`, `holdersChange6h`). The 6h and 24h change compares the newest reading with the newest one at least that old; without one the change is empty. The Holders figure in the token profile shows the newest reading and its 24h change. No state rule reads the holder count: it is evidence beside the move, for example volume that grows while holders stay flat. CoinGecko `tokens/{mint}/top_traders` answered 404 for this key on 2026-12-14, so trader PnL is not shown.
+Token Autopsy reads the token's holder count from CoinGecko `tokens/{mint}/holders_chart` over the last `holders.days` with an Analyst key (`holdersSeries` in [holders.ts](../server/lifecycle/holders.ts), API `holdersHistory`, `holdersChange`, `holdersChange6h`). The 6h and 24h change compares the newest reading with the newest one at least that old; without one the change is empty. The Holders figure in the token profile shows the newest reading and its 24h change. The Golden holder-growth check reads the same series at the setup ([Golden setup and confirmation](#golden-setup-and-confirmation)); no other state rule reads it. Beside a move it is evidence, for example volume that grows while holders stay flat. CoinGecko `tokens/{mint}/top_traders` answered 404 for this key on 2026-12-14, so trader PnL is not shown.
 
 ## Parameters
 
@@ -721,9 +750,14 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Forward test | `forward.fadeReserveDrop`, `forward.alpha` | 50%, 0.05 | Half the locked reserve gone is a fade no reading noise explains; the usual one-sided test level, fixed before the first lock | No |
 | Watchlist | `watchScore` | ≤ 1 | Alive with at most one signal | No |
 | Watchlist | `watch.rows` | 4 | One screen of rows with full text | By definition |
-| Golden | `watch.goldenScore` | 0 signals | Golden means no Zombie signal at all; one signal is still Clean | No |
-| Golden | `watch.goldenWallets` | 1,000 wallets in 24h | Activity spread across many wallets. In the 2026-12-13 10:15 UTC snapshot, 9 of 25 Alive trending tokens with no signal met it | No |
-| Golden | `watch.goldenBuyerRatio` | 1 buyer per seller | At least as many wallets bought as sold in 24h | No |
+| Golden | `golden.maxSignals` | 0 signals | Golden means no Zombie signal at all; one signal is still Clean | No |
+| Golden | `golden.minReserve` | $30,000 | A $1,000 position is about 3% of the reserve, well inside Exit High | No |
+| Golden | `golden.flowHours`, `golden.flowEdge` | 6h, 20% | One-way buying beats one-way selling by a fifth in the last hour and the last six, so neither a single burst nor an old trend passes alone | No |
+| Golden | `golden.maxTwoWay` | 30% | Below a third of the wallets trading both ways, the flow is not mostly turnover | No |
+| Golden | `golden.entryShare`, `golden.minEntries`, `golden.holdConviction` | 1.5% of the reserve, 2 wallets, 85% | A buy of 1.5% of a $30,000 reserve is $450, several retail positions; two wallets rule out one buyer alone; keeping 85% allows a small trim | No |
+| Golden | `golden.holderGrowth`, `golden.holderHours` | 3%, 6h | Holders grow beside the flow over the same six hours, so the buying spreads to new wallets | No |
+| Golden | `golden.reserveDrop` | 5% | A smaller reserve change between snapshots is price noise; a larger one at confirmation undoes the depth check | No |
+| Golden reads | `golden.pages`, `golden.candidates`, `golden.setupEveryMinutes` | 20 pages, 40 tokens, 60 minutes | Twenty pages of 100 trades cover six hours of most candidate pools; 40 candidates and an hourly setup read keep the CoinGecko calls of a snapshot bounded | By definition |
 | Tokens to watch | `watch.standoutShare`, `watch.standoutsMax` | 25%, 3 | Top quarter of the edition stands out; three bars fit a row | No |
 | Main pool | `mainPoolActiveShare` | 5% of the largest reserve | An active pool smaller than this is dust, not the token's market | Checked on 2 wallets |
 | Wallet Check | `wallet.holdingsRead` | 100 | One CoinGecko page of holdings, largest first | No |
@@ -751,3 +785,4 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | 2026-12-13 | v0.11 | Found by [move confirmation](#move-confirmation) and controls C1. The reserve rule compares the reserve with its highest stored reading over `reserveWindowHours` (24h), not with the previous snapshot alone, so a drop stays Declining while the reserve stays down. Reviving on a first observation needs an earlier 18h without volume; a rising rate alone no longer shows the pool was weak | History reclassified, 81,552 observations, v0.10 → v0.11: moves held at the next snapshot 919 of 1,468 → 1,002 of 1,221, went back 349 → 20; Alive → Declining held 238 of 749 → 561 of 767; Reviving moves 36 → 13. Final states: Alive 3,250 → 3,031, Declining 1,478 → 1,697. Controls C1 7 of 8 → 8 of 8 (ORCA Alive). Frozen case states unchanged |
 | 2026-12-14 | v0.12 | Token Autopsy reads the main pool's trades over a time window from CoinGecko `trades/range` instead of the latest 300 trades, so the split at a move reaches back before it; the [trade window](#trade-window) is named complete when every listed trade was read (`STRUCT_WINDOW`). Stored states and scores are not computed from trades and do not move | Frozen cases replay unchanged apart from the version, 8 of 8. Live reads 2026-12-14 14:57 UTC: a Declining pool with 603 trades in 24h read completely and split 500 before / 103 after its move, compared; four busy pools stopped at the page limit (600–700 trades) and are named samples. No labels |
 | 2026-12-14 | v0.13 | Golden becomes a lifecycle state (`STATE_GOLDEN`): a token that would read Alive with all four Golden checks passing reads Golden, so moves Alive → Golden and Golden → Alive are recorded and read again like any other move. Golden counts as active and as Alive in Does Golden hold Alive and Wallet Check. Applies from the first snapshot classified under v0.13; earlier observations are not reclassified | Frozen cases replay unchanged apart from the version, 8 of 8. Controls C1 verdicts unchanged on both recordings. Snapshot 2026-12-14 14:50 UTC under v0.12: 323 Alive, of which 6 pass all four checks. First v0.13 snapshot, 15:07 UTC: 9 Golden, 310 Alive, 54 Declining, 10 Zombie, 481 Dormant, 473 Unknown. No labels |
+| 2026-12-15 | v0.14 | Golden takes two snapshots. A setup (`STATE_ALIVE_GOLDEN_SETUP`, state Alive) needs six checks read from CoinGecko `trades/range` and `holders_chart`: no signal, reserve ≥ `golden.minReserve`, one-way buys beating sells by `golden.flowEdge` in 1h and 6h, two-way wallets under `golden.maxTwoWay`, at least `golden.minEntries` large entries holding and holder growth of `golden.holderGrowth` over 6h. It reads Golden only if the entries hold and the reserve stays within `golden.reserveDrop` at the next snapshot; otherwise `STATE_ALIVE_GOLDEN_LOST`. The 24h wallet and buyer-ratio checks are removed. The Tokens to watch grade and Does Golden hold Alive follow the stored Golden state. Golden tokens of v0.13 have no setup and read Alive at the first v0.14 snapshot | Frozen cases: version only, see [Log](VALIDATION.md#log). Controls C1: see [Scoreboard](VALIDATION.md#scoreboard). Live counts after the first v0.14 snapshots are not yet recorded. No labels |

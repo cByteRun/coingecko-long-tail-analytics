@@ -158,11 +158,18 @@ it.each(['Golden', 'Clean'] as const)('keeps %s evidence and room for a source l
   const sample = cases.find((item) => row(item).state === 'Alive')!;
   const reference = row(sample);
   const token = {
-    ...reference, symbol: '猫'.repeat(18), score: m.watch.goldenScore,
+    ...reference, symbol: '猫'.repeat(18), score: m.golden.maxSignals, state: grade === 'Golden' ? 'Golden' as const : reference.state, code: grade === 'Golden' ? 'STATE_GOLDEN' as const : reference.code,
     metrics: {
-      ...reference.metrics, reserveUsd: m.positionProbeUsd / m.exit.high,
+      ...reference.metrics, reserveUsd: m.golden.minReserve,
       wallets: { ...reference.metrics.wallets, h24: 105000 },
       buyers24h: grade === 'Golden' ? 75000 : 15000, sellers24h: 32000,
+      golden: {
+        read: 'hold' as const, readAt: sample.snapshot.asOf, from: sample.snapshot.asOf, to: sample.snapshot.asOf, trades: 40, complete: true,
+        setupAt: sample.snapshot.asOf, flow1h: { buyUsd: 1300, sellUsd: 1000, wallets: 60, twoWay: 6 },
+        flow6h: { buyUsd: grade === 'Golden' ? 13000 : 9000, sellUsd: 10000, wallets: 400, twoWay: 40 },
+        entries: [{ wallet: 'W1', boughtUsd: 4000, soldUsd: 0, entryShare: 0.02 }, { wallet: 'W2', boughtUsd: 3500, soldUsd: 0, entryShare: 0.0175 }],
+        holders: 5000, holderChange: 0.05, reserveChange: 0,
+      },
     },
   };
   const asOf = sample.snapshot.asOf;
@@ -172,9 +179,9 @@ it.each(['Golden', 'Clean'] as const)('keeps %s evidence and room for a source l
     marketCapUsd: null, fdvUsd: null }, token.metrics.reserveUsd, asOf);
   const share = await tokenShare({ token, exit, watch, snapshotScore: token.score, lastMove: null, meta: { asOf } } as Autopsy);
   const text = share.post.join('\n');
-  expect(text).toContain(`Alive · ${grade}.`);
-  if (grade === 'Golden') expect(text).toMatch(/0 (?:Zombie )?signals.*Exit High.*105,000 wallets.*buyers.*sellers/);
-  else expect(text).toMatch(/0 Zombie signals.*Golden gap(?:s: buyer balance|: 15,000 buyers vs 32,000 sellers)/);
+  expect(text).toContain(`${token.state} · ${grade}.`);
+  if (grade === 'Golden') expect(text).toMatch(/[Hh]eld at the next snapshot: 2 of 2 large entries kept/);
+  else expect(text).toMatch(/0 Zombie signals.*Golden gap(?:s: clean net flow|: clean net flow −10(?:\.0)?% in 6h, 20% needed)/);
   expect(text).toMatch(/Holder.*estimate by reserve/i);
   expect(fitsPost(share.post)).toBe(true);
   expect(Buffer.from(share.png, 'base64').subarray(1, 4).toString()).toBe('PNG');

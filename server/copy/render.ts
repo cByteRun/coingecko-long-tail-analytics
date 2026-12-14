@@ -9,7 +9,8 @@ export const parameterSlots = new Set([
   'signals_total', 'zombie_score', 'min_trades', 'min_lifecycle_reserve', 'min_wallets', 'expansion_age', 'revival_rate',
   'decline_hold', 'wallet_min_reserve', 'exit_high', 'exit_medium', 'zombie_share_high', 'watch_score', 'curve_min', 'd1_min',
   'version', 'sector_min', 'segment_min', 'track_hours', 'day_hours', 'probe_usd',
-  'golden_wallets', 'golden_score', 'standout_share', 'fade_drop', 'reserve_window', 'window_hours', 'change_min',
+  'golden_signals', 'golden_reserve', 'flow_edge', 'flow_hours', 'max_two_way', 'entry_share', 'min_entries', 'hold_conviction',
+  'holder_growth', 'holder_hours', 'golden_reserve_drop', 'standout_share', 'fade_drop', 'reserve_window', 'window_hours', 'change_min',
 ]);
 
 /** A typed value for a template slot. `null` means the input is missing and the clause that needs it is dropped. */

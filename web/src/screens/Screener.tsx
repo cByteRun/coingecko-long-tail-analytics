@@ -7,7 +7,7 @@ import { Link, useSearchParams } from 'react-router';
 import {
   ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Grid2x2, List,
   Search, Share2, SlidersHorizontal, Sparkles, Star, X, Activity, Skull, Check, Droplet, Layers, Rocket, Clock, Database,
-  ArrowRightLeft, Crown, TrendingUp } from 'lucide-react';
+  ArrowRightLeft, Crown, TrendingUp, Undo2, RefreshCw, Repeat, Users } from 'lucide-react';
 import { Area, AreaChart, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { ScreenerPage as ScreenerResponse, State } from '@shared/types';
 
@@ -33,6 +33,8 @@ import type { ExitLevel } from '@shared/types';
 import { LifecycleReadCard } from '@/components/read';
 import { TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradeLegend, GradedAvatar, LensChecks, LensStandouts, StandoutTags } from '@/components/watch';
+import { GoldenLadder, GoldenMeter, GoldenStageChip } from '@/components/golden-stage';
+import { walletSides } from '@shared/participants';
 
 const dexLabel = (id: string) => ({ 'pump-fun': 'Pump.fun', pumpswap: 'PumpSwap', raydium: 'Raydium', 'raydium-clmm': 'Raydium', 'raydium-cp': 'Raydium', 'raydium-launchlab': 'LaunchLab', meteora: 'Meteora', 'meteora-damm-v2': 'Meteora', 'meteora-dbc': 'Meteora DBC', orca: 'Orca' } as Record<string, string>)[id] ?? id;
 
@@ -41,14 +43,30 @@ const levelTone: Record<ExitLevel, string> = { High: 'text-alive', Medium: 'text
 
 const gradeRank = { Golden: 3, Revival: 2, Clean: 1 } as const;
 
-const presets: { label: string; cue: string; detail: string; icon: typeof Skull; apply: Record<string, string> }[] = [
-  { label: 'State transitions', cue: 'What changed', detail: 'Review recorded lifecycle transitions', icon: ArrowLeftRight, apply: { changed: '1', sort: 'changed' } },
-  { label: 'Zombie signals', cue: 'Why it was flagged', detail: 'Read the evidence behind Zombie states', icon: Skull, apply: { state: 'Zombie', sort: 'score' } },
-  { label: 'Low Exit Capacity', cue: 'What it means for a position', detail: 'Screen a ' + usd(methodology.positionProbeUsd) + ' reference position', icon: Droplet, apply: { exit: 'Low', sort: 'liquidity' } },
-  { label: 'Golden', cue: 'Which tokens pass every check', detail: 'No Zombie signal, Exit High, broad wallets, buyers ≥ sellers', icon: Crown, apply: { state: 'Golden', sort: 'wallets' } },
-  { label: 'Accumulation', cue: 'Who is buying', detail: `Bought-only wallets ≥ ${pct(methodology.accumulation.buyOnly, 0)} of 24h wallets and ≥ ${methodology.accumulation.ratio}× sold-only`, icon: TrendingUp, apply: { pattern: 'Accumulation', sort: 'wallets' } },
-  { label: 'Moved into Zombie', cue: 'Did the move hold', detail: 'Recent Zombie moves with the snapshots that kept them', icon: Sparkles, apply: { changed: '1', state: 'Zombie', sort: 'changed' } },
+type Preset = { label: string; detail: string; icon: typeof Skull; apply: Record<string, string> };
+
+/** Presets grouped by the question each answers: what changed, did it hold, and whose trading it rests on. */
+const presetGroups: { question: string; presets: Preset[] }[] = [
+  { question: 'Which tokens changed state?', presets: [
+    { label: 'State transitions', detail: 'Every recorded move, newest first', icon: ArrowLeftRight, apply: { changed: '1', sort: 'changed' } },
+    { label: 'Moved into Zombie', detail: 'Zombie moves with the signals that fired', icon: Skull, apply: { changed: '1', state: 'Zombie', sort: 'changed' } },
+    { label: 'Reviving', detail: 'Back from Dormant or Declining on new volume', icon: RefreshCw, apply: { state: 'Reviving', sort: 'changed' } },
+  ] },
+  { question: 'Did yesterday’s signals hold?', presets: [
+    { label: 'Golden · held at T+1', detail: 'Setups confirmed at the next snapshot', icon: Crown, apply: { golden: 'confirmed', sort: 'held' } },
+    { label: 'Golden setups', detail: 'All six checks pass; the next snapshot decides', icon: Clock, apply: { golden: 'setup', sort: 'golden' } },
+    { label: 'Reverted moves', detail: 'Moves the next snapshot did not keep', icon: Undo2, apply: { check: 'reverted', sort: 'changed' } },
+  ] },
+  { question: 'On whose trading?', presets: [
+    { label: 'Accumulation', detail: `Bought-only ≥ ${pct(methodology.accumulation.buyOnly, 0)} of 24h wallets, ≥ ${methodology.accumulation.ratio}× sold-only`, icon: TrendingUp, apply: { pattern: 'Accumulation', sort: 'wallets' } },
+    { label: 'Zombie evidence', detail: 'Repeat trades, two-way wallets, turnover', icon: Repeat, apply: { state: 'Zombie', sort: 'score' } },
+    { label: 'Golden candidates', detail: 'Read for Golden, short of a setup', icon: Users, apply: { golden: 'candidate', sort: 'golden' } },
+  ] },
 ];
+
+const stageRank = { confirmed: 4, setup: 3, lost: 2, candidate: 1 } as const;
+const checkLabel = { held: 'Held', reverted: 'Reverted', onward: 'Moved on', pending: 'Pending' } as const;
+const goldenLabel = { confirmed: 'Golden · held at T+1', setup: 'Setup · T+1 pending', lost: 'Did not hold', candidate: 'Candidate' } as const;
 
 const coverage = [
   { value: 'any', label: 'All observed tokens', icon: Database },
@@ -56,9 +74,17 @@ const coverage = [
   { value: 'watch', label: 'Snapshot watchlist', icon: Sparkles },
 ];
 
+/** Rows a preset would show in this snapshot. */
+function presetCount(data: ScreenerResponse, apply: Record<string, string>, watch: Set<string>) {
+  return filterRows(data, new URLSearchParams(apply), watch).length;
+}
+
 function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams, watch: Set<string>) {
-  return useMemo(() => {
-    if (!data) return [];
+  return useMemo(() => (data ? filterRows(data, params, watch) : []), [data, params, watch]);
+}
+
+function filterRows(data: ScreenerResponse, params: URLSearchParams, watch: Set<string>) {
+  {
     const now = data.meta.asOf ? Date.parse(data.meta.asOf) : Date.now();
     const coverage = params.get('trending');
     const exit = params.get('exit');
@@ -84,6 +110,8 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
       && (!movedSince || (row.briefMove && (!movedTo || row.briefMove.to === movedTo)))
       && (!exit || row.probe?.level === exit)
       && (params.get('pattern') !== 'Accumulation' || isAccumulation(row))
+      && (!params.get('golden') || row.golden?.stage === params.get('golden'))
+      && (!params.get('check') || row.moveCheck?.check === params.get('check'))
       && (!params.get('trap') || ((row.metrics.reserveUsd ?? 0) < 20000 && (row.metrics.volume.h24 ?? 0) > 5 * (row.metrics.reserveUsd ?? Infinity)))
       && (!params.get('watch') || watch.has(row.mint))
       && (!params.get('grade') || row.lens?.grade === params.get('grade'))
@@ -98,11 +126,13 @@ function useFiltered(data: ScreenerResponse | undefined, params: URLSearchParams
       volume: (row) => row.metrics.volume.h24 ?? 0,
       liquidity: (row) => row.metrics.reserveUsd ?? 0,
       wallets: (row) => row.metrics.wallets.h24 ?? 0,
+      held: (row) => (row.held?.snapshots ?? 0) * 1e6 + (row.golden ? stageRank[row.golden.stage] : 0),
+      golden: (row) => (row.golden ? stageRank[row.golden.stage] * 100 + row.golden.met : 0) * 1e12 + (row.metrics.volume.h24 ?? 0),
       newest: (row) => (row.poolCreatedAt ? Date.parse(row.poolCreatedAt) : 0),
     };
     rows = [...rows].sort((a, b) => (key[sort] ?? key.score)(b) - (key[sort] ?? key.score)(a));
     return rows;
-  }, [data, params, watch]);
+  }
 }
 
 function FilterChips({ params, setParams, data, onSave, querySaved }: { params: URLSearchParams; setParams: (next: URLSearchParams) => void; data: ScreenerResponse; onSave: () => void; querySaved: boolean }) {
@@ -123,6 +153,8 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
   if (movedSince && Number.isFinite(Date.parse(movedSince))) chips.push(['movedSince', `${movedTo ? `Moved to ${movedTo}` : 'Lifecycle moves'} since ${dateTime(movedSince)} UTC`]);
   if (params.get('exit')) chips.push(['exit', 'Exit Capacity: ' + params.get('exit')]);
   if (params.get('pattern')) chips.push(['pattern', 'Trading pattern: ' + params.get('pattern')]);
+  if (params.get('golden')) chips.push(['golden', 'Golden: ' + (goldenLabel[params.get('golden') as keyof typeof goldenLabel] ?? params.get('golden'))]);
+  if (params.get('check')) chips.push(['check', 'Next snapshot: ' + (checkLabel[params.get('check') as keyof typeof checkLabel] ?? params.get('check'))]);
   if (params.get('trap')) chips.push(['trap', 'Low-liquidity traps']);
   if (params.get('watch')) chips.push(['watch', 'Saved by you']);
   if (params.get('grade')) chips.push(['grade', `Watch grade: ${params.get('grade')}`]);
@@ -137,6 +169,8 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
   const options = (pick: (row: TokenRow) => string) => [...new Set(data.tokens.map(pick))].sort();
   const fields = [
     { key: 'state', label: 'Lifecycle state', icon: Activity, values: ['Golden', 'Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown', 'Zombie,Reviving'] },
+    { key: 'check', label: 'Move at next snapshot', icon: ArrowRightLeft, values: ['held', 'reverted', 'onward', 'pending'], names: checkLabel as Record<string, string> },
+    { key: 'golden', label: 'Golden stage', icon: Crown, values: ['confirmed', 'setup', 'lost', 'candidate'], names: goldenLabel as Record<string, string> },
     { key: 'sector', label: 'Sector', icon: Layers, values: options((row) => row.sector) },
     { key: 'launchpad', label: 'Launchpad', icon: Rocket, values: options((row) => row.launchpad) },
     { key: 'dex', label: 'Pool DEX', icon: ArrowLeftRight, values: options((row) => dexLabel(row.dex)) },
@@ -144,7 +178,7 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
     { key: 'maxAge', label: 'Max age (hours)', icon: Clock, values: ['1', '24', '48', '168', '720'] },
     { key: 'exit', label: 'Exit Capacity', icon: BarChart3, values: ['High', 'Medium', 'Low', 'Unknown'] },
     { key: 'pattern', label: 'Trading pattern', icon: TrendingUp, values: ['Accumulation'] },
-  ];
+  ] as { key: string; label: string; icon: typeof Activity; values: string[]; names?: Record<string, string> }[];
   return (
     <Card id="token-filters" className="scroll-mt-16 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -175,15 +209,15 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
             })}
             {data.meta.asOf && <span className="text-xs text-muted-foreground">{dateTime(data.meta.asOf)} UTC</span>}
           </div>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-            {fields.map(({ key, label, icon: Icon, values }) => (
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+            {fields.map(({ key, label, icon: Icon, values, names }) => (
               <div key={key} className="min-w-0">
                 <span className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground"><Icon className="size-3.5 text-primary" />{label}</span>
                 <Select value={params.get(key) ?? 'any'} onValueChange={(value) => set(key, value)}>
                   <SelectTrigger aria-label={label} className={cn('h-9 w-full text-[13px]', params.has(key) && 'border-primary/55 bg-primary/5')}><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="any">Any</SelectItem>
-                    {values.filter(Boolean).map((value) => <SelectItem key={value} value={value}>{key === 'minLiq' ? '≥ ' + usd(Number(value)) : value.replaceAll(',', ' + ')}</SelectItem>)}
+                    {values.filter(Boolean).map((value) => <SelectItem key={value} value={value}>{key === 'minLiq' ? '≥ ' + usd(Number(value)) : names?.[value] ?? value.replaceAll(',', ' + ')}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
@@ -331,29 +365,54 @@ function StateMove({ row, now }: { row: TokenRow; now: number }) {
       {move && <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
         <span className="size-2 rounded-full" style={{ background: stateColor[move.from] }} />{move.from} <ArrowRight className="size-3" />
       </span>}
-      <StateBadge state={row.state} icon />
+      <span className="flex flex-wrap items-center gap-1"><StateBadge state={row.state} icon />{row.golden && row.golden.stage !== 'confirmed' && <GoldenStageChip golden={row.golden} />}</span>
       <span className="text-[10.5px] text-muted-foreground">{move ? `moved ${ago(move.at, now)}` : 'no recorded move'}</span>
-      {row.durability && row.durability !== 'Unknown' && <DurabilityChip level={row.durability} />}
-      {row.held && row.held.snapshots > 0 && <span className="rounded bg-primary/10 px-1 text-[10.5px] text-primary num">held {row.held.snapshots} snapshots</span>}
     </span>
   );
 }
 
-function PositionSummary({ probe, compact = false }: { probe: TokenRow['probe']; compact?: boolean }) {
-  const level = probe?.level ?? 'Unknown';
+const checkTone: Record<keyof typeof checkLabel, string> = {
+  held: 'border-primary/45 bg-primary/10 text-primary', reverted: 'border-zombie/45 bg-zombie/10 text-zombie',
+  onward: 'border-declining/45 bg-declining/10 text-declining', pending: 'border-border bg-background/60 text-muted-foreground',
+};
+
+/** Did the move hold: what the next snapshot showed, how many later snapshots kept the state, and State Durability. */
+function HoldCell({ row }: { row: TokenRow }) {
+  const check = row.moveCheck?.check;
   return (
-    <div className="min-w-0 rounded-lg border bg-background/65 px-2.5 py-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-          <Droplet aria-hidden="true" className="size-3 shrink-0" />{usd(methodology.positionProbeUsd)} reference
-        </span>
-        <strong className={cn('rounded-full border border-current px-1.5 py-0.5 text-[11px] leading-none', levelTone[level])}>{level}</strong>
-      </div>
-      {probe?.share != null && <p className="mt-1 whitespace-normal text-xs leading-snug text-muted-foreground">
-        <strong className="num text-foreground">{pct(probe.share)}</strong> of pool reserve
-      </p>}
-      {probe?.impact && !compact && <p className="mt-1.5 whitespace-normal text-xs leading-snug"><Marked text={probe.impact} /></p>}
-    </div>
+    <span className="flex flex-col items-start gap-1">
+      {check ? <span className={cn('rounded-md border px-1.5 py-[1px] text-[10.5px] font-semibold', checkTone[check])} title="What the next snapshot showed for the move of the last 24h">{checkLabel[check]}</span>
+        : <span className="text-[10.5px] text-muted-foreground">No move in 24h</span>}
+      {row.held && row.held.snapshots > 0 && <span className="text-[10.5px] text-foreground/80 num">kept {row.held.snapshots} snapshots</span>}
+      {row.durability && row.durability !== 'Unknown' && <DurabilityChip level={row.durability} />}
+    </span>
+  );
+}
+
+/** Whose trading: the 24h main-pool wallets by side, from CoinGecko counts. Evidence for the state, not a role. */
+function SidesCell({ row }: { row: TokenRow }) {
+  const sides = walletSides(row.metrics);
+  if (!sides) return <span className="text-[10.5px] text-muted-foreground">{count(row.metrics.wallets.h24)} wallets · no sides</span>;
+  const parts = [['buyOnly', 'var(--alive)', 'bought only'], ['both', '#a78bfa', 'both ways'], ['sellOnly', 'var(--zombie)', 'sold only']] as const;
+  return (
+    <span className="flex w-[7.5rem] flex-col gap-1" title={parts.map(([key, , label]) => `${pct(sides[key])} ${label}`).join(' · ')}>
+      <span className="flex h-2 overflow-hidden rounded-full bg-muted">{parts.map(([key, color]) => <span key={key} style={{ width: `${sides[key] * 100}%`, background: color }} />)}</span>
+      <span className="flex justify-between text-[10.5px] num"><span className="text-alive">{pct(sides.buyOnly, 0)}</span><span className="text-[#a78bfa]">{pct(sides.both, 0)}</span><span className="text-zombie">{pct(sides.sellOnly, 0)}</span></span>
+      <span className="text-[10.5px] text-muted-foreground num">{count(sides.wallets)} wallets 24h</span>
+    </span>
+  );
+}
+
+/** Liquidity with the reference position's Exit Capacity as a small supporting mark. */
+function LiquidityCell({ row }: { row: TokenRow }) {
+  const level = row.probe?.level ?? 'Unknown';
+  return (
+    <span className="flex flex-col items-end gap-0.5">
+      <span className="num">{usd(row.metrics.reserveUsd)}</span>
+      <span className={cn('text-[10.5px] num', levelTone[level])} title={`${usd(methodology.positionProbeUsd)} reference position against the pool reserve. Estimate by reserve.`}>
+        Exit {level}{row.probe?.share != null && <span className="text-muted-foreground"> · {pct(row.probe.share)}</span>}
+      </span>
+    </span>
   );
 }
 
@@ -378,7 +437,12 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: {
           <GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade} size={40} />
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="max-w-full truncate text-[17px] leading-tight font-bold" title={row.name}>{row.name}</span><span className="max-w-full truncate text-[12px] text-muted-foreground" title={row.symbol}>${row.symbol}</span></p>
-            <p className="mt-1 flex items-center gap-2 text-[12.5px]"><StateBadge state={row.state} icon /> <SolanaMark className="h-3 w-4" /> Solana</p>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12.5px]">
+              {(row.briefMove ?? row.moveCheck ?? (row.previousState && row.changedAt ? { from: row.previousState } : null)) && <><StateBadge state={(row.briefMove ?? row.moveCheck ?? { from: row.previousState! }).from} /><ArrowRight className="size-3 text-muted-foreground" /></>}
+              <StateBadge state={row.state} icon />
+              {row.changedAt && <span className="text-[11.5px] text-muted-foreground">{dateTime(row.changedAt)} UTC</span>}
+              <SolanaMark className="ml-auto h-3 w-4" />
+            </p>
           </div>
           <button type="button" onClick={() => toggleWatch(row.mint)} aria-pressed={watch.has(row.mint)} aria-label={watch.has(row.mint) ? 'Remove from Watchlist' : 'Add to Watchlist'} className="shrink-0 cursor-pointer rounded hover:text-primary"><Star className={cn('size-5', watch.has(row.mint) && 'fill-primary text-primary')} /></button>
           <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>
@@ -392,10 +456,17 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: {
         </div>
       </header>
       <div className="flex min-h-0 flex-col gap-3 p-3.5 xl:overflow-y-auto">
-        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="text-[22px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
+        {/* The read leads: the move, its rule and whose trading; Golden shows its two steps; price and pool context follow. */}
+        <div className="grid grid-cols-3 gap-1.5 text-center">
+          {([['Next snapshot', row.moveCheck ? checkLabel[row.moveCheck.check] : '—'], ['Kept', row.held ? `${row.held.snapshots} snapshots` : '—'], ['Signals', `${row.score} of ${methodology.signalCount}`]] as const).map(([label, value]) => (
+            <div key={label} className="rounded-lg border bg-background/50 px-1.5 py-1.5"><p className="text-[10.5px] text-muted-foreground">{label}</p><p className="text-[13px] font-semibold num">{value}</p></div>
+          ))}
+        </div>
+        {row.golden && <GoldenLadder golden={row.golden} compact={row.golden.stage === 'candidate'} />}
         {read ? <LifecycleReadCard compact read={read} title={`The read on $${row.symbol.toUpperCase()}`} traders={<ParticipantBreakdown metrics={row.metrics} state={row.state} />} />
           : <ParticipantBreakdown metrics={row.metrics} state={row.state} />}
         {row.lens && <WatchCard row={row} />}
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t pt-2"><span className="text-[12px] text-muted-foreground">Price</span><span className="text-[18px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
         {!historical && <div className="rounded-lg border p-3">
           <p className="flex items-center gap-2 text-[15px] font-semibold"><Activity className="size-4 text-primary" /> Price &amp; Liquidity (48h)</p>
           <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px]"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Price</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Liquidity (snapshots)</span></p>
@@ -445,8 +516,8 @@ function WatchCard({ row }: { row: TokenRow }) {
   );
 }
 
-function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshotId }: {
-  rows: TokenRow[]; columns: 4 | 8; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void; snapshotId?: number;
+function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshotId, now }: {
+  rows: TokenRow[]; columns: 4 | 8; now: number; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void; snapshotId?: number;
 }) {
   return <div className="grid gap-3 p-4" style={{
     gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, max(${columns === 8 ? 10 : 12}rem, calc((100% + .75rem) / ${columns} - .75rem))), 1fr))`,
@@ -469,7 +540,7 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshot
           <Button variant="ghost" size="icon" className="size-7 shrink-0" aria-pressed={watching} aria-label={`${watching ? 'Remove' : 'Watch'} ${symbol}`} onClick={() => onWatch(row.mint)}><Star className={cn(watching && 'fill-primary text-primary')} /></Button>
         </div>
         <div className="flex-1 rounded-lg border bg-primary/5 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2"><StateBadge state={row.state} icon /><ScoreCell score={row.score} /></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><StateMove row={row} now={now} /><ScoreCell score={row.score} /></div>
           <div className="mt-2">
             <p className="mb-0.5 text-[11px] font-semibold text-muted-foreground">Why this state</p>
             <StateEvidence row={row} />
@@ -480,9 +551,10 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshot
             {row.lens.standouts.length > 0 && <div className="mt-1.5"><StandoutTags lens={row.lens} limit={3} /></div>}
           </div>}
         </div>
-        <PositionSummary probe={row.probe} />
+        {row.golden && <div className="flex items-center gap-2"><GoldenStageChip golden={row.golden} /><GoldenMeter golden={row.golden} className="flex-1" /></div>}
+        <div className="flex flex-wrap items-start justify-between gap-2"><HoldCell row={row} /><SidesCell row={row} /></div>
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] gap-2 text-xs">
-          {[["Pool reserve", usd(metrics.reserveUsd)], ["24h volume", usd(metrics.volume.h24)], ["24h wallets", count(metrics.wallets.h24)]].map(([label, value]) => (
+          {[["Pool reserve", usd(metrics.reserveUsd)], ["Exit (" + usd(methodology.positionProbeUsd) + ")", row.probe?.level ?? 'Unknown'], ["24h volume", usd(metrics.volume.h24)]].map(([label, value]) => (
             <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold num">{value}</dd></div>
           ))}
         </dl>
@@ -623,21 +695,29 @@ export function Screener() {
               </div>}
             </section>}
             {segment && <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>}
-            {!segment && <section className="rounded-xl border bg-card p-3" aria-label="Filter presets">
-              <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Filter presets</h2>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {presets.map(({ label, cue, detail, icon: Icon, apply }) => {
-                  const filterKeys = [...params.keys()].filter((key) => !['snapshot', 'layout', 'columns', 'watch'].includes(key));
-                  const current = filterKeys.length === Object.keys(apply).length
-                    && Object.entries(apply).every(([key, value]) => params.get(key) === value);
-                  return <button key={label} type="button" aria-pressed={current} onClick={() => applyPreset(apply)}
-                    className={cn('flex cursor-pointer items-start gap-3 rounded-lg border bg-background/55 p-3 text-left hover:border-primary/55 sm:last:odd:col-span-2', current && 'border-primary/55 bg-primary/10')}>
-                    <Icon className="mt-0.5 size-5 shrink-0 text-primary" />
-                    <span className="min-w-0 flex-1"><span className="block text-xs text-muted-foreground">{cue}</span>
-                      <span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-muted-foreground">{detail}</span></span>
-                    {current && <Check className="size-4 shrink-0 text-primary" />}
-                  </button>;
-                })}
+            {!segment && <section className="rounded-xl border bg-card p-3" aria-label="Research presets">
+              <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Research presets <span className="font-normal text-muted-foreground">· tokens in this snapshot</span></h2>
+              <div className="grid gap-3 lg:grid-cols-3">
+                {presetGroups.map(({ question, presets }) => (
+                  <div key={question} className="min-w-0">
+                    <p className="mb-1.5 text-[11.5px] font-semibold text-muted-foreground">{question}</p>
+                    <div className="grid gap-1.5">
+                      {presets.map(({ label, detail, icon: Icon, apply }) => {
+                        const filterKeys = [...params.keys()].filter((key) => !['snapshot', 'layout', 'columns', 'watch'].includes(key));
+                        const current = filterKeys.length === Object.keys(apply).length
+                          && Object.entries(apply).every(([key, value]) => params.get(key) === value);
+                        const n = presetCount(data, apply, watch);
+                        return <button key={label} type="button" aria-pressed={current} onClick={() => applyPreset(apply)}
+                          className={cn('flex cursor-pointer items-center gap-2.5 rounded-lg border bg-background/55 px-2.5 py-2 text-left hover:border-primary/55', current && 'border-primary/55 bg-primary/10', !n && 'opacity-60')}>
+                          <Icon className={cn('size-4 shrink-0', apply.golden ? 'text-golden' : 'text-primary')} />
+                          <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold leading-tight">{label}</span><span className="block truncate text-[11px] text-muted-foreground" title={detail}>{detail}</span></span>
+                          <span className="shrink-0 rounded-md bg-white/5 px-1.5 text-[12px] font-semibold num">{count(n)}</span>
+                          {current && <Check className="size-4 shrink-0 text-primary" />}
+                        </button>;
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             </section>}
             <FilterChips params={params} setParams={update} data={data} onSave={saveQuery} querySaved={saved.includes(key)} />
@@ -654,7 +734,7 @@ export function Screener() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Select value={params.get('sort') ?? 'score'} onValueChange={(value) => { const next = new URLSearchParams(params); next.set('sort', value); update(next); }}>
                     <SelectTrigger className="h-8 text-[12.5px]"><span className="text-muted-foreground">Sort by:</span> <SelectValue /></SelectTrigger>
-                    <SelectContent>{[['grade', 'Watch grade'], ['score', 'Anomaly Score'], ['changed', 'Last Transition'], ['volume', 'Volume 24h'], ['liquidity', 'Liquidity'], ['wallets', 'Unique Wallets'], ['newest', 'Newest']].map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+                    <SelectContent>{[['changed', 'Last Transition'], ['held', 'Held longest'], ['golden', 'Golden stage'], ['grade', 'Watch grade'], ['score', 'Anomaly Score'], ['volume', 'Volume 24h'], ['liquidity', 'Liquidity'], ['wallets', 'Unique Wallets'], ['newest', 'Newest']].map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
                   </Select>
                   <ToggleGroup type="single" value={grid ? 'grid' : 'table'} aria-label="Token layout" onValueChange={(value) => {
                     if (!value) return;
@@ -682,34 +762,30 @@ export function Screener() {
                 <p className="text-[11.5px] text-muted-foreground">Trending tokens that are Reviving, or Alive with at most {methodology.watchScore} Zombie signal: the Daily Research rule applied to this snapshot. Ranks compare each token with the snapshot's trending tokens.</p>
               </CardContent>}
               {rows.length === 0 ? <CardContent><Empty className="h-[200px]">No tokens match these filters in the current snapshot.</Empty></CardContent> : grid ? (
-                <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} snapshotId={data?.snapshotId} />
+                <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} snapshotId={data?.snapshotId} now={now} />
               ) : (
                 <Table className="text-[11.5px]">
                   <TableHeader><TableRow>
-                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'State · move\nin window' : 'State · last\nmove'], ['Why this state'], ['Signals'], ['Position\nvs. reserve'], ['Liquidity', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Unique\nWallets', 'text-right'], ['Age'], ['Launchpad\n· pool DEX', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
+                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'Move in\nwindow' : 'Lifecycle\nmove'], ['Rule · why'], ['Did it\nhold?'], ['Whose trading\n(24h sides)'], ['Zombie\nsignals'], ['Liquidity\n· exit', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Age', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra)}>{label}</TableHead>)}
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
                       <TableRow key={row.mint} onClick={() => inspect(row.mint)} data-state={active?.mint === row.mint ? 'selected' : undefined}
-                        className={cn('cursor-pointer', row.lens?.grade === 'Golden' && 'bg-[#f5c84c]/[0.04]', active?.mint === row.mint && 'outline outline-1 -outline-offset-1 outline-primary/70')}>
+                        className={cn('cursor-pointer', (row.state === 'Golden' || row.golden?.stage === 'setup') && 'bg-golden/[0.04]', active?.mint === row.mint && 'outline outline-1 -outline-offset-1 outline-primary/70')}>
                         <TableCell className="pl-4 num">{(current - 1) * perPage + index + 1}</TableCell>
-                        <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[80px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[80px] truncate text-[11px] text-muted-foreground">{row.name}</span></span></span></TableCell>
-                        <TableCell><StateMove row={row} now={now} />{row.lens?.grade && <span className="mt-1 block"><GradeChip grade={row.lens.grade} /></span>}</TableCell>
+                        <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[88px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[88px] truncate text-[11px] text-muted-foreground">{row.name}</span><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="mt-0.5 max-w-[88px] text-[10.5px] text-muted-foreground" /></span></span></TableCell>
+                        <TableCell><StateMove row={row} now={now} /></TableCell>
                         <TableCell className="w-[30%] min-w-[16rem] max-w-[28rem] py-2"><StateEvidence row={row} />
-                          {row.lens && <div className="mt-1.5 space-y-1 border-t border-border/50 pt-1.5">
-                            <p className="text-[11px] font-semibold text-muted-foreground">Why watch</p>
-                            <p className="whitespace-normal text-[11.5px] leading-snug text-foreground/75"><Marked text={row.lens.reason} /></p>
-                            <StandoutTags lens={row.lens} />
-                          </div>}
+                          {row.golden && <div className="mt-1.5 flex items-center gap-2 border-t border-border/50 pt-1.5"><GoldenStageChip golden={row.golden} /><GoldenMeter golden={row.golden} className="w-20" /><span className="text-[10.5px] text-muted-foreground num">{row.golden.met}/{row.golden.of} checks</span></div>}
+                          {row.lens && row.lens.standouts.length > 0 && <div className="mt-1.5 flex flex-wrap items-center gap-1.5">{row.lens.grade && <GradeChip grade={row.lens.grade} />}<StandoutTags lens={row.lens} /></div>}
                         </TableCell>
+                        <TableCell className="py-2"><HoldCell row={row} /></TableCell>
+                        <TableCell className="py-2"><SidesCell row={row} /></TableCell>
                         <TableCell><ScoreCell score={row.score} /></TableCell>
-                        <TableCell className="min-w-[9.5rem] py-2"><PositionSummary probe={row.probe} compact /></TableCell>
-                        <TableCell className="text-right num">{usd(row.metrics.reserveUsd)}</TableCell>
+                        <TableCell className="text-right"><LiquidityCell row={row} /></TableCell>
                         <TableCell className="text-right num">{usd(row.metrics.volume.h24)}</TableCell>
                         <TableCell><Sparkline values={row.metrics.pricePath} color={(row.metrics.priceChange24h ?? 0) >= 0 ? '#27e38a' : '#f0566b'} width={44} height={20} /></TableCell>
-                        <TableCell className="text-right num">{count(row.metrics.wallets.h24)}</TableCell>
-                        <TableCell className="num">{age(row.poolCreatedAt, now).split(' ')[0]}</TableCell>
-                        <TableCell className="max-w-[9rem]"><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="text-[12.5px]" /></TableCell>
+                        <TableCell className="pr-4 num">{age(row.poolCreatedAt, now).split(' ')[0]}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

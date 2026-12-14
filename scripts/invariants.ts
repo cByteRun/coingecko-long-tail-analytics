@@ -30,13 +30,15 @@ export function oracleSignals(metrics: Metrics, ageHours: number | null): Record
 
 export interface OracleInput {
   metrics: Metrics;
-  previous: { state: State; metrics: Metrics | null; reserveHigh?: number | null } | null;
+  previous: { state: State; code?: StateCode | null; metrics: Metrics | null; reserveHigh?: number | null } | null;
   /** Pool age at the snapshot in hours, null without a creation time. */
   ageHours: number | null;
+  /** Snapshot time: a Golden setup needs a read made at it. */
+  now?: number;
 }
 
 /** The state path of the Lifecycle states diagram and its exact-condition table, step by step. */
-export function oracleState({ metrics, previous, ageHours }: OracleInput): { state: State; code: StateCode } {
+export function oracleState({ metrics, previous, ageHours, now }: OracleInput): { state: State; code: StateCode } {
   const { reserveUsd, trades, volume, wallets } = metrics;
   if (reserveUsd == null || trades.h24 == null) return { state: 'Unknown', code: 'STATE_UNKNOWN_NO_DATA' };
   if (trades.h24 === 0) return { state: 'Dormant', code: 'STATE_DORMANT' };
@@ -70,15 +72,22 @@ export function oracleState({ metrics, previous, ageHours }: OracleInput): { sta
   if (age >= m.declineAgeHours && decayed(metrics, m.declineRate) && confirmed) return { state: 'Declining', code: 'STATE_DECLINING_VOLUME' };
   if (previous?.state === 'Declining' && age >= m.declineAgeHours && decayed(metrics, m.declineHoldRate)) return { state: 'Declining', code: 'STATE_DECLINING_HOLD' };
   void rate24;
-  // v0.13: an Alive reading with every Golden check passing is Golden.
-  if (Object.values(oracleGolden({ score, metrics })).every(Boolean)) return { state: 'Golden', code: 'STATE_GOLDEN' };
+  // v0.14: Golden is a setup that holds at the next snapshot; the setup itself reads Alive.
+  const g = metrics.golden;
+  const checks = oracleGolden({ score, metrics });
+  if (previous?.code === 'STATE_ALIVE_GOLDEN_SETUP' || (previous?.state === 'Golden' && previous.metrics?.golden)) {
+    const held = g?.entries.filter((entry) => entry.boughtUsd > 0 && entry.soldUsd / entry.boughtUsd <= 1 - m.golden.holdConviction).length ?? 0;
+    const ok = g?.read === 'hold' && g.complete && held >= m.golden.minEntries && g.reserveChange != null && g.reserveChange >= -m.golden.reserveDrop;
+    return ok && checks.signals && checks.exit ? { state: 'Golden', code: 'STATE_GOLDEN' } : { state: 'Alive', code: 'STATE_ALIVE_GOLDEN_LOST' };
+  }
+  if (g?.read === 'setup' && now != null && Date.parse(g.readAt) >= now - 60000 && Object.values(checks).every(Boolean)) return { state: 'Alive', code: 'STATE_ALIVE_GOLDEN_SETUP' };
   return { state: 'Alive', code: 'STATE_ALIVE' };
 }
 
 const stateOfCode: Record<StateCode, State> = {
   STATE_UNKNOWN_NO_DATA: 'Unknown', STATE_UNKNOWN_THIN_RESERVE: 'Unknown', STATE_UNKNOWN_FEW_TRADES: 'Unknown', STATE_DORMANT: 'Dormant',
   STATE_ZOMBIE: 'Zombie', STATE_REVIVING: 'Reviving', STATE_DECLINING_RESERVE: 'Declining', STATE_DECLINING_VOLUME: 'Declining',
-  STATE_DECLINING_HOLD: 'Declining', STATE_ALIVE: 'Alive', STATE_GOLDEN: 'Golden',
+  STATE_DECLINING_HOLD: 'Declining', STATE_ALIVE: 'Alive', STATE_GOLDEN: 'Golden', STATE_ALIVE_GOLDEN_SETUP: 'Alive', STATE_ALIVE_GOLDEN_LOST: 'Alive',
 };
 
 /** Exit Capacity of the reference position, from the level limits alone. */
@@ -88,14 +97,19 @@ export function oracleProbe(reserve: number | null): ExitLevel {
   return share <= m.exit.high ? 'High' : share <= m.exit.medium ? 'Medium' : 'Low';
 }
 
-/** The four Golden conditions of the Tokens to watch table. */
+/** The six Golden checks of docs/METHODOLOGY.md#golden-setup-and-confirmation, from the stored evidence. */
 export function oracleGolden(row: Pick<TokenRow, 'score' | 'metrics'>) {
-  const { wallets, buyers24h, sellers24h, reserveUsd } = row.metrics;
+  const { reserveUsd, golden: g } = row.metrics;
+  const whole = !!g && (g.complete || g.read === 'hold');
+  const edge = (flow: { buyUsd: number; sellUsd: number } | null | undefined) => flow && flow.buyUsd + flow.sellUsd > 0
+    && flow.buyUsd >= (1 + m.golden.flowEdge) * flow.sellUsd;
   return {
-    signals: row.score <= m.watch.goldenScore,
-    exit: oracleProbe(reserveUsd) === 'High',
-    wallets: wallets.h24 != null && wallets.h24 >= m.watch.goldenWallets,
-    buyers: buyers24h != null && sellers24h != null && buyers24h > 0 && buyers24h >= m.watch.goldenBuyerRatio * sellers24h,
+    signals: row.score <= m.golden.maxSignals,
+    exit: (reserveUsd ?? 0) >= m.golden.minReserve,
+    flow: whole && !!edge(g!.flow1h) && !!edge(g!.flow6h),
+    twoWay: whole && !!g!.flow6h && g!.flow6h.wallets > 0 && g!.flow6h.twoWay / g!.flow6h.wallets < m.golden.maxTwoWay,
+    entries: whole && g!.entries.filter((entry) => entry.boughtUsd > 0 && entry.soldUsd / entry.boughtUsd <= 1 - m.golden.holdConviction).length >= m.golden.minEntries,
+    holders: g?.holderChange != null && g.holderChange >= m.golden.holderGrowth,
   };
 }
 
@@ -103,7 +117,7 @@ export const oracleWatchable = (row: Pick<TokenRow, 'state' | 'score'>) => row.s
 
 export function oracleGrade(row: Pick<TokenRow, 'state' | 'score' | 'metrics'>): WatchGrade | null {
   if (!oracleWatchable(row)) return null;
-  if (Object.values(oracleGolden(row)).every(Boolean)) return 'Golden';
+  if (row.state === 'Golden') return 'Golden';
   return row.state === 'Reviving' ? 'Revival' : 'Clean';
 }
 
