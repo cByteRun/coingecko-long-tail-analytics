@@ -31,7 +31,7 @@ export function stateMargins({ state, metrics, score, reserveHigh, seed }: {
   const trades: Rule = { key: 'trades', label: 'Trades in 24h, Unknown below', value: metrics.trades.h24, cutoff: m.minTrades24h, slot: slot.count, room: above(metrics.trades.h24, m.minTrades24h) };
   const thin: Rule = { key: 'reserve', label: 'Reserve, Unknown below', value: metrics.reserveUsd, cutoff: m.minLifecycleReserve, slot: slot.usd, room: above(metrics.reserveUsd, m.minLifecycleReserve) };
   const drop: Rule = { key: 'drop', label: `Reserve against its ${m.reserveWindowHours}h high, Declining at`, value: reserveChange, cutoff: -m.reserveDrop, slot: slot.change, room: reserveChange == null ? null : (reserveChange + m.reserveDrop) / m.reserveDrop };
-  if (state === 'Alive') {
+  if (state === 'Alive' || state === 'Golden') {
     rules.push(
       { key: 'decay', label: '6h rate ÷ 24h rate, Declining at or below', value: ratio, cutoff: m.declineRate, slot: slot.x, room: above(ratio, m.declineRate) },
       drop, zombie, trades, thin,

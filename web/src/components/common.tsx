@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUp, ArrowDown, Info, Skull, TrendingUp, Moon, Activity, RefreshCw, HelpCircle, Sparkles, AlertTriangle, ShieldQuestion } from 'lucide-react';
+import { ArrowRight, ArrowUp, ArrowDown, Info, Skull, TrendingUp, Moon, Activity, RefreshCw, HelpCircle, Sparkles, AlertTriangle, ShieldQuestion, Crown } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isMarked, plain, segments } from '@shared/marks';
 import { Link, useLocation } from 'react-router';
@@ -10,10 +10,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 
 export const stateColor: Record<State, string> = {
-  Alive: 'var(--alive)', Declining: 'var(--declining)', Zombie: 'var(--zombie)', Dormant: 'var(--dormant)', Reviving: 'var(--reviving)', Unknown: 'var(--unknown)',
+  Golden: 'var(--golden)', Alive: 'var(--alive)', Declining: 'var(--declining)', Zombie: 'var(--zombie)', Dormant: 'var(--dormant)', Reviving: 'var(--reviving)', Unknown: 'var(--unknown)',
 };
 
 export const stateTone: Record<State, string> = {
+  Golden: 'text-golden bg-golden/12 border-golden/45',
   Alive: 'text-alive bg-alive/12 border-alive/35',
   Declining: 'text-declining bg-declining/12 border-declining/40',
   Zombie: 'text-zombie bg-zombie/12 border-zombie/40',
@@ -23,7 +24,7 @@ export const stateTone: Record<State, string> = {
 };
 
 export const stateIcon: Record<State, typeof Activity> = {
-  Alive: Activity, Declining: TrendingUp, Zombie: Skull, Dormant: Moon, Reviving: RefreshCw, Unknown: HelpCircle,
+  Golden: Crown, Alive: Activity, Declining: TrendingUp, Zombie: Skull, Dormant: Moon, Reviving: RefreshCw, Unknown: HelpCircle,
 };
 
 export function StateBadge({ state, icon, className }: { state: State; icon?: boolean; className?: string }) {

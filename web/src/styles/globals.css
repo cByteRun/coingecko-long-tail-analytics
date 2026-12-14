@@ -43,6 +43,7 @@
   --chart-4: #f0566b;
   --chart-5: #46c6e8;
 
+  --golden: #ffe07a;
   --alive: #2ee38b;
   --declining: #e9b53c;
   --zombie: #f0566b;
@@ -81,6 +82,7 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-golden: var(--golden);
   --color-alive: var(--alive);
   --color-declining: var(--declining);
   --color-zombie: var(--zombie);

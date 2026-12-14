@@ -4,7 +4,7 @@ export type State = (typeof states)[number];
 export type Source = 'trending' | 'new' | 'launch' | 'cohort';
 /** Lifecycle rule that matched, see docs/METHODOLOGY.md#lifecycle-states. */
 export type StateCode = 'STATE_UNKNOWN_NO_DATA' | 'STATE_DORMANT' | 'STATE_UNKNOWN_FEW_TRADES' | 'STATE_ZOMBIE' | 'STATE_REVIVING'
-  | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_DECLINING_HOLD' | 'STATE_ALIVE' | 'STATE_UNKNOWN_THIN_RESERVE';
+  | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_DECLINING_HOLD' | 'STATE_ALIVE' | 'STATE_GOLDEN' | 'STATE_UNKNOWN_THIN_RESERVE';
 export type Sector = 'Meme' | 'AI' | 'DeFi' | 'GameFi' | 'Social' | 'Infra' | 'Unclassified';
 
 export interface Signal {
@@ -710,7 +710,11 @@ export interface Autopsy {
   volumeChange: number | null;
   /** USD volume of the 24h before the last 24h, the base of volumeChange. */
   volumePrior24h: number | null;
+  /** Holder count change over 24h and 6h from CoinGecko `holders_chart`; null without an Analyst key or a reading that old. */
   holdersChange: number | null;
+  holdersChange6h: number | null;
+  /** Holder counts from CoinGecko `holders_chart` over `holders.days`, oldest first. Empty when not read. */
+  holdersHistory: { t: number; holders: number }[];
   timeline: { state: State | 'Launch'; at: string }[];
   candles: Candle[];
   reserveHistory: { t: number; reserve: number }[];
@@ -838,6 +842,8 @@ export interface ResearchReport extends ResearchSummary {
   read?: LifecycleRead;
   /** X draft lines built on the server from the stored edition; the share dialog adds the footer and link. */
   share?: string[];
+  /** X thread built on the server from the stored edition, one array of lines per post; the first post is `share`. */
+  thread?: string[][];
   url: string;
 }
 

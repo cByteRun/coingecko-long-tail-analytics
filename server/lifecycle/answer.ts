@@ -84,13 +84,13 @@ function edgeCode(state: State, margins: StateMargins, score: number, sampleScor
     // while below the rate needed to leave, so the edge is a small shortfall.
     if (state === 'Declining') {
       if (nearest.key === 'recover' && nearest.room <= 0 && nearest.room > -m.answer.edgeRoom) return 'HOLD_EDGE_RULE';
-    } else if (state === 'Alive' && nearest.past) {
+    } else if ((state === 'Alive' || state === 'Golden') && nearest.past) {
       return 'HOLD_EDGE_PAST';
     } else if (!nearest.past && nearest.room < m.answer.edgeRoom) {
       return 'HOLD_EDGE_RULE';
     }
   }
-  if ((state === 'Alive' || state === 'Declining' || state === 'Reviving') && score === m.zombieScore - 1) return 'HOLD_EDGE_ZOMBIE_ONE';
+  if ((state === 'Golden' || state === 'Alive' || state === 'Declining' || state === 'Reviving') && score === m.zombieScore - 1) return 'HOLD_EDGE_ZOMBIE_ONE';
   return null;
 }
 

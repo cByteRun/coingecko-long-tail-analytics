@@ -249,9 +249,9 @@ export async function goldenPicks(until: Date): Promise<HoldPick[]> {
     with alive as (
       select mint, as_of, score, (metrics->>'reserveUsd')::float8 as reserve, (metrics->'wallets'->>'h24')::float8 as wallets24,
         (metrics->>'buyers24h')::float8 as buyers, (metrics->>'sellers24h')::float8 as sellers
-      from token_states where state = 'Alive' and as_of <= ${until}
+      from token_states where state in ('Alive', 'Golden') and as_of <= ${until}
     ), readable as (
-      select a.mint, a.as_of, a.reserve, nxt.state = 'Alive' as held,
+      select a.mint, a.as_of, a.reserve, nxt.state in ('Alive', 'Golden') as held,
         coalesce(a.score <= ${goldenScore} and ${high('a.reserve')} and a.wallets24 >= ${goldenWallets}::float8
           and a.buyers > 0 and a.sellers is not null and a.buyers >= a.sellers * ${goldenBuyerRatio}::float8, false) as golden
       from alive a

@@ -6,7 +6,7 @@ import { exitLevel, probeExit } from '../exit.ts';
 
 export { exitLevel, probeExit };
 
-const states: State[] = ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown'];
+const states: State[] = ['Golden', 'Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown'];
 
 
 /** Plain-language tag and definition of every state, with methodology parameters in place of numbers. */

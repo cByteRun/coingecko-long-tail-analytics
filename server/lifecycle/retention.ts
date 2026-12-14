@@ -43,7 +43,8 @@ export function holdPicks(rows: HoldRow[]): HoldPick[] {
     // Alive readings that have a later reading at the horizon; the token's first Golden one is taken, else its first.
     const readable: { row: HoldRow; next: HoldRow; golden: boolean }[] = [];
     for (const row of list) {
-      if (row.state !== 'Alive') continue;
+      // Golden is a stronger Alive since v0.13: both count as Alive here.
+      if (row.state !== 'Alive' && row.state !== 'Golden') continue;
       while (later < list.length && list[later].t < row.t + span) later++;
       const next = list[later];
       if (!next || next.t > row.t + span + tolerance) continue;
@@ -52,7 +53,7 @@ export function holdPicks(rows: HoldRow[]): HoldPick[] {
     }
     const pick = readable.find((entry) => entry.golden) ?? readable[0];
     if (!pick) continue;
-    picks.push({ golden: pick.golden, high: probeExit(pick.row.reserve).level === 'High', held: pick.next.state === 'Alive' });
+    picks.push({ golden: pick.golden, high: probeExit(pick.row.reserve).level === 'High', held: pick.next.state === 'Alive' || pick.next.state === 'Golden' });
   }
   return picks;
 }

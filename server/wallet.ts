@@ -118,7 +118,7 @@ export function summarize(picked: Picked, holdings: WalletHolding[], info: Meta,
   const movedRecently = (h: WalletHolding) => !!h.move && asOf - Date.parse(h.move.at) <= m.wallet.movedHours * 3600000 && Date.parse(h.move.at) <= asOf;
   const moved = holdings.filter(movedRecently);
   const movedShare = shareOf(movedRecently);
-  const clear = holdings.length > 0 && holdings.every((h) => (h.state === 'Alive' || h.state === 'Reviving') && (h.exit === 'High' || h.exit === 'Medium'));
+  const clear = holdings.length > 0 && holdings.every((h) => (h.state === 'Golden' || h.state === 'Alive' || h.state === 'Reviving') && (h.exit === 'High' || h.exit === 'Medium'));
 
   const slots: Slots = {
     ...constants, risk_share: slot.pct(risk), low_share: slot.pct(low), checked: slot.count(holdings.length),

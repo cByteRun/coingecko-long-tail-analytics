@@ -1,0 +1,105 @@
+{
+  "recordedAt": "2026-12-13T14:52:47.240Z",
+  "methodology": "v0.13",
+  "rules": "C1",
+  "passed": 8,
+  "total": 8,
+  "results": [
+    {
+      "symbol": "JUP",
+      "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      "pool": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+      "reserveUsd": 1376374.0378,
+      "state": "Alive",
+      "code": "STATE_ALIVE",
+      "score": 1,
+      "probeExit": "High",
+      "pass": true,
+      "misses": []
+    },
+    {
+      "symbol": "BONK",
+      "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "pool": "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9",
+      "reserveUsd": 181776.402,
+      "state": "Alive",
+      "code": "STATE_ALIVE",
+      "score": 0,
+      "probeExit": "High",
+      "pass": true,
+      "misses": []
+    },
+    {
+      "symbol": "WIF",
+      "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+      "pool": "EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx",
+      "reserveUsd": 3225994.7714,
+      "state": "Alive",
+      "code": "STATE_ALIVE",
+      "score": 1,
+      "probeExit": "High",
+      "pass": true,
+      "misses": []
+    },
+    {
+      "symbol": "RAY",
+      "mint": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+      "pool": "6UmmUiYoBjSrhakAobJw8BvkmJtDVxaeBtbt7rxWo1mg",
+      "reserveUsd": 5133888.6776,
+      "state": "Alive",
+      "code": "STATE_ALIVE",
+      "score": 1,
+      "probeExit": "High",
+      "pass": true,
+      "misses": []
+    },
+    {
+      "symbol": "PYTH",
+      "mint": "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
+      "pool": "9n3dSLrERZQp95dHXywft7xV8D8xnGFLaUHtEhQVaXaC",
+      "reserveUsd": 251433.998,
+      "state": "Alive",
+      "code": "STATE_ALIVE",
+      "score": 1,
+      "probeExit": "High",
+      "pass": true,
+      "misses": []
+    },
+    {
+      "symbol": "JTO",
+      "mint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
+      "pool": "G2FiE1yn9N9ZJx5e1E2LxxMnHvb1H3hCuHLPfKJ98smA",
+      "reserveUsd": 454548.3719,
+      "state": "Alive",
+      "code": "STATE_ALIVE",
+      "score": 0,
+      "probeExit": "High",
+      "pass": true,
+      "misses": []
+    },
+    {
+      "symbol": "POPCAT",
+      "mint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+      "pool": "FRhB8L7Y9Qq41qZXYLtC2nw8An1RJfLLxRF2x9RwLLMo",
+      "reserveUsd": 1938130.0344,
+      "state": "Alive",
+      "code": "STATE_ALIVE",
+      "score": 0,
+      "probeExit": "High",
+      "pass": true,
+      "misses": []
+    },
+    {
+      "symbol": "ORCA",
+      "mint": "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE",
+      "pool": "2p7nYbtPBgtmY69NsE8DAW6szpRJn7tQvDnqvoEWQvjY",
+      "reserveUsd": 577316.8182,
+      "state": "Alive",
+      "code": "STATE_ALIVE",
+      "score": 1,
+      "probeExit": "High",
+      "pass": true,
+      "misses": []
+    }
+  ]
+}

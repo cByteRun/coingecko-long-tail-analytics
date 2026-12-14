@@ -19,7 +19,7 @@ import { caseDir, readCases } from './cases.ts';
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const hours = Number(arg('hours') ?? 24 * 7);
 const fill = process.argv.includes('--fill');
-const states: State[] = ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown'];
+const states: State[] = ['Golden', 'Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown'];
 const hour = 3600000;
 
 const database = await db();

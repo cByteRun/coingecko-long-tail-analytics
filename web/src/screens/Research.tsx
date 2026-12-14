@@ -1,7 +1,7 @@
 import { LoadingPanel } from '@/components/loading';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Activity, ArrowRight, BarChart3, Bookmark, Droplet, FileText, Layers, RefreshCw, Share2, Skull, Star, Users } from 'lucide-react';
+import { Activity, ArrowRight, Copy, BarChart3, Bookmark, Droplet, FileText, Layers, RefreshCw, Share2, Skull, Star, Users } from 'lucide-react';
 import { Bar, ComposedChart, Line, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { ResearchReport, ResearchSummary, ResearchUpdate, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { ShareDialog } from './ShareDialog';
 import { screenQuestion, Attribution, Emphasis, Empty, Finding, PageHeader, StateBadge, TokenAvatar, Marked } from '@/components/common';
 import { useResearch } from '@/lib/api';
 import { methodology } from '@shared/methodology';
-import { ago, count, dateTime, day, pct, pp, signedPct, usd } from '@/lib/format';
+import { ago, count, dateTime, day, pct, pp, signedPct, usd, researchThread } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { WatchTable } from '@/components/watch';
 import { CurrentRead } from '@/components/now';
@@ -244,6 +244,7 @@ function Library({ items, current }: { items: ResearchSummary[]; current: string
 export function Research() {
   const { id } = useParams();
   const [shareOpen, setShareOpen] = useState(false);
+  const [threadCopied, setThreadCopied] = useState(false);
   const { data, error, isLoading } = useResearch(id);
   return (
     <div className="flex flex-col gap-3">
@@ -251,6 +252,11 @@ export function Research() {
         jump={data?.report ? { to: '#library', label: 'Browse past briefs' } : undefined}>
         <Button variant="outline" asChild><Link to="/feed"><Activity /> Lifecycle Feed</Link></Button>
         <Button variant="outline" asChild><Link to="/saved"><Bookmark /> Saved drafts</Link></Button>
+        <Button variant="outline" disabled={!data?.report?.thread?.length} onClick={async () => {
+          if (!data?.report) return;
+          await navigator.clipboard.writeText(researchThread(data.report, new URL(`/api/share/research/${data.report.id}`, location.origin).href));
+          setThreadCopied(true); setTimeout(() => setThreadCopied(false), 1500);
+        }}><Copy /> {threadCopied ? 'Thread copied' : 'Copy X thread'}</Button>
         <Button disabled={!data?.report} onClick={() => setShareOpen(true)}><Share2 /> Share brief</Button>
       </PageHeader>
       {error && <Empty>{(error as Error).message}</Empty>}

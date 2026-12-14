@@ -70,13 +70,15 @@ export function oracleState({ metrics, previous, ageHours }: OracleInput): { sta
   if (age >= m.declineAgeHours && decayed(metrics, m.declineRate) && confirmed) return { state: 'Declining', code: 'STATE_DECLINING_VOLUME' };
   if (previous?.state === 'Declining' && age >= m.declineAgeHours && decayed(metrics, m.declineHoldRate)) return { state: 'Declining', code: 'STATE_DECLINING_HOLD' };
   void rate24;
+  // v0.13: an Alive reading with every Golden check passing is Golden.
+  if (Object.values(oracleGolden({ score, metrics })).every(Boolean)) return { state: 'Golden', code: 'STATE_GOLDEN' };
   return { state: 'Alive', code: 'STATE_ALIVE' };
 }
 
 const stateOfCode: Record<StateCode, State> = {
   STATE_UNKNOWN_NO_DATA: 'Unknown', STATE_UNKNOWN_THIN_RESERVE: 'Unknown', STATE_UNKNOWN_FEW_TRADES: 'Unknown', STATE_DORMANT: 'Dormant',
   STATE_ZOMBIE: 'Zombie', STATE_REVIVING: 'Reviving', STATE_DECLINING_RESERVE: 'Declining', STATE_DECLINING_VOLUME: 'Declining',
-  STATE_DECLINING_HOLD: 'Declining', STATE_ALIVE: 'Alive',
+  STATE_DECLINING_HOLD: 'Declining', STATE_ALIVE: 'Alive', STATE_GOLDEN: 'Golden',
 };
 
 /** Exit Capacity of the reference position, from the level limits alone. */
@@ -97,7 +99,7 @@ export function oracleGolden(row: Pick<TokenRow, 'score' | 'metrics'>) {
   };
 }
 
-export const oracleWatchable = (row: Pick<TokenRow, 'state' | 'score'>) => row.state === 'Reviving' || (row.state === 'Alive' && row.score <= m.watchScore);
+export const oracleWatchable = (row: Pick<TokenRow, 'state' | 'score'>) => row.state === 'Reviving' || row.state === 'Golden' || (row.state === 'Alive' && row.score <= m.watchScore);
 
 export function oracleGrade(row: Pick<TokenRow, 'state' | 'score' | 'metrics'>): WatchGrade | null {
   if (!oracleWatchable(row)) return null;

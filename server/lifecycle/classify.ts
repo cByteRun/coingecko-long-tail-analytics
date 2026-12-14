@@ -2,6 +2,22 @@ import { methodology as m } from '../../shared/methodology.ts';
 import type { Metrics, Signal, State, StateCode } from '../../shared/types.ts';
 import { rates, stateReason, volumeDecay } from '../copy/narratives.ts';
 import { poolAge, scoreOf, zombieSignals } from '../detectors/zombie.ts';
+import { probeExit } from '../exit.ts';
+
+/**
+ * The four Golden checks, docs/METHODOLOGY.md#lifecycle-states: no Zombie signal past `goldenScore`, a `positionProbeUsd`
+ * position at Exit High, at least `goldenWallets` wallets in 24h and at least `goldenBuyerRatio` buyers per seller.
+ * Since v0.13 a token that would read Alive with every check passing reads Golden.
+ */
+export function goldenChecksOf(score: number, metrics: Metrics) {
+  const { buyers24h: buyers, sellers24h: sellers, wallets } = metrics;
+  return {
+    signals: score <= m.watch.goldenScore,
+    exit: probeExit(metrics.reserveUsd).level === 'High',
+    wallets: wallets.h24 != null && wallets.h24 >= m.watch.goldenWallets,
+    buyers: buyers != null && sellers != null && buyers > 0 && buyers >= sellers * m.watch.goldenBuyerRatio,
+  };
+}
 
 export interface Classification {
   state: State;
@@ -68,5 +84,6 @@ export function classify(metrics: Metrics, previous: { state: State; reserveUsd:
   if (age >= m.declineAgeHours && volumeDecay(metrics) && confirmed) return result('Declining', 'STATE_DECLINING_VOLUME');
   // Hysteresis: leaving Declining takes a real recovery, not a step across the entry cutoff.
   if (previous?.state === 'Declining' && age >= m.declineAgeHours && volumeDecay(metrics, m.declineHoldRate)) return result('Declining', 'STATE_DECLINING_HOLD');
+  if (Object.values(goldenChecksOf(score, metrics)).every(Boolean)) return result('Golden', 'STATE_GOLDEN');
   return result('Alive', 'STATE_ALIVE');
 }

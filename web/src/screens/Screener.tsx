@@ -7,8 +7,7 @@ import { Link, useSearchParams } from 'react-router';
 import {
   ArrowLeftRight, ArrowRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, Download, Grid2x2, List,
   Search, Share2, SlidersHorizontal, Sparkles, Star, X, Activity, Skull, Check, Droplet, Layers, Rocket, Clock, Database,
-  ArrowRightLeft,
-} from 'lucide-react';
+  ArrowRightLeft, Crown } from 'lucide-react';
 import { Area, AreaChart, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { ScreenerPage as ScreenerResponse, State } from '@shared/types';
 
@@ -25,6 +24,7 @@ import { ConfirmBars } from '@/components/checks';
 import { tokenLoadTimeoutSeconds, useTokenChart, useTokenMove, useTokens } from '@/lib/api';
 import { age, ago, count, dateTime, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { ParticipantBreakdown } from '@/components/participants';
 import { plain } from '@shared/marks';
 import { methodology } from '@shared/methodology';
 import { DurabilityChip } from '@/components/durability';
@@ -44,6 +44,7 @@ const presets: { label: string; cue: string; detail: string; icon: typeof Skull;
   { label: 'State transitions', cue: 'What changed', detail: 'Review recorded lifecycle transitions', icon: ArrowLeftRight, apply: { changed: '1', sort: 'changed' } },
   { label: 'Zombie signals', cue: 'Why it was flagged', detail: 'Read the evidence behind Zombie states', icon: Skull, apply: { state: 'Zombie', sort: 'score' } },
   { label: 'Low Exit Capacity', cue: 'What it means for a position', detail: 'Screen a ' + usd(methodology.positionProbeUsd) + ' reference position', icon: Droplet, apply: { exit: 'Low', sort: 'liquidity' } },
+  { label: 'Golden', cue: 'Which tokens pass every check', detail: 'No Zombie signal, Exit High, broad wallets, buyers ≥ sellers', icon: Crown, apply: { state: 'Golden', sort: 'wallets' } },
   { label: 'Moved into Zombie', cue: 'Did the move hold', detail: 'Recent Zombie moves with the snapshots that kept them', icon: Sparkles, apply: { changed: '1', state: 'Zombie', sort: 'changed' } },
 ];
 
@@ -131,7 +132,7 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
   const set = (key: string, value: string) => { const next = new URLSearchParams(params); if (value === 'any') next.delete(key); else next.set(key, value); setParams(next); };
   const options = (pick: (row: TokenRow) => string) => [...new Set(data.tokens.map(pick))].sort();
   const fields = [
-    { key: 'state', label: 'Lifecycle state', icon: Activity, values: ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown', 'Zombie,Reviving'] },
+    { key: 'state', label: 'Lifecycle state', icon: Activity, values: ['Golden', 'Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown', 'Zombie,Reviving'] },
     { key: 'sector', label: 'Sector', icon: Layers, values: options((row) => row.sector) },
     { key: 'launchpad', label: 'Launchpad', icon: Rocket, values: options((row) => row.launchpad) },
     { key: 'dex', label: 'Pool DEX', icon: ArrowLeftRight, values: options((row) => dexLabel(row.dex)) },
@@ -190,7 +191,7 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
 }
 
 function Distribution({ rows }: { rows: TokenRow[] }) {
-  const counts = (['Zombie', 'Reviving', 'Alive', 'Declining', 'Dormant', 'Unknown'] as State[]).map((state) => ({ state, value: rows.filter((row) => row.state === state).length }))
+  const counts = (['Golden', 'Zombie', 'Reviving', 'Alive', 'Declining', 'Dormant', 'Unknown'] as State[]).map((state) => ({ state, value: rows.filter((row) => row.state === state).length }))
     .filter((row) => row.value > 0).sort((a, b) => b.value - a.value);
   const top = counts.slice(0, 3);
   const other = counts.slice(3).reduce((sum, row) => sum + row.value, 0);
@@ -388,6 +389,7 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: {
       <div className="flex min-h-0 flex-col gap-3 p-3.5 xl:overflow-y-auto">
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="text-[22px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
         {read && <LifecycleReadCard compact read={read} title={`The read on $${row.symbol.toUpperCase()}`} />}
+        <ParticipantBreakdown metrics={row.metrics} />
         {row.lens && <WatchCard row={row} />}
         {!historical && <div className="rounded-lg border p-3">
           <p className="flex items-center gap-2 text-[15px] font-semibold"><Activity className="size-4 text-primary" /> Price &amp; Liquidity (48h)</p>
@@ -624,7 +626,7 @@ export function Screener() {
                   const current = filterKeys.length === Object.keys(apply).length
                     && Object.entries(apply).every(([key, value]) => params.get(key) === value);
                   return <button key={label} type="button" aria-pressed={current} onClick={() => applyPreset(apply)}
-                    className={cn('flex cursor-pointer items-start gap-3 rounded-lg border bg-background/55 p-3 text-left hover:border-primary/55', current && 'border-primary/55 bg-primary/10')}>
+                    className={cn('flex cursor-pointer items-start gap-3 rounded-lg border bg-background/55 p-3 text-left hover:border-primary/55 sm:last:odd:col-span-2', current && 'border-primary/55 bg-primary/10')}>
                     <Icon className="mt-0.5 size-5 shrink-0 text-primary" />
                     <span className="min-w-0 flex-1"><span className="block text-xs text-muted-foreground">{cue}</span>
                       <span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-muted-foreground">{detail}</span></span>

@@ -40,6 +40,33 @@ function Metric({ label, value, change, suffix }: { label: string; value: string
   );
 }
 
+/** Holder count over time from CoinGecko holders_chart, with the 6h and 24h change. Evidence only. */
+function HoldersCard({ data }: { data: AutopsyData }) {
+  const points = data.holdersHistory;
+  const change = (value: number | null) => <span className={cn('num', value == null ? 'text-muted-foreground' : value >= 0 ? 'text-alive' : 'text-zombie')}>{value == null ? '—' : `${value >= 0 ? '+' : '−'}${pct(Math.abs(value), 2)}`}</span>;
+  return (
+    <Card>
+      <CardHeader className="flex-col items-start gap-0"><CardTitle><Users className="size-5 text-primary" /> Holders over time <SourceTag kind="live" at={data.sources?.readAt ?? null} detail="CoinGecko holders_chart" /> <InfoTip>Holder count of the token from CoinGecko tokens/{'{mint}'}/holders_chart over the last {methodology.holders.days} days. A change compares the newest reading with the newest one at least 6h or 24h older. Volume that rises while holders stay flat can come from the same wallets trading again. No state reads this chart.</InfoTip></CardTitle>
+        <CardDescription className="flex flex-wrap gap-x-4">
+          <span>Now <strong className="num text-foreground">{count(points.at(-1)!.holders)}</strong></span>
+          <span>6h {change(data.holdersChange6h)}</span><span>24h {change(data.holdersChange)}</span>
+          <span>{count(points.length)} readings · {dateTime(points[0].t)} – {dateTime(points.at(-1)!.t)} UTC</span>
+        </CardDescription></CardHeader>
+      <CardContent>
+        <ResponsiveContainer width="100%" height={130}>
+          <AreaChart data={points} margin={{ top: 6, left: 0, right: 0, bottom: 0 }}>
+            <defs><linearGradient id="hc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4fb8ff" stopOpacity={0.35} /><stop offset="1" stopColor="#4fb8ff" stopOpacity={0} /></linearGradient></defs>
+            <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(t) => day(t)} tick={{ fill: '#93a89d', fontSize: 10.5 }} axisLine={false} tickLine={false} minTickGap={40} />
+            <YAxis hide domain={['auto', 'auto']} />
+            <ChartTooltip {...chartTooltipAppearance} labelFormatter={(t) => dateTime(t as number)} formatter={(value) => [count(value as number), 'Holders']} />
+            <Area isAnimationActive={false} dataKey="holders" stroke="#4fb8ff" fill="url(#hc)" strokeWidth={1.75} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </CardContent>
+    </Card>
+  );
+}
+
 function TokenStrip({ data }: { data: AutopsyData }) {
   const { token } = data;
   const [copied, setCopied] = useState(false);
@@ -63,7 +90,7 @@ function TokenStrip({ data }: { data: AutopsyData }) {
         <Metric label="Market Cap" value={usd(token.metrics.marketCapUsd ?? token.metrics.fdvUsd)} change={data.marketCapChange7d} suffix="(7D)" />
         <Metric label="24h Volume" value={usd(token.metrics.volume.h24)} change={data.volumeChange} suffix={data.volumePrior24h == null ? undefined : `vs ${usd(data.volumePrior24h)} prev. 24h`} />
         <Metric label="Liquidity" value={usd(token.metrics.reserveUsd)} change={data.reserveChange} />
-        <Metric label="Holders" value={count(data.info.holders)} change={data.holdersChange} />
+        <Metric label="Holders" value={count(data.holdersHistory.at(-1)?.holders ?? data.info.holders)} change={data.holdersChange} suffix={data.holdersChange == null ? undefined : "(24h)"} />
       </div>
       <div className="hidden h-[64px] w-[170px] shrink-0 2xl:block">
         <p className="text-[12px] text-foreground/80">Price (7D)</p>
@@ -135,7 +162,7 @@ function WhyPanel({ data }: { data: AutopsyData }) {
   return (
     <section id="token-evidence" className="signal-enter panel-glow grid scroll-mt-16 gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="min-w-0">
-        <h2 className="flex items-center gap-3 text-[25px] leading-tight font-bold"><Sparkles className="size-7 shrink-0 text-primary" /><span>Why is ${token.symbol.toUpperCase()}{token.state === 'Alive' || token.state === 'Unknown' ? ' ' : ' a '}<span style={{ color: stateColor[token.state] }}>{token.state}</span>?</span></h2>
+        <h2 className="flex items-center gap-3 text-[25px] leading-tight font-bold"><Sparkles className="size-7 shrink-0 text-primary" /><span>Why is ${token.symbol.toUpperCase()}{token.state === 'Alive' || token.state === 'Golden' || token.state === 'Unknown' ? ' ' : ' a '}<span style={{ color: stateColor[token.state] }}>{token.state}</span>?</span></h2>
         <p className="mt-2.5 text-[14.5px] leading-relaxed text-foreground/85"><Marked text={data.narrative.why} /></p>
       </div>
       <div className="border-white/10 lg:border-l lg:pl-6">
@@ -371,6 +398,7 @@ export function Autopsy() {
           <SectionLabel step={data.questions ? '5' : '4'} id="supporting-context" title="Supporting context" hint={data.lastMove ? 'Token profile · distance to the next state · Exit Capacity · more evidence on request' : 'Distance to the next state · Exit Capacity · more evidence on request'} />
           {data.lastMove && <TokenStrip data={data} />}
           <div className="grid gap-3 xl:grid-cols-2"><MarginsCard margins={data.margins} /><ExitGauge data={data} /></div>
+          {data.holdersHistory.length > 1 && <HoldersCard data={data} />}
           <MoreSection title="More evidence" hint="Watch grade and Golden checks · wallets · repeated trades · volume against liquidity · evidence log"
             anchors={['#watch-grade']}>
             <WatchPanel data={data} />

@@ -41,9 +41,9 @@ function token(metrics: Metrics, ageHours = 24 * 30, patch: Partial<TokenRow> = 
 const issues = (text: string) => check(plain(text), []).filter((problem) => problem !== 'number not traced to a slot');
 
 describe('Golden conditions', () => {
-  it('a pool meeting every condition is Alive and Golden', () => {
+  it('a pool meeting every condition reads the Golden state (v0.13) and the Golden grade', () => {
     const row = token(golden());
-    expect(row.state).toBe('Alive');
+    expect(row.state).toBe('Golden');
     expect(goldenChecks(row)).toEqual({ signals: true, exit: true, wallets: true, buyers: true });
     expect(watchGrade(row)).toBe('Golden');
   });

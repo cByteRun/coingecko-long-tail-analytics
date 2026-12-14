@@ -84,7 +84,7 @@ export function fisherGreater(a: number, b: number, c: number, d: number): numbe
 }
 
 const lockStates: State[] = ['Alive', 'Declining', 'Zombie', 'Reviving', 'Dormant'];
-const gradeStates: State[] = ['Alive', 'Declining', 'Zombie', 'Reviving', 'Dormant', 'Unknown'];
+const gradeStates: State[] = ['Golden', 'Alive', 'Declining', 'Zombie', 'Reviving', 'Dormant', 'Unknown'];
 /** Pre-registered hypotheses: this state faded more often than Alive. */
 const hypotheses: { id: string; state: State }[] = [{ id: 'H1', state: 'Zombie' }, { id: 'H2', state: 'Declining' }];
 const exitRank: Record<ExitLevel, number> = { High: 3, Medium: 2, Low: 1, Unknown: 0 };

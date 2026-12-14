@@ -1,6 +1,7 @@
 import { methodology as m } from '../../shared/methodology.ts';
 import type { ResearchReport, Signal, StandoutKey, TokenLens, TokenRow, WatchGrade, WatchLens, WatchRow } from '../../shared/types.ts';
 import { probeExit } from '../exit.ts';
+import { goldenChecksOf } from '../lifecycle/classify.ts';
 import { constants, rates } from './narratives.ts';
 import { join, say, slot, type Slot, type Slots } from './render.ts';
 
@@ -15,17 +16,11 @@ export const buyerRatio = (row: TokenRow) => {
 };
 
 /** The watchlist rule: Reviving, or Alive with at most `watchScore` Zombie signals. */
-export const watchable = (row: TokenRow) => row.state === 'Reviving' || (row.state === 'Alive' && row.score <= m.watchScore);
+export const watchable = (row: TokenRow) => row.state === 'Reviving' || row.state === 'Golden' || (row.state === 'Alive' && row.score <= m.watchScore);
 
 /** Each Golden condition, met or not. Missing inputs never meet a condition. */
 export function goldenChecks(row: TokenRow) {
-  const { buyers24h: buyers, sellers24h: sellers, wallets } = row.metrics;
-  return {
-    signals: row.score <= m.watch.goldenScore,
-    exit: probeExit(row.metrics.reserveUsd).level === 'High',
-    wallets: wallets.h24 != null && wallets.h24 >= m.watch.goldenWallets,
-    buyers: buyers != null && sellers != null && buyers > 0 && buyers >= sellers * m.watch.goldenBuyerRatio,
-  };
+  return goldenChecksOf(row.score, row.metrics);
 }
 
 /** Grade of a watchable token. Golden needs every condition; otherwise the state names the grade. */

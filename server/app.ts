@@ -5,7 +5,7 @@ import { etag } from 'hono/etag';
 import { timing } from 'hono/timing';
 import { z } from 'zod';
 import { CoinGeckoError } from './coingecko.ts';
-import { researchCard, researchPost, survivalShare, tokenShare } from './media/card.ts';
+import { researchCard, researchPost, researchThread, survivalShare, tokenShare } from './media/card.ts';
 import { createReport, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
 import { takeSnapshot } from './snapshot.ts';
 import { NotFound, tokenChart } from './views/autopsy.ts';
@@ -190,7 +190,7 @@ app.get('/api/share/research/:id', async (c) => {
 const withUpdate = async (stored: ResearchReport | null) => {
   if (!stored) return null;
   const report = await withRead(stored);
-  return { ...report, share: researchPost(report), update: await reportUpdate(report) ?? undefined };
+  return { ...report, share: researchPost(report), thread: researchThread(report), update: await reportUpdate(report) ?? undefined };
 };
 // The published edition stays as published; `now` is the read of the newest snapshot, rendered on request.
 app.get('/api/research', async (c) => {

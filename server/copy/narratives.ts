@@ -90,6 +90,8 @@ function stateSlots({ metrics, score, signals, previousState, reserveChange, pre
     reserve_drop: slot.pct(reserveChange == null ? null : Math.abs(reserveChange)),
     reserve_change: slot.change(reserveChange ?? null),
     previous_rate_change: slot.change(previousRateChange ?? null),
+    buyers_24h: slot.count(metrics.buyers24h ?? null),
+    sellers_24h: slot.count(metrics.sellers24h ?? null),
   };
 }
 

@@ -6,6 +6,11 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **Golden lifecycle state** — a token that would read Alive and passes all four Golden checks (no Zombie signal, Exit High for a $1K position, at least 1,000 wallets in 24h, buyers ≥ sellers) now reads Golden (`STATE_GOLDEN`), with its own color, filter, Screener preset and recorded moves Alive ↔ Golden. Golden counts as active and as Alive wherever Alive counts. Methodology v0.13; earlier observations are not reclassified.
+- **Participant Breakdown** — the Token Screener side panel splits the main pool's 24h wallets into Bought only, Bought and sold and Sold only, from CoinGecko counts, with the Zombie signal cutoff named.
+- **Holders over time** — Token Autopsy reads CoinGecko `tokens/{mint}/holders_chart` (Analyst key) and shows the holder count over 7 days with its 6h and 24h change; the Holders figure gains its 24h change. New parameter `holders`; API fields `holdersHistory` and `holdersChange6h`.
+- **Copy X thread** — Daily Research copies the edition as a numbered X thread: the edition post with the CoinGecko footer, then what happened, the evidence, the Golden count and the bottom line with attribution. API field `thread` on `/api/research`.
+
 - **Trade window in Token Autopsy** — Token Autopsy reads the main pool's trades from CoinGecko `trades/range` over the last 24h, reaching 6h before a recent move, instead of the latest 300 trades, so who traded can be compared before and after a move more often. A window read to its end is named complete (`all N listed trades`); a busy pool that hits the 10-page limit, kept evidence and the keyless fallback are named samples. New parameter `tradeWindow`; `sources.trades` gains `source`, `complete` and `windowFrom`. Methodology v0.12: stored states and scores do not move.
 - **Did the signals hold over time?** — Market Pulse opens with a strip of four counts: moves held at the next snapshot, each forward-test hypothesis with its faded counts and grade, and controls read as expected. Each links to the card that explains it.
 - **Launchpad survival by age** — Daily Research shows, per launchpad, how many observed launches 1+, 7+ and 30+ days old read Active in the latest snapshot, from `/api/survival`, with a link to Survival Study.

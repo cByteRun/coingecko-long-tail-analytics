@@ -6,7 +6,7 @@ How a CoinGecko observation of a Solana pool becomes a lifecycle state, an Exit 
 
 | | |
 | --- | --- |
-| Version | `v0.12`, set in [shared/methodology.ts](../shared/methodology.ts) |
+| Version | `v0.13`, set in [shared/methodology.ts](../shared/methodology.ts) |
 | Calibration | None. Every parameter is a judgment value |
 | Labels | 0 hand labels. 8 frozen real cases replay in `pnpm test`, see [validation ledger](VALIDATION.md#frozen-cases) |
 | Text | Generated on the server from [templates](../server/copy/templates.ts). React adds no findings |
@@ -90,7 +90,9 @@ flowchart TD
   Q7 -- yes --> DV[Declining · STATE_DECLINING_VOLUME]
   Q7 -- no --> Q8{Was Declining and still below declineHoldRate?}
   Q8 -- yes --> DH[Declining · STATE_DECLINING_HOLD]
-  Q8 -- no --> A[Alive · STATE_ALIVE]
+  Q8 -- no --> Q9{All four Golden checks pass?}
+  Q9 -- yes --> G[Golden · STATE_GOLDEN]
+  Q9 -- no --> A[Alive · STATE_ALIVE]
 ```
 
 | State | Exact condition |
@@ -100,9 +102,12 @@ flowchart TD
 | Declining, reserve | Reserve ÷ highest stored reserve over the last `reserveWindowHours` (previous reading included) − 1 ≤ −`reserveDrop` |
 | Declining, volume | Age ≥ `declineAgeHours`, 6h hourly rate ≤ `declineRate` × 24h hourly rate, and either the previous state was Declining or the previous observation met the same rate condition |
 | Declining, no 6h volume | Same rules. A 6h window without volume is written as no volume with the trades and wallets that fell earlier in the 24h window, not as a −100% rate |
+| Golden | Every rule above failed, so the token would read Alive, and all four [Golden checks](#tokens-to-watch) pass on the same observation: score ≤ `watch.goldenScore`, a `positionProbeUsd` position at Exit High, 24h wallets ≥ `watch.goldenWallets` and 24h buyers ≥ `watch.goldenBuyerRatio` × sellers (buyers > 0). A missing input fails the check, so the token reads Alive. There is no hold rule: one failed check reads Alive at the next snapshot (since v0.13) |
 | Declining, hold | Previous state Declining, age ≥ `declineAgeHours` and 6h hourly rate ≤ `declineHoldRate` × 24h hourly rate. Entering takes a 50% slowdown seen twice; leaving takes a recovery to within 25% of the average, so a rate near the cutoff does not flip the state each snapshot |
 
-**Active** means Alive, Reviving or Declining. Alive rates and survival curves count active tokens over tokens whose state is not Unknown.
+**Golden** is a stronger Alive, not a separate track: it counts wherever Alive counts (Active, Does Golden hold Alive, Wallet Check clear, the watchlist), and the Tokens to watch grade Golden is the same four checks. The [forward test](VALIDATION.md#forward-test) groups of the existing lock were written under v0.12 and have no Golden; a Golden token at grade time is reported in its own column and its fade is read by the same F1 rules.
+
+**Active** means Golden, Alive, Reviving or Declining. Alive rates and survival curves count active tokens over tokens whose state is not Unknown.
 
 ## Exit Capacity
 
@@ -634,6 +639,14 @@ Token Autopsy opens with two answers that every token gets, whatever its state (
 
 **Tone** colours the verdict on one scale for both cards: firm, neutral, watch, weak, none. It says how far to rely on the reading, not whether the token is good. The server sets it; the page draws the run toward Settled, the nearest rule against its cutoff (Zombie: the five signals), and the top-5 and two-sided shares of the trade sample against the concentration cutoff.
 
+## Participant Breakdown
+
+Token Screener's side panel splits the main pool's 24h wallets by side (`walletSides` in [participants.ts](../shared/participants.ts)): **Bought only**, **Bought and sold** and **Sold only**, as shares of the CoinGecko 24h wallet count. A wallet that both bought and sold counts once among wallets and once among buyers and sellers, so bought and sold = buyers + sellers − wallets. That share is the value of the “Same wallets buy and sell” Zombie signal, and the panel names its `signals.cycling` cutoff. Without buyer or seller counts the panel says so. It describes observed trading: a wallet that trades both ways can be a market maker, an arbitrage route or a holder who sold part, so no role is named. Trade-level shares (top-5 wallets, two-sided and one-way repeat wallets by volume) are in Token Autopsy [Trading structure](#trading-structure).
+
+## Holders over time
+
+Token Autopsy reads the token's holder count from CoinGecko `tokens/{mint}/holders_chart` over the last `holders.days` with an Analyst key (`holdersSeries` in [autopsy.ts](../server/views/autopsy.ts), API `holdersHistory`, `holdersChange`, `holdersChange6h`). The 6h and 24h change compares the newest reading with the newest one at least that old; without one the change is empty. The Holders figure in the token profile shows the newest reading and its 24h change. No state rule reads the holder count: it is evidence beside the move, for example volume that grows while holders stay flat. CoinGecko `tokens/{mint}/top_traders` answered 404 for this key on 2026-12-14, so trader PnL is not shown.
+
 ## Parameters
 
 Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Changing one changes results: record validation figures before and after, raise the version and add a line to [Version history](#version-history).
@@ -676,6 +689,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Pool Migration | `pools.compare`, `pools.windowMaxHours`, `pools.windowMinHours` | 3 pools, 24h, 2h | Three pools cover nearly all volume of a long-tail token; 24h matches the other windows, and two hours is the least that is more than one candle | No |
 | Pool Migration | `pools.depthMin` | 1.25× | Below a quarter more reserve the two shares read nearly alike | No |
 | Pool Migration | `pools.shiftMin`, `pools.fadeMin` | 20 percentage points, 50% | A fifth of the token's volume moving into or out of the main pool is visible on any chart; a halving matches `declineRate` | No |
+| Holders over time | `holders.days`, `holders.cacheMinutes` | 7 days, 60 minutes | A week shows a trend around a move of the last days; CoinGecko updates the holder count about every 15 minutes, so an hour-old read is close enough for evidence | No |
 | Golden over time | `watch.historyPoints` | 48 snapshots | About half a day at the 15-minute interval: enough to see a run start or end | No |
 | Trading structure | `structure.changeMin` | 25% | A quarter of the earlier value is a change worth naming, above snapshot noise in these ratios | No |
 | Trading structure | `structure.windowMinTrades`, `structure.oneWayTrades` | 20 trades, 5 trades | Fewer than 20 trades cannot show concentration; five trades on one side is a repeat, not chance | No |
@@ -720,3 +734,4 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | 2026-12-13 | v0.10 | Found by the [snapshot audit](VALIDATION.md#snapshot-audit) and the rule oracle. Reviving accepts volume after an earlier 18h without any, so a Dormant pool that trades again can be Reviving. No new participants stays empty without a pool creation time (`COV_NO_POOL_AGE`). Latest State Transitions keeps to the selected view. A Declining reason with no 6h volume says so; a Golden reason names the four check values | Reclassified history, 74,905 observations: 5 change, Alive → Reviving (first observations of pools at least a day old whose 24h volume all fell in the last 6h). Snapshot 2026-12-13 14:03 UTC: 1,338 of 1,338 states unchanged. Observations without a pool creation time: 0 of 74,905. Frozen case states unchanged |
 | 2026-12-13 | v0.11 | Found by [move confirmation](#move-confirmation) and controls C1. The reserve rule compares the reserve with its highest stored reading over `reserveWindowHours` (24h), not with the previous snapshot alone, so a drop stays Declining while the reserve stays down. Reviving on a first observation needs an earlier 18h without volume; a rising rate alone no longer shows the pool was weak | History reclassified, 81,552 observations, v0.10 → v0.11: moves held at the next snapshot 919 of 1,468 → 1,002 of 1,221, went back 349 → 20; Alive → Declining held 238 of 749 → 561 of 767; Reviving moves 36 → 13. Final states: Alive 3,250 → 3,031, Declining 1,478 → 1,697. Controls C1 7 of 8 → 8 of 8 (ORCA Alive). Frozen case states unchanged |
 | 2026-12-14 | v0.12 | Token Autopsy reads the main pool's trades over a time window from CoinGecko `trades/range` instead of the latest 300 trades, so the split at a move reaches back before it; the [trade window](#trade-window) is named complete when every listed trade was read (`STRUCT_WINDOW`). Stored states and scores are not computed from trades and do not move | Frozen cases replay unchanged apart from the version, 8 of 8. Live reads 2026-12-14 14:57 UTC: a Declining pool with 603 trades in 24h read completely and split 500 before / 103 after its move, compared; four busy pools stopped at the page limit (600–700 trades) and are named samples. No labels |
+| 2026-12-14 | v0.13 | Golden becomes a lifecycle state (`STATE_GOLDEN`): a token that would read Alive with all four Golden checks passing reads Golden, so moves Alive → Golden and Golden → Alive are recorded and read again like any other move. Golden counts as active and as Alive in Does Golden hold Alive and Wallet Check. Applies from the first snapshot classified under v0.13; earlier observations are not reclassified | Frozen cases replay unchanged apart from the version, 8 of 8. Controls C1 verdicts unchanged on both recordings. Snapshot 2026-12-14 14:50 UTC under v0.12: 323 Alive, of which 6 pass all four checks. First v0.13 snapshot, 15:07 UTC: 9 Golden, 310 Alive, 54 Declining, 10 Zombie, 481 Dormant, 473 Unknown. No labels |

@@ -25,7 +25,7 @@ function counts(rows: TokenRow[]) {
   })) as Record<State, { count: number; share: number }>;
 }
 
-const featuredInto: State[] = ['Zombie', 'Dormant', 'Reviving', 'Declining', 'Alive'];
+const featuredInto: State[] = ['Zombie', 'Golden', 'Dormant', 'Reviving', 'Declining', 'Alive'];
 
 /**
  * The move Market Pulse and the Key insights rail lead with: a move a later snapshot has read again and that held,
@@ -84,7 +84,7 @@ function narrative(rows: TokenRow[], scope: PulseScope, previousShare: number | 
   const counts = new Map<string, number>();
   for (const row of zombies) for (const signal of row.signals) if (signal.hit) counts.set(signal.label, (counts.get(signal.label) ?? 0) + 1);
   const [topSignal] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? [null];
-  const healthy = rows.filter((row) => (row.state === 'Alive' || row.state === 'Reviving') && row.score <= m.watchScore).length;
+  const healthy = rows.filter((row) => (row.state === 'Golden' || row.state === 'Alive' || row.state === 'Reviving') && row.score <= m.watchScore).length;
   const leader = segmentRates(rows, (row) => row.sector)
     .filter((row) => row.name !== 'Unclassified' && row.classified >= m.sectorMin.study && row.aliveRate != null).sort((a, b) => b.aliveRate! - a.aliveRate!)[0];
   const frame = (zShare ?? 0) >= m.zombieShareHigh ? 'MKT_ZOMBIE_SHARE_HIGH' : 'MKT_ZOMBIE_SHARE_LOW';

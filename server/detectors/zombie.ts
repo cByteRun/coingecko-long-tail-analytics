@@ -37,7 +37,7 @@ export function zombieSignals(metrics: Metrics, trades?: Trade[], ageHours?: num
   const { volume, trades: count, wallets, reserveUsd, buyers24h, sellers24h } = metrics;
   const perWallet = ratio(count.h24, wallets.h24);
   const overlap = wallets.h24 && buyers24h != null && sellers24h != null
-    ? Math.max(0, buyers24h + sellers24h - wallets.h24) / wallets.h24 : null;
+    ? Math.max(0, buyers24h + sellers24h - wallets.h24) / wallets.h24 : null; // the same count as walletSides().both
   const turnover = ratio(volume.h24, reserveUsd);
   const walletShare = ratio(wallets.h6, wallets.h24);
   const volumeShare = ratio(volume.h6, volume.h24);

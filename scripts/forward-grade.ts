@@ -61,7 +61,7 @@ for (const lock of readLocks()) {
     console.log('| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |');
     for (const row of summary.rows) {
       if (!row.locked) continue;
-      console.log(`| ${row.state} | ${row.locked} | ${row.read} | ${row.faded} of ${row.read} | ${['Alive', 'Declining', 'Zombie', 'Reviving', 'Dormant', 'Unknown'].map((s) => row.to[s as keyof typeof row.to]).join(' | ')} | ${row.exitNarrowed} of ${row.exitRead} |`);
+      console.log(`| ${row.state} | ${row.locked} | ${row.read} | ${row.faded} of ${row.read} | ${['Golden', 'Alive', 'Declining', 'Zombie', 'Reviving', 'Dormant', 'Unknown'].map((s) => row.to[s as keyof typeof row.to]).join(' | ')} | ${row.exitNarrowed} of ${row.exitRead} |`);
     }
     for (const test of summary.tests) {
       console.log(`${test.id} ${test.state} faded more often than ${test.against}: ${test.k} of ${test.n} against ${test.baseK} of ${test.baseN}, one-sided Fisher p ${test.p?.toFixed(4) ?? 'n/a'}, ${test.supported ? 'supported' : 'not supported'}.`);

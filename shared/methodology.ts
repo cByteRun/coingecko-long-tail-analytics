@@ -1,6 +1,6 @@
 /** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/METHODOLOGY.md#parameters. */
 export const methodology = {
-  version: 'v0.12',
+  version: 'v0.13',
   /** Below this reserve, rolling trades cannot establish the current state of an active pool. */
   minLifecycleReserve: 1000,
   /** Fewer trades than this in 24h and the pool is Unknown, not classified. */
@@ -111,6 +111,8 @@ export const methodology = {
    * `windowHours` that do not overlap; a reading may sit up to `toleranceMinutes` off the window. Read only by Token Autopsy.
    */
   questions: { windowHours: 6, toleranceMinutes: 10 },
+  /** Holders over time in Token Autopsy: days of CoinGecko `holders_chart` read and its cache. Evidence only, no state reads it. */
+  holders: { days: 7, cacheMinutes: 60 },
   /** Pool Migration: pools compared, window bounds in hours, share gain that counts as a move, total drop that counts as fading. */
   /** Does Golden hold Alive: horizon and tolerance in hours, least tokens per group, and the test level. */
   goldenHold: { hours: 12, toleranceHours: 1, minGroup: 10, alpha: 0.05 },
@@ -133,7 +135,8 @@ export const methodology = {
   /** Watchlist: Alive tokens with at most this many signals. */
   watchScore: 1,
   /**
-   * Tokens to watch. Golden: no more than `goldenScore` Zombie signals, a `positionProbeUsd` position at Exit High,
+   * Golden state (v0.13), docs/METHODOLOGY.md#lifecycle-states, and tokens to watch. A token that would read Alive is Golden
+   * with no more than `goldenScore` Zombie signals, a `positionProbeUsd` position at Exit High,
    * at least `goldenWallets` wallets in 24h and at least `goldenBuyerRatio` buyers per seller.
    * A metric stands out when the token ranks within the top `standoutShare` of the edition's trending tokens.
    */
@@ -152,10 +155,10 @@ export const methodology = {
   ],
 } as const;
 
-export const states = ['Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown'] as const;
+export const states = ['Golden', 'Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown'] as const;
 
-/** Alive rate counts these three observed lifecycle states. */
-export const aliveStates = new Set(['Alive', 'Reviving', 'Declining']);
+/** Alive rate counts these observed lifecycle states: Golden is a stronger Alive. */
+export const aliveStates = new Set(['Golden', 'Alive', 'Reviving', 'Declining']);
 
 export const researchReference = {
   url: 'https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens',

@@ -98,7 +98,7 @@ describe('classifier and Methodology oracle agree', () => {
       seen.add(result.code);
     }
     // The generator reaches every rule that needs trades and a reserve, so agreement covers each branch after the data floors.
-    expect([...seen].sort()).toEqual(['STATE_ALIVE', 'STATE_DECLINING_HOLD', 'STATE_DECLINING_RESERVE', 'STATE_DECLINING_VOLUME', 'STATE_REVIVING',
+    expect([...seen].sort()).toEqual(['STATE_ALIVE', 'STATE_DECLINING_HOLD', 'STATE_DECLINING_RESERVE', 'STATE_DECLINING_VOLUME', 'STATE_GOLDEN', 'STATE_REVIVING',
       'STATE_UNKNOWN_FEW_TRADES', 'STATE_UNKNOWN_THIN_RESERVE', 'STATE_ZOMBIE']);
   });
 

@@ -79,6 +79,9 @@ export const templates: Template[] = [
   t('STATE_DECLINING_HOLD', 'state_reason',
     'Still slowing after Declining: hourly volume of the last 6h is {{rate_change}} against the 24h average, and the state holds until it is less than {{decline_hold}} below.',
     'Still Declining with no volume in the last 6h; {{silent_trades_24h}} trades from {{wallets_24h}} wallets fell earlier in the 24h window. The state holds until the 6h rate is less than {{decline_hold}} below the 24h average.'),
+  t('STATE_GOLDEN', 'state_reason',
+    'All four Golden checks pass: {{score}} of {{signals_total}} Zombie signals, a {{probe_usd}} position within {{exit_high}} of the {{reserve_usd}} reserve, {{wallets_24h}} wallets in 24h and {{buyers_24h}} buyers against {{sellers_24h}} sellers.',
+    '{{wallets_24h}} wallets in 24h, {{buyers_24h}} buyers against {{sellers_24h}} sellers, no Zombie signal and a {{reserve_usd}} reserve that holds a {{probe_usd}} position at Exit High: every Golden check passes.'),
   t('STATE_ALIVE', 'state_reason',
     '{{trades_24h}} trades from {{wallets_24h}} wallets in 24h, {{score}} of {{signals_total}} Zombie signals.',
     '{{wallets_24h}} wallets made {{trades_24h}} trades in 24h. {{score}} of {{signals_total}} Zombie signals fired.',
@@ -96,6 +99,7 @@ export const templates: Template[] = [
   t('STATE_DECLINING_HOLD', 'state_short', 'Still slowing: 6h volume rate {{rate_change}} vs 24h, {{wallets_24h}} wallets'),
   t('STATE_DECLINING_VOLUME', 'state_short', '6h volume rate {{rate_change}} vs 24h, {{wallets_24h}} wallets',
     'No volume in 6h after {{silent_trades_24h}} trades in 24h'),
+  t('STATE_GOLDEN', 'state_short', '{{wallets_24h}} wallets, {{buyers_24h}} buyers vs {{sellers_24h}} sellers, no Zombie signal'),
   t('STATE_ALIVE', 'state_short', '{{trades_24h}} trades from {{wallets_24h}} wallets in 24h', '{{trades_24h}} trades in 24h'),
 
   // Token Autopsy.
@@ -409,6 +413,8 @@ export const templates: Template[] = [
   t('STATE_ALIVE', 'autopsy_watch',
     'Closest Zombie signal: {{signal}} at {{signal_ratio}} its threshold. Zombie needs {{zombie_score}} of {{signals_total}}.',
     'No Zombie signal is close: the nearest, {{signal}}, sits at {{signal_ratio}} its threshold.'),
+  t('STATE_GOLDEN', 'autopsy_watch',
+    'Stays Golden while all four checks pass: no Zombie signal, Exit High for a {{probe_usd}} position, at least {{golden_wallets}} wallets in 24h and as many buyers as sellers. Any failed check reads Alive.'),
   t('STATE_ALIVE_CLEAR', 'autopsy_watch', 'No Zombie signal has a value to compare yet. Watch the next snapshots.'),
   t('STATE_DECLINING', 'autopsy_watch',
     'Reviving needs the 6h volume rate at {{revival_rate}} the earlier 18h. It is {{rate_ratio}} now.',
@@ -664,12 +670,14 @@ export const templates: Template[] = [
     'States come from the same rules as Token Screener. Values are CoinGecko prices at {{read_at}}. Not trading advice.'),
 
   // Lifecycle states in plain words: a short tag for badges and a definition that names the rule.
+  t('PLAIN_GOLDEN', 'state_tag', 'Broad trading, deep reserve'),
   t('PLAIN_ALIVE', 'state_tag', 'Trading, no Zombie pattern'),
   t('PLAIN_DECLINING', 'state_tag', 'Activity fading'),
   t('PLAIN_ZOMBIE', 'state_tag', 'Activity outruns liquidity'),
   t('PLAIN_DORMANT', 'state_tag', 'No trades in 24h'),
   t('PLAIN_REVIVING', 'state_tag', 'Activity returning'),
   t('PLAIN_UNKNOWN', 'state_tag', 'Too little data to judge'),
+  t('PLAIN_GOLDEN', 'state_plain', 'Alive with every Golden check passing: no Zombie signal, a {{probe_usd}} position at Exit High, at least {{golden_wallets}} wallets in 24h and as many buyers as sellers.'),
   t('PLAIN_ALIVE', 'state_plain', 'The pool trades on a reserve of at least {{min_lifecycle_reserve}} and fewer than {{zombie_score}} of {{signals_total}} Zombie signals fire.'),
   t('PLAIN_DECLINING', 'state_plain', 'The pool still trades, but the volume of the last 6h or the reserve is falling against the earlier read.'),
   t('PLAIN_ZOMBIE', 'state_plain',

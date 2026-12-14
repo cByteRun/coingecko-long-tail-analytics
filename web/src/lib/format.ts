@@ -23,6 +23,12 @@ export function researchPost(report: ResearchReport, link: string) {
   return attributedPost(report.share?.length ? report.share : [plain(report.post)], link);
 }
 
+/** The edition as an X thread: the attributed edition post, then the server's follow-up posts, numbered. */
+export function researchThread(report: ResearchReport, link: string) {
+  const posts = [researchPost(report, link), ...(report.thread?.slice(1) ?? []).map((lines) => lines.map(plain).join('\n'))];
+  return posts.map((post, i) => `${post}\n(${i + 1}/${posts.length})`).join('\n\n---\n\n');
+}
+
 export const usd = (value: number | null | undefined, digits = 1) => {
   if (value == null || !Number.isFinite(value)) return '—';
   const sign = value < 0 ? '-' : '';

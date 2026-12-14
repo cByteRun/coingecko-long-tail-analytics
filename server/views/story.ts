@@ -7,7 +7,7 @@ export interface StoryObservation { asOf: Date; state: State; metrics: Metrics; 
 /** The compare row that carries the rule recorded at the move: the metric that made the state. */
 const ruleRow: Record<string, string> = {
   STATE_DECLINING_RESERVE: 'Pool reserve', STATE_UNKNOWN_THIN_RESERVE: 'Pool reserve',
-  STATE_DECLINING_VOLUME: 'Volume rate, 6h ÷ 24h', STATE_DECLINING_HOLD: 'Volume rate, 6h ÷ 24h', STATE_ALIVE: 'Volume rate, 6h ÷ 24h', STATE_REVIVING: 'Volume rate, 6h ÷ 24h',
+  STATE_DECLINING_VOLUME: 'Volume rate, 6h ÷ 24h', STATE_DECLINING_HOLD: 'Volume rate, 6h ÷ 24h', STATE_ALIVE: 'Volume rate, 6h ÷ 24h', STATE_GOLDEN: 'Wallets in 24h', STATE_REVIVING: 'Volume rate, 6h ÷ 24h',
   STATE_ZOMBIE: 'Zombie signals', STATE_DORMANT: 'Trades 24h', STATE_UNKNOWN_FEW_TRADES: 'Trades 24h',
 };
 

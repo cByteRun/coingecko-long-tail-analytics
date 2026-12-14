@@ -48,7 +48,7 @@ function SnapshotPicker({ asOf, snapshots, snapshot, onSelect }: { asOf: string 
 
 
 const briefLabel: Partial<Record<State, string>> = {
-  Zombie: 'Reached Zombie', Reviving: 'Turned Reviving', Declining: 'Turned Declining', Dormant: 'Went Dormant', Alive: 'Turned Alive',
+  Zombie: 'Reached Zombie', Reviving: 'Turned Reviving', Declining: 'Turned Declining', Dormant: 'Went Dormant', Alive: 'Turned Alive', Golden: 'Turned Golden',
 };
 
 /** Market Pulse hero: today's finding, the lifecycle moves of the last 24h and the next step. Every sentence comes from the API. */
@@ -56,7 +56,7 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
   const sourceSnapshot = data.snapshots.find((entry) => entry.asOf === data.meta.asOf)?.id;
   const { share, previousShare } = data.insight;
   const watchScope = data.scope === 'watch';
-  const order: State[] = watchScope ? ['Alive', 'Reviving'] : ['Zombie', 'Reviving', 'Declining', 'Dormant', 'Alive'];
+  const order: State[] = watchScope ? ['Golden', 'Alive', 'Reviving'] : ['Zombie', 'Golden', 'Reviving', 'Declining', 'Dormant', 'Alive'];
   const moves = order.map((state) => data.brief?.into.find((item) => item.state === state) ?? { state, count: 0 });
   // The newest move a later snapshot has read again, so the finding and its outcome sit together; else the newest move.
   const latest = data.latestMove ?? null;
@@ -191,7 +191,7 @@ function StateCards({ data, snapshot }: { data: Pulse; snapshot?: string }) {
 }
 
 
-const stateOrder: State[] = ['Zombie', 'Declining', 'Dormant', 'Reviving', 'Alive'];
+const stateOrder: State[] = ['Zombie', 'Golden', 'Declining', 'Dormant', 'Reviving', 'Alive'];
 const metricLabel = { moved: 'Moved', held: 'Held when read again', zombie: 'Into Zombie' } as const;
 
 /**
@@ -410,7 +410,7 @@ function WatchSnapshot({ watch, snapshot }: { watch: NonNullable<Pulse['watch']>
   );
 }
 
-const matrixColumns: State[] = ['Alive', 'Declining', 'Zombie', 'Reviving', 'Dormant', 'Unknown'];
+const matrixColumns: State[] = ['Golden', 'Alive', 'Declining', 'Zombie', 'Reviving', 'Dormant', 'Unknown'];
 
 /** Earlier state against the state now, from `track.matrix`. Counts only: every sentence comes from the API. */
 function TransitionMatrix({ data }: { data: Pulse }) {

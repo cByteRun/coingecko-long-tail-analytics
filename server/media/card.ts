@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import { methodology } from '../../shared/methodology.ts';
-import { fitPost, fitsPost } from '../../shared/share.ts';
+import { fitPost, fitsPost, xLength, xLimit } from '../../shared/share.ts';
 import type { Autopsy, LineKind, ResearchReport, State, SurvivalStudy, WatchGrade } from '../../shared/types.ts';
 import { constants, rates, strongestHits } from '../copy/narratives.ts';
 import { say, slot, type Slots } from '../copy/render.ts';
@@ -40,10 +40,10 @@ const format = (value: number | null, kind: 'usd' | 'count' | 'pct' | 'ratio') =
 
 /** Lifecycle colours, the same hues as the app. */
 const stateHue: Record<State, string> = {
-  Alive: '#14f195', Declining: '#f5b82e', Zombie: '#ff5d6c', Dormant: '#9b7bf0', Reviving: '#38bdf8', Unknown: '#8e90a0',
+  Golden: '#ffe07a', Alive: '#14f195', Declining: '#f5b82e', Zombie: '#ff5d6c', Dormant: '#9b7bf0', Reviving: '#38bdf8', Unknown: '#8e90a0',
 };
 const ink = { text: '#f3f5f9', soft: '#c3c7d4', muted: '#8d93a5', line: '#2a2d3d', panel: 'rgba(22,24,36,0.82)' };
-const gradeHue: Record<WatchGrade, string> = { Golden: '#f5c84c', Clean: stateHue.Alive, Revival: stateHue.Reviving };
+const gradeHue: Record<WatchGrade, string> = { Golden: stateHue.Golden, Clean: stateHue.Alive, Revival: stateHue.Reviving };
 const mark = { background: 'linear-gradient(180deg, transparent 58%, rgba(20,241,149,0.34) 58%, rgba(20,241,149,0.34) 94%, transparent 94%)', color: '#ffffff', fontWeight: 800 };
 
 /**
@@ -445,6 +445,32 @@ export function researchPost(report: ResearchReport): string[] {
     { text: say('NOTE_ZOMBIE', 'x_post', {}, seed), required: true },
     { text: say('SNAPSHOT', 'x_post', { as_of: slot.time(report.asOf) }, seed), required: true },
   ]);
+}
+
+/**
+ * X thread for a Daily Research edition: the edition post first (the share dialog adds the CoinGecko footer and link),
+ * then what happened, the evidence, the Golden count of the watchlist and the bottom line with attribution and the
+ * snapshot time. Every line is text already generated for the edition; a post keeps whole sentences within one X post.
+ */
+export function researchThread(report: ResearchReport): string[][] {
+  const seed = `${report.id}|thread`;
+  const fit = (texts: (string | null | undefined)[]) => {
+    const kept: string[] = [];
+    for (const sentence of texts.filter(Boolean).map((text) => plain(text!)).flatMap((text) => text.split(/(?<=[.!?])\s+/))) {
+      const next = [...kept, sentence.trim()].join(' ');
+      if (xLength(next) <= xLimit) kept.push(sentence.trim()); else break;
+    }
+    return kept.length ? [kept.join(' ')] : null;
+  };
+  const posts = [
+    researchPost(report),
+    fit([report.whatHappened]),
+    fit(report.evidence.slice(0, 3).map((item) => `${item.label} ${lowerFirst(item.text)}`)),
+    report.watchCoverage?.text ? fit([report.watchCoverage.text]) : null,
+    [...(fit([report.bottomLine]) ?? []), say('NOTE_ZOMBIE', 'x_post', {}, seed), say('ATTRIBUTION', 'x_post', { as_of: slot.time(report.asOf) }, seed)]
+      .filter((line): line is string => !!line).map(plain),
+  ];
+  return posts.filter((post): post is string[] => !!post && post.length > 0);
 }
 
 /** PNG for a Daily Research edition. */
