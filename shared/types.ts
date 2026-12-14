@@ -485,7 +485,7 @@ export interface StructureWindow {
 export interface StateMargins {
   state: State;
   /** Each rule that would move the token: value and cutoff as printed, room as a share of the cutoff (negative: past it). */
-  rows: { key: string; label: string; value: string; cutoff: string; room: number | null; nearest: boolean }[];
+  rows: { key: string; label: string; value: string; cutoff: string; room: number | null; nearest: boolean; /** At or past the cutoff: the rule would move the state on its own reading. */ past: boolean }[];
   text: string[];
 }
 

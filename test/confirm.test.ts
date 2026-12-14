@@ -21,16 +21,17 @@ describe('confirmation', () => {
     ...Array.from({ length: m.confirmMin }, () => ({ from: 'Alive' as const, to: 'Zombie' as const, check: 'held' as const })),
     { from: 'Zombie' as const, to: 'Dormant' as const, check: 'pending' as const },
   ];
-  const result = confirmation(checks, new Date('2026-12-13T00:00:00Z'), 's')!;
+  const result = confirmation(checks, new Date('2026-12-13T00:00:00Z'), 's', 'trending')!;
   it('tallies every move once', () => {
     expect(tally(checks.map((c) => c.check))).toEqual({ held: 3 + m.confirmMin, reverted: m.confirmMin - 3, onward: 0, pending: 1 });
     expect(result.byMove.reduce((sum, row) => sum + row.held + row.reverted + row.onward + row.pending, 0)).toBe(checks.length);
   });
   it('names the least stable move with enough moves read again', () => {
-    expect(result.text[1]).toMatch(/Alive.*→.*Declining.*least stable.*3.*of.*10.*held/);
+    expect(result.text[1]).toMatch(/Alive.*→.*Declining.*least stable.*CoinGecko trending tokens.*3.*of.*10.*held/);
+    expect(result.text[0]).toMatch(/moves of .*CoinGecko trending tokens/);
   });
   it('does not name a move with fewer than confirmMin moves read again', () => {
-    const few = confirmation(checks.slice(0, m.confirmMin - 1), new Date(), 's')!;
+    const few = confirmation(checks.slice(0, m.confirmMin - 1), new Date(), 's', 'trending')!;
     expect(few.text.some((line) => line.includes('least stable'))).toBe(false);
   });
   it('reports moves without a later reading as a caveat', () => expect(result.text.at(-1)).toMatch(/1.*no later reading/));

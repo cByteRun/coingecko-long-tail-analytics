@@ -13,7 +13,7 @@ import { stateDurability } from '../lifecycle/durability.ts';
 import { goldenHold } from '../lifecycle/retention.ts';
 import { tally } from '../lifecycle/confirm.ts';
 import { isBondingCurve } from '../universe/pools.ts';
-import { segmentFindings, segmentMoves } from './segments.ts';
+import { segmentFindings, segmentMoves, viewTotals } from './segments.ts';
 import { ageDays, compareLabel, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
 
 function counts(rows: TokenRow[]) {
@@ -360,6 +360,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const viewChecks = readAgain.filter((check) => inView.has(check.mint));
   const bySector = segmentMoves(selected, scoped, viewChecks, (row) => row.sector);
   const byLaunchpad = segmentMoves(selected, scoped, viewChecks, (row) => row.launchpad);
+  const segmentView = viewTotals(selected, scoped, viewChecks);
   const outcomeOf = new Map(readAgain.map((check) => [`${check.mint}|${check.at}`, check.check]));
   const pick = featuredMove(windowMoves, (move) => outcomeOf.get(`${move.mint}|${new Date(move.at).toISOString()}`) ?? 'pending',
     new Map(rows.map((row) => [row.mint, row.metrics.reserveUsd ?? 0])));
@@ -388,7 +389,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     held: track?.held ?? 0, classified: track?.classified ?? 0,
     hoursBack: trackFrom ? Math.round((now - trackFrom.asOf.getTime()) / 3600000) : null,
   };
-  const confirmed = confirmation((await moveChecks(since, snapshot.asOf)).filter((move) => inView.has(move.mint)), since, seed);
+  const confirmed = confirmation(viewChecks, since, seed, scope);
   return {
     scope, snapshots, meta: info,
     featuredTransition: windowMoves[0] ?? null,
@@ -418,7 +419,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     },
     survival,
     survivalNote: survivalNote(survival, seed),
-    segments: { since: since.toISOString(), sector: bySector, launchpad: byLaunchpad, text: { sector: segmentFindings(bySector, 'sector', since.toISOString(), seed), launchpad: segmentFindings(byLaunchpad, 'launchpad', since.toISOString(), seed) } },
+    segments: { since: since.toISOString(), sector: bySector, launchpad: byLaunchpad, text: { sector: segmentFindings(bySector, 'sector', since.toISOString(), seed, segmentView), launchpad: segmentFindings(byLaunchpad, 'launchpad', since.toISOString(), seed, segmentView) } },
     sectors,
     launchpads,
     // The card names the 24h before the snapshot and sits beside the brief, so it lists the same view's tokens.

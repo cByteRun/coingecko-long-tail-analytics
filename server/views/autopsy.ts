@@ -17,8 +17,8 @@ import { poolActivity, type PoolInput } from '../lifecycle/pools.ts';
 import { stateMargins } from '../lifecycle/margins.ts';
 import { liquidityEventsRead, moveQuestions } from '../lifecycle/questions.ts';
 import { tally } from '../lifecycle/confirm.ts';
-import { classify } from '../lifecycle/classify.ts';
-import { tokenLens } from '../copy/watch.ts';
+import { classify, reserveBaseOf } from '../lifecycle/classify.ts';
+import { tokenLens, withSample } from '../copy/watch.ts';
 import { latestSnapshot, latestTokenSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, snapshotVersion, storedEvidence, storeEvidence, tokenHistory } from '../store.ts';
 import { dexName, mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
@@ -211,7 +211,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const until = snapshot?.asOf ?? new Date(token.firstSeenAt);
   const info = { ...await meta(snapshot), asOf: until.toISOString() };
   // Graded on the snapshot row, before the trade sample re-scores signals, so it matches Screener and Daily Research.
-  const watchLens = snapshot ? tokenLens({ ...token }, rows.filter((row) => row.trendingRank != null), snapshot.asOf) : null;
+  const graded = snapshot ? tokenLens({ ...token }, rows.filter((row) => row.trendingRank != null), snapshot.asOf) : null;
   const database = await db();
   const [stored] = await database.select().from(tokens).where(eq(tokens.mint, mint));
   const archived = !!observed && snapshot?.id !== latestId;
@@ -257,6 +257,8 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const signals = zombieSignals(token.metrics, trades, poolAge(token.poolCreatedAt, Date.parse(info.asOf ?? new Date().toISOString())));
   const score = scoreOf(signals);
   const storedSignals = token.signals?.length ? token.signals : signals;
+  // The grade stays the snapshot's; a Top-5 concentration the trade sample shows is said beside it.
+  const watchLens = graded ? withSample(graded, trades.length ? signals : null, `${mint}|${info.asOf ?? 'live'}`) : null;
   const wallets = walletConcentration(trades);
   const reserve = token.metrics.reserveUsd;
 
@@ -376,9 +378,8 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
 
   const margins = stateMargins({
     state: token.state, metrics: token.metrics, score: token.score, seed,
-    // The classifier's reserve high: the highest stored reserve of the window before this reading.
-    reserveHigh: history.filter((row) => row.asOf < until && row.asOf.getTime() >= until.getTime() - methodology.reserveWindowHours * 3600000)
-      .reduce<number | null>((high, row) => Math.max(high ?? 0, (row.metrics as Metrics).reserveUsd ?? 0) || high, null),
+    // The classifier's reserve base: the highest stored reserve of the window before this reading, or the previous reading.
+    reserveHigh: reserveBaseOf(history.map((row) => ({ asOf: row.asOf, reserveUsd: (row.metrics as Metrics).reserveUsd })), until),
   });
   const event = focus ? eventRecord(mint, focus, await snapshotVersion(new Date(focus.at)), seed) : null;
   const revisit = revisitRead({

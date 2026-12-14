@@ -11,6 +11,8 @@ import { say, slot, format, type Slot } from '../copy/render.ts';
 interface Rule { key: string; label: string; value: number | null; cutoff: number; slot: (value: number | null) => Slot | null; room: number | null }
 
 const shown = (value: Slot | null) => (value ? format(value) : '—');
+/** Rules that fire at the cutoff itself: Declining at or below the rate or drop, Zombie at the score. */
+const firesAtCutoff = new Set(['decay', 'drop', 'zombie']);
 
 export function stateMargins({ state, metrics, score, reserveHigh, seed }: {
   state: State; metrics: Metrics; score: number;
@@ -49,10 +51,15 @@ export function stateMargins({ state, metrics, score, reserveHigh, seed }: {
     );
   }
   const readable = rules.filter((rule) => rule.room != null);
-  // For Declining the nearest is the recovery threshold it is closest to crossing (largest room, which may be negative).
+  // Past a cutoff: negative room, or zero room on a rule that fires at its cutoff (decay, reserve drop, Zombie count).
+  const past = (rule: Rule | null | undefined) => !!rule && rule.room != null && (rule.room < 0 || (rule.room === 0 && firesAtCutoff.has(rule.key)));
+  const dropRule = readable.find((rule) => rule.key === 'drop');
+  // Declining by reserve: the reserve is still `reserveDrop` below its high, so the recovery rate alone does not end it.
+  const reserveHolds = state === 'Declining' && past(dropRule);
+  // For Declining the nearest is what ends it: the reserve while it is down, else the recovery rate (room may be negative).
   // Reviving: the thinner of its two entry conditions. The Zombie count is named on its own line when one signal is left.
   const nearest = state === 'Declining'
-    ? readable.find((rule) => rule.key === 'recover') ?? null
+    ? (reserveHolds ? dropRule! : readable.find((rule) => rule.key === 'recover') ?? null)
     : [...readable].filter((rule) => state !== 'Reviving' || rule.key === 'rise' || rule.key === 'wallets').sort((a, b) => a.room! - b.room!)[0] ?? null;
   const text: string[] = [];
   if (!rules.length) {
@@ -62,10 +69,15 @@ export function stateMargins({ state, metrics, score, reserveHigh, seed }: {
     const line = say('COV_MARGIN_NO_DATA', 'autopsy_margins', { state: slot.text(state) }, seed);
     if (line) text.push(line);
   } else {
-    const code = state === 'Declining' ? 'MARGIN_RECOVER' : state === 'Reviving' ? 'MARGIN_REVIVING' : 'MARGIN_NEAREST';
+    // A rule already past its cutoff is never written as room "away" from it: say why the state still holds.
+    const code = state === 'Declining'
+      ? reserveHolds ? 'MARGIN_RECOVER_RESERVE' : nearest.room! > 0 ? 'MARGIN_RECOVER_MET' : 'MARGIN_RECOVER'
+      : state === 'Reviving' ? (past(nearest) ? 'COV_MARGIN_PAST' : 'MARGIN_REVIVING')
+      : past(nearest) ? (nearest.key === 'decay' ? 'MARGIN_DECAY_UNCONFIRMED' : 'COV_MARGIN_PAST')
+      : 'MARGIN_NEAREST';
     const line = say(code, 'autopsy_margins', {
       state: slot.text(state), rule: slot.text(nearest.label.replace(/,.*$/, '')), value: nearest.slot(nearest.value), cutoff: nearest.slot(nearest.cutoff),
-      room: slot.pct(Math.abs(nearest.room!)),
+      room: slot.pct(Math.abs(nearest.room!)), decline_age: slot.count(m.declineAgeHours), reserve_window: slot.count(m.reserveWindowHours),
     }, seed);
     if (line) text.push(line);
   }
@@ -75,7 +87,7 @@ export function stateMargins({ state, metrics, score, reserveHigh, seed }: {
   }
   return {
     state,
-    rows: rules.map((rule) => ({ key: rule.key, label: rule.label, value: shown(rule.slot(rule.value)), cutoff: shown(rule.slot(rule.cutoff)), room: rule.room, nearest: rule === nearest })),
+    rows: rules.map((rule) => ({ key: rule.key, label: rule.label, value: shown(rule.slot(rule.value)), cutoff: shown(rule.slot(rule.cutoff)), room: rule.room, nearest: rule === nearest, past: past(rule) })),
     text,
   };
 }

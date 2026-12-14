@@ -19,6 +19,12 @@ export function durabilityLevel({ state, observed, snapshots, hours, recentMoves
   return 'Holding';
 }
 
+/**
+ * A move counts toward churn when it was recorded within the last `durability.churnHours` before `now`, the end excluded:
+ * a move exactly `churnHours` old has left the window. Token Autopsy and the Token Screener chip use this one test.
+ */
+export const inChurnWindow = (at: number, now: number) => at <= now && now - at < m.durability.churnHours * 3600000;
+
 /** Moves between classified states, newest first, with their time. */
 export interface DurabilityMove { from: State; to: State; at: string }
 
@@ -41,7 +47,7 @@ export function stateDurability({ state, history, moves, base, asOf, seed, focus
 }): StateDurability {
   const now = asOf ? Date.parse(asOf) : history.at(-1)?.asOf.getTime() ?? null;
   const classified = moves.filter((move) => move.from !== 'Unknown' && move.to !== 'Unknown');
-  const recentMoves = now == null ? 0 : classified.filter((move) => now - Date.parse(move.at) <= m.durability.churnHours * 3600000).length;
+  const recentMoves = now == null ? 0 : classified.filter((move) => inChurnWindow(Date.parse(move.at), now)).length;
   // The current run starts at the last move into the current state, else at the first observation.
   const last = moves[0] && moves[0].to === state ? moves[0] : null;
   const start = last ? Date.parse(last.at) : history[0]?.asOf.getTime() ?? null;

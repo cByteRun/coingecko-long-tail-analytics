@@ -1,5 +1,5 @@
 import { methodology as m } from '../../shared/methodology.ts';
-import type { ResearchReport, StandoutKey, TokenLens, TokenRow, WatchGrade, WatchLens, WatchRow } from '../../shared/types.ts';
+import type { ResearchReport, Signal, StandoutKey, TokenLens, TokenRow, WatchGrade, WatchLens, WatchRow } from '../../shared/types.ts';
 import { probeExit } from '../exit.ts';
 import { constants, rates } from './narratives.ts';
 import { join, say, slot, type Slot, type Slots } from './render.ts';
@@ -180,6 +180,21 @@ export function tokenLens(row: TokenRow, trending: TokenRow[], asOf: Date): Toke
   }
   const off = inTrending ? null : say('WATCH_OFF_TRENDING', 'watch_reason', { n }, seed);
   return { ...lens, listed, trending: inTrending, reason: join([lens.reason, off]) };
+}
+
+/**
+ * Token Autopsy grades on the snapshot row, which has no trade sample, so Top-5 concentration cannot fire there. When the
+ * trade sample read now fires it, the grade keeps its rule and the reason says so with the share: a Clean or Golden grade
+ * and a narrow circle of wallets are shown together, never one without the other.
+ */
+export function withSample(lens: TokenLens, sample: Signal[] | null, seed: string): TokenLens {
+  const concentration = sample?.find((signal) => signal.key === 'concentration');
+  if (!lens.grade || !sample || !concentration?.hit) return lens;
+  const note = say('WATCH_SAMPLE_CONCENTRATED', 'watch_reason', {
+    ...constants, grade: slot.text(lens.grade), top: slot.pct(concentration.value), cutoff: slot.pct(m.signals.concentration),
+    score: slot.count(sample.filter((signal) => signal.hit).length),
+  }, `${seed}|sample`);
+  return { ...lens, reason: join([lens.reason, note]) };
 }
 
 /** A stored watch row with its lens. */

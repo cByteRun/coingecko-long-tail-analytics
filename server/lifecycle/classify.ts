@@ -14,6 +14,21 @@ export interface Classification {
 const hours = (from: string | null, now: number) => (from ? (now - Date.parse(from)) / 3600000 : null);
 
 /**
+ * The reserve the drop rule compares with: the highest stored reserve of the last `reserveWindowHours`, or the previous
+ * reading when it is higher (it counts even when older than the window). Margins and Questions use the same base.
+ */
+export const reserveBase = (reserveHigh: number | null | undefined, previousReserve: number | null | undefined) =>
+  Math.max(reserveHigh ?? 0, previousReserve ?? 0) || null;
+
+/** `reserveBase` from stored observations, oldest first, before the reading at `until`. */
+export function reserveBaseOf(history: { asOf: Date; reserveUsd: number | null }[], until: Date) {
+  const before = history.filter((row) => row.asOf < until);
+  const from = until.getTime() - m.reserveWindowHours * 3600000;
+  const high = before.filter((row) => row.asOf.getTime() >= from).reduce<number | null>((top, row) => Math.max(top ?? 0, row.reserveUsd ?? 0) || top, null);
+  return reserveBase(high, before.at(-1)?.reserveUsd);
+}
+
+/**
  * State rules in priority order, see docs/METHODOLOGY.md#lifecycle-states.
  * `previous` is the token's last observation; its metrics confirm a volume decay. `reserveHigh` is the highest reserve
  * stored for the token over `reserveWindowHours` before this observation; without it the previous reserve stands in.
@@ -24,8 +39,8 @@ export function classify(metrics: Metrics, previous: { state: State; reserveUsd:
   const signals = zombieSignals(metrics, undefined, poolAge(poolCreatedAt, now));
   const score = scoreOf(signals);
   const { reserveUsd, trades } = metrics;
-  const reserveBase = Math.max(previous?.reserveHigh ?? 0, previous?.reserveUsd ?? 0) || null;
-  const reserveChange = reserveBase && reserveUsd != null ? reserveUsd / reserveBase - 1 : null;
+  const base = reserveBase(previous?.reserveHigh, previous?.reserveUsd);
+  const reserveChange = base && reserveUsd != null ? reserveUsd / base - 1 : null;
   const previousRateChange = previous?.metrics ? rates(previous.metrics).rateChange : null;
   const result = (state: State, code: StateCode): Classification => ({
     state, code, score, signals,

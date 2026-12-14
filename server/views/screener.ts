@@ -1,6 +1,6 @@
 import type { LifecycleRead, ScreenerResponse, State } from '../../shared/types.ts';
 import { methodology } from '../../shared/methodology.ts';
-import { durabilityLevel } from '../lifecycle/durability.ts';
+import { durabilityLevel, inChurnWindow } from '../lifecycle/durability.ts';
 import { referencePosition, tokenRead } from '../copy/read.ts';
 import { tokenLens, watchable } from '../copy/watch.ts';
 import { heldSince, latestSnapshot, lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
@@ -46,7 +46,7 @@ export async function screener(snapshotId?: number, movedSince?: Date, then?: { 
   const [held, allChecks] = await Promise.all([heldSince([...inSnapshot], snapshot.asOf), moveChecks(new Date(Math.min(since.getTime(), churnSince.getTime())), snapshot.asOf)]);
   const checks = allChecks.filter((check) => inSnapshot.has(check.mint) && Date.parse(check.at) > since.getTime());
   const churn = new Map<string, number>();
-  for (const check of allChecks) if (Date.parse(check.at) > churnSince.getTime()) churn.set(check.mint, (churn.get(check.mint) ?? 0) + 1);
+  for (const check of allChecks) if (inChurnWindow(Date.parse(check.at), now)) churn.set(check.mint, (churn.get(check.mint) ?? 0) + 1);
   // Same rule as Token Autopsy State Durability.
   const durabilityOf = (row: { mint: string; state: State }) => {
     const run = held.get(row.mint);
@@ -56,7 +56,7 @@ export async function screener(snapshotId?: number, movedSince?: Date, then?: { 
   // The newest move of each token in the window with what the next snapshot showed, for the segment summary.
   const lastCheck = new Map<string, typeof checks[number]>();
   for (const check of checks) if (!lastCheck.has(check.mint) || check.at > lastCheck.get(check.mint)!.at) lastCheck.set(check.mint, check);
-  const confirm = confirmation(checks, since, seed);
+  const confirm = confirmation(checks, since, seed, 'all');
   const moved = new Set(checks.map((c) => c.mint)).size;
   const classified = tokens.filter((row) => row.state !== 'Unknown').length;
   const read = confirm ? confirm.held + confirm.reverted + confirm.onward : 0;

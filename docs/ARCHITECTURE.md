@@ -160,6 +160,7 @@ token-pulse/
 ├── test/copy.test.ts               [implemented]  generated-text checks and classifier reasons
 ├── test/cases.test.ts              [implemented]  replays every frozen case
 ├── test/invariants.test.ts         [implemented]  classifier against the Methodology oracle at every cutoff, Screener rows, reason wording
+├── test/analytics-invariants.test.ts [implemented]  cross-module analytic invariants: margins against the classifier, churn window, move outcomes, sample named in every base rate, matrix totals, Exit over time, segment view totals, watch grade with the trade sample
 ├── test/wallet.test.ts             [implemented]  Wallet Check selection, Exit levels and text checks on synthetic holdings
 ├── test/security.test.ts           [implemented]  key, privacy, origin, rate-limit, header and icon-host invariants
 ├── test/pools.test.ts              [implemented]  main pool choice

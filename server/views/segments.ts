@@ -45,8 +45,19 @@ export function segmentMoves(
  * into Zombie. Each names both counts and the view's own rate, so a large segment does not read as the most unstable
  * by size alone.
  */
-export function segmentFindings(segments: SegmentMoves[], kind: SegmentKind, since: string, seed: string): Record<SegmentMetric, string> {
-  const all = segments.reduce((sum, row) => ({
+export interface ViewTotals { tokens: number; moved: number; zombie: number; held: number; read: number }
+
+/** The totals of the whole view, Unclassified tokens included: the "across the view" figures every finding compares with. */
+export function viewTotals(rows: { mint: string }[], moves: { mint: string; to: State }[], checks: { mint: string; check: MoveCheck }[]): ViewTotals {
+  const mints = new Set(rows.map((row) => row.mint));
+  const own = moves.filter((move) => mints.has(move.mint));
+  const outcomes = tally(checks.filter((check) => mints.has(check.mint)).map((check) => check.check));
+  return { tokens: mints.size, moved: own.length, zombie: own.filter((move) => move.to === 'Zombie').length, held: outcomes.held, read: read(outcomes) };
+}
+
+export function segmentFindings(segments: SegmentMoves[], kind: SegmentKind, since: string, seed: string, view?: ViewTotals): Record<SegmentMetric, string> {
+  // Without the view, the named segments are summed; Unclassified tokens are then missing from "across the view".
+  const all = view ?? segments.reduce((sum, row) => ({
     tokens: sum.tokens + row.tokens, moved: sum.moved + row.moved, zombie: sum.zombie + (row.into.Zombie ?? 0),
     held: sum.held + row.outcomes.held, read: sum.read + read(row.outcomes),
   }), { tokens: 0, moved: 0, zombie: 0, held: 0, read: 0 });
