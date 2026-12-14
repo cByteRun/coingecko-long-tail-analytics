@@ -14,7 +14,8 @@ const venue = (id: string) => ({
 } as Record<string, string>)[id] ?? id;
 
 const flowRow = (row: TokenRow): FlowRow => ({
-  mint: row.mint, symbol: row.symbol, name: row.name, image: row.image, state: row.state, trending: row.trendingRank != null,
+  mint: row.mint, pool: row.pool, symbol: row.symbol, name: row.name, image: row.image, state: row.state, trending: row.trendingRank != null,
+  wallets24h: row.metrics.wallets.h24,
   dex: venue(row.dex), launchpad: row.launchpad, flow: row.liquidity!, golden: row.golden?.stage ?? null, durability: row.durability ?? null,
 });
 

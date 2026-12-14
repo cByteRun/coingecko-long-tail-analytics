@@ -18,6 +18,8 @@
 
 :root {
   --ticker-h: 44px;
+  /* Header (60px) and the sticky snapshot memory bar under it. */
+  --chrome-h: 101px;
   --radius: 0.625rem;
   --background: #090a0d;
   --foreground: #f4f3f7;
@@ -101,7 +103,7 @@
   }
   html {
     color-scheme: dark;
-    scroll-padding-top: 70px;
+    scroll-padding-top: calc(var(--chrome-h) + 10px);
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
@@ -355,7 +357,10 @@
     background: linear-gradient(90deg, transparent, #9945ff66 20%, #14f19566 50%, #46c6e855 80%, transparent);
     pointer-events: none;
   }
-  .pulse-bar { background: linear-gradient(90deg, #14f1950a, transparent 40%, #9945ff0a); }
+  .pulse-bar {
+    background: linear-gradient(90deg, #14f19512, color-mix(in oklab, var(--background) 92%, transparent) 40%, #9945ff12), color-mix(in oklab, var(--background) 90%, transparent);
+    backdrop-filter: blur(10px);
+  }
   .screen-tab[aria-current='page']::after {
     content: '';
     position: absolute;

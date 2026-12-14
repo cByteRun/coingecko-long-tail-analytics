@@ -1,4 +1,5 @@
 import { LoadingPanel } from '@/components/loading';
+import { ExternalButtons } from '@/components/external';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
@@ -77,7 +78,7 @@ const exitTone = { High: 'border-alive/40 bg-alive/10 text-alive', Medium: 'bord
  * The token at a glance, above the answers: who it is, its state with the rule's short reason, the Golden stage, where
  * liquidity moved, Exit Capacity and how long the state has held, then the market figures. Share sits with it.
  */
-function TokenStrip({ data, onShare }: { data: AutopsyData; onShare?: () => void }) {
+function TokenStrip({ data, onShare, watching, onWatch }: { data: AutopsyData; onShare?: () => void; watching: boolean; onWatch: () => void }) {
   const { token } = data;
   const [copied, setCopied] = useState(false);
   const Icon = stateIcon[token.state];
@@ -106,8 +107,13 @@ function TokenStrip({ data, onShare }: { data: AutopsyData; onShare?: () => void
           </div>
           <p className="mt-2 max-w-[70ch] text-[13px] leading-relaxed text-foreground/90" title={data.glossary[token.state].text}><span className="font-semibold">{data.glossary[token.state].tag}.</span> <Marked text={token.reason || token.why} /></p>
         </div>
-        <div className="flex shrink-0 flex-col items-stretch gap-2">
-          {onShare && <Button onClick={onShare}><Share2 /> Share Token Card</Button>}
+        <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+          {/* Act on the read here: keep the token, share the card, or check it on the source terminal and onchain. */}
+          <div className="flex flex-wrap gap-2 sm:justify-end">
+            <Button variant="outline" aria-pressed={watching} onClick={onWatch}><Star className={cn(watching && 'fill-current text-[#f5c84c]')} /> {watching ? 'Watching' : 'Add to Watchlist'}</Button>
+            {onShare && <Button onClick={onShare}><Share2 /> Share Token Card</Button>}
+          </div>
+          <ExternalButtons mint={token.mint} pool={token.pool} coingeckoId={data.info.coingeckoId} className="sm:justify-end" />
           <div className="hidden h-[64px] w-[190px] 2xl:block">
             <p className="text-[12px] text-foreground/80">Price (7D)</p>
             <ResponsiveContainer width="100%" height={50}>
@@ -436,7 +442,6 @@ export function Autopsy() {
     <div className="flex flex-col gap-3">
       <PageHeader question={screenQuestion.autopsy} art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace one token’s move to the rule that fired, the wallets that traded around it and the reserve behind an exit."
         jump={data ? { to: '#move-evidence', label: 'See the evidence' } : undefined}>
-        <Button variant="outline" disabled={!data && !watching} aria-pressed={watching} onClick={() => setWatchError(!toggleWatch(mint))}><Star /> {watching ? 'Remove from Watchlist' : 'Add to Watchlist'}</Button>
         {snapshot && !data?.pin && data?.meta.snapshotId !== undefined && <Button variant="outline" asChild><Link to={`/autopsy/${mint}`}>Open latest observation</Link></Button>}
       </PageHeader>
       {watchError && <p role="status">Could not update the Watchlist in this browser.</p>}
@@ -446,7 +451,7 @@ export function Autopsy() {
         <>
           {/* With a move the page opens on the event: which move, why the rule fired, what later readings showed.
               Price, market cap and the token profile move to Supporting context; without a move they lead. */}
-          <TokenStrip data={data} onShare={() => setTokenShareMint(mint)} />
+          <TokenStrip data={data} onShare={() => setTokenShareMint(mint)} watching={watching} onWatch={() => setWatchError(!toggleWatch(mint))} />
           {data.pin && <PinBar pin={data.pin} mint={data.token.mint} />}
           {/* The answer: does the state hold and what is it made of, joined on the server from the blocks below. */}
           <AnswerCards data={data} />

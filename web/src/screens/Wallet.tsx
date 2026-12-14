@@ -9,13 +9,14 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { FlowBadge, FlowCell, FlowDetail, LpChip, flowDefinition } from '@/components/liquidity';
+import { FlowBadge, FlowCell, FlowDetail, LiquidityMapPanel, LpChip, flowDefinition } from '@/components/liquidity';
+import { ExternalButtons, ExternalIcons } from '@/components/external';
 import { TokenShareDialog } from '@/screens/ShareDialog';
 import { GradedAvatar } from '@/components/watch';
 import { screenQuestion, Attribution, Delta, Emphasis, Empty, InfoTip, PageHeader, StateBadge, stateColor, Marked } from '@/components/common';
-import { checkWallet, useTokens } from '@/lib/api';
+import { checkWallet, useLiquidity, useTokens } from '@/lib/api';
 import { useWatchlist } from '@/lib/saved';
-import { ago, pct, shortAddress, signedPct, usd } from '@/lib/format';
+import { ago, count, pct, shortAddress, signedPct, usd } from '@/lib/format';
 
 const goldenStageLabel = { confirmed: 'Golden', setup: 'Golden setup', lost: 'Golden lost', candidate: 'Golden candidate' } as const;
 import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
@@ -341,6 +342,59 @@ function Mixes({ data }: { data: WalletCheck }) {
   );
 }
 
+
+/**
+ * Where liquidity moved in this wallet's pools: holdings whose main-pool reserve moved past the Liquidity Flow cutoff
+ * or lost depth, largest move first. Inflow and Outflow side by side, because both came before fading in the track record.
+ */
+function WalletLiquidity({ data, onSelect }: { data: WalletCheck; onSelect: (mint: string) => void }) {
+  const read = data.holdings.filter((holding) => holding.liquidity && holding.liquidity.level !== 'Unknown');
+  const moved = read.filter((holding) => holding.liquidity!.level !== 'Steady' || holding.liquidity!.lp)
+    .sort((a, b) => Math.abs(b.liquidity!.change ?? 0) - Math.abs(a.liquidity!.change ?? 0));
+  const share = (level: 'Inflow' | 'Outflow' | 'Steady') => read.filter((holding) => holding.liquidity!.level === level).reduce((sum, holding) => sum + holding.share, 0);
+  return (
+    <section aria-labelledby="wallet-liquidity" className="panel px-4 py-3.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="wallet-liquidity" className="flex items-center gap-2 text-[15px] font-semibold"><TrendingDown className="size-4 text-outflow" />Liquidity in your pools · last {methodology.liquidityFlow.hours}h
+          <InfoTip>{flowDefinition}</InfoTip></h2>
+        <p className="text-[12px] text-muted-foreground">{read.length} of {data.holdings.length} holdings have a reading {methodology.liquidityFlow.hours}h earlier</p>
+      </div>
+      {read.length > 0 && (
+        <div className="mt-2.5 flex h-2.5 overflow-hidden rounded-full bg-muted" role="img" aria-label="Share of the checked value by Liquidity Flow">
+          {(['Inflow', 'Steady', 'Outflow'] as const).map((level) => <span key={level} style={{ width: `${share(level) * 100}%`, background: level === 'Inflow' ? 'var(--inflow)' : level === 'Outflow' ? 'var(--outflow)' : '#7c7f92' }} title={`${level}: ${pct(share(level))} of the checked value`} />)}
+        </div>
+      )}
+      {read.length > 0 && (
+        <p className="mt-1.5 flex flex-wrap gap-x-4 text-[11.5px] text-muted-foreground">
+          {(['Inflow', 'Steady', 'Outflow'] as const).map((level) => <span key={level}><b className={cn(level === 'Inflow' ? 'text-inflow' : level === 'Outflow' ? 'text-outflow' : 'text-foreground/80')}>{level}</b> {read.filter((holding) => holding.liquidity!.level === level).length} · {pct(share(level))} of value</span>)}
+        </p>
+      )}
+      {moved.length ? (
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
+          {moved.slice(0, 6).map((holding) => (
+            <li key={holding.mint}>
+              <button type="button" onClick={() => onSelect(holding.mint)} className={cn('flex w-full cursor-pointer items-center gap-2.5 rounded-lg border bg-background/50 px-2.5 py-2 text-left hover:border-primary/50', holding.liquidity!.level === 'Outflow' || holding.liquidity!.lp === 'removed' ? 'border-outflow/40' : holding.liquidity!.level === 'Inflow' ? 'border-inflow/40' : '')}>
+                <GradedAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} grade={holding.state === 'Golden' ? 'Golden' : null} size={30} />
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="flex items-center gap-1.5"><b className="truncate text-[13px]">${holding.symbol.toUpperCase()}</b>{holding.state && <StateBadge state={holding.state} className="px-1.5 py-0 text-[10.5px]" />}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground num">{usd(holding.liquidity!.reserveBefore)} → {usd(holding.liquidity!.reserveNow)} · {pct(holding.share)} of value{holding.wallets24h != null ? ` · ${count(holding.wallets24h)} wallets` : ''}</span>
+                </span>
+                <span className="flex shrink-0 flex-col items-end gap-0.5"><FlowBadge flow={holding.liquidity!} /><LpChip lp={holding.liquidity!.lp} /></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-3 rounded-lg border border-dashed px-3 py-3 text-center text-[12px] text-muted-foreground">{read.length ? `No holding's pool moved past ±${pct(methodology.liquidityFlow.move, 0)} in ${methodology.liquidityFlow.hours}h.` : `None of the checked pools has a stored reading about ${methodology.liquidityFlow.hours}h earlier.`}</p>}
+    </section>
+  );
+}
+
+/** The market around the wallet: the snapshot's Liquidity map. */
+function MarketLiquidity() {
+  const liquidity = useLiquidity();
+  return liquidity.data?.meta.asOf ? <LiquidityMapPanel id="liquidity-map" data={liquidity.data} /> : null;
+}
+
 const gradeOrder: Record<WalletGrade, number> = { risk: 0, watch: 1, ok: 2, unread: 3 };
 const flagTone = { risk: 'text-zombie', watch: 'text-declining', good: 'text-alive', info: 'text-muted-foreground' } as const;
 const flagIcon = { risk: AlertTriangle, watch: Eye, good: CheckCircle2, info: Info } as const;
@@ -413,7 +467,7 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
                   <TableCell className="pl-4">
                     <span className="flex items-center gap-2.5">
                       <GradedAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} grade={holding.state === 'Golden' ? 'Golden' : null} size={28} />
-                      <span className="min-w-0"><span className="block max-w-[110px] truncate font-semibold" title={`$${holding.symbol.toUpperCase()}`}>${holding.symbol.toUpperCase()}</span><span className="block max-w-[110px] truncate text-[11px] text-muted-foreground">{holding.name}</span></span>
+                      <span className="min-w-0"><span className="block max-w-[110px] truncate font-semibold" title={`$${holding.symbol.toUpperCase()}`}>${holding.symbol.toUpperCase()}</span><span className="block max-w-[110px] truncate text-[11px] text-muted-foreground">{holding.name}</span><ExternalIcons mint={holding.mint} pool={holding.pool} className="mt-1" /></span>
                     </span>
                   </TableCell>
                   <TableCell className="min-w-[200px] max-w-[300px] whitespace-normal">
@@ -425,6 +479,7 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
                     <span className="block font-semibold num">{usd(holding.valueUsd)}</span>
                     <span className="mt-1 flex items-center gap-1.5"><span className="h-1.5 w-14 overflow-hidden rounded-full bg-white/[0.07]"><span className="block h-full rounded-full bg-primary" style={{ width: `${(holding.share / max) * 100}%` }} /></span><span className="text-[11px] text-muted-foreground num">{pct(holding.share)}</span></span>
                     {holding.priceChange24h != null && <span className="mt-0.5 block text-[10.5px]"><Delta value={holding.priceChange24h / 100} suffix={(value) => signedPct(value)} /> <span className="text-muted-foreground">24h</span></span>}
+                    {holding.wallets24h != null && <span className="block text-[10.5px] text-muted-foreground num" title="Unique wallets that traded the main pool in 24h">{count(holding.wallets24h)} wallets 24h</span>}
                   </TableCell>
                   <TableCell>
                     <span className="flex flex-wrap items-center gap-1">{holding.state ? <StateBadge state={holding.state} icon /> : <span className="text-muted-foreground">—</span>}
@@ -432,7 +487,7 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
                     <span className="mt-1 flex flex-wrap items-center gap-1"><ReadTrust holding={holding} />
                       {holding.score != null && holding.score > 0 && <span className={cn('rounded border px-1 text-[10.5px] num', holding.score >= methodology.zombieScore ? 'border-zombie/45 text-zombie' : 'text-muted-foreground')}>{holding.score}/{methodology.signalCount}</span>}</span>
                   </TableCell>
-                  <TableCell>{holding.liquidity ? <FlowCell flow={holding.liquidity} /> : <span className="text-[11px] text-muted-foreground" title={holding.source === 'live' ? 'A live read has no earlier reading to compare' : undefined}>—</span>}</TableCell>
+                  <TableCell>{holding.liquidity ? <FlowCell flow={holding.liquidity} /> : <span className="text-[10.5px] text-muted-foreground" title={`No stored reading of this pool about ${methodology.liquidityFlow.hours}h earlier`}>No earlier reading</span>}</TableCell>
                   <TableCell className="pr-4"><ExitMeter holding={holding} compact /></TableCell>
                 </TableRow>
               );
@@ -450,7 +505,7 @@ function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHoldi
   const [share, setShare] = useState(false);
   const meta = gradeMeta[holding.grade];
   return (
-    <aside className="panel flex min-w-0 flex-col xl:max-h-[calc(100dvh-70px-var(--ticker-h)-0.75rem)]" aria-label={`Preview of $${holding.symbol.toUpperCase()}`}>
+    <aside className="panel flex min-w-0 flex-col xl:max-h-[calc(100dvh-var(--chrome-h)-0.5rem-var(--ticker-h)-0.75rem)]" aria-label={`Preview of $${holding.symbol.toUpperCase()}`}>
       <header className="shrink-0 space-y-3 border-b p-3.5" style={{ background: `linear-gradient(180deg, color-mix(in oklab, ${meta.color} 10%, transparent), transparent)` }}>
         <div className="flex items-start gap-3">
           <GradedAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} grade={holding.state === 'Golden' ? 'Golden' : null} size={40} />
@@ -466,6 +521,7 @@ function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHoldi
             ? <Button variant="outline" className="h-9 text-[13px]" onClick={() => setShare(true)}><Share2 /> Share Token Card</Button>
             : <Button variant="outline" asChild className="h-9 text-[13px]"><a href={`https://solscan.io/token/${holding.mint}`} target="_blank" rel="noreferrer">Solscan <ArrowUpRight /></a></Button>}
         </div>
+        <ExternalButtons mint={holding.mint} pool={holding.pool} />
       </header>
       <div className="flex min-h-0 flex-col gap-3 p-3.5 xl:overflow-y-auto">
         <section aria-label="Why this grade">
@@ -489,7 +545,13 @@ function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHoldi
           <p className="mt-1.5 text-[12px] leading-snug text-foreground/80"><Marked text={holding.exitText} /></p>
         </section>
         {holding.liquidity ? <FlowDetail flow={holding.liquidity} /> : (
-          <p className="rounded-lg border border-dashed px-3 py-2 text-[12px] text-muted-foreground">Liquidity Flow needs an earlier snapshot reading of the same pool{holding.source === 'live' ? '; this token was read live.' : '.'}</p>
+          <p className="rounded-lg border border-dashed px-3 py-2 text-[12px] text-muted-foreground">Liquidity Flow needs a stored reading of the same pool about {methodology.liquidityFlow.hours}h earlier; Token Pulse has none for this token.</p>
+        )}
+        {(holding.wallets24h != null || holding.volume24h != null) && (
+          <section aria-label="Trading" className="grid grid-cols-2 gap-1.5 text-center">
+            <div className="rounded-lg border bg-background/50 px-1.5 py-1.5"><p className="text-[10.5px] text-muted-foreground">Wallets trading, 24h</p><p className="text-[14px] font-semibold num">{count(holding.wallets24h)}</p></div>
+            <div className="rounded-lg border bg-background/50 px-1.5 py-1.5"><p className="text-[10.5px] text-muted-foreground">Volume, 24h</p><p className="text-[14px] font-semibold num">{usd(holding.volume24h)}</p></div>
+          </section>
         )}
         <section aria-label="Lifecycle state" className="rounded-lg border p-3">
           <p className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold">Lifecycle state {holding.state && <StateBadge state={holding.state} icon />}
@@ -556,7 +618,7 @@ function WatchlistCheck() {
                 <TableRow key={row.mint} className={cn(flagged.includes(row) && 'bg-zombie/[0.05]')}>
                   <TableCell><Link to={`/autopsy/${row.mint}`} className="flex items-center gap-2 font-semibold hover:text-primary">
                     {flagged.includes(row) ? <AlertTriangle className="size-3.5 shrink-0 text-zombie" aria-label="Flagged" /> : <CheckCircle2 className="size-3.5 shrink-0 text-alive" aria-label="Not flagged" />}
-                    <GradedAvatar image={row.image} symbol={row.symbol} mint={row.mint} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} />${row.symbol.toUpperCase()}</Link></TableCell>
+                    <GradedAvatar image={row.image} symbol={row.symbol} mint={row.mint} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} />${row.symbol.toUpperCase()}</Link><ExternalIcons mint={row.mint} pool={row.pool} className="mt-1 ml-[22px]" /></TableCell>
                   <TableCell><span className="flex flex-wrap items-center gap-1"><StateBadge state={row.state} icon />{row.golden && row.golden.stage !== 'confirmed' && <span className="rounded-md border border-golden/40 bg-golden/10 px-1.5 py-[1px] text-[10.5px] font-semibold text-golden">{goldenStageLabel[row.golden.stage]}</span>}</span></TableCell>
                   <TableCell className="text-[12.5px] text-muted-foreground">{row.previousState && row.changedAt ? <>{row.previousState} → {row.state} · {ago(row.changedAt)}</> : 'No recorded move'}</TableCell>
                   <TableCell><FlowCell flow={row.liquidity} /></TableCell>
@@ -600,17 +662,20 @@ export function Wallet() {
       <PageHeader question={screenQuestion.wallet} art={{ from: 'Holdings', to: 'Exit capacity' }} title="Wallet Check" description="Check the tokens a Solana wallet holds, and the tokens on your watchlist, for Zombie, Declining and Low Exit Capacity. Read-only: the address only, never a signature." />
       {!data && <Start onAddress={run} pending={check.isPending} error={check.error?.message ?? null} />}
       {!data && !check.isPending && <WatchlistCheck />}
+      {!data && !check.isPending && <MarketLiquidity />}
       {check.isPending && <LoadingPanel title="Checking wallet holdings…" detail="Reading holdings and pool reserves from CoinGecko. Tokens outside the snapshot are checked live." />}
       {data && address && (
         <>
           <Summary data={data} address={check.variables ?? address} onReset={reset} onSelect={inspect} onFilter={(grade) => { setFilter(grade); document.getElementById('holdings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
+          <WalletLiquidity data={data} onSelect={inspect} />
           <Kpis data={data} />
           <ReadDetails data={data} />
           <div id="holdings" className={cn('grid scroll-mt-20 items-start gap-3', active && 'xl:grid-cols-[minmax(0,1fr)_380px]')}>
             <Holdings data={data} selected={active?.mint} onSelect={inspect} filter={filter} setFilter={setFilter} />
-            {active && <div className="min-w-0 self-start xl:sticky xl:top-[70px]"><HoldingPreview key={active.mint} holding={active} snapshotId={undefined} onClose={() => setSelected(null)} /></div>}
+            {active && <div className="min-w-0 self-start xl:sticky xl:top-[calc(var(--chrome-h)+0.5rem)]"><HoldingPreview key={active.mint} holding={active} snapshotId={undefined} onClose={() => setSelected(null)} /></div>}
           </div>
           <Mixes data={data} />
+          <MarketLiquidity />
           <WatchlistCheck />
           <Notes data={data} />
           <Attribution asOf={data.meta.asOf} />

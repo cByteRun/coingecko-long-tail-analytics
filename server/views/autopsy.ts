@@ -253,7 +253,8 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     archived ? [] : optionalEvidence(candlesOf(token.pool), []),
     tokenHistory(mint),
     recentTransitions(20, undefined, mint, until),
-    stored?.info || archived ? null : optionalEvidence(cg(`${solana}/tokens/${mint}/info`, {}, 6 * 3600000), null),
+    // Read again when the stored info predates the CoinGecko coin id, so the page can link to the coin.
+    (stored?.info && 'coingeckoId' in (stored.info as object)) || archived ? null : optionalEvidence(cg(`${solana}/tokens/${mint}/info`, {}, 6 * 3600000), null),
     !archived && sourceMode() === 'pro'
       ? optionalEvidence(cg(`${solana}/tokens/${mint}/top_holders`, { holders: 10 }, 3600000), null) : null,
     archived ? [] as PoolInput[] : optionalEvidence(poolSet(mint, token.pool), [] as PoolInput[]),
@@ -480,6 +481,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     info: {
       description: details?.description ?? null, holders: details?.holders?.count ?? null, top10Share: top10,
       gtScore: details?.gtScore ?? null, websites: details?.websites ?? [],
+      coingeckoId: attributes?.coingecko_coin_id ?? details?.coingeckoId ?? null,
     },
     priceChange7d,
     marketCapChange7d: priceChange7d,

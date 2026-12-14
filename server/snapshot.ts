@@ -64,6 +64,7 @@ async function enrichInfo(limit: number) {
         info: {
           categories, description: a.description ?? null, holders: a.holders ?? null, gtScore: a.gt_score ?? null,
           websites: a.websites ?? [], twitter: a.twitter_handle ?? null, launchpadDetails: a.launchpad_details ?? null,
+          coingeckoId: a.coingecko_coin_id ?? null,
         },
         ...(a.image_url && a.image_url !== 'missing.png' ? { image: coingeckoImage(a.image_url) } : {}),
       }).where(sql`${tokens.mint} = ${row.mint}`);

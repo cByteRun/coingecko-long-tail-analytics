@@ -140,8 +140,10 @@ export interface LiquidityFlow {
 
 /** A token in the Liquidity map. */
 export interface FlowRow {
-  mint: string; symbol: string; name: string; image: string | null; state: State; trending: boolean;
+  mint: string; pool: string; symbol: string; name: string; image: string | null; state: State; trending: boolean;
   dex: string; launchpad: string;
+  /** Unique wallets that traded the main pool in 24h. */
+  wallets24h: number | null;
   flow: LiquidityFlow;
   golden: GoldenStage['stage'] | null;
   durability: DurabilityLevel | null;
@@ -365,6 +367,11 @@ export interface ForwardSummary {
 /** One holding in a Wallet Check, largest first. */
 export interface WalletHolding {
   mint: string;
+  /** Main pool, when the token has one: for the GeckoTerminal chart link. */
+  pool?: string | null;
+  /** Unique wallets and USD volume of the main pool in 24h. */
+  wallets24h?: number | null;
+  volume24h?: number | null;
   symbol: string;
   name: string;
   image: string | null;
@@ -849,7 +856,7 @@ export interface Autopsy {
   token: TokenRow;
   /** Score stored at the snapshot, the one that decided the state. */
   snapshotScore: number;
-  info: { description: string | null; holders: number | null; top10Share: number | null; gtScore: number | null; websites: string[] };
+  info: { description: string | null; holders: number | null; top10Share: number | null; gtScore: number | null; websites: string[]; coingeckoId?: string | null };
   priceChange7d: number | null;
   marketCapChange7d: number | null;
   reserveChange: number | null;

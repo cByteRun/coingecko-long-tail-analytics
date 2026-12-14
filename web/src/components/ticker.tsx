@@ -66,6 +66,9 @@ export function InsightTicker() {
   const golden = tokens.filter((row) => row.state === 'Golden' || row.golden?.stage === 'setup')
     .sort((a, b) => Number(b.state === 'Golden') - Number(a.state === 'Golden') || (b.metrics.reserveUsd ?? 0) - (a.metrics.reserveUsd ?? 0)).slice(0, 6);
   const inflow = (flow?.inflow ?? []).slice(0, 5);
+  // The reader's own watched tokens first: their flow, state and how many wallets trade them.
+  const watched = tokens.filter((row) => watchlist.includes(row.mint))
+    .sort((a, b) => Math.abs(b.liquidity?.change ?? 0) - Math.abs(a.liquidity?.change ?? 0)).slice(0, 6);
   const outflow = [...(flow?.removed ?? []), ...(flow?.outflow ?? [])].filter((row, index, all) => all.findIndex((r) => r.mint === row.mint) === index).slice(0, 5);
 
   const groups: ReactNode[] = [];
@@ -97,6 +100,20 @@ export function InsightTicker() {
       </Group>,
     );
   }
+  if (watched.length) {
+    groups.push(
+      <Group key="mine" icon={Star} label="Your watchlist" to="/screener?watch=1" tone="text-[#f5c84c]">
+        {watched.map((row) => (
+          <TokenItem key={row.mint} row={row}>
+            <StateBadge state={row.state} className="px-1.5 text-[10.5px]" />
+            {row.liquidity && row.liquidity.level !== 'Unknown' && <FlowBadge flow={row.liquidity} className="text-[10.5px]" />}
+            <LpChip lp={row.liquidity?.lp ?? null} className="text-[10.5px]" />
+            <span className="text-[11px] text-muted-foreground num">{count(row.metrics.wallets.h24)} wallets</span>
+          </TokenItem>
+        ))}
+      </Group>,
+    );
+  }
   if (golden.length) {
     groups.push(
       <Group key="golden" icon={Crown} label="Golden" to="/screener?state=Golden&sort=golden" tone="text-golden">
@@ -111,10 +128,11 @@ export function InsightTicker() {
   }
   if (inflow.length) {
     groups.push(
-      <Group key="inflow" icon={ArrowUpRight} label={`Liquidity in · ${methodology.liquidityFlow.hours}h`} to="/screener?flow=Inflow&sort=flow" tone="text-inflow">
+      <Group key="inflow" icon={ArrowUpRight} label={`Liquidity entering · ${methodology.liquidityFlow.hours}h`} to="/screener?flow=Inflow&sort=flow" tone="text-inflow">
         {inflow.map((row) => (
           <TokenItem key={row.mint} row={row}>
             <FlowBadge flow={row.flow} className="text-[10.5px]" /><StateBadge state={row.state} className="px-1.5 text-[10.5px]" />
+            {row.wallets24h != null && <span className="text-[11px] text-muted-foreground num">{count(row.wallets24h)} wallets</span>}
           </TokenItem>
         ))}
       </Group>,
@@ -122,10 +140,11 @@ export function InsightTicker() {
   }
   if (outflow.length) {
     groups.push(
-      <Group key="outflow" icon={ArrowDownRight} label={`Liquidity out · ${methodology.liquidityFlow.hours}h`} to="/screener?flow=Outflow&sort=outflow" tone="text-outflow">
+      <Group key="outflow" icon={ArrowDownRight} label={`Liquidity leaving · ${methodology.liquidityFlow.hours}h`} to="/screener?flow=Outflow&sort=outflow" tone="text-outflow">
         {outflow.map((row) => (
           <TokenItem key={row.mint} row={row}>
             <FlowBadge flow={row.flow} className="text-[10.5px]" /><LpChip lp={row.flow.lp} className="text-[10.5px]" /><StateBadge state={row.state} className="px-1.5 text-[10.5px]" />
+            {row.wallets24h != null && <span className="text-[11px] text-muted-foreground num">{count(row.wallets24h)} wallets</span>}
           </TokenItem>
         ))}
       </Group>,
@@ -146,7 +165,7 @@ export function InsightTicker() {
 
   const run = <div className="flex shrink-0 items-center">{groups}</div>;
   // Roughly constant reading speed whatever the number of items.
-  const duration = `${Math.max(45, (moves.length + watch.length + golden.length + inflow.length + outflow.length + 4) * 6)}s`;
+  const duration = `${Math.max(45, (moves.length + watch.length + golden.length + inflow.length + outflow.length + watched.length + 4) * 6)}s`;
 
   return (
     <footer aria-label="Snapshot insights" className="insight-ticker fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t bg-background/95 pr-2">

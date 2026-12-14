@@ -227,6 +227,18 @@ export async function lifecycleMoves(since: Date, until: Date) {
   return result.rows.map((row) => ({ mint: row.mint, from: row.from_state, to: row.to_state, at: new Date(row.as_of).toISOString(), reason: cleanArchivedEvidence(row.reason) }));
 }
 
+/** Each mint's stored observation nearest `target`, within `toleranceMs` of it: the earlier reading of a Liquidity Flow. */
+export async function observationsNear(mints: string[], target: Date, toleranceMs: number): Promise<Map<string, { asOf: Date; metrics: Metrics }>> {
+  if (!mints.length) return new Map();
+  const database = await db();
+  const list = sql.join(mints.map((mint) => sql`${mint}`), sql`, `);
+  const result = await database.execute<{ mint: string; as_of: string; metrics: Metrics }>(sql`
+    select distinct on (mint) mint, as_of, metrics from token_states
+    where mint in (${list}) and as_of between ${new Date(target.getTime() - toleranceMs)} and ${new Date(target.getTime() + toleranceMs)}
+    order by mint, abs(extract(epoch from (as_of - ${target}::timestamptz)))`);
+  return new Map(result.rows.map((row) => [row.mint, { asOf: new Date(row.as_of), metrics: row.metrics }]));
+}
+
 export async function tokenHistory(mint: string) {
   const database = await db();
   return database.select({ asOf: tokenStates.asOf, state: tokenStates.state, metrics: tokenStates.metrics, score: tokenStates.score, code: tokenStates.code })

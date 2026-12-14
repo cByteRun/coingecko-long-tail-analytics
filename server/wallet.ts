@@ -6,7 +6,8 @@ import type { DurabilityLevel, ExitLevel, GoldenStage, LiquidityFlow, Meta, Stat
 import { cgUncached, num, sourceMode } from './coingecko.ts';
 import { constants } from './copy/narratives.ts';
 import { format, say, slot, type Slots } from './copy/render.ts';
-import { heldSince, latestSnapshot, meta, moveChecks, rowsOf } from './store.ts';
+import { heldSince, latestSnapshot, meta, moveChecks, observationsNear, rowsOf } from './store.ts';
+import { liquidityFlow } from './lifecycle/liquidity.ts';
 import { durabilityLevel } from './lifecycle/durability.ts';
 import { liveRow, NotFound } from './views/autopsy.ts';
 import { cachedScreener } from './views/cached.ts';
@@ -90,7 +91,7 @@ export function holdingRows(picked: Picked, found: Map<string, Found>, seed: str
     const exit = exitLevel(positionShare);
     const slots: Slots = { share: slot.pct(positionShare), reserve_usd: slot.usd(reserve) };
     return {
-      mint: t.mint, symbol: row?.symbol || t.symbol, name: row?.name || t.name, image: row?.image ?? null,
+      mint: t.mint, pool: row?.pool ?? null, wallets24h: row?.metrics.wallets?.h24 ?? null, volume24h: row?.metrics.volume?.h24 ?? null, symbol: row?.symbol || t.symbol, name: row?.name || t.name, image: row?.image ?? null,
       valueUsd: t.valueUsd, share: checkedUsd ? t.valueUsd / checkedUsd : 0, priceChange24h: t.priceChange24h,
       source: hit?.source ?? 'none', state: row?.state ?? null, code: row?.code ?? null, score: row ? row.score : null,
       reason: row ? row.reason : say('WALLET_NO_POOL', 'wallet_reason', {}, seed) ?? '',
@@ -308,6 +309,27 @@ export async function walletCheck(address: string): Promise<WalletCheck> {
         hours: run ? (snapshot.asOf.getTime() - Date.parse(run.since)) / 3600000 : null,
         recentMoves: checks.filter((check) => check.mint === mint).length,
       });
+    }
+  }
+  // Liquidity Flow for tokens the snapshot has no flow for (live reads, or no reading 6h before the snapshot): the
+  // reading now against the token's stored observation nearest `liquidityFlow.hours` earlier, same pool and tolerance.
+  const now = new Date();
+  const missing = [...found].filter(([, hit]) => !hit.liquidity || hit.liquidity.level === 'Unknown').map(([mint]) => mint);
+  if (missing.length) {
+    const reference = (mint: string) => (found.get(mint)!.source === 'snapshot' && snapshot ? snapshot.asOf : now);
+    const groups = new Map<number, string[]>();
+    for (const mint of missing) groups.set(reference(mint).getTime(), [...(groups.get(reference(mint).getTime()) ?? []), mint]);
+    for (const [at, mints] of groups) {
+      const asOf = new Date(at);
+      const earlier = await observationsNear(mints, new Date(at - m.liquidityFlow.hours * 3600000), m.liquidityFlow.toleranceHours * 3600000);
+      for (const mint of mints) {
+        const before = earlier.get(mint);
+        if (!before) continue;
+        const hit = found.get(mint)!;
+        const flow = liquidityFlow({ pool: hit.row.pool, dex: hit.row.dex, metrics: hit.row.metrics, mint }, { pool: hit.row.pool, dex: hit.row.dex, metrics: before.metrics, asOf: before.asOf },
+          asOf, `${mint}|${asOf.toISOString()}|liquidity`);
+        if (flow.level !== 'Unknown') hit.liquidity = flow;
+      }
     }
   }
   const readAt = new Date().toISOString();

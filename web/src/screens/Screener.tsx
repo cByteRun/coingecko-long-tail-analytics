@@ -34,6 +34,7 @@ import { LifecycleReadCard } from '@/components/read';
 import { TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradeLegend, GradedAvatar, LensChecks, LensStandouts, StandoutTags } from '@/components/watch';
 import { GoldenLadder, GoldenMeter, GoldenStageChip } from '@/components/golden-stage';
+import { ExternalButtons, ExternalIcons } from '@/components/external';
 import { walletSides } from '@shared/participants';
 import { FlowBadge, FlowCell, FlowDetail, LpChip, flowDefinition } from '@/components/liquidity';
 import { ArrowDownRight, ArrowUpRight, Unplug } from 'lucide-react';
@@ -448,7 +449,7 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: {
   const series = candles.map((candle) => ({ t: candle.t, price: candle.c, reserve: reserves.filter((r) => r.t <= candle.t).at(-1)?.reserve ?? null }));
   if (series.length && reserves.length) series[series.length - 1].reserve = reserves.at(-1)!.reserve;
   return (
-    <aside className="panel flex min-w-0 flex-col xl:max-h-[calc(100dvh-70px-var(--ticker-h)-0.75rem)]">
+    <aside className="panel flex min-w-0 flex-col xl:max-h-[calc(100dvh-var(--chrome-h)-0.5rem-var(--ticker-h)-0.75rem)]">
       <header className="shrink-0 space-y-3 border-b p-3.5">
         <div className="flex items-start gap-3">
           <GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade} size={40} />
@@ -471,6 +472,7 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: {
           {!historical && <Button className="h-auto min-h-9 min-w-0 whitespace-normal px-2 text-center text-[13px]"
             variant="outline" onClick={() => setShareMint(row.mint)}><Share2 /> Share Token Card</Button>}
         </div>
+        <ExternalButtons mint={row.mint} pool={row.pool} />
       </header>
       <div className="flex min-h-0 flex-col gap-3 p-3.5 xl:overflow-y-auto">
         {/* The read leads: the move, its rule and whose trading; Golden shows its two steps; price and pool context follow. */}
@@ -579,7 +581,7 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshot
           ))}
         </dl>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-          <LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="text-xs" />
+          <span className="flex items-center gap-2"><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="text-xs" /><ExternalIcons mint={row.mint} pool={row.pool} /></span>
           <div className="flex gap-1.5">
             <Button variant="ghost" size="sm" asChild><Link to={(row.briefMove ?? row.moveCheck) && snapshotId != null ? findingPath(row.mint, snapshotId, (row.briefMove ?? row.moveCheck)!.at) : `/autopsy/${row.mint}`} aria-label={`Open Autopsy for ${symbol}`}>Autopsy</Link></Button>
             {onShare && <Button variant="ghost" size="sm" aria-label={`Share ${symbol} card`} onClick={() => onShare(row)}><Share2 /> Share</Button>}
@@ -796,7 +798,7 @@ export function Screener() {
                       <TableRow key={row.mint} onClick={() => inspect(row.mint)} data-state={active?.mint === row.mint ? 'selected' : undefined}
                         className={cn('cursor-pointer', (row.state === 'Golden' || row.golden?.stage === 'setup') && 'bg-golden/[0.04]', active?.mint === row.mint && 'outline outline-1 -outline-offset-1 outline-primary/70')}>
                         <TableCell className={cn('pl-4 num', active && 'hidden 2xl:table-cell')}>{(current - 1) * perPage + index + 1}</TableCell>
-                        <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[88px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[88px] truncate text-[11px] text-muted-foreground">{row.name}</span><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="mt-0.5 max-w-[88px] text-[10.5px] text-muted-foreground" /></span></span></TableCell>
+                        <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[88px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[88px] truncate text-[11px] text-muted-foreground">{row.name}</span><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="mt-0.5 max-w-[88px] text-[10.5px] text-muted-foreground" /><ExternalIcons mint={row.mint} pool={row.pool} className="mt-1" /></span></span></TableCell>
                         <TableCell><StateMove row={row} now={now} /></TableCell>
                         <TableCell className={cn('max-w-[28rem] py-2', active ? 'min-w-[10rem] text-[11px]' : 'w-[30%] min-w-[16rem]')}><StateEvidence row={row} />
                           {row.golden && <div className="mt-1.5 flex items-center gap-2 border-t border-border/50 pt-1.5"><GoldenStageChip golden={row.golden} /><GoldenMeter golden={row.golden} className="w-20" /><span className="text-[10.5px] text-muted-foreground num">{row.golden.met}/{row.golden.of} checks</span></div>}
@@ -833,7 +835,7 @@ export function Screener() {
             <Attribution asOf={data.meta.asOf} />
             {share && <TokenShareDialog mint={share.mint} symbol={share.symbol} snapshotId={data.snapshotId} move={(share.briefMove ?? share.moveCheck)?.at} open onOpenChange={(open) => { if (!open) setShare(undefined); }} />}
           </div>
-          {active && <div ref={panel} className="min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[70px]">
+          {active && <div ref={panel} className="min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[calc(var(--chrome-h)+0.5rem)]">
             <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} snapshot={snapshot} snapshotId={data?.snapshotId} />
           </div>}
         </div>

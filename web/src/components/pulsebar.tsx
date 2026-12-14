@@ -28,7 +28,7 @@ export function PulseBar() {
   const moves = data.brief?.moved ?? data.transitions?.length ?? 0;
 
   return (
-    <nav aria-label="Snapshot memory" className="pulse-bar -mx-3 -mt-4 mb-4 flex items-stretch gap-1.5 overflow-x-auto border-b bg-card/40 px-3 py-1.5 [scrollbar-width:none] sm:-mx-5 sm:px-5">
+    <nav aria-label="Snapshot memory" className="pulse-bar sticky top-[60px] z-30 -mx-3 -mt-4 mb-4 flex h-[41px] items-stretch gap-1.5 overflow-x-auto border-b px-3 py-1.5 [scrollbar-width:none] sm:-mx-5 sm:px-5">
       <Chip to="/feed" icon={<History className="size-3.5" />} tone="text-primary" label="Moved 24h" title="Trending tokens that moved between classified states in the 24h before the snapshot">
         <b className="num">{count(moves)}</b>
       </Chip>

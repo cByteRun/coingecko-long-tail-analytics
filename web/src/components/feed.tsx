@@ -5,6 +5,7 @@ import { Activity } from 'lucide-react';
 import { methodology } from '@shared/methodology';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, Findings, InfoTip, Marked, StateBadge, TokenAvatar, stateColor } from '@/components/common';
+import { ExternalIcons } from '@/components/external';
 import { useFeed } from '@/lib/api';
 import { readFeedRead, useWatchlist, writeFeedRead } from '@/lib/saved';
 import { ago, count, dateTime, time } from '@/lib/format';
@@ -63,7 +64,7 @@ function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?
           </span>
         </span>
       </Link>
-      <EvidencePath mint={item.mint} snapshot={snapshotId} move={item.at} className="sm:col-start-1 sm:row-start-2" />
+      <span className="flex flex-wrap items-center gap-2 sm:col-start-1 sm:row-start-2"><EvidencePath mint={item.mint} snapshot={snapshotId} move={item.at} /><ExternalIcons mint={item.mint} /></span>
       <div className="min-w-0 text-[12.5px] leading-snug text-foreground/85">
         <Marked text={item.reason} />
         {item.changes && item.changes.length > 0 && (
