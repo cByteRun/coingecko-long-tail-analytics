@@ -4,7 +4,7 @@ import { solscanAccount } from '@shared/links';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { Pin, Activity, ArrowUpRight, BarChart3, Copy, Crown, Droplet, Repeat, Sparkles, Star, Users } from 'lucide-react';
+import { Pin, Activity, ArrowUpRight, BarChart3, Copy, Crown, Droplet, Repeat, Star, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { Autopsy as AutopsyData, Signal } from '@shared/types';
 import { methodology } from '@shared/methodology';
@@ -22,7 +22,7 @@ import { TradingStructure } from '@/components/structure';
 import { GoldenTimeline } from '@/components/golden';
 import { PoolMigration, PoolStatus } from '@/components/migration';
 import { MoveQuestions } from '@/components/questions';
-import { AnswerCards } from '@/components/answer';
+import { DecisionStrip, WalletMap } from '@/components/strip';
 import { MoveVerdict, SectionLabel, poolsMatter } from '@/components/verdict';
 import { TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
@@ -32,7 +32,6 @@ import { DurabilityChip } from '@/components/durability';
 import { Share2, ShieldCheck } from 'lucide-react';
 
 const signalIcon: Record<Signal['key'], typeof Repeat> = { repetition: Repeat, cycling: Activity, concentration: Users, turnover: Droplet, noExpansion: BarChart3 };
-const signalTone = ['border-alive/40 bg-alive/10', 'border-zombie/40 bg-zombie/10', 'border-alive/40 bg-alive/10', 'border-declining/40 bg-declining/10', 'border-dormant/40 bg-dormant/10'];
 
 function Metric({ label, value, change, suffix }: { label: string; value: string; change: number | null; suffix?: string }) {
   return (
@@ -107,6 +106,11 @@ function TokenStrip({ data, onShare, watching, onWatch }: { data: AutopsyData; o
             {data.durability.level !== 'Unknown' && <DurabilityChip level={data.durability.level} />}
           </div>
           <p className="mt-2 max-w-[70ch] text-[13px] leading-relaxed text-foreground/90" title={data.glossary[token.state].text}><span className="font-semibold">{data.glossary[token.state].tag}.</span> <Marked text={token.reason || token.why} /></p>
+          {/* Why this state at a glance: the five Zombie signals as pips, opening the rule audit below. */}
+          <Link to="#token-evidence" className="mt-2 inline-flex items-center gap-2 rounded-md text-[11.5px] text-muted-foreground hover:text-foreground" title="Open the rule audit">
+            <span className="flex gap-1" aria-hidden>{token.signals.map((signal) => <span key={signal.key} title={`${signal.label}: ${signal.hit ? 'fired' : signal.value == null ? 'not read' : 'below cutoff'}`} className={cn('h-2 w-5 rounded-full', signal.hit ? 'bg-zombie' : signal.value == null ? 'bg-white/10' : 'bg-white/25')} />)}</span>
+            <span className="num">{token.signals.filter((signal) => signal.hit).length} of {methodology.signalCount} Zombie signals · Zombie at {methodology.zombieScore}</span>
+          </Link>
         </div>
         <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
           {/* Act on the read here: keep the token, share the card, or check it on the source terminal and onchain. */}
@@ -188,30 +192,43 @@ function WatchPanel({ data }: { data: AutopsyData }) {
   );
 }
 
-function WhyPanel({ data }: { data: AutopsyData }) {
+/**
+ * Rule audit: each Zombie Detector signal against its cutoff, as stored at the snapshot (the count that decided the
+ * state) and recounted on the trade sample read now. The bar runs to twice the cutoff; the tick is the cutoff.
+ */
+function RuleAudit({ data }: { data: AutopsyData }) {
   const { token } = data;
-  const hits = token.signals.filter((signal) => signal.hit);
-  const evidence = (hits.length ? hits : token.signals.filter((signal) => signal.value != null)).slice(0, 4);
+  const sample = new Map((data.sample?.signals ?? []).map((signal) => [signal.key, signal]));
+  const fired = token.signals.filter((signal) => signal.hit).length;
   return (
-    <section id="token-evidence" className="signal-enter panel-glow grid scroll-mt-16 gap-6 px-6 py-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <div className="min-w-0">
-        <h2 className="flex items-center gap-3 text-[25px] leading-tight font-bold"><Sparkles className="size-7 shrink-0 text-primary" /><span>Why is ${token.symbol.toUpperCase()}{token.state === 'Alive' || token.state === 'Golden' || token.state === 'Unknown' ? ' ' : ' a '}<span style={{ color: stateColor[token.state] }}>{token.state}</span>?</span></h2>
-        <p className="mt-2.5 text-[14.5px] leading-relaxed text-foreground/85"><Marked text={data.narrative.why} /></p>
-      </div>
-      <div className="border-white/10 lg:border-l lg:pl-6">
-        <p className="mb-2 flex flex-wrap items-center gap-2 text-[16px] font-semibold">Key Evidence <EvidenceTag sources={data.sources} of="state" detail={`${data.snapshotScore} of ${methodology.signalCount} signals`} />{data.sample && <EvidenceTag sources={data.sources} of="trades" detail={`trade sample: ${data.sample.score} of ${methodology.signalCount}`} />}</p>
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          {evidence.map((signal, index) => {
-            const Icon = signalIcon[signal.key];
-            return (
-              <div key={signal.key} className={cn('signal-enter signal-card flex min-h-[52px] items-center gap-2.5 rounded-lg border px-3 py-2 text-[13px] leading-snug font-medium', signal.hit ? signalTone[index % signalTone.length] : 'border-border bg-background/40')} title={signal.evidence}>
-                <Icon className="size-5 shrink-0" /><span><Marked text={signal.evidence} /></span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </section>
+    <Card id="token-evidence" className="scroll-mt-16">
+      <CardHeader className="flex-col items-start gap-0">
+        <CardTitle className="flex flex-wrap items-center gap-2">Rule audit · <span style={{ color: stateColor[token.state] }}>{token.state}</span>
+          <EvidenceTag sources={data.sources} of="state" detail={`${fired} of ${methodology.signalCount} signals`} />
+          {data.sample && <EvidenceTag sources={data.sources} of="trades" detail={`trade sample: ${data.sample.score} of ${methodology.signalCount}`} />}
+          <InfoTip>{`The five Zombie Detector signals against their cutoffs. Zombie needs ${methodology.zombieScore} of ${methodology.signalCount}. The bar runs to twice the cutoff and the tick marks the cutoff. Stored: the snapshot reading that decided the state. Sample: the same signal on the trades read when the page opened.`}</InfoTip></CardTitle>
+        <CardDescription className="max-w-[90ch]"><Marked text={token.reason || token.why} /></CardDescription>
+      </CardHeader>
+      <CardContent className="mt-2 grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+        {token.signals.map((signal) => {
+          const Icon = signalIcon[signal.key];
+          const ratio = signal.value != null && signal.threshold ? signal.value / signal.threshold : null;
+          const recount = sample.get(signal.key);
+          return (
+            <div key={signal.key} className={cn('grid gap-1.5 rounded-lg border px-3 py-2', signal.hit ? 'border-zombie/40 bg-zombie/[0.06]' : 'border-border bg-background/40')}>
+              <p className="flex items-center gap-2 text-[12.5px] font-semibold"><Icon className={cn('size-4 shrink-0', signal.hit ? 'text-zombie' : 'text-muted-foreground')} />{signal.label}
+                <span className={cn('ml-auto rounded px-1.5 text-[10.5px] font-bold', signal.hit ? 'bg-zombie/20 text-zombie' : 'bg-muted text-muted-foreground')}>{signal.hit ? 'Fired' : signal.value == null ? 'Not read' : 'Below'}</span></p>
+              <span className="relative block h-1.5 overflow-hidden rounded-full bg-muted">
+                {ratio != null && <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(1, ratio / 2) * 100}%`, background: signal.hit ? 'var(--zombie)' : '#4fb8ff' }} />}
+                <span className="absolute top-0 left-1/2 h-full w-0.5 bg-foreground/70" />
+              </span>
+              <p className="text-[11.5px] leading-snug text-muted-foreground"><Marked text={signal.evidence} />{ratio != null && <span className="num"> · {ratio.toFixed(1)}× cutoff</span>}</p>
+              {recount && recount.hit !== signal.hit && <p className="text-[11px] text-declining">Trade sample: {recount.hit ? 'fired' : 'below'} · <Marked text={recount.evidence} /></p>}
+            </div>
+          );
+        })}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -242,9 +259,13 @@ function VolumeLiquidity({ data }: { data: AutopsyData }) {
 }
 
 /** Top traders in the window: who made the volume, what each bought and sold, and who still holds. Sentences come from the API. */
+const traderFilters = { all: 'All', entry: 'Large entries held', twoWay: 'Bought and sold', holders: 'Top 10 holders' } as const;
+
 function TopTradersCard({ data }: { data: AutopsyData }) {
   const { traders } = data;
   const window = traders.window;
+  const [filter, setFilter] = useState<keyof typeof traderFilters>('all');
+  const rows = traders.rows.filter((row) => filter === 'all' || (filter === 'holders' ? !!row.holder : row.group === filter));
   return (
     <Card id="top-traders" className="scroll-mt-16">
       <CardHeader className="flex-col items-start gap-0">
@@ -257,13 +278,20 @@ function TopTradersCard({ data }: { data: AutopsyData }) {
         {traders.text.filter((_, i) => traders.kinds[i] === 'caveat').map((line) => <Finding key={line} kind="caveat" size="sm"><Marked text={line} /></Finding>)}
         {traders.rows.length > 0 && (
           <div className="overflow-x-auto">
+            <div role="group" aria-label="Filter wallets" className="mb-2 flex flex-wrap gap-1.5">
+              {(Object.keys(traderFilters) as (keyof typeof traderFilters)[]).map((key) => {
+                const n = key === 'all' ? traders.rows.length : traders.rows.filter((row) => (key === 'holders' ? !!row.holder : row.group === key)).length;
+                return <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} disabled={!n}
+                  className={cn('rounded-full border px-2.5 py-0.5 text-[11.5px] disabled:opacity-40', filter === key ? 'border-primary/60 bg-primary/15 text-foreground' : 'text-muted-foreground hover:text-foreground')}>{traderFilters[key]} <span className="num">{n}</span></button>;
+              })}
+            </div>
             <table className="w-full min-w-[720px] text-[12.5px]">
               <thead><tr className="text-[11.5px] text-muted-foreground">
                 <th className="py-1 text-left font-normal">Wallet</th><th className="text-right font-normal">Bought</th><th className="text-right font-normal">Sold</th>
                 <th className="text-right font-normal">Net</th><th className="text-right font-normal">Trades</th><th className="text-right font-normal">Share of volume</th><th className="pl-3 text-left font-normal">Group</th><th className="pl-3 text-left font-normal">Holds now</th>
               </tr></thead>
               <tbody>
-                {traders.rows.map((row) => (
+                {rows.map((row) => (
                   <tr key={row.wallet} className="border-t border-white/5">
                     <td className="py-1.5"><SolscanText href={solscanAccount(row.wallet)} className="font-mono text-[12px] hover:text-primary">{shortAddress(row.wallet)}</SolscanText></td>
                     <td className="text-right num text-alive">{usd(row.boughtUsd)}</td>
@@ -413,7 +441,7 @@ export function Autopsy() {
   return (
     <div className="flex flex-col gap-3">
       <PageHeader question={screenQuestion.autopsy} art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace one token’s move to the rule that fired, the wallets that traded around it and the reserve behind an exit."
-        jump={data ? { to: '#move-evidence', label: 'See the evidence' } : undefined}>
+        jump={data ? { to: '#evidence', label: 'See the evidence' } : undefined}>
         {snapshot && !data?.pin && data?.meta.snapshotId !== undefined && <Button variant="outline" asChild><Link to={`/autopsy/${mint}`}>Open latest observation</Link></Button>}
       </PageHeader>
       {watchError && <p role="status">Could not update the Watchlist in this browser.</p>}
@@ -425,41 +453,46 @@ export function Autopsy() {
               Price, market cap and the token profile move to Supporting context; without a move they lead. */}
           <TokenStrip data={data} onShare={() => setTokenShareMint(mint)} watching={watching} onWatch={() => setWatchError(!toggleWatch(mint))} />
           {data.pin && <PinBar pin={data.pin} mint={data.token.mint} />}
-          {/* The answer: does the state hold and what is it made of, joined on the server from the blocks below. */}
-          <AnswerCards data={data} />
-          {/* 1. The finding: the move, the rule's metric, and what the next snapshot showed; Share sits with it. */}
-          <SectionLabel step="1" title={data.lastMove ? 'The move and what came after it' : 'The state and how long it has held'} />
-          <MoveVerdict data={data} onShare={() => setTokenShareMint(mint)} />
-          <SourcesBar data={data} />
-          {/* Liquidity and pool depth: the flow behind the third answer and the reserve against volume over time. */}
-          <div id="liquidity-flow" className="grid scroll-mt-16 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-            <FlowDetail flow={data.liquidityFlow} className="panel border-0 p-4" />
-            <VolumeLiquidity data={data} />
+          {/* 1. Four answers of the same shape for every token: who trades it, liquidity in or out, what came of this
+              state a day on, and whether it holds. Verdicts and sentences come from the API. */}
+          <DecisionStrip data={data} />
+          {/* 2. The two pictures behind them: the wallets of the trade window, and the token over time. */}
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+            <WalletMap data={data} />
+            <LifecycleStory data={data} moveShown />
           </div>
-          {/* 2. Evidence under the finding. Pool Migration opens as a card only when it changes how to read the move. */}
-          {data.questions && <>
-            <SectionLabel step="2" id="market-change" title="What changed in the market" hint="Faded or moved · fewer traders or slower · reserve and removals · next check" />
-            <MoveQuestions data={data} />
-          </>}
-
-          <SectionLabel step={data.questions ? '3' : '2'} id="move-evidence" title={data.lastMove ? 'Evidence for the move' : 'Evidence for this state'} hint={data.lastMove ? 'Who traded · which pool · did it hold' : 'Trades · pools · how long it has held'} />
-          {poolsMatter(data.poolActivity)
-            ? <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><PoolMigration activity={data.poolActivity} sources={data.sources} /><TradingStructure structure={data.structure} signals={data.token.signals} sample={data.sample?.signals} sources={data.sources} moved={!!data.lastMove} /></div>
-            : <><TradingStructure structure={data.structure} signals={data.token.signals} sample={data.sample?.signals} sources={data.sources} moved={!!data.lastMove} /><PoolStatus activity={data.poolActivity} pool={data.token.pool} /></>}
-          <TopTradersCard data={data} />
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><DurabilityCard durability={data.durability} /><LifecycleStory data={data} moveShown /></div>
-          {/* 3. Why the state reads as it does now: its signals, its distance to the cutoffs, and the Golden checks over time. */}
-          <SectionLabel step={data.questions ? '4' : '3'} title="The state now" hint={data.golden ? 'Signals behind the state · Golden setup and its confirmation' : 'Signals behind the state'} />
-          <WhyPanel key={mint} data={data} />
-          {data.golden && <div id="golden-stage" className="scroll-mt-16"><GoldenLadder golden={data.golden} className="panel border-0 p-4" /></div>}
-          {/* 4. Supporting context: Exit Capacity stays in view; the rest opens on request. */}
-          <SectionLabel step={data.questions ? '5' : '4'} id="supporting-context" title="Supporting context" hint={data.lastMove ? 'Distance to the next state · Exit Capacity · more evidence on request' : 'Distance to the next state · Exit Capacity · more evidence on request'} />
-          <div className="grid gap-3 xl:grid-cols-2"><MarginsCard margins={data.margins} /><div id="exit-capacity" className="scroll-mt-16"><ExitGauge data={data} /></div></div>
-          {data.holdersHistory.length > 1 && <div id="holders" className="scroll-mt-16"><HoldersCard data={data} /></div>}
-          <MoreSection title="More evidence" hint="Watch grade and Golden checks · repeated trades · evidence log"
-            anchors={['#watch-grade']}>
+          {/* 3. Evidence on request: each block a card above links to opens its section. */}
+          <SectionLabel step="3" id="evidence" title="Evidence" hint="Wallets · rule audit · the move · trading structure · liquidity and exit · log" />
+          <MoreSection title="Wallets of the trade window" hint="Bought, sold, net and holder rank of the busiest wallets" anchors={['#top-traders']} defaultOpen>
+            <TopTradersCard data={data} />
+          </MoreSection>
+          <MoreSection title={`Rule audit: why ${data.token.state}`} hint="Signals against cutoffs · distance to the next state · Golden checks" anchors={['#token-evidence', '#margins', '#state-margins', '#golden-stage', '#golden-over-time', '#watch-grade']} defaultOpen>
+            <RuleAudit key={mint} data={data} />
+            <MarginsCard margins={data.margins} />
+            {data.golden && <div id="golden-stage" className="scroll-mt-16"><GoldenLadder golden={data.golden} className="panel border-0 p-4" /></div>}
             <WatchPanel data={data} />
+          </MoreSection>
+          <MoreSection title={data.lastMove ? 'The move and the market around it' : 'The state and its sources'} hint={data.lastMove ? 'The rule that fired · before, at and after · what changed in the market' : 'Sources of this reading'} anchors={['#move-verdict', '#move-questions', '#market-change']}>
+            <MoveVerdict data={data} onShare={() => setTokenShareMint(mint)} />
+            <SourcesBar data={data} />
+            {data.questions && <MoveQuestions data={data} />}
+          </MoreSection>
+          <MoreSection title="Trading structure, pools and durability" hint="Who made the volume before and after · which pool · how long the state held · repeated trades" anchors={['#trading-structure', '#pool-migration', '#state-durability']}>
+            {poolsMatter(data.poolActivity)
+              ? <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><PoolMigration activity={data.poolActivity} sources={data.sources} /><TradingStructure structure={data.structure} signals={data.token.signals} sample={data.sample?.signals} sources={data.sources} moved={!!data.lastMove} /></div>
+              : <><TradingStructure structure={data.structure} signals={data.token.signals} sample={data.sample?.signals} sources={data.sources} moved={!!data.lastMove} /><PoolStatus activity={data.poolActivity} pool={data.token.pool} /></>}
+            <DurabilityCard durability={data.durability} />
             <Repeating data={data} />
+          </MoreSection>
+          <MoreSection title="Liquidity, depth and exit" hint="Liquidity Flow · volume against the reserve · Exit Capacity · holders" anchors={['#liquidity-flow', '#exit-capacity', '#holders']}>
+            <div id="liquidity-flow" className="grid scroll-mt-16 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+              <FlowDetail flow={data.liquidityFlow} className="panel border-0 p-4" />
+              <VolumeLiquidity data={data} />
+            </div>
+            <div id="exit-capacity" className="scroll-mt-16"><ExitGauge data={data} /></div>
+            {data.holdersHistory.length > 1 && <div id="holders" className="scroll-mt-16"><HoldersCard data={data} /></div>}
+          </MoreSection>
+          <MoreSection title="Evidence log" hint="Transitions, liquidity events and the largest trades, each with its source" anchors={['#evidence-log']}>
             <EvidenceLog data={data} />
           </MoreSection>
           <Attribution asOf={data.meta.asOf} />

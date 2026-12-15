@@ -275,6 +275,44 @@ export async function goldenPicks(until: Date): Promise<HoldPick[]> {
   return result.rows.flatMap((row) => Array.from({ length: Number(row.n) }, () => ({ golden: !!row.golden, high: !!row.high, held: !!row.held })));
 }
 
+/**
+ * What came next, docs/METHODOLOGY.md#decision-strip: for every token and state, its first stored reading in that state
+ * up to `strip.outcomeHours` before `until`, paired with its first reading at least `strip.outcomeHours` later and within
+ * `strip.outcomeToleranceHours` of it. Counted inside the database by earlier state and later state; tokens are not weighted
+ * by how often they were read. Cached per `until`, since stored history before it does not change.
+ */
+const outcomeCache = new Map<number, Promise<{ from: State; to: State; n: number; since: string | null }[]>>();
+export function stateOutcomes(until: Date) {
+  const key = until.getTime();
+  let entry = outcomeCache.get(key);
+  if (!entry) {
+    entry = loadOutcomes(until).catch((error) => { outcomeCache.delete(key); throw error; });
+    if (outcomeCache.size > 8) outcomeCache.delete(outcomeCache.keys().next().value!);
+    outcomeCache.set(key, entry);
+  }
+  return entry;
+}
+
+async function loadOutcomes(until: Date) {
+  const database = await db();
+  const span = methodology.strip.outcomeHours * 3600000;
+  const tolerance = methodology.strip.outcomeToleranceHours * 3600000;
+  const result = await database.execute<{ from_state: State; to_state: State; n: number; since: string | null }>(sql`
+    with first as (
+      select distinct on (mint, state) mint, state, as_of from token_states
+      where as_of <= ${new Date(until.getTime() - span)} order by mint, state, as_of
+    )
+    select f.state as from_state, nxt.state as to_state, count(*)::int as n, min(f.as_of) as since
+    from first f
+    join lateral (
+      select n.state, n.as_of from token_states n
+      where n.mint = f.mint and n.as_of >= f.as_of + ${span} * interval '1 millisecond' and n.as_of <= ${until}
+      order by n.as_of limit 1
+    ) nxt on nxt.as_of <= f.as_of + ${span + tolerance} * interval '1 millisecond'
+    group by 1, 2`);
+  return result.rows.map((row) => ({ from: row.from_state, to: row.to_state, n: Number(row.n), since: row.since ? new Date(row.since).toISOString() : null }));
+}
+
 /** Sum of a metric over trending tokens for every snapshot in a window. */
 export async function trendingSeries(since: Date) {
   const database = await db();

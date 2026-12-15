@@ -2,6 +2,8 @@
 
 > **Status: implemented** in [answer.ts](../server/lifecycle/answer.ts) and [backing.ts](../server/lifecycle/backing.ts) (API `answer`, `answer.liquidity`) and [answer.tsx](../web/src/components/answer.tsx). The rules, codes and parameter live in [Methodology § Answer cards](METHODOLOGY.md#answer-cards). This page keeps why the questions were chosen and the case study behind the first two. The third card, Liquidity, was added on 2026-12-15 for the liquidity focus of the product ([Product focus](PRODUCT_FOCUS.md)). Not built yet: see [Next](#next).
 
+> **2026-12-15: the page now opens with the [decision strip](METHODOLOGY.md#decision-strip).** The answer text cards read as a sandwich of sentences once wallet groups and liquidity were measured, so the page leads with four visual answers instead: Who trades it, Liquidity in or out, A day later, Does the state hold. The Hold and Liquidity answers below feed two of them; the headline and the Basis answer stay in the API (`answer`), and the evidence they joined is in the page's Evidence sections.
+
 Token Autopsy already holds the evidence: the move and its rule, the four questions to the move, State Durability, margins, Trading Structure, Pool Migration, Golden over time and Exit Capacity. A reader has to join four or five of them by hand to learn what the token is. The answer cards do that join with fixed rules, so every token, whatever its state, opens with the same three answers and the same shape.
 
 ## The three questions

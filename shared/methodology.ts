@@ -120,6 +120,13 @@ export const methodology = {
    */
   answer: { edgeRoom: 0.25 },
   /**
+   * Token Autopsy decision strip, docs/METHODOLOGY.md#decision-strip. Who trades: a wallet group leads when it made at
+   * least `leadShare` of the trade window's volume; the wallet map draws the `mapWallets` busiest wallets. What came next:
+   * each token's first reading in a state against its reading `outcomeHours` later, within `outcomeToleranceHours`. The
+   * durability strip draws the last `snapshots` observations. Text and charts only: the classifier does not read them.
+   */
+  strip: { leadShare: 0.5, mapWallets: 150, outcomeHours: 24, outcomeToleranceHours: 1, snapshots: 24 },
+  /**
    * Trading structure, docs/METHODOLOGY.md#trading-structure. A pool measure changed when it moved by at least `changeMin`
    * of its earlier value. The trade sample is split at the move when each side holds `windowMinTrades` trades. A one-way
    * repeat wallet made at least `oneWayTrades` trades, all buys or all sells.

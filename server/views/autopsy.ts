@@ -27,7 +27,8 @@ import { topTraders } from '../lifecycle/traders.ts';
 import { holdersSeries } from '../lifecycle/holders.ts';
 import { tradeRow } from '../lifecycle/flow.ts';
 import { goldenStage } from '../copy/watch.ts';
-import { latestSnapshot, latestTokenSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, snapshotVersion, storedEvidence, storeEvidence, tokenHistory } from '../store.ts';
+import { stateOutcome, whoTrades } from '../lifecycle/strip.ts';
+import { latestSnapshot, latestTokenSnapshot, meta, stateOutcomes, moveChecks, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, snapshotVersion, storedEvidence, storeEvidence, tokenHistory } from '../store.ts';
 import { dexName, mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
 const usd = (value: number) => '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -461,6 +462,15 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     ? { pool: token.pool, dex: token.dex, metrics: flowThen.metrics as Metrics, asOf: flowThen.asOf } : null, until, `${mint}|${until.toISOString()}|liquidity`);
 
   const traderRead = topTraders({ trades, holders: topHolders ? topHolders.data?.attributes?.holders ?? [] : null, read: window, seed, reserveUsd: reserve });
+  const who = whoTrades({ trades, reserveUsd: reserve, complete: !!window?.complete && window.source === 'window', seed });
+  // What came next: each observed token's first reading in this state against its reading a day later, over stored history.
+  const outcomeAt = until.getTime() - methodology.strip.outcomeHours * 3600000;
+  const selfThen = history.filter((row) => Math.abs(row.asOf.getTime() - outcomeAt) <= methodology.strip.outcomeToleranceHours * 3600000)
+    .sort((a, b) => Math.abs(a.asOf.getTime() - outcomeAt) - Math.abs(b.asOf.getTime() - outcomeAt))[0];
+  const outcome = stateOutcome({
+    state: token.state, pairs: snapshot ? await optionalEvidence(stateOutcomes(until), null) : [],
+    self: (selfThen?.state as State | undefined) ?? null, seed,
+  });
   answer.liquidity = liquidityAnswer({
     ticker: token.symbol || token.mint.slice(0, 6), flow, metrics: token.metrics,
     removedEvent: questions?.rows.find((row) => row.key === 'reserve')?.code === 'ASK_RES_REMOVED',
@@ -469,6 +479,8 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
 
   return {
     meta: info,
+    who,
+    outcome,
     answer,
     liquidityFlow: flow,
     questions,

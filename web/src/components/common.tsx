@@ -338,10 +338,10 @@ export function EvidenceTag({ sources, of, moveAt, detail, className }: { source
  * A closed section of secondary reads, so a screen leads with its question. Following an anchor that lives
  * inside it (from the Key insights rail or a link) opens it first and scrolls to the anchor.
  */
-export function MoreSection({ title, hint, anchors, id, children }: { title: string; hint: string; anchors: string[]; id?: string; children: ReactNode }) {
+export function MoreSection({ title, hint, anchors, id, defaultOpen = false, children }: { title: string; hint: string; anchors: string[]; id?: string; defaultOpen?: boolean; children: ReactNode }) {
   const { hash } = useLocation();
   const inside = anchors.includes(hash);
-  const [open, setOpen] = useState(inside);
+  const [open, setOpen] = useState(inside || defaultOpen);
   useEffect(() => {
     if (!inside) return;
     setOpen(true);

@@ -11,7 +11,7 @@ export const parameterSlots = new Set([
   'version', 'sector_min', 'segment_min', 'track_hours', 'day_hours', 'probe_usd', 'flow_move', 'flow_hours', 'outcome_hours',
   'golden_signals', 'golden_reserve', 'flow_edge', 'flow_hours', 'max_two_way', 'entry_share', 'min_entries', 'hold_conviction',
   'holder_growth', 'holder_hours', 'golden_reserve_drop', 'standout_share', 'fade_drop', 'reserve_window', 'window_hours', 'change_min',
-  'churn_moves', 'churn_hours', 'settled_snapshots', 'settled_hours',
+  'churn_moves', 'churn_hours', 'settled_snapshots', 'settled_hours', 'lead_min', 'confirm_min',
 ]);
 
 /** A typed value for a template slot. `null` means the input is missing and the clause that needs it is dropped. */

@@ -918,8 +918,47 @@ export interface LiquidityAnswer {
   proof: AnswerProof[];
 }
 
+/**
+ * Decision strip, docs/METHODOLOGY.md#decision-strip. Who trades: the trade window's volume split by what each wallet did
+ * in it. Groups are observed behaviour, never roles: `entry` bought at least `golden.entryShare` of the reserve and sold at
+ * most 1 − `golden.holdConviction` of it; `twoWay` bought and sold; `buyOnly` and `sellOnly` traded one side.
+ */
+export type WhoGroup = 'entry' | 'buyOnly' | 'twoWay' | 'sellOnly';
+export type WhoVerdict = 'Not read' | 'Large entries held' | 'Bought only' | 'Both sides' | 'Sold only' | 'Mixed';
+export interface WhoTrades {
+  verdict: WhoVerdict; code: string; tone: AnswerTone;
+  /** Generated: the leading group with its share, then large entries when any held. */
+  text: string[];
+  groups: { key: WhoGroup; usd: number; share: number; wallets: number }[];
+  window: { from: string; to: string; trades: number; wallets: number; volumeUsd: number; complete: boolean } | null;
+  /** The `strip.mapWallets` busiest wallets of the window, for the wallet map. */
+  points: { wallet: string; boughtUsd: number; soldUsd: number; trades: number; group: WhoGroup }[];
+  /** Main-pool reserve the map sizes wallets against. */
+  reserveUsd: number | null;
+}
+
+/**
+ * What came next: every observed token's first stored reading in this state, by its state `strip.outcomeHours` later.
+ * Counts over stored history, not a probability.
+ */
+export interface StateOutcome {
+  state: State;
+  hours: number;
+  /** Earliest first reading counted; null when no token has a reading at the horizon. */
+  since: string | null;
+  /** Tokens counted, by their state at the later reading. */
+  n: number; to: Record<State, number>;
+  /** This token's own state about `hours` before this observation, when it was read then. */
+  self: State | null;
+  text: string[];
+}
+
 export interface Autopsy {
   meta: Meta;
+  /** Decision strip: who made the trade window's volume. */
+  who: WhoTrades;
+  /** Decision strip: what became of tokens in this state about a day later. */
+  outcome: StateOutcome;
   /** Liquidity Flow of the main pool at this observation, docs/METHODOLOGY.md#liquidity-flow. */
   liquidityFlow: LiquidityFlow;
   /** The two answer cards at the top of the page. */

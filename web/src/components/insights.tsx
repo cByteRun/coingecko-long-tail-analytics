@@ -81,7 +81,7 @@ function useScreenAnchors(location: Location): { hash: string; label: string }[]
       ];
     }
     case 'autopsy': return hasMint ? [
-      { hash: '#status-timeline', label: 'Lifecycle story' }, { hash: '#token-evidence', label: 'Signals' },
+      { hash: '#wallet-map', label: 'Wallet map' }, { hash: '#status-timeline', label: 'Lifecycle story' }, { hash: '#token-evidence', label: 'Rule audit' },
       { hash: '#exit-capacity', label: 'Exit Capacity' }, { hash: '#watch-grade', label: 'Watch grade' },
     ] : [];
     case 'research': return [
@@ -95,24 +95,17 @@ function useScreenAnchors(location: Location): { hash: string; label: string }[]
 }
 
 /**
- * A token's route through Token Autopsy, named by its case. A recorded move reads Move → Why → Evidence → Outcome;
- * a token with no move reads State → Signals → Trades & pools → History, so no step implies an event the history lacks.
- * Durability's level and its Settled rule stay in the State Durability card; here only its run is counted.
+ * A token's route through Token Autopsy, in the order of the page: the four answers of the decision strip, the two
+ * pictures behind them, then the evidence. The same for every token, so a reader learns it once.
  */
 function TokenRoute({ here, data }: { here: (hash: string) => string; data?: Autopsy }) {
-  const moved = !!data?.lastMove;
   const run = data?.story.since ? `${count(data.story.since.snapshots)} later snapshots · ${data.story.since.hours}h` : undefined;
-  const steps = moved ? [
-    { hash: '#move-verdict', title: 'Move', hint: 'What changed and the rule that recorded it' },
-    { hash: '#move-questions', title: 'Market', hint: 'Faded or moved, fewer traders, reserve' },
-    { hash: '#trading-structure', title: 'Evidence', hint: 'Trades and pools around the move, to Solscan' },
-    { hash: '#token-evidence', title: 'Why now', hint: 'Signals behind the state' },
-    { hash: '#state-durability', title: 'Outcome', hint: run ?? 'What the next snapshots showed' },
-  ] : [
-    { hash: '#move-verdict', title: 'State', hint: data ? `${data.token.state}, no recorded move` : 'The state and its reason' },
-    { hash: '#token-evidence', title: 'Signals', hint: 'Zombie Detector signals that fired' },
-    { hash: '#trading-structure', title: 'Trades & pools', hint: 'Who traded and where, to Solscan' },
-    { hash: '#state-durability', title: 'History', hint: run ?? 'How long the state has held' },
+  const steps = [
+    { hash: '#who-trades', title: 'Who trades it', hint: 'Volume by wallet group, 24h sides' },
+    { hash: '#liquidity-pulse', title: 'Liquidity', hint: 'Reserve in or out, hour by hour' },
+    { hash: '#state-outcome', title: 'A day later', hint: data ? `Where ${data.token.state} tokens stood ${data.outcome.hours}h on` : 'Where tokens in this state stood' },
+    { hash: '#state-hold', title: 'Does it hold', hint: run ?? 'Run, last snapshots, what would change it' },
+    { hash: '#evidence', title: 'Evidence', hint: 'Wallets, rule audit, the move, Solscan' },
   ];
   return steps.map((step, index) => <RailLink key={step.hash} step={index + 1} to={here(step.hash)} title={step.title} hint={step.hint} />);
 }
