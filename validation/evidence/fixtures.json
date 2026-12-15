@@ -1,0 +1,102 @@
+[
+  {
+    "id": "LIQ-02",
+    "trap": "Price can hide liquidity loss",
+    "test": "LIQ-02 detects price-masked depth loss in a pool with flat reported reserve",
+    "explanation": "The reserve stays flat as price quadruples. The depth estimate still flags removal.",
+    "input": {
+      "before": {
+        "reserveUsd": 80000,
+        "priceUsd": 1
+      },
+      "after": {
+        "reserveUsd": 80000,
+        "priceUsd": 4
+      }
+    },
+    "expected": {
+      "level": "Steady",
+      "change": 0,
+      "price": 1,
+      "depth": -0.5,
+      "lp": "removed"
+    }
+  },
+  {
+    "id": "POOL-01",
+    "trap": "A larger idle pool can hide the active market",
+    "test": "POOL-01 takes activity and reserve from one pool even when an idle pool reports more volume",
+    "explanation": "The $50,000 pool supplies both reserve and activity. The larger pool reports zero swaps.",
+    "input": {
+      "idle": {
+        "reserveUsd": 100000,
+        "volume24h": 9000000,
+        "swaps24h": 0
+      },
+      "active": {
+        "reserveUsd": 50000,
+        "volume24h": 12345,
+        "swaps24h": 1000
+      }
+    },
+    "expected": {
+      "reserveUsd": 50000,
+      "volume24h": 12345,
+      "swaps24h": 1000
+    }
+  },
+  {
+    "id": "LIQ-03",
+    "trap": "Rising reserve can make an unbacked pool look hot",
+    "test": "LIQ-03 excludes high activity from heat coverage when rising price masks depth loss",
+    "explanation": "Of two pools with rising reserves, only the pool with liquidity added enters the heat denominator.",
+    "input": {
+      "priceLed": {
+        "reserveUsd": [
+          80000,
+          100000
+        ],
+        "priceUsd": [
+          1,
+          4
+        ]
+      },
+      "depthLed": {
+        "reserveUsd": [
+          80000,
+          100000
+        ],
+        "priceUsd": [
+          1,
+          1
+        ]
+      }
+    },
+    "expected": {
+      "priceLedDepthChange": -0.375,
+      "backedPools": 1,
+      "hotPools": 1
+    }
+  },
+  {
+    "id": "EXIT-01",
+    "trap": "The same pool can look deep until you size the position",
+    "test": "EXIT-01 renders the reference position and larger holder against the same reserve",
+    "explanation": "The $1,000 reference has High Exit Capacity. The $20,000 holder estimate uses 40% of the same reserve and reads Low.",
+    "input": {
+      "reserveUsd": 50000,
+      "referenceUsd": 1000,
+      "holderUsd": 20000
+    },
+    "expected": {
+      "reference": {
+        "share": 0.02,
+        "level": "High"
+      },
+      "holder": {
+        "share": 0.4,
+        "level": "Low"
+      }
+    }
+  }
+]

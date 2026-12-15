@@ -224,6 +224,7 @@ describe('token icons', () => {
     expect(csp).toContain('https://coin-images.coingecko.com');
     expect(csp).not.toMatch(/arweave|pinata|filebase/);
     expect(csp).not.toMatch(/img-src[^;]*https:(\s|;|$)/);
+    expect(csp.split('; ').find((directive) => directive.startsWith('img-src '))).toContain('blob:');
     const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
     expect(vercel.headers[0].headers.find((h: { key: string }) => h.key === 'Content-Security-Policy').value).toBe(csp);
   });

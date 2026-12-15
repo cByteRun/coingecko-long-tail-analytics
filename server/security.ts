@@ -79,7 +79,7 @@ export function pageCsp(imageHosts: string[]): string {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: ${imageHosts.map((host) => `https://${host}`).join(' ')}`,
+    `img-src 'self' data: blob: ${imageHosts.map((host) => `https://${host}`).join(' ')}`,
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",

@@ -174,7 +174,7 @@ export function InsightTicker() {
         className="ticker-source flex h-full shrink-0 items-center gap-2 border-r pr-3 pl-3 text-[11.5px] leading-tight">
         <span className="live-dot" aria-hidden="true" />
         <span>
-          <span className="block font-semibold">Data by CoinGecko</span>
+          <span className="block font-semibold">Powered by CoinGecko API</span>
           <span className="hidden text-[10.5px] text-muted-foreground sm:block num">{asOf ? `Snapshot ${dateTime(asOf)} UTC` : 'Waiting for the first snapshot'}</span>
         </span>
       </a>

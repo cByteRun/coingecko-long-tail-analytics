@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, BookOpen, Flame, LineChart, Microscope, Send, ShieldAlert, Wallet } from 'lucide-react';
 import type { State } from '@shared/types';
@@ -6,7 +6,8 @@ import { methodology } from '@shared/methodology';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { PageHeader, StateBadge } from '@/components/common';
-import { pct, usd } from '@/lib/format';
+import { dateTime, pct, usd } from '@/lib/format';
+import bundle from '../../../validation/evidence.json';
 
 /**
  * How to use Token Pulse: interface copy only. It explains where each reading sits and what it is for; every finding,
@@ -93,6 +94,56 @@ function Section({ title, icon: Icon, children, id }: { title: string; icon: typ
   );
 }
 
+function TokenTimeline() {
+  const [active, setActive] = useState(0);
+  const example = bundle.guide;
+  const position = example.illustrativePosition;
+  const move = example.move;
+  const readings = [
+    { label: 'Find the pool', title: `Start with the reserve behind ${example.token}`, ids: ['POOL-01', 'LIQ-03'],
+      body: `${example.token} ranked #${example.snapshot.trendingRank} in the frozen CoinGecko trending read, with ${usd(example.volume)} in 24h trading volume. Its earlier pool observation showed ${usd(move.before.reserve)} in reserve against ${usd(move.before.volume24h)} traded over 24h. Open Hot by liquidity to compare activity with the reserve behind it.` },
+    { label: 'Read the state', title: 'Read who traded and which checks fired', ids: ['TRADE-01', 'TRADE-02', 'STATE-01', 'STATE-02'],
+      body: `ELON first moved from ${move.from} to ${move.to} at ${dateTime(move.at)} UTC under ${move.version}. At that observation, ${pct(move.walletsBothShare, 0)} of wallets traded on both sides in 24h and ${move.recorded.score} of 5 Zombie checks fired. At the frozen follow-up ELON still read ${example.state}. Open Wallet map and Rule audit to compare the trade sample with the stored checks.` },
+    { label: 'Size the exposure', title: 'Check the same position against both reserves', ids: ['LIQ-01', 'LIQ-02', 'EXIT-01', 'WALLET-01'],
+      body: `The same pool went from ${usd(example.before)} to ${usd(example.after)} (${pct(example.change, 0)}) over the six-hour comparison. Estimated depth changed ${pct(example.depth, 1)}. An illustrative ${usd(position.usd)} holding went from ${position.before.level} (${pct(position.before.share, 1)} of reserve) to ${position.after.level} (${pct(position.after.share, 1)}). In Wallet Check, read the equivalent comparison at your own holding size.` },
+    { label: 'Compare Golden', title: 'Check the same entries at the next snapshot', ids: ['TRADE-03', 'HIST-01'],
+      body: 'In the synthetic Golden test, two large entries buy $4,000 and $3,500. They sell $0 and $300 in the follow-up read, holders grow 5%, and the reserve stays flat. The setup becomes Golden after the follow-up confirmation. Look for Held at next snapshot in Lifecycle Feed and open the trade evidence.' },
+  ];
+  const step = readings[active];
+  return <Section title="Follow one token over time" icon={LineChart} id="worked-example">
+    <p className="text-sm text-muted-foreground">Frozen CoinGecko case · {example.token} · {dateTime(example.snapshot.asOf)} UTC</p>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Investigation steps">
+      {readings.map(({ label }, index) => <Button key={label} variant={active === index ? 'default' : 'outline'}
+        size="sm" aria-pressed={active === index} onClick={() => setActive(index)}>{label}</Button>)}
+    </div>
+    <div className="space-y-3 rounded-lg border bg-background/50 p-4" aria-live="polite">
+      <h3 className="font-semibold">{step.title}</h3>
+      <p className="text-sm leading-relaxed">{step.body}</p>
+      {active === 1 && <div className="space-y-1 text-xs">
+        <div className="h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${pct(move.walletsBothShare, 0)} of 24-hour wallets both bought and sold at the move`}>
+          <span className="block h-full bg-primary" style={{ width: `${move.walletsBothShare * 100}%` }} />
+        </div>
+        <p>{pct(move.walletsBothShare, 0)} traded both sides at the move · {move.recorded.wallets24h.toLocaleString('en-US')} distinct 24h wallets</p>
+        <a className="text-primary underline" href={example.transaction.tx}>Sample transaction at the follow-up · {example.transaction.kind} {usd(example.transaction.usd)}</a>
+      </div>}
+      {active === 2 && <div className="grid gap-2 text-xs" aria-label="Reported reserve at each observation">
+        {[{ timestamp: example.beforeAt, reserve: example.before }, { timestamp: example.snapshot.asOf, reserve: example.after }].map(({ timestamp, reserve }) =>
+          <div key={timestamp} className="grid grid-cols-[10rem_1fr_4rem] items-center gap-2">
+            <span>{dateTime(timestamp)} UTC</span><span className="h-2 rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${reserve / example.before * 100}%` }} /></span><span>{usd(reserve)}</span>
+          </div>)}
+      </div>}
+      <div className="flex flex-wrap gap-2">{step.ids.map((id) => <Link key={id} className="rounded border px-2 py-1 font-mono text-xs text-primary hover:underline" to={`/proof#${id.toLowerCase()}`}>{id}</Link>)}</div>
+    </div>
+    <div className="flex flex-wrap gap-3 text-xs font-medium text-primary">
+      <Link className="hover:underline" to={`/autopsy/${example.mint}?snapshot=${example.snapshot.id}`}>Open the pinned Autopsy</Link>
+      <Link className="hover:underline" to={`/autopsy/${example.mint}?snapshot=${example.snapshot.id}&move=${encodeURIComponent(move.at)}`}>Inspect the recorded move</Link>
+      <a className="hover:underline" href={example.poolUrl}>CoinGecko pool evidence</a>
+      <a className="hover:underline" href="https://github.com/cByteRun/coingecko-long-tail-analytics/blob/main/validation/cases/10-elon.json">Frozen case JSON</a>
+      <Link className="hover:underline" to="/proof">Why trust Token Pulse?</Link>
+    </div>
+  </Section>;
+}
+
 export function Guide() {
   return (
     <div className="mx-auto flex max-w-[1100px] flex-col gap-4">
@@ -103,6 +154,8 @@ export function Guide() {
         <p className="flex items-start gap-2"><ShieldAlert className="mt-0.5 size-4 shrink-0 text-primary" />
           <span><b>Signals, not advice.</b> Token Pulse counts observed signals in CoinGecko onchain data and reads them again later. It gives no price forecast, no probability and no trading advice, and it does not tell you to buy, sell or hold. An Inflow or a hot pool is a reason to read the evidence, not a reason to enter.</span></p>
       </Card>
+
+      <TokenTimeline />
 
       <Section title="The daily routine" icon={BookOpen} id="routine">
         <ol className="grid gap-3">
@@ -139,7 +192,7 @@ export function Guide() {
           <ul className="list-disc space-y-1.5 pl-5 text-[13.5px] leading-snug">
             <li><Link to="/research" className="text-primary hover:underline">Daily Research</Link> writes a dated edition from the snapshot: Zombie share of trending tokens, tokens to watch and launchpad survival by age, with its sample.</li>
             <li><Link to="/survival" className="text-primary hover:underline">Survival Study</Link> compares launch cohorts by launchpad and DEX venue on the classified sample.</li>
-            <li><Link to="/pulse#outcomes" className="text-primary hover:underline">Did the signals hold</Link> shows Move Confirmation, controls and the pre-registered forward test, published whatever they show.</li>
+            <li><Link to="/pulse#outcomes" className="text-primary hover:underline">Did the signals hold</Link> shows Move Confirmation and controls. <Link to="/proof" className="text-primary hover:underline">Proof &amp; Trust</Link> publishes the registered forward test and calculation checks.</li>
             <li>Each Share card carries the window, the denominator, the snapshot time in UTC and CoinGecko attribution, so a reader can check it.</li>
           </ul>
         </Section>

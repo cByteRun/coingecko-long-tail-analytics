@@ -724,7 +724,7 @@ export function Screener() {
           <Button variant="outline" size="sm" onClick={() => toggleWatch(mint)}>Remove</Button>
         </div>)}
       </Card>}
-      {!data && isFetching && <LoadingPanel title={snapshot ? 'Loading tokens from the selected snapshot…' : 'Loading tokens from the latest saved snapshot…'} detail="Preparing lifecycle states, pool metrics and filters." wait={`Up to ${tokenLoadTimeoutSeconds}s`} />}
+      {!data && isFetching && <LoadingPanel title={snapshot ? 'Loading tokens from the selected snapshot…' : 'Loading tokens from the latest saved snapshot…'} detail="Preparing lifecycle states, pool metrics and filters." wait={`Up to ${tokenLoadTimeoutSeconds}s per attempt`} />}
       {error && (!isFetching || data) && (
         <div className="panel flex flex-wrap items-center gap-3 p-4">
           <p role="status" className="flex-1 text-sm">{data ? 'Showing the last loaded snapshot. Refresh failed.' : 'Could not load tokens.'} {error.message}</p>

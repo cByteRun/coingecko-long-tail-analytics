@@ -156,6 +156,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild><Link to="/saved"><Bookmark />Saved drafts</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/guide"><Compass />How to use</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/proof"><Compass />Why trust Token Pulse?</Link></DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -213,6 +214,9 @@ function MoreScreens() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           {more.map(({ to, label, icon: Icon }) => <DropdownMenuItem key={to} asChild><Link to={to}><Icon />{label}</Link></DropdownMenuItem>)}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild><Link to="/guide"><Compass />How to use Token Pulse</Link></DropdownMenuItem>
+          <DropdownMenuItem asChild><Link to="/proof"><Compass />Why trust Token Pulse?</Link></DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

@@ -6,6 +6,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **Proof & Trust** — `/proof` shows the locked forward grades, hash and timestamp receipts, CSV and JSON downloads, the calculation map and documented test fixtures. `pnpm validate:proof` regenerates the evidence from both specs and a full Vitest run.
+
 - **Focused share cards** — Wallet Check shares public token and reserve evidence from the checked snapshot, Daily Research shares its published trending Zombie count, and Survival Study exports the selected minimum-age launchpad comparison with a pinned evidence link.
 
 - **My Watchlist** — `/watchlist` checks saved tokens for lifecycle moves, liquidity outflow and Low Exit Capacity without a wallet address. **Watchlist moves** opens the filtered Lifecycle Feed.
@@ -17,7 +19,7 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 - **Daily Research edition PNG** — the card leads with publication reserve, 24h volume and prior-day changes, with a reserve chart and the evidence behind the Zombie headline.
 
-- **Lifecycle Track Record and Forward Test** — Market Pulse shows the elapsed snapshot interval and adds a horizon selector, pool-age counts, p-values and coverage for saved forward grades.
+- **Market Pulse and How to use Token Pulse** — Market Pulse shows the elapsed Track Record interval. Forward grades live in Proof & Trust. The guide follows a frozen ELON observation and links each step to its calculation and tests.
 
 - **Token Autopsy evidence** — the decision strip leads with wallet participation, reserve flow, historical outcomes and state durability. Wallet map and Lifecycle Story follow, then pool depth and Category map. Open **The move and the market around it** under **Evidence** for the recorded move.
 
@@ -28,6 +30,10 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **Neon startup** — an up-to-date database checks the latest applied migration with one SQL statement at startup. Previously Drizzle issued five statements, including two DDL checks and an empty transaction. A fresh or older schema still runs the migrations.
 
 ### Fixed
+
+- **Share card preview** — Token Autopsy and Daily Research can display the downloaded PNG in the share dialog.
+
+- **First snapshot load** — Market Pulse renders the shared snapshot while loading the since-last-visit view. Market Pulse and Token Screener allow 30 seconds per attempt, with automatic retries for transient failures.
 
 - **Top wallets by volume** — an unavailable holder value or supply share stays unread.
 

@@ -1,0 +1,3673 @@
+{
+  "version": 1,
+  "suite": {
+    "total": 620,
+    "passed": 620,
+    "skipped": 0
+  },
+  "calculations": [
+    {
+      "id": "POOL-01",
+      "group": "Pool depth and liquidity",
+      "title": "Main pool",
+      "source": "Trending, new and known pools from trending_pools, new_pools, pools/multi; token pools from tokens/{mint}/pools on a live read.",
+      "formula": "For each mint, choose the largest reserve among pools with 24h trades and R ≥ mainPoolActiveShare × the mint's largest pool reserve. Otherwise use the largest reserve.",
+      "interpretation": "The selected pool supplies the observation's R, V, T and W. Store its address with the observation.",
+      "question": "Which pool stands behind the token's reading when it trades in several places?",
+      "destination": "Token Screener → Tokens table; Token Autopsy → Pool depth and Pool Migration.",
+      "implementation": [
+        {
+          "label": "Screener · token rows",
+          "path": "web/src/screens/Screener.tsx"
+        },
+        {
+          "label": "PoolDepthCard",
+          "path": "web/src/components/depth.tsx"
+        },
+        {
+          "label": "PoolMigration",
+          "path": "web/src/components/migration.tsx"
+        },
+        {
+          "label": "Pool selection",
+          "path": "server/universe/pools.ts"
+        },
+        {
+          "label": "Snapshot collection",
+          "path": "server/snapshot.ts"
+        }
+      ],
+      "invariant": "An active pool at the reserve floor can represent the mint. Dust cannot displace the largest pool.",
+      "coverage": "Logic · math-spec-evidence proves the inclusive floor using source-shaped payloads.",
+      "files": [
+        {
+          "label": "math-spec-evidence",
+          "path": "test/math-spec-evidence.test.tsx"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "prefers the largest active pool over a larger idle one",
+          "path": "test/pools.test.ts"
+        },
+        {
+          "label": "ignores an active dust pool below mainPoolActiveShare of the largest reserve",
+          "path": "test/pools.test.ts"
+        },
+        {
+          "label": "falls back to the largest reserve when nothing traded",
+          "path": "test/pools.test.ts"
+        },
+        {
+          "label": "POOL-01 takes activity and reserve from one pool even when an idle pool reports more volume",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "POOL-01 treats omitted swap counts as unread activity even with reported wallets and volume",
+          "path": "test/math-spec-evidence.test.tsx"
+        }
+      ],
+      "testFiles": [
+        "test/math-spec-evidence.test.tsx",
+        "test/pools.test.ts"
+      ]
+    },
+    {
+      "id": "LIQ-01",
+      "group": "Pool depth and liquidity",
+      "title": "Liquidity Flow",
+      "source": "Stored reserve_in_usd and pool address from pool snapshots.",
+      "formula": "Match the same pool near liquidityFlow.hours earlier, within tolerance. Compute ΔR = R(now) − R(before) and relative change r = R(now) ÷ R(before) − 1.",
+      "interpretation": "Inflow / Steady / Outflow by ±liquidityFlow.move. A changed pool or a missing baseline gives Unknown. Market leaders rank by ΔR in USD; the map ranks pool moves by r and sums paired reserves by venue.",
+      "question": "Which pools changed most relative to their own size, and which changes account for the most dollars?",
+      "destination": "Market Pulse → Liquidity map, Liquidity leaders link to the same snapshot in Token Autopsy or Token Screener; Token Screener → Liquidity flow; Token Autopsy → Liquidity in or out, the waterfall uses reserveHistory inside the window defined by liquidityFlow: consecutive stored USD reserves of the selected pool inside the matched interval and is withheld without a valid comparison; Survival Study → Liquidity between pools; Wallet Check → Share pool reserve change exports the same public reserve pair from the wallet check snapshot to PNG and X.",
+      "implementation": [
+        {
+          "label": "LiquidityMapPanel / FlowCell / PoolFlowPanel",
+          "path": "web/src/components/liquidity.tsx"
+        },
+        {
+          "label": "InsightRail · Liquidity leaders",
+          "path": "web/src/components/insights.tsx"
+        },
+        {
+          "label": "LiquidityPulse · ReserveWaterfall",
+          "path": "web/src/components/strip.tsx"
+        },
+        {
+          "label": "Flow calculation",
+          "path": "server/lifecycle/liquidity.ts"
+        },
+        {
+          "label": "Screener baseline",
+          "path": "server/views/screener.ts"
+        },
+        {
+          "label": "Market aggregation",
+          "path": "server/views/liquidity.ts"
+        },
+        {
+          "label": "Autopsy reserve history",
+          "path": "server/views/autopsy.ts"
+        }
+      ],
+      "invariant": "Pair by mint and observation pool inside the time window. A pool switch gives Unknown. USD leaders and percentage ranks can differ.",
+      "coverage": "HTTP + UI · math-spec-evidence covers duplicate tickers, shuffled rows, both ranks, denominators, mint/pool/snapshot links and reserve values in the card model and X copy. Logic · liquidity covers the earlier window and absent or zero reserve.",
+      "files": [
+        {
+          "label": "math-spec-evidence",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "liquidity",
+          "path": "test/liquidity.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "Inflow at liquidityFlow.move, Outflow at −liquidityFlow.move, Steady between",
+          "path": "test/liquidity.test.ts"
+        },
+        {
+          "label": "is Unknown without an earlier reading, with a changed pool or a zero reserve",
+          "path": "test/liquidity.test.ts"
+        },
+        {
+          "label": "accepts an earlier snapshot only within toleranceHours of the window",
+          "path": "test/liquidity.test.ts"
+        },
+        {
+          "label": "LIQ-01 leaves a mint unread when the same pool address appears under a different mint",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "LIQ-01 uses the earlier reserve as the base even when the same dollars return",
+          "path": "test/math-spec-evidence.test.tsx"
+        }
+      ],
+      "testFiles": [
+        "test/math-spec-evidence.test.tsx",
+        "test/liquidity.test.ts"
+      ]
+    },
+    {
+      "id": "LIQ-02",
+      "group": "Pool depth and liquidity",
+      "title": "Estimated LP change",
+      "source": "Same-pool reserves and prices; liquidity_events provides separate event evidence.",
+      "formula": "For supported constant-product pools, price factor = √(P(now) ÷ P(before)); depth change = (1 + r) ÷ price factor − 1.",
+      "interpretation": "Depth change beyond ±liquidityFlow.lpMove marks LP added / LP removed. Other pool types retain the reserve reading when available. Event records are shown separately with their timestamps. Price and depth split",
+      "question": "How much of the reserve move can the price change explain, and is there a corresponding liquidity event to inspect?",
+      "destination": "Token Autopsy → Liquidity in or out, price and depth figures and timestamped event markers in the reserve waterfall; Market Pulse → Liquidity map; Wallet Check → Liquidity risk to your holdings.",
+      "implementation": [
+        {
+          "label": "LiquidityPulse · ReserveWaterfall",
+          "path": "web/src/components/strip.tsx"
+        },
+        {
+          "label": "LiquidityMapPanel",
+          "path": "web/src/components/liquidity.tsx"
+        },
+        {
+          "label": "WalletLiquidity",
+          "path": "web/src/screens/Wallet.tsx"
+        },
+        {
+          "label": "Price and depth split",
+          "path": "server/lifecycle/liquidity.ts"
+        },
+        {
+          "label": "Autopsy event read",
+          "path": "server/views/autopsy.ts"
+        },
+        {
+          "label": "Holdings liquidity",
+          "path": "server/wallet.ts"
+        }
+      ],
+      "invariant": "A price-only constant-product move has zero depth change. Estimated depth and a CoinGecko removal event have distinct evidence.",
+      "coverage": "HTTP + UI · math-spec-evidence checks zero depth on a price-only move, removal membership and Unknown rendering. Logic · liquidity, questions check the multiplicative identity, supported pools and removal provenance.",
+      "files": [
+        {
+          "label": "math-spec-evidence",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "liquidity",
+          "path": "test/liquidity.test.ts"
+        },
+        {
+          "label": "questions",
+          "path": "test/questions.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "splits a constant-product reserve change so (1 + price)(1 + depth) = 1 + change",
+          "path": "test/liquidity.test.ts"
+        },
+        {
+          "label": "reads swaps alone as no depth change: reserve with √price",
+          "path": "test/liquidity.test.ts"
+        },
+        {
+          "label": "does not split a pool outside liquidityPools",
+          "path": "test/liquidity.test.ts"
+        },
+        {
+          "label": "LIQ-02 preserves a measured Outflow when CoinGecko omits the price needed to infer LP change",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "LIQ-02 detects price-masked depth loss in a pool with flat reported reserve",
+          "path": "test/math-spec-evidence.test.tsx"
+        }
+      ],
+      "testFiles": [
+        "test/math-spec-evidence.test.tsx",
+        "test/liquidity.test.ts",
+        "test/questions.test.ts"
+      ]
+    },
+    {
+      "id": "LIQ-03",
+      "group": "Pool depth and liquidity",
+      "title": "Hot by liquidity",
+      "source": "Price change, volume, buyers, sellers, wallets and LIQ-01/02.",
+      "formula": "Gate on a classified token, a read flow, minimum reserve and no Outflow or LP removal. Count five checks covering price, pace (24 × V₁ₕ against V₂₄ₕ), buyers relative to sellers, wallets, and Inflow or LP added.",
+      "interpretation": "Rank qualifying pools by count of checks, then by relative reserve change, then 24h volume. Display the lifecycle state beside heat.",
+      "question": "Which active pools merit inspection, and what evidence explains why they surfaced?",
+      "destination": "Market Pulse → Hot by liquidity and Liquidity leaders → hottest backed pool. The token evidence link carries the source snapshot ID.",
+      "implementation": [
+        {
+          "label": "HotPanel",
+          "path": "web/src/components/hot.tsx"
+        },
+        {
+          "label": "InsightRail · hottest pool",
+          "path": "web/src/components/insights.tsx"
+        },
+        {
+          "label": "Heat checks and ranking",
+          "path": "server/lifecycle/heat.ts"
+        },
+        {
+          "label": "Liquidity map and leaders",
+          "path": "server/views/liquidity.ts"
+        }
+      ],
+      "invariant": "Only backed pools enter the denominator. A hot Zombie keeps its lifecycle state.",
+      "coverage": "HTTP + UI · math-spec-evidence checks the backed denominator, Zombie label and pinned Autopsy link. Logic · heat checks all five signals and the backing gate.",
+      "files": [
+        {
+          "label": "math-spec-evidence",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "heat",
+          "path": "test/heat.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "counts the five heat signals at their cutoffs",
+          "path": "test/heat.test.ts"
+        },
+        {
+          "label": "reads only backed pools: no Outflow, no LP removal, reserve at least heat.minReserve",
+          "path": "test/heat.test.ts"
+        },
+        {
+          "label": "ranks by signal count, then relative flow, then 24h volume",
+          "path": "test/heat.test.ts"
+        },
+        {
+          "label": "LIQ-03 counts a backed pool with unread signals in coverage, but not as hot",
+          "path": "test/heat.test.ts"
+        },
+        {
+          "label": "LIQ-03 excludes high activity from heat coverage when rising price masks depth loss",
+          "path": "test/math-spec-evidence.test.tsx"
+        }
+      ],
+      "testFiles": [
+        "test/math-spec-evidence.test.tsx",
+        "test/heat.test.ts"
+      ]
+    },
+    {
+      "id": "EXIT-01",
+      "group": "Pool depth and liquidity",
+      "title": "Exit Capacity and Exit over time",
+      "source": "R from snapshots; holder values from top_holders or top-10 share from info; holding USD value from wallet balances.",
+      "formula": "Position share = position USD ÷ R. Position is the eligible top-holder estimate (fallback: average top-10 estimate), the fixed positionProbeUsd, or the wallet's holding. For a time comparison, hold position USD fixed and change R.",
+      "interpretation": "High / Medium / Low / Unknown by exit bands. USD boundaries = R × band limit. Show whether the same-sized position's band widened or narrowed. Estimate by reserve.",
+      "question": "How large is this position beside the available reserve, and did the same exposure become harder to absorb?",
+      "destination": "Token Autopsy → Exit Capacity, the position-to-reserve series in Lifecycle Story, Pool depth; Token Screener → reference Exit Capacity; Wallet Check → Liquidity risk to your holdings.",
+      "implementation": [
+        {
+          "label": "ExitGauge",
+          "path": "web/src/screens/Autopsy.tsx"
+        },
+        {
+          "label": "ExitPositionScale",
+          "path": "web/src/components/read.tsx"
+        },
+        {
+          "label": "LifecycleStory · position / reserve",
+          "path": "web/src/components/story.tsx"
+        },
+        {
+          "label": "PoolDepthCard",
+          "path": "web/src/components/depth.tsx"
+        },
+        {
+          "label": "Screener · reference position",
+          "path": "web/src/screens/Screener.tsx"
+        },
+        {
+          "label": "WalletLiquidity / ExitMeter",
+          "path": "web/src/screens/Wallet.tsx"
+        },
+        {
+          "label": "Exit bands and trend",
+          "path": "server/exit.ts"
+        },
+        {
+          "label": "Reference position",
+          "path": "server/copy/read.ts"
+        },
+        {
+          "label": "Lifecycle series",
+          "path": "server/views/story.ts"
+        },
+        {
+          "label": "Wallet comparison",
+          "path": "server/wallet.ts"
+        }
+      ],
+      "invariant": "Hold the USD position fixed across reserves. With less reserve, the Exit level cannot improve. Missing reserve cannot produce an estimate.",
+      "coverage": "UI · math-spec-evidence checks the two position bases, percentages and labels in Autopsy. Logic · analytics-invariants, invariants, wallet, forward.",
+      "files": [
+        {
+          "label": "math-spec-evidence",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "analytics-invariants",
+          "path": "test/analytics-invariants.test.ts"
+        },
+        {
+          "label": "invariants",
+          "path": "test/invariants.test.ts"
+        },
+        {
+          "label": "wallet",
+          "path": "test/wallet.test.ts"
+        },
+        {
+          "label": "forward",
+          "path": "test/forward.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "levels sit at exit.high and exit.medium inclusive",
+          "path": "test/methodology.test.ts"
+        },
+        {
+          "label": "never improves as the position grows",
+          "path": "test/methodology.test.ts"
+        },
+        {
+          "label": "holds the position fixed and names the direction its levels moved",
+          "path": "test/analytics-invariants.test.ts"
+        },
+        {
+          "label": "EXIT-01 renders the reference position and larger holder against the same reserve",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "EXIT-01 leaves holder capacity unread when only the position is known",
+          "path": "test/math-spec-evidence.test.tsx"
+        }
+      ],
+      "testFiles": [
+        "test/math-spec-evidence.test.tsx",
+        "test/analytics-invariants.test.ts",
+        "test/invariants.test.ts",
+        "test/wallet.test.ts",
+        "test/forward.test.ts",
+        "test/methodology.test.ts"
+      ]
+    },
+    {
+      "id": "POOL-02",
+      "group": "Pool depth and liquidity",
+      "title": "Pool Migration and depth peers",
+      "source": "Token pools, hourly OHLCV, reserves and info categories.",
+      "formula": "Compare equal completed-hour windows around a move. For each pool, share = its V ÷ ΣV of compared pools. Compare changes in main-pool share and total V. For depth peers, compare R and V₂₄ₕ ÷ R within the sector or launchpad fallback.",
+      "interpretation": "Migration checks a shift in main-pool share before checking a fall in overall volume. Depth shows reserve rank and state counts by Exit band.",
+      "question": "Did trading move to another pool or fade across the pools read? How deep is this pool relative to similar tokens?",
+      "destination": "Token Autopsy → Pool Migration and Category map beside pool depth; Token Screener → Liquidity by DEX and selected-token preview.",
+      "implementation": [
+        {
+          "label": "PoolMigration / PoolStatus",
+          "path": "web/src/components/migration.tsx"
+        },
+        {
+          "label": "CategoryMapCard",
+          "path": "web/src/components/depth.tsx"
+        },
+        {
+          "label": "DexLiquidityMap",
+          "path": "web/src/components/dexmap.tsx"
+        },
+        {
+          "label": "Pool migration",
+          "path": "server/lifecycle/pools.ts"
+        },
+        {
+          "label": "Depth peers",
+          "path": "server/lifecycle/depth.ts"
+        },
+        {
+          "label": "Venue liquidity",
+          "path": "server/views/liquidity.ts"
+        },
+        {
+          "label": "Autopsy assembly",
+          "path": "server/views/autopsy.ts"
+        }
+      ],
+      "invariant": "Migration needs comparable activity from distinct pools. A single pool cannot show a shift between pools.",
+      "coverage": "Logic · pools, migration, depth.",
+      "files": [
+        {
+          "label": "pools",
+          "path": "test/pools.test.ts"
+        },
+        {
+          "label": "migration",
+          "path": "test/migration.test.ts"
+        },
+        {
+          "label": "depth",
+          "path": "test/depth.test.ts"
+        }
+      ],
+      "priority": "P1",
+      "checks": [
+        {
+          "label": "uses equal windows, leaves out the split hour and the unfinished hour",
+          "path": "test/migration.test.ts"
+        },
+        {
+          "label": "names a move out of the main pool and compares its change with the token across pools",
+          "path": "test/migration.test.ts"
+        },
+        {
+          "label": "does not compare under windowMinHours and says why",
+          "path": "test/migration.test.ts"
+        },
+        {
+          "label": "POOL-02 prioritizes a shift away from the main pool when both pools also lose volume",
+          "path": "test/migration.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/pools.test.ts",
+        "test/migration.test.ts",
+        "test/depth.test.ts"
+      ]
+    },
+    {
+      "id": "POOL-03",
+      "group": "Pool depth and liquidity",
+      "title": "Reserve by pool",
+      "source": "CoinGecko tokens/{mint}/pools → reserve_in_usd, pool address and DEX, with POOL-01's stored main reserve.",
+      "formula": "Sum positive USD reserves across the pools read and divide each pool's reserve by that sum. Draw EXIT-01's fixed positions against the main reserve on a log axis.",
+      "interpretation": "Include the main pool and up to pools.compare total pools, prioritizing active alternatives by reserve. The ladder uses the supplemental main reserve when available, with the observation reserve as fallback. With no positive pool reads, the reserve bar uses the observation’s main pool alone when available. Depth rules and coverage",
+      "question": "Where is this token's liquidity concentrated, and how large is a position relative to the pool that supplied its state metrics?",
+      "destination": "Token Autopsy → How deep is its pool?; Token Screener → selected-token preview. Both render depth.pools, depth.ladder and depth.bands.",
+      "implementation": [
+        {
+          "label": "PoolDepthCard · reserve bar and position ladder",
+          "path": "web/src/components/depth.tsx"
+        },
+        {
+          "label": "Autopsy · main view",
+          "path": "web/src/screens/Autopsy.tsx"
+        },
+        {
+          "label": "Screener · SidePanel",
+          "path": "web/src/screens/Screener.tsx"
+        },
+        {
+          "label": "Reserve shares and position ladder",
+          "path": "server/lifecycle/depth.ts"
+        },
+        {
+          "label": "Autopsy and Screener depth reads",
+          "path": "server/views/autopsy.ts"
+        }
+      ],
+      "invariant": "The reserve breakdown and position ladder use the reported pool reserves and retain the stored main pool reference.",
+      "coverage": "Logic · depth.",
+      "files": [
+        {
+          "label": "depth",
+          "path": "test/depth.test.ts"
+        }
+      ],
+      "priority": "P1",
+      "checks": [
+        {
+          "label": "sums positive pool reserves while sizing positions against the supplemental main reserve",
+          "path": "test/depth.test.ts"
+        },
+        {
+          "label": "puts the ladder against the main reserve and names the Exit bands",
+          "path": "test/depth.test.ts"
+        },
+        {
+          "label": "falls back to the snapshot reserve, then to a coverage line",
+          "path": "test/depth.test.ts"
+        },
+        {
+          "label": "POOL-03 preserves the selected pool ladder when a deeper alternative is the only fresh reserve",
+          "path": "test/depth.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/depth.test.ts"
+      ]
+    },
+    {
+      "id": "LIQ-04",
+      "group": "Pool depth and liquidity",
+      "title": "Liquidity backing",
+      "source": "LIQ-01/02, removal events, V₂₄ₕ, R, EXIT-01 and TRADE-02.",
+      "formula": "Compare V₂₄ₕ ÷ R against the turnover cutoff, and the inferred depth move against liquidityFlow.lpMove. Sum net USD and volume share among the five busiest wallets for supporting evidence.",
+      "interpretation": "First matching rule sets LP removed, Draining, Thin for its volume, Not read, Filling, Price-led or Steady. Outflow can carry a price-led reason. Backing rules",
+      "question": "Is this state backed by the reserve, or does the same volume sit on thinning or price-led depth?",
+      "destination": "Token Autopsy → Liquidity in or out shows answer.liquidity.verdict and figures.turnover against the cutoff. Top wallets by volume carries the wallet evidence (TRADE-02).",
+      "implementation": [
+        {
+          "label": "LiquidityPulse",
+          "path": "web/src/components/strip.tsx"
+        },
+        {
+          "label": "TopTradersCard",
+          "path": "web/src/screens/Autopsy.tsx"
+        },
+        {
+          "label": "Backing verdict and figures",
+          "path": "server/lifecycle/backing.ts"
+        },
+        {
+          "label": "Autopsy evidence inputs",
+          "path": "server/views/autopsy.ts"
+        }
+      ],
+      "invariant": "Precedence favors removal, then draining and thinness. The reserve estimate keeps its notice.",
+      "coverage": "Logic · heat, answer.",
+      "files": [
+        {
+          "label": "heat",
+          "path": "test/heat.test.ts"
+        },
+        {
+          "label": "answer",
+          "path": "test/answer.test.ts"
+        }
+      ],
+      "priority": "P1",
+      "checks": [
+        {
+          "label": "takes the first rule that applies",
+          "path": "test/heat.test.ts"
+        },
+        {
+          "label": "tests turnover in multiples of reserve with an inclusive cutoff",
+          "path": "test/heat.test.ts"
+        },
+        {
+          "label": "uses the absolute depth cutoff to distinguish price-led inflow from filling",
+          "path": "test/heat.test.ts"
+        },
+        {
+          "label": "LIQ-04 lets a returned removal event override Inflow and high turnover",
+          "path": "test/heat.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/heat.test.ts",
+        "test/answer.test.ts"
+      ]
+    },
+    {
+      "id": "STATE-01",
+      "group": "Trading behavior and lifecycle",
+      "title": "Zombie Detector",
+      "source": "Pool transactions, volume_usd, reserve and age; trade sample for concentration.",
+      "formula": "Compute T₂₄ₕ ÷ W₂₄ₕ; buyer–seller overlap ÷ W₂₄ₕ; top-five senders' USD ÷ sample USD; V₂₄ₕ ÷ R; W₆ₕ ÷ W₂₄ₕ when age, wallets and volume pass the expansion gates.",
+      "interpretation": "Anomaly Score = count of fired checks. Snapshot scores have up to four checks; Autopsy's trade sample can add concentration to its audit. Missing inputs do not fire. Zombie Detector",
+      "question": "Does high volume come with broad participation, or do repeated or concentrated trades merit a closer look?",
+      "destination": "Token Autopsy → Rule audit, Trading Structure; Token Screener → state and score; Market Pulse / Daily Research → Zombie share.",
+      "implementation": [
+        {
+          "label": "RuleAudit",
+          "path": "web/src/screens/Autopsy.tsx"
+        },
+        {
+          "label": "TradingStructure",
+          "path": "web/src/components/structure.tsx"
+        },
+        {
+          "label": "StateEvidence",
+          "path": "web/src/screens/Screener.tsx"
+        },
+        {
+          "label": "Market Pulse · DailyBrief",
+          "path": "web/src/screens/MarketPulse.tsx"
+        },
+        {
+          "label": "Daily Research · Article",
+          "path": "web/src/screens/Research.tsx"
+        },
+        {
+          "label": "Detector checks",
+          "path": "server/detectors/zombie.ts"
+        },
+        {
+          "label": "Snapshot score",
+          "path": "server/lifecycle/classify.ts"
+        },
+        {
+          "label": "Trade sample audit",
+          "path": "server/views/autopsy.ts"
+        }
+      ],
+      "invariant": "The score counts fired checks. A sampled concentration read and the stored lifecycle score have distinct scopes.",
+      "coverage": "Logic · invariants, methodology, cases.",
+      "files": [
+        {
+          "label": "invariants",
+          "path": "test/invariants.test.ts"
+        },
+        {
+          "label": "methodology",
+          "path": "test/methodology.test.ts"
+        },
+        {
+          "label": "cases",
+          "path": "test/cases.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "repetition fires at signals.repetition trades per wallet, not below",
+          "path": "test/methodology.test.ts"
+        },
+        {
+          "label": "concentration needs a trade sample and fires at signals.concentration of its USD",
+          "path": "test/methodology.test.ts"
+        },
+        {
+          "label": "never fires a signal on a missing input and says what is missing instead",
+          "path": "test/methodology.test.ts"
+        },
+        {
+          "label": "STATE-01 separates extreme absolute volume from reserve-relative turnover and repetition",
+          "path": "test/methodology.test.ts"
+        },
+        {
+          "label": "STATE-01 counts concentration in the trade audit without changing the snapshot score",
+          "path": "test/math-spec-evidence.test.tsx"
+        }
+      ],
+      "testFiles": [
+        "test/invariants.test.ts",
+        "test/methodology.test.ts",
+        "test/cases.test.ts",
+        "test/math-spec-evidence.test.tsx"
+      ]
+    },
+    {
+      "id": "STATE-02",
+      "group": "Trading behavior and lifecycle",
+      "title": "Lifecycle rules",
+      "source": "Snapshot metrics, stored state and reserve history.",
+      "formula": "Compare V₆ₕ ÷ 6 with (V₂₄ₕ − V₆ₕ) ÷ 18 for revival and V₂₄ₕ ÷ 24 for decline. Compare current R with the stored reserve peak in reserveWindowHours.",
+      "interpretation": "Ordered rules record Unknown, Dormant, Zombie, Reviving, Declining, Golden or Alive with a reason code. Decline uses a repeat reading or a reserve drawdown and has a separate hold threshold. Golden adds TRADE-03.",
+      "question": "What changed since the previous reading, and which metric and baseline triggered the move?",
+      "destination": "Lifecycle Feed → move lanes and recorded reasons; Token Autopsy → Evidence → The move and the market around it for the rule and Before / At move / Now, and Lifecycle Story for the snapshot charts.",
+      "implementation": [
+        {
+          "label": "FeedLanes",
+          "path": "web/src/components/lanes.tsx"
+        },
+        {
+          "label": "FeedRow",
+          "path": "web/src/components/feed.tsx"
+        },
+        {
+          "label": "MoveVerdict",
+          "path": "web/src/components/verdict.tsx"
+        },
+        {
+          "label": "LifecycleStory",
+          "path": "web/src/components/story.tsx"
+        },
+        {
+          "label": "Classifier and reserve base",
+          "path": "server/lifecycle/classify.ts"
+        },
+        {
+          "label": "Snapshot state and transition recording",
+          "path": "server/snapshot.ts"
+        },
+        {
+          "label": "Feed evidence",
+          "path": "server/views/feed.ts"
+        },
+        {
+          "label": "Pinned move evidence",
+          "path": "server/views/autopsy.ts"
+        }
+      ],
+      "invariant": "Threshold, rule precedence and coverage determine the state and reason. Frozen observations replay to their recorded results.",
+      "coverage": "Logic · invariants, cases, feed-read, pin.",
+      "files": [
+        {
+          "label": "invariants",
+          "path": "test/invariants.test.ts"
+        },
+        {
+          "label": "cases",
+          "path": "test/cases.test.ts"
+        },
+        {
+          "label": "feed-read",
+          "path": "test/feed-read.test.ts"
+        },
+        {
+          "label": "pin",
+          "path": "test/pin.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "Dormant at zero trades comes before the reserve floor",
+          "path": "test/methodology.test.ts"
+        },
+        {
+          "label": "Reviving needs revivalRate, revivalWallets and a pool older than revivalAgeHours",
+          "path": "test/methodology.test.ts"
+        },
+        {
+          "label": "volume decay sits at declineRate and holds at declineHoldRate",
+          "path": "test/methodology.test.ts"
+        },
+        {
+          "label": "STATE-02 keeps a first slow window Alive and records decline when the same decay repeats",
+          "path": "test/methodology.test.ts"
+        },
+        {
+          "label": "STATE-02 distinguishes omitted transaction counts from explicitly zero swaps",
+          "path": "test/math-spec-evidence.test.tsx"
+        }
+      ],
+      "testFiles": [
+        "test/invariants.test.ts",
+        "test/cases.test.ts",
+        "test/feed-read.test.ts",
+        "test/pin.test.ts",
+        "test/methodology.test.ts",
+        "test/math-spec-evidence.test.tsx"
+      ]
+    },
+    {
+      "id": "TRADE-01",
+      "group": "Trading behavior and lifecycle",
+      "title": "Wallet sides",
+      "source": "CoinGecko 24h buyers, sellers and unique wallets.",
+      "formula": "Both sides = buyers + sellers − W, clamped to [0, W]. Subtract overlap from buyers and sellers to get the one-way counts, floor at zero, and divide each count by W.",
+      "interpretation": "Accumulation requires an Active state, enough wallets and bought-only wallets above both a share threshold and a ratio to sold-only wallets (denominator floored at one).",
+      "question": "Are the reported participants mostly buying, selling or trading both sides?",
+      "destination": "Token Screener → Participant Breakdown, Accumulation preset; Token Autopsy → Who trades it 24h count bar.",
+      "implementation": [
+        {
+          "label": "ParticipantBreakdown",
+          "path": "web/src/components/participants.tsx"
+        },
+        {
+          "label": "Screener · SidesCell and preset",
+          "path": "web/src/screens/Screener.tsx"
+        },
+        {
+          "label": "WhoCard",
+          "path": "web/src/components/strip.tsx"
+        },
+        {
+          "label": "Shared wallet-side and Accumulation rules",
+          "path": "shared/participants.ts"
+        }
+      ],
+      "invariant": "Both-side participation accounts for the buyer/seller overlap. Thin or inconsistent reads suppress interpretation.",
+      "coverage": "Logic · structure, strip.",
+      "files": [
+        {
+          "label": "structure",
+          "path": "test/structure.test.ts"
+        },
+        {
+          "label": "strip",
+          "path": "test/strip.test.ts"
+        }
+      ],
+      "priority": "P1",
+      "checks": [
+        {
+          "label": "conserves unique wallets across the three disjoint sides",
+          "path": "test/traders.test.ts"
+        },
+        {
+          "label": "clamps reported overlap without inventing missing participants",
+          "path": "test/traders.test.ts"
+        },
+        {
+          "label": "returns no proportions when the wallet denominator or either side is unread",
+          "path": "test/traders.test.ts"
+        },
+        {
+          "label": "TRADE-01 rejects apparent buying pressure when most buyers also sold",
+          "path": "test/traders.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/structure.test.ts",
+        "test/strip.test.ts",
+        "test/traders.test.ts"
+      ]
+    },
+    {
+      "id": "TRADE-02",
+      "group": "Trading behavior and lifecycle",
+      "title": "Trade-window wallet activity",
+      "source": "pools/{pool}/trades/range or pools/{pool}/trades: tx_from_address, kind, volume_in_usd, block_timestamp, tx_hash. Analyst top_holders adds holder matches.",
+      "formula": "Group by sender. For buys B and sells S, compute gross B + S, net B − S, net side (B − S) ÷ (B + S), and gross ÷ R. Also compute top-five, two-way and repeat one-way shares of sample volume.",
+      "interpretation": "Rank by gross volume; group by behavior, including a reserve-sized entry that holds. Compare before and after a lifecycle move only with enough trades on both sides. Show sample coverage and Solscan evidence. Trading Structure Missing holder values remain unread.",
+      "question": "Which addresses made the volume, which side were they on, and did their share change at the move?",
+      "destination": "Token Autopsy → Who trades it and Wallet map (who), Top wallets by volume (traders), Trading Structure (structure). Wallet map plots net side × gross volume relative to reserve, with USD when reserve is unavailable.",
+      "implementation": [
+        {
+          "label": "WhoCard / WalletMap",
+          "path": "web/src/components/strip.tsx"
+        },
+        {
+          "label": "TopTradersCard / EvidenceLog",
+          "path": "web/src/screens/Autopsy.tsx"
+        },
+        {
+          "label": "TradingStructure",
+          "path": "web/src/components/structure.tsx"
+        },
+        {
+          "label": "Trade and holder reads",
+          "path": "server/views/autopsy.ts"
+        },
+        {
+          "label": "Wallet grouping",
+          "path": "server/lifecycle/strip.ts"
+        },
+        {
+          "label": "Wallet ranking",
+          "path": "server/lifecycle/traders.ts"
+        },
+        {
+          "label": "Window comparisons",
+          "path": "server/lifecycle/structure.ts"
+        }
+      ],
+      "invariant": "Rankings use the covered trade window and observed USD amounts. Partial coverage stays explicit.",
+      "coverage": "Logic · traders checks full-window shares after rank truncation and missing holder values. strip and structure check wallet groups and windows.",
+      "files": [
+        {
+          "label": "traders",
+          "path": "test/traders.test.ts"
+        },
+        {
+          "label": "strip",
+          "path": "test/strip.test.ts"
+        },
+        {
+          "label": "structure",
+          "path": "test/structure.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "ranks wallets by window volume and marks the side of each",
+          "path": "test/traders.test.ts"
+        },
+        {
+          "label": "names a sample and an unread holder list",
+          "path": "test/traders.test.ts"
+        },
+        {
+          "label": "measures listed wallet shares against the full trade window before truncating the ranking",
+          "path": "test/traders.test.ts"
+        },
+        {
+          "label": "TRADE-02 aggregates opposing swaps before ranking",
+          "path": "test/traders.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/traders.test.ts",
+        "test/strip.test.ts",
+        "test/structure.test.ts"
+      ]
+    },
+    {
+      "id": "TRADE-03",
+      "group": "Trading behavior and lifecycle",
+      "title": "Golden confirmation",
+      "source": "Analyst trades/range, holders_chart, pool reserve and snapshot score.",
+      "formula": "Large entry = wallet buys ÷ R ≥ golden.entryShare. Held when sells ≤ (1 − golden.holdConviction) × buys. Compare one-way buy and sell USD in the last hour and the setup window; count two-way wallets; measure holder growth as H(now) ÷ H(before) − 1.",
+      "interpretation": "Six checks qualify an Alive setup. A whole follow-up read must confirm enough of the same entries still hold, reserve holds within its limit and the score and reserve gates still pass. The check repeats on later snapshots. Golden rules",
+      "question": "Was the buying material for this pool, and did those same entries still hold when the pool was read again?",
+      "destination": "Token Autopsy → Golden over time; Token Screener → Golden stages; Lifecycle Feed → Where large entries hold; Wallet Check → holding and watchlist evidence.",
+      "implementation": [
+        {
+          "label": "GoldenTimeline",
+          "path": "web/src/components/golden.tsx"
+        },
+        {
+          "label": "GoldenLadder / GoldenStageChip",
+          "path": "web/src/components/golden-stage.tsx"
+        },
+        {
+          "label": "FeedLanes",
+          "path": "web/src/components/lanes.tsx"
+        },
+        {
+          "label": "Wallet · TradingEvidence",
+          "path": "web/src/screens/Wallet.tsx"
+        },
+        {
+          "label": "Setup and hold checks",
+          "path": "server/lifecycle/flow.ts"
+        },
+        {
+          "label": "Trade and holder evidence reads",
+          "path": "server/golden-read.ts"
+        },
+        {
+          "label": "Snapshot confirmation",
+          "path": "server/snapshot.ts"
+        },
+        {
+          "label": "Golden history",
+          "path": "server/lifecycle/golden.ts"
+        }
+      ],
+      "invariant": "Entry size uses buys over reserve. Golden confirmation requires held evidence and the confirmation checks.",
+      "coverage": "Logic · golden, golden-sql, wallet.",
+      "files": [
+        {
+          "label": "golden",
+          "path": "test/golden.test.ts"
+        },
+        {
+          "label": "golden-sql",
+          "path": "test/golden-sql.test.ts"
+        },
+        {
+          "label": "wallet",
+          "path": "test/wallet.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "a large entry bought entryShare of the reserve and holds while it sold at most 1 − holdConviction",
+          "path": "test/golden.test.ts"
+        },
+        {
+          "label": "the next snapshot confirms the setup when the entries hold and the reserve stays within reserveDrop",
+          "path": "test/watch.test.ts"
+        },
+        {
+          "label": "the confirmation fails on a sold entry, a reserve drop or a partial read",
+          "path": "test/watch.test.ts"
+        },
+        {
+          "label": "TRADE-03 does not replace a sold setup entry with a new follow-up buyer",
+          "path": "test/golden.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/golden.test.ts",
+        "test/golden-sql.test.ts",
+        "test/wallet.test.ts",
+        "test/watch.test.ts"
+      ]
+    },
+    {
+      "id": "TRADE-04",
+      "group": "Trading behavior and lifecycle",
+      "title": "Change around the move",
+      "source": "Stored transactions, wallets, volume and reserves; TRADE-02 for the sampled addresses.",
+      "formula": "Compare T ÷ W and W in matched nonoverlapping stored windows near the move; compare V ÷ R and other pool ratios before, at and now. Name material moves relative to structure.changeMin.",
+      "interpretation": "Report which measure changed and the comparison window. A pool switch or thin split is shown as a coverage limitation. Questions to the move · Trading structure",
+      "question": "Did activity change because fewer wallets traded, or because repeated trading eased?",
+      "destination": "Token Autopsy → What changed in the market (questions), Trading Structure (structure).",
+      "implementation": [
+        {
+          "label": "MoveQuestions",
+          "path": "web/src/components/questions.tsx"
+        },
+        {
+          "label": "TradingStructure",
+          "path": "web/src/components/structure.tsx"
+        },
+        {
+          "label": "Move comparisons",
+          "path": "server/lifecycle/questions.ts"
+        },
+        {
+          "label": "Trade-window structure",
+          "path": "server/lifecycle/structure.ts"
+        },
+        {
+          "label": "Snapshot and trade alignment",
+          "path": "server/views/autopsy.ts"
+        }
+      ],
+      "invariant": "Participant changes require comparable windows. Thin samples retain their counts and suppress address comparisons.",
+      "coverage": "Logic · questions, structure.",
+      "files": [
+        {
+          "label": "questions",
+          "path": "test/questions.test.ts"
+        },
+        {
+          "label": "structure",
+          "path": "test/structure.test.ts"
+        }
+      ],
+      "priority": "P1",
+      "checks": [
+        {
+          "label": "tells fewer traders from the same traders trading less",
+          "path": "test/questions.test.ts"
+        },
+        {
+          "label": "compares two windows that do not overlap",
+          "path": "test/questions.test.ts"
+        },
+        {
+          "label": "prints both sample sides and does not compare wallets inside a thin sample",
+          "path": "test/questions.test.ts"
+        },
+        {
+          "label": "TRADE-04 withholds a participant change when the later six-hour wallet denominator is zero",
+          "path": "test/questions.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/questions.test.ts",
+        "test/structure.test.ts"
+      ]
+    },
+    {
+      "id": "STATE-03",
+      "group": "Trading behavior and lifecycle",
+      "title": "Rule margins",
+      "source": "STATE-01/02 stored metrics and rule cutoffs.",
+      "formula": "Measure the directional gap from the relevant cutoff as a share of that cutoff, using the classifier's reserve base and rate definitions.",
+      "interpretation": "Name the nearest applicable condition or recovery threshold, flag already-crossed readings, and withhold a margin when the state or data has no applicable comparison. Margins",
+      "question": "Which metric is closest to the edge of the current rule, and what would another snapshot need to confirm?",
+      "destination": "Token Autopsy → Distance to the next state (margins), Next reading.",
+      "implementation": [
+        {
+          "label": "MarginsCard",
+          "path": "web/src/components/durability.tsx"
+        },
+        {
+          "label": "MoveVerdict · Next reading",
+          "path": "web/src/components/verdict.tsx"
+        },
+        {
+          "label": "Rule margins",
+          "path": "server/lifecycle/margins.ts"
+        },
+        {
+          "label": "Autopsy next reading",
+          "path": "server/views/autopsy.ts"
+        }
+      ],
+      "invariant": "Margins use the classifier's reserve base and distinguish a crossed cutoff from a confirmed state change.",
+      "coverage": "Logic · margins, analytics-invariants.",
+      "files": [
+        {
+          "label": "margins",
+          "path": "test/margins.test.ts"
+        },
+        {
+          "label": "analytics-invariants",
+          "path": "test/analytics-invariants.test.ts"
+        }
+      ],
+      "priority": "P1",
+      "checks": [
+        {
+          "label": "the reserve drop the margin reads is the drop the classifier read",
+          "path": "test/analytics-invariants.test.ts"
+        },
+        {
+          "label": "Alive is never past any cutoff except a volume decay the classifier has not confirmed",
+          "path": "test/analytics-invariants.test.ts"
+        },
+        {
+          "label": "Declining by volume or on hold sits at or below the recovery rate",
+          "path": "test/analytics-invariants.test.ts"
+        },
+        {
+          "label": "STATE-03 reports an already-crossed decay threshold while the stored state is still Alive",
+          "path": "test/margins.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/margins.test.ts",
+        "test/analytics-invariants.test.ts"
+      ]
+    },
+    {
+      "id": "HIST-01",
+      "group": "Aggregation, exposure and outcomes",
+      "title": "Confirmation and durability",
+      "source": "Stored observations and transitions from STATE-02.",
+      "formula": "Compare a move's destination with the next stored reading of the mint. Count elapsed hours, later observations in the current run and recent classified moves.",
+      "interpretation": "Held / Went back / Moved on / Pending. Run thresholds give New / Holding / Settled / Unsettled / Unknown. Same-type base rate = held ÷ read again. Confirmation",
+      "question": "Did the move survive another read, and has the token kept changing state?",
+      "destination": "Market Pulse → move confirmation; Lifecycle Feed → move outcomes; Token Autopsy → State Durability; Token Screener → durability.",
+      "implementation": [
+        {
+          "label": "MoveConfirmCard",
+          "path": "web/src/components/checks.tsx"
+        },
+        {
+          "label": "OutcomeChip / OutcomeBar",
+          "path": "web/src/components/feed.tsx"
+        },
+        {
+          "label": "MoveVerdict",
+          "path": "web/src/components/verdict.tsx"
+        },
+        {
+          "label": "DurabilityCard",
+          "path": "web/src/components/durability.tsx"
+        },
+        {
+          "label": "Screener · HoldCell",
+          "path": "web/src/screens/Screener.tsx"
+        },
+        {
+          "label": "Move checks",
+          "path": "server/lifecycle/confirm.ts"
+        },
+        {
+          "label": "Next observation lookup",
+          "path": "server/store.ts"
+        },
+        {
+          "label": "Confirmation rates",
+          "path": "server/views/confirm.ts"
+        },
+        {
+          "label": "Durability",
+          "path": "server/lifecycle/durability.ts"
+        }
+      ],
+      "invariant": "The next reading determines held, reverted or onward. Unknown and missing stay pending and outside the measured denominator.",
+      "coverage": "Logic · confirm, durability, analytics-invariants.",
+      "files": [
+        {
+          "label": "confirm",
+          "path": "test/confirm.test.ts"
+        },
+        {
+          "label": "durability",
+          "path": "test/durability.test.ts"
+        },
+        {
+          "label": "analytics-invariants",
+          "path": "test/analytics-invariants.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "tallies every move once",
+          "path": "test/confirm.test.ts"
+        },
+        {
+          "label": "stays pending without a later reading or when it is Unknown",
+          "path": "test/confirm.test.ts"
+        },
+        {
+          "label": "does not name a move with fewer than confirmMin moves read again",
+          "path": "test/confirm.test.ts"
+        },
+        {
+          "label": "HIST-01 keeps the same held rate when pending moves are added to the same move type",
+          "path": "test/confirm.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/confirm.test.ts",
+        "test/durability.test.ts",
+        "test/analytics-invariants.test.ts"
+      ]
+    },
+    {
+      "id": "HIST-02",
+      "group": "Aggregation, exposure and outcomes",
+      "title": "Track Record and Four reads",
+      "source": "Paired snapshots, depth bands, wallet sides and run history.",
+      "formula": "Track Record counts earlier-state → current-state pairs in the selected scope, with coverage. The headline displays the elapsed hours between the snapshots rounded to the nearest hour. The separate A day later read pairs a token's first reading in a state with a later reading near the configured horizon and counts destination states, optionally by depth band.",
+      "interpretation": "Four reads tally participation, flow, historical quiet outcomes and durability marks. Rules yield Holds steady / Watch / At risk of a state change / Not read. Thin depth bands fall back to the state group when it has enough peers. Four reads",
+      "question": "What happened to comparable readings, and which pieces of today's evidence agree or conflict?",
+      "destination": "Market Pulse → Track Record, State Transition Matrix; Token Autopsy decision strip → {hours}h after reading {state}; Token Screener, Wallet Check and Survival Study → Four reads.",
+      "implementation": [
+        {
+          "label": "TransitionMatrix",
+          "path": "web/src/screens/MarketPulse.tsx"
+        },
+        {
+          "label": "DecisionStrip",
+          "path": "web/src/components/strip.tsx"
+        },
+        {
+          "label": "ReadDots / ReadsPanel / DayLaterPanel",
+          "path": "web/src/components/reads.tsx"
+        },
+        {
+          "label": "Track Record matrix",
+          "path": "server/views/pulse.ts"
+        },
+        {
+          "label": "Historical outcome pairs",
+          "path": "server/store.ts"
+        },
+        {
+          "label": "Participation outcomes",
+          "path": "server/lifecycle/strip.ts"
+        },
+        {
+          "label": "Shared Four reads rules",
+          "path": "shared/regime.ts"
+        }
+      ],
+      "invariant": "Each eligible earlier mint contributes one outcome or one unread. Each Four reads result follows its coverage rules.",
+      "coverage": "Logic · analytics-invariants, regime, strip.",
+      "files": [
+        {
+          "label": "analytics-invariants",
+          "path": "test/analytics-invariants.test.ts"
+        },
+        {
+          "label": "regime",
+          "path": "test/regime.test.ts"
+        },
+        {
+          "label": "strip",
+          "path": "test/strip.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "each row adds up to the tokens recorded in it, and Unknown is never a row",
+          "path": "test/analytics-invariants.test.ts"
+        },
+        {
+          "label": "sums outcomes by state and band, faded excluding the same state",
+          "path": "test/regime.test.ts"
+        },
+        {
+          "label": "falls back to the state, then to unread, below confirmMin",
+          "path": "test/regime.test.ts"
+        },
+        {
+          "label": "HIST-02 keeps later entrants out of the matrix even if all of them are Zombie",
+          "path": "test/analytics-invariants.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/analytics-invariants.test.ts",
+        "test/regime.test.ts",
+        "test/strip.test.ts"
+      ]
+    },
+    {
+      "id": "WALLET-01",
+      "group": "Aggregation, exposure and outcomes",
+      "title": "Holdings risk",
+      "source": "CoinGecko wallet balances, joined by mint to state, move, flow, Exit and durability.",
+      "formula": "Holding weight = USD value ÷ total checked USD. Sum weights by grade or exposure flag. For paired reserves, compare today's holding USD ÷ R(before) and today's holding USD ÷ R(now).",
+      "interpretation": "Unread when no classified state; otherwise Risk → Watch → Ok in priority order. Risk flags include adverse states or recent adverse moves, Outflow, LP removed and Low Exit. Watch flags include Medium Exit, Unsettled, Golden lost and Inflow.",
+      "question": "Which holdings need attention, what caused the flag, and how much of my checked value is exposed?",
+      "destination": "Wallet Check → Holdings risk, Liquidity risk to your holdings.",
+      "implementation": [
+        {
+          "label": "Holdings / WalletLiquidity",
+          "path": "web/src/screens/Wallet.tsx"
+        },
+        {
+          "label": "Holdings grades",
+          "path": "server/wallet.ts"
+        },
+        {
+          "label": "API routes",
+          "path": "server/app.ts"
+        }
+      ],
+      "invariant": "Weights use checked value. Grade precedence preserves LP removal and Low Exit. Exit comparisons hold position value fixed.",
+      "coverage": "Logic · wallet.",
+      "files": [
+        {
+          "label": "wallet",
+          "path": "test/wallet.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "groups the shares of the checked value by grade and trend",
+          "path": "test/wallet.test.ts"
+        },
+        {
+          "label": "grades Outflow with LP removed as risk and slowing, worst reason first",
+          "path": "test/wallet.test.ts"
+        },
+        {
+          "label": "reads every holding with a flow and sets the same position against the reserve then and now",
+          "path": "test/wallet.test.ts"
+        },
+        {
+          "label": "WALLET-01 keeps unread value in the checked base and native value outside it",
+          "path": "test/wallet.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/wallet.test.ts"
+      ]
+    },
+    {
+      "id": "WALLET-02",
+      "group": "Aggregation, exposure and outcomes",
+      "title": "Saved token flags",
+      "source": "Saved Solana mints joined locally to the latest GET /api/tokens snapshot by mint.",
+      "formula": "Count matched mints out of saved mints. Among matched rows, flag Zombie, Declining, Dormant, Outflow, LP removal or Low Exit for the fixed reference position (EXIT-01). Count each matched mint once.",
+      "interpretation": "Flagged rows sort first. Mints absent from the snapshot count as missing. State reason, latest move, trading evidence and Liquidity Flow reuse the stored snapshot results.",
+      "question": "Which saved tokens changed state, lost liquidity or have Low Exit Capacity?",
+      "destination": "My Watchlist → saved token table. Watchlist moves opens the same mint scope in Lifecycle Feed.",
+      "implementation": [
+        {
+          "label": "WatchlistCheck",
+          "path": "web/src/screens/Watchlist.tsx"
+        },
+        {
+          "label": "LifecycleFeed",
+          "path": "web/src/components/feed.tsx"
+        },
+        {
+          "label": "Local mint join and flags",
+          "path": "shared/watchlist.ts"
+        },
+        {
+          "label": "Token API",
+          "path": "server/app.ts"
+        },
+        {
+          "label": "Screener snapshot",
+          "path": "server/views/screener.ts"
+        }
+      ],
+      "invariant": "Match and count by saved mint. Missing mints stay visible in coverage, and flagged rows sort first.",
+      "coverage": "HTTP + UI · math-spec-evidence checks the saved mint join, one missing mint, one flagged mint, order, and exclusion of an unsaved token with the same symbol. Logic · watchlist-invariants checks distinct mint conservation, independent risk reasons and missing evidence.",
+      "files": [
+        {
+          "label": "math-spec-evidence",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "watchlist-invariants",
+          "path": "test/watchlist-invariants.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "joins by distinct saved mint and counts missing mints outside the matched sample",
+          "path": "test/watchlist-invariants.test.ts"
+        },
+        {
+          "label": "flags each risk category independently and counts overlapping risks once",
+          "path": "test/watchlist-invariants.test.ts"
+        },
+        {
+          "label": "keeps unread evidence out of the risk count and preserves order within each risk group",
+          "path": "test/watchlist-invariants.test.ts"
+        },
+        {
+          "label": "WALLET-02 recomputes flags after a newer snapshot and keeps missing mints in saved coverage",
+          "path": "test/watchlist-invariants.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/math-spec-evidence.test.tsx",
+        "test/watchlist-invariants.test.ts"
+      ]
+    },
+    {
+      "id": "COHORT-01",
+      "group": "Aggregation, exposure and outcomes",
+      "title": "Activity by age and launchpad",
+      "source": "Observed launches from pool discovery and Analyst age cohorts, with pool creation times and current states.",
+      "formula": "Age = snapshot time − pool creation time. For age ≥ n, count Active mints ÷ classified eligible mints. Group the same age band by launchpad.",
+      "interpretation": "Publish k of n when the cohort reaches its minimum. Active includes Golden, Alive, Reviving and Declining. This reads current activity among observed launches that reached the age floor.",
+      "question": "Among observed launches old enough to compare, how many still trade in an Active state?",
+      "destination": "Survival Study → Active at an age, Launchpad Comparison, Survival curve, Share 7d+ comparison (uses the selected age, classified counts and the same minimum-sample gate); Daily Research → Share launchpad comparison at publication; Token Screener → linked cohort.",
+      "implementation": [
+        {
+          "label": "ActiveAtAge / LaunchpadComparison / Curve",
+          "path": "web/src/screens/Survival.tsx"
+        },
+        {
+          "label": "Screener · cohort filter",
+          "path": "web/src/screens/Screener.tsx"
+        },
+        {
+          "label": "Cohort and launchpad breakdown",
+          "path": "server/views/survival.ts"
+        },
+        {
+          "label": "Age buckets",
+          "path": "server/views/pulse.ts"
+        },
+        {
+          "label": "Launchpad attribution",
+          "path": "server/universe/pools.ts"
+        }
+      ],
+      "invariant": "Launchpad attribution and DEX venue describe separate dimensions. Age cutoffs use the observation time and small samples suppress the curve rate.",
+      "coverage": "Logic · math-spec-evidence checks launch eligibility, exact ages, minimum sample size and independent launchpad and DEX filters.",
+      "files": [
+        {
+          "label": "math-spec-evidence",
+          "path": "test/math-spec-evidence.test.tsx"
+        }
+      ],
+      "priority": "P1",
+      "checks": [
+        {
+          "label": "COHORT-01 excludes Unknown and trending-only mints from launch outcomes",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "COHORT-01 includes exact ages, excludes younger launches and preserves thin-sample counts",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "COHORT-01 intersects DEX and launchpad filters without conflating the two dimensions",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "COHORT-01 keeps a launch with unknown age out of age-band denominators",
+          "path": "test/math-spec-evidence.test.tsx"
+        }
+      ],
+      "testFiles": [
+        "test/math-spec-evidence.test.tsx"
+      ]
+    },
+    {
+      "id": "COHORT-02",
+      "group": "Aggregation, exposure and outcomes",
+      "title": "Market and edition findings",
+      "source": "Scoped observations, recorded moves and time-matched snapshots.",
+      "formula": "Zombie share = Zombie mints ÷ mints in scope, including Unknown where present. Daily Research uses CoinGecko Trending for this share. Compare shares in percentage points and compute trending turnover as ΣV₂₄ₕ ÷ ΣR.",
+      "interpretation": "The server turns the scoped counts, move reasons and comparison into a dated finding. The edition and exports preserve the snapshot and attribution. Market findings · Daily Research",
+      "question": "What can I cite with a denominator, a time and a path back to the evidence?",
+      "destination": "Market Pulse → lifecycle mix; Daily Research → edition, PNG, X and Markdown; Share Zombie share uses publication counts, with Unknown visible in the breakout and kept in the denominator.",
+      "implementation": [
+        {
+          "label": "StateCards / DailyBrief",
+          "path": "web/src/screens/MarketPulse.tsx"
+        },
+        {
+          "label": "Article / export actions",
+          "path": "web/src/screens/Research.tsx"
+        },
+        {
+          "label": "X thread and Markdown formatting",
+          "path": "web/src/lib/format.ts"
+        },
+        {
+          "label": "Market findings",
+          "path": "server/views/pulse.ts"
+        },
+        {
+          "label": "Edition findings",
+          "path": "server/media/daily.ts"
+        },
+        {
+          "label": "PNG and server X copy",
+          "path": "server/media/card.ts"
+        }
+      ],
+      "invariant": "Zombie share uses the observed trending sample. Edition and share copy carry their evidence time and attribution.",
+      "coverage": "Logic · math-spec-evidence checks the trending denominator, percentage-point delta and day-one coverage. now and share cover findings and share formatting. The edition feeds the production X and Markdown formatters with its original snapshot and public link. Edition UI coverage remains open.",
+      "files": [
+        {
+          "label": "math-spec-evidence",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "now",
+          "path": "test/now.test.ts"
+        },
+        {
+          "label": "share",
+          "path": "test/share.test.ts"
+        }
+      ],
+      "priority": "P1",
+      "checks": [
+        {
+          "label": "COHORT-02 uses all trending observations including Unknown in the Zombie denominator",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "COHORT-02 compares observed shares in percentage points across different trending sample sizes",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "COHORT-02 applies the day-one sample floor and skips editions with no trending observations",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "COHORT-02 keeps a large non-trending listing out of edition liquidity and Zombie evidence",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "COHORT-02 exports the edition scope, original observation time and attribution",
+          "path": "test/math-spec-evidence.test.tsx"
+        }
+      ],
+      "testFiles": [
+        "test/math-spec-evidence.test.tsx",
+        "test/now.test.ts",
+        "test/share.test.ts"
+      ]
+    },
+    {
+      "id": "VAL-01",
+      "group": "Aggregation, exposure and outcomes",
+      "title": "Forward grades",
+      "source": "Locked states, markers, and CoinGecko pool pool_created_at and reserve_in_usd. The grader re-reads the locked Solana pool addresses via onchain/networks/solana/pools/multi at the registered 24h and 48h windows for reserve_in_usd and transactions.h24 (buys + sells).",
+      "formula": "Fade = zero trades, reserve below the lifecycle floor, or sufficient reserve loss from lock under the registered rules. Report faded ÷ re-read and missing coverage. Compare groups with a one-sided Fisher exact test under each lock's rules.",
+      "interpretation": "The first 24h F1 grade supported neither registered hypothesis. For a descriptive comparison, group by locked state and pool age at the locked snapshot (elapsed UTC hours since creation, under 24h or 24h and older). Missing, invalid and future creation timestamps go to Age unknown. Each cell displays faded ÷ re-read and the number unread. The split was chosen after the first grade. H9 applies only to locks that registered it. Locks and grades",
+      "question": "Did the frozen readings separate later outcomes in this sample?",
+      "destination": "Proof & Trust → Forward Test → Graded horizon, re-read coverage, registered comparisons with p-values, and Outcomes by pool age at lock; immutable locks and grades.",
+      "implementation": [
+        {
+          "label": "ForwardTest",
+          "path": "web/src/components/forward-test.tsx"
+        },
+        {
+          "label": "Committed grades",
+          "path": "validation/forward/grades/"
+        },
+        {
+          "label": "Lock command",
+          "path": "scripts/forward-lock.ts"
+        },
+        {
+          "label": "Grade command and fresh reads",
+          "path": "scripts/forward-grade.ts"
+        },
+        {
+          "label": "Outcome rules and statistics",
+          "path": "server/forward.ts"
+        },
+        {
+          "label": "Proof API and exports",
+          "path": "server/app.ts"
+        },
+        {
+          "label": "Raw artifact reading",
+          "path": "server/forward-artifacts.ts"
+        }
+      ],
+      "invariant": "A missing re-read is unread. Grading uses the registered rule and age groups, with observed denominators for comparisons.",
+      "coverage": "Logic + artifact replay · forward.",
+      "files": [
+        {
+          "label": "forward",
+          "path": "test/forward.test.ts"
+        }
+      ],
+      "priority": "P0",
+      "checks": [
+        {
+          "label": "a reserve that fell by fadeReserveDrop has faded, one step less has not",
+          "path": "test/forward.test.ts"
+        },
+        {
+          "label": "a pool not re-read is neither faded nor kept",
+          "path": "test/forward.test.ts"
+        },
+        {
+          "label": "reproduces the published F1 age counts from the locked snapshot and grade",
+          "path": "test/forward.test.ts"
+        },
+        {
+          "label": "VAL-01 grades outcomes from the registered reserve and swap rules even when fresh state disagrees",
+          "path": "test/forward.test.ts"
+        },
+        {
+          "label": "VAL-01 groups by age at lock and keeps invalid dates and unread outcomes visible",
+          "path": "test/forward.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/forward.test.ts"
+      ]
+    },
+    {
+      "id": "HIST-03",
+      "group": "Aggregation, exposure and outcomes",
+      "title": "Earlier liquidity and Golden outcomes",
+      "source": "LIQ-01/02, EXIT-01, TRADE-03 and later stored states.",
+      "formula": "For the flow track record, group classified, non-Dormant mints by earlier flow or markers and count active, faded and unread later states. For Golden retention, pick one matched pair per mint and compare still-Alive k of n, optionally within Exit High, using a one-sided Fisher exact test when group sizes permit.",
+      "interpretation": "Descriptive marker outcomes and an exploratory Golden comparison with separate horizons and populations. Liquidity track record · Golden retention",
+      "question": "Which earlier readings held up in this history, and does the comparison take pool depth into account?",
+      "destination": "Market Pulse → Does Golden hold Alive, Did earlier flows hold?; Survival Study → Which signals came before a token faded?",
+      "implementation": [
+        {
+          "label": "GoldenHoldCard",
+          "path": "web/src/components/golden.tsx"
+        },
+        {
+          "label": "LiquidityMapPanel / FlowTrackBars",
+          "path": "web/src/components/liquidity.tsx"
+        },
+        {
+          "label": "MarkerSurvival",
+          "path": "web/src/components/markers.tsx"
+        },
+        {
+          "label": "Flow outcomes",
+          "path": "server/lifecycle/liquidity.ts"
+        },
+        {
+          "label": "Flow snapshot matching",
+          "path": "server/views/liquidity.ts"
+        },
+        {
+          "label": "Golden snapshot pairs",
+          "path": "server/store.ts"
+        },
+        {
+          "label": "Golden retention statistics",
+          "path": "server/lifecycle/retention.ts"
+        }
+      ],
+      "invariant": "The fade denominator includes only read outcomes. The UI reports unread separately and scales segments by the read denominator.",
+      "coverage": "UI · math-spec-evidence checks both bar widths and the visible denominator. Logic · liquidity, retention.",
+      "files": [
+        {
+          "label": "math-spec-evidence",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "liquidity",
+          "path": "test/liquidity.test.ts"
+        },
+        {
+          "label": "retention",
+          "path": "test/retention.test.ts"
+        }
+      ],
+      "priority": "P1",
+      "checks": [
+        {
+          "label": "HIST-03 keeps unread mints out of the outcome bar and its faded denominator",
+          "path": "test/math-spec-evidence.test.tsx"
+        },
+        {
+          "label": "counts one reading per token, preferring its first Golden one",
+          "path": "test/retention.test.ts"
+        },
+        {
+          "label": "skips readings without a later reading inside the tolerance",
+          "path": "test/retention.test.ts"
+        },
+        {
+          "label": "HIST-03 matches Exit High on the earlier observation even when the later pool loses depth",
+          "path": "test/retention.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/math-spec-evidence.test.tsx",
+        "test/liquidity.test.ts",
+        "test/retention.test.ts"
+      ]
+    },
+    {
+      "id": "COHORT-03",
+      "group": "Aggregation, exposure and outcomes",
+      "title": "Segment moves and watch ranks",
+      "source": "STATE-02 transitions, token metadata and trending snapshot metrics.",
+      "formula": "Segment moved share = mints whose latest classified move is in the window ÷ mints in the segment; confirmation uses held moves ÷ moves read again. For watch candidates, rank observed values and ratios against the edition's trending set, excluding missing values per measure.",
+      "interpretation": "Report segment counts above sample gates. Show eligible watch rows with reasons and rank standouts within the configured top share. Segment rules · Watch ranks",
+      "question": "Which category saw the most change relative to its size, and why does this token stand out in the edition?",
+      "destination": "Market Pulse → Lifecycle moves by sector and launchpad; Token Screener and Daily Research → Tokens to watch; Token Autopsy → watch panel.",
+      "implementation": [
+        {
+          "label": "SegmentMovesCard",
+          "path": "web/src/screens/MarketPulse.tsx"
+        },
+        {
+          "label": "Screener · WatchCard",
+          "path": "web/src/screens/Screener.tsx"
+        },
+        {
+          "label": "Research · TokensToWatch",
+          "path": "web/src/screens/Research.tsx"
+        },
+        {
+          "label": "Autopsy · WatchPanel",
+          "path": "web/src/screens/Autopsy.tsx"
+        },
+        {
+          "label": "Segment aggregation",
+          "path": "server/views/segments.ts"
+        },
+        {
+          "label": "Watch eligibility and ranks",
+          "path": "server/copy/watch.ts"
+        },
+        {
+          "label": "Edition watch rows",
+          "path": "server/media/daily.ts"
+        }
+      ],
+      "invariant": "Segment move comparisons use the corresponding view denominator. Watch ranks preserve snapshot scope and sample evidence.",
+      "coverage": "Logic · segments, watch, analytics-invariants.",
+      "files": [
+        {
+          "label": "segments",
+          "path": "test/segments.test.ts"
+        },
+        {
+          "label": "watch",
+          "path": "test/watch.test.ts"
+        },
+        {
+          "label": "analytics-invariants",
+          "path": "test/analytics-invariants.test.ts"
+        }
+      ],
+      "priority": "P1",
+      "checks": [
+        {
+          "label": "counts moved tokens of the segment, split by the state reached, and its moves at the next read",
+          "path": "test/segments.test.ts"
+        },
+        {
+          "label": "names the segment by its share, not by size, with the view as the base",
+          "path": "test/segments.test.ts"
+        },
+        {
+          "label": "rank 1 is the largest value; ties share a rank; missing values are not counted",
+          "path": "test/watch.test.ts"
+        },
+        {
+          "label": "COHORT-03 ignores moves outside the view and pending checks in the held-rate base",
+          "path": "test/segments.test.ts"
+        }
+      ],
+      "testFiles": [
+        "test/segments.test.ts",
+        "test/watch.test.ts",
+        "test/analytics-invariants.test.ts"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "LIQ-02",
+      "trap": "Price can hide liquidity loss",
+      "test": "LIQ-02 detects price-masked depth loss in a pool with flat reported reserve",
+      "explanation": "The reserve stays flat as price quadruples. The depth estimate still flags removal.",
+      "input": {
+        "before": {
+          "reserveUsd": 80000,
+          "priceUsd": 1
+        },
+        "after": {
+          "reserveUsd": 80000,
+          "priceUsd": 4
+        }
+      },
+      "expected": {
+        "level": "Steady",
+        "change": 0,
+        "price": 1,
+        "depth": -0.5,
+        "lp": "removed"
+      }
+    },
+    {
+      "id": "POOL-01",
+      "trap": "A larger idle pool can hide the active market",
+      "test": "POOL-01 takes activity and reserve from one pool even when an idle pool reports more volume",
+      "explanation": "The $50,000 pool supplies both reserve and activity. The larger pool reports zero swaps.",
+      "input": {
+        "idle": {
+          "reserveUsd": 100000,
+          "volume24h": 9000000,
+          "swaps24h": 0
+        },
+        "active": {
+          "reserveUsd": 50000,
+          "volume24h": 12345,
+          "swaps24h": 1000
+        }
+      },
+      "expected": {
+        "reserveUsd": 50000,
+        "volume24h": 12345,
+        "swaps24h": 1000
+      }
+    },
+    {
+      "id": "LIQ-03",
+      "trap": "Rising reserve can make an unbacked pool look hot",
+      "test": "LIQ-03 excludes high activity from heat coverage when rising price masks depth loss",
+      "explanation": "Of two pools with rising reserves, only the pool with liquidity added enters the heat denominator.",
+      "input": {
+        "priceLed": {
+          "reserveUsd": [
+            80000,
+            100000
+          ],
+          "priceUsd": [
+            1,
+            4
+          ]
+        },
+        "depthLed": {
+          "reserveUsd": [
+            80000,
+            100000
+          ],
+          "priceUsd": [
+            1,
+            1
+          ]
+        }
+      },
+      "expected": {
+        "priceLedDepthChange": -0.375,
+        "backedPools": 1,
+        "hotPools": 1
+      }
+    },
+    {
+      "id": "EXIT-01",
+      "trap": "The same pool can look deep until you size the position",
+      "test": "EXIT-01 renders the reference position and larger holder against the same reserve",
+      "explanation": "The $1,000 reference has High Exit Capacity. The $20,000 holder estimate uses 40% of the same reserve and reads Low.",
+      "input": {
+        "reserveUsd": 50000,
+        "referenceUsd": 1000,
+        "holderUsd": 20000
+      },
+      "expected": {
+        "reference": {
+          "share": 0.02,
+          "level": "High"
+        },
+        "holder": {
+          "share": 0.4,
+          "level": "Low"
+        }
+      }
+    }
+  ],
+  "resultsByFile": {
+    "test/analytics-invariants.test.ts": [
+      {
+        "name": "Margins agree with the classifier that decided the state covers Alive, Declining by reserve, by volume and on hold",
+        "status": "passed"
+      },
+      {
+        "name": "Margins agree with the classifier that decided the state never writes a rule past its cutoff as room away from it",
+        "status": "passed"
+      },
+      {
+        "name": "Margins agree with the classifier that decided the state Alive is never past any cutoff except a volume decay the classifier has not confirmed",
+        "status": "passed"
+      },
+      {
+        "name": "Margins agree with the classifier that decided the state the reserve drop the margin reads is the drop the classifier read",
+        "status": "passed"
+      },
+      {
+        "name": "Margins agree with the classifier that decided the state Declining by reserve names the reserve as what ends it, not the recovery rate it may already meet",
+        "status": "passed"
+      },
+      {
+        "name": "Margins agree with the classifier that decided the state Declining by volume or on hold sits at or below the recovery rate",
+        "status": "passed"
+      },
+      {
+        "name": "Margins agree with the classifier that decided the state a Declining reading whose reserve history is missing never says it needs a rate it already has",
+        "status": "passed"
+      },
+      {
+        "name": "Margins read the same reserve base as the classifier takes the window high, and the previous reading even when it is older than the window",
+        "status": "passed"
+      },
+      {
+        "name": "Margins read the same reserve base as the classifier prefers a higher reading inside the window and ignores the reading being classified",
+        "status": "passed"
+      },
+      {
+        "name": "Margins read the same reserve base as the classifier a stored history replays to the stored Declining-by-reserve code",
+        "status": "passed"
+      },
+      {
+        "name": "State Durability and the Token Screener chip count churn alike a move exactly churnHours old has left the window on both screens",
+        "status": "passed"
+      },
+      {
+        "name": "State Durability and the Token Screener chip count churn alike gives the level the Screener computes from the same moves",
+        "status": "passed"
+      },
+      {
+        "name": "a move outcome is the state of the next stored reading for every pair of states and every next reading",
+        "status": "passed"
+      },
+      {
+        "name": "every base rate names its sample State Durability counts all observed tokens over the stored history",
+        "status": "passed"
+      },
+      {
+        "name": "every base rate names its sample Move confirmation names the view it counted, so it is never read against the Durability rate",
+        "status": "passed"
+      },
+      {
+        "name": "the transition matrix accounts for every token once HIST-02 keeps later entrants out of the matrix even if all of them are Zombie",
+        "status": "passed"
+      },
+      {
+        "name": "the transition matrix accounts for every token once each row adds up to the tokens recorded in it, and Unknown is never a row",
+        "status": "passed"
+      },
+      {
+        "name": "Exit over time changes only with the reserve holds the position fixed and names the direction its levels moved",
+        "status": "passed"
+      },
+      {
+        "name": "Lifecycle moves by segment compare with the whole view counts Unclassified tokens in \"across the view\" while leaving them out of the comparison",
+        "status": "passed"
+      },
+      {
+        "name": "a watch grade and the trade sample read now are shown together a Clean or Golden grade with a concentrated sample names the top-5 share",
+        "status": "passed"
+      },
+      {
+        "name": "a watch grade and the trade sample read now are shown together adds nothing below the cutoff, without a sample, or without a grade",
+        "status": "passed"
+      }
+    ],
+    "test/answer.test.ts": [
+      {
+        "name": "Hold verdict reads Unknown as not readable, before anything else",
+        "status": "passed"
+      },
+      {
+        "name": "Hold verdict reads a run with no later snapshot as too early, and a churning token as flipping",
+        "status": "passed"
+      },
+      {
+        "name": "Hold verdict is at the edge when the nearest rule has less than answer.edgeRoom of its cutoff left",
+        "status": "passed"
+      },
+      {
+        "name": "Hold verdict reads Declining at the edge only when the rate is a small shortfall from leaving",
+        "status": "passed"
+      },
+      {
+        "name": "Hold verdict reads Zombie at the edge when the trade sample counts fewer signals than the minimum",
+        "status": "passed"
+      },
+      {
+        "name": "Hold verdict reads Alive one signal short of Zombie at the edge",
+        "status": "passed"
+      },
+      {
+        "name": "Basis verdict names an emptied pool from a CoinGecko removal or the thin-reserve rule first",
+        "status": "passed"
+      },
+      {
+        "name": "Basis verdict puts no trading, then a Zombie score, then a pool shift before the trade sample",
+        "status": "passed"
+      },
+      {
+        "name": "Basis verdict reads few wallets only on a sample of at least structure.compareMinTrades trades",
+        "status": "passed"
+      },
+      {
+        "name": "answerCards writes the headline, the change line and the counted base rate",
+        "status": "passed"
+      },
+      {
+        "name": "answerCards withholds the base rate below confirmMin moves read again",
+        "status": "passed"
+      },
+      {
+        "name": "answerCards names the strongest fired signal for Zombie and the missing input for Unknown",
+        "status": "passed"
+      },
+      {
+        "name": "answerCards prints a reserve under one cent in full, never as $0",
+        "status": "passed"
+      },
+      {
+        "name": "answerCards reads Reviving by where the next snapshot went, not by held",
+        "status": "passed"
+      }
+    ],
+    "test/cases.test.ts": [
+      {
+        "name": "frozen real cases has cases to replay",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 01 CRM (transition) matches the expected state, reason, Autopsy score and Exit Capacity",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 01 CRM (transition) writes text that passes the faithfulness checks",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 01 CRM (transition) stores the same reason on the transition",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 02 Jimothy (transition) matches the expected state, reason, Autopsy score and Exit Capacity",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 02 Jimothy (transition) writes text that passes the faithfulness checks",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 02 Jimothy (transition) stores the same reason on the transition",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 03 Auramaxxer (transition) matches the expected state, reason, Autopsy score and Exit Capacity",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 03 Auramaxxer (transition) writes text that passes the faithfulness checks",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 03 Auramaxxer (transition) stores the same reason on the transition",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 04 SATINU (transition) matches the expected state, reason, Autopsy score and Exit Capacity",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 04 SATINU (transition) writes text that passes the faithfulness checks",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 04 SATINU (transition) stores the same reason on the transition",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 05 AMC (missing-data) matches the expected state, reason, Autopsy score and Exit Capacity",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 05 AMC (missing-data) writes text that passes the faithfulness checks",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 05 AMC (missing-data) stores the same reason on the transition",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 06 BOME (control) matches the expected state, reason, Autopsy score and Exit Capacity",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 06 BOME (control) writes text that passes the faithfulness checks",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 06 BOME (control) raises no Zombie alarm on a liquid control",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 07 ZEC (control) matches the expected state, reason, Autopsy score and Exit Capacity",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 07 ZEC (control) writes text that passes the faithfulness checks",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 07 ZEC (control) raises no Zombie alarm on a liquid control",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 08 Jimothy (transition) matches the expected state, reason, Autopsy score and Exit Capacity",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 08 Jimothy (transition) writes text that passes the faithfulness checks",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 09 ORDILINK (liquidity) matches the expected state, reason, Autopsy score and Exit Capacity",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 09 ORDILINK (liquidity) writes text that passes the faithfulness checks",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 10 ELON (liquidity) matches the expected state, reason, Autopsy score and Exit Capacity",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 10 ELON (liquidity) writes text that passes the faithfulness checks",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 11 MASK (liquidity) matches the expected state, reason, Autopsy score and Exit Capacity",
+        "status": "passed"
+      },
+      {
+        "name": "frozen real cases 11 MASK (liquidity) writes text that passes the faithfulness checks",
+        "status": "passed"
+      }
+    ],
+    "test/confirm.test.ts": [
+      {
+        "name": "moveCheck holds when the next observation keeps the new state",
+        "status": "passed"
+      },
+      {
+        "name": "moveCheck reverts when the next observation is back in the state the move left",
+        "status": "passed"
+      },
+      {
+        "name": "moveCheck moves on to a third state",
+        "status": "passed"
+      },
+      {
+        "name": "moveCheck stays pending without a later reading or when it is Unknown",
+        "status": "passed"
+      },
+      {
+        "name": "confirmation tallies every move once",
+        "status": "passed"
+      },
+      {
+        "name": "confirmation names the least stable move with enough moves read again",
+        "status": "passed"
+      },
+      {
+        "name": "confirmation does not name a move with fewer than confirmMin moves read again",
+        "status": "passed"
+      },
+      {
+        "name": "confirmation reports moves without a later reading as a caveat",
+        "status": "passed"
+      },
+      {
+        "name": "confirmation groups by move type, most frequent first",
+        "status": "passed"
+      },
+      {
+        "name": "HIST-01 keeps the same held rate when pending moves are added to the same move type",
+        "status": "passed"
+      }
+    ],
+    "test/depth.test.ts": [
+      {
+        "name": "poolDepth puts the ladder against the main reserve and names the Exit bands",
+        "status": "passed"
+      },
+      {
+        "name": "poolDepth sums positive pool reserves while sizing positions against the supplemental main reserve",
+        "status": "passed"
+      },
+      {
+        "name": "poolDepth falls back to the snapshot reserve, then to a coverage line",
+        "status": "passed"
+      },
+      {
+        "name": "categoryMap ranks depth and counts active tokens by band",
+        "status": "passed"
+      },
+      {
+        "name": "categoryMap reads an unclassified token against its launchpad",
+        "status": "passed"
+      },
+      {
+        "name": "categoryMap includes the selected token when its enriched category differs from the stored row",
+        "status": "passed"
+      },
+      {
+        "name": "POOL-03 preserves the selected pool ladder when a deeper alternative is the only fresh reserve",
+        "status": "passed"
+      }
+    ],
+    "test/durability.test.ts": [
+      {
+        "name": "durabilityLevel is Settled exactly at both cutoffs",
+        "status": "passed"
+      },
+      {
+        "name": "durabilityLevel is Holding one snapshot short",
+        "status": "passed"
+      },
+      {
+        "name": "durabilityLevel is Holding with enough snapshots but too few hours",
+        "status": "passed"
+      },
+      {
+        "name": "durabilityLevel is New with no later snapshot",
+        "status": "passed"
+      },
+      {
+        "name": "durabilityLevel is Unsettled at churnMoves, whatever the run",
+        "status": "passed"
+      },
+      {
+        "name": "durabilityLevel is not Unsettled one move short",
+        "status": "passed"
+      },
+      {
+        "name": "durabilityLevel is Unknown for an Unknown state or a token without history",
+        "status": "passed"
+      },
+      {
+        "name": "stateDurability counts the run from the last move and names the move, its outcome and the base rate",
+        "status": "passed"
+      },
+      {
+        "name": "stateDurability withholds the base rate below confirmMin moves read again",
+        "status": "passed"
+      },
+      {
+        "name": "stateDurability calls a token that keeps moving Unsettled and reports a move that went back",
+        "status": "passed"
+      },
+      {
+        "name": "stateDurability ignores moves older than churnHours and moves through Unknown",
+        "status": "passed"
+      },
+      {
+        "name": "stateDurability runs from the first observation when the token never moved, and is Unknown without history",
+        "status": "passed"
+      },
+      {
+        "name": "stateDurability with a pinned move reads the outcome of the pinned move, not the later one",
+        "status": "passed"
+      },
+      {
+        "name": "stateDurability outcome readings gives the next snapshot its time and names a later move apart",
+        "status": "passed"
+      },
+      {
+        "name": "stateDurability outcome readings says how many snapshots taken over the run did not read the token",
+        "status": "passed"
+      },
+      {
+        "name": "stateDurability outcome readings adds no gap line when every snapshot read the token",
+        "status": "passed"
+      }
+    ],
+    "test/feed-read.test.ts": [
+      {
+        "name": "Lifecycle Feed since the last read marks moves recorded after the read and moves first read again after it",
+        "status": "passed"
+      },
+      {
+        "name": "Lifecycle Feed since the last read counts from the window start when the read is older than the window",
+        "status": "passed"
+      },
+      {
+        "name": "Lifecycle Feed since the last read says nothing is new, or that the newest snapshot was already read",
+        "status": "passed"
+      }
+    ],
+    "test/forward.test.ts": [
+      {
+        "name": "faded a pool with no trade in 24h has faded",
+        "status": "passed"
+      },
+      {
+        "name": "faded a reserve below the classification floor has faded",
+        "status": "passed"
+      },
+      {
+        "name": "faded a reserve that fell by fadeReserveDrop has faded, one step less has not",
+        "status": "passed"
+      },
+      {
+        "name": "faded a pool not re-read is neither faded nor kept",
+        "status": "passed"
+      },
+      {
+        "name": "fisherGreater matches the lady tasting tea table",
+        "status": "passed"
+      },
+      {
+        "name": "fisherGreater is 1 when the tested group has no event",
+        "status": "passed"
+      },
+      {
+        "name": "fisherGreater is small for a clear difference",
+        "status": "passed"
+      },
+      {
+        "name": "summarize reproduces the published F1 age counts from the locked snapshot and grade",
+        "status": "passed"
+      },
+      {
+        "name": "summarize counts fade by locked state and keeps pools not re-read apart",
+        "status": "passed"
+      },
+      {
+        "name": "summarize fills the matrix with the graded state",
+        "status": "passed"
+      },
+      {
+        "name": "summarize tests H1 against Alive and leaves an empty group untested",
+        "status": "passed"
+      },
+      {
+        "name": "summarize counts a $1K position that lost an Exit level",
+        "status": "passed"
+      },
+      {
+        "name": "summarize under rules F2 counts fade by flow level and LP removed",
+        "status": "passed"
+      },
+      {
+        "name": "summarize under rules F2 tests H3 and H4 against Steady",
+        "status": "passed"
+      },
+      {
+        "name": "summarize under rules F2 reports Golden as its own row and keeps H1 and H2",
+        "status": "passed"
+      },
+      {
+        "name": "summarize under rules F2 adds nothing to an F1 lock",
+        "status": "passed"
+      },
+      {
+        "name": "summarize under rules F3 registers H5 to H9 in order, each against its own base",
+        "status": "passed"
+      },
+      {
+        "name": "summarize under rules F3 H5: LP removed against Steady pools without an LP reading",
+        "status": "passed"
+      },
+      {
+        "name": "summarize under rules F3 H6: a $1K position at Exit Low against Exit High",
+        "status": "passed"
+      },
+      {
+        "name": "summarize under rules F3 H7: Alive against Golden, so support means Golden held up better",
+        "status": "passed"
+      },
+      {
+        "name": "summarize under rules F3 H8: any Wallet Check risk reading against none",
+        "status": "passed"
+      },
+      {
+        "name": "summarize under rules F3 H9: young Alive pools against Alive 24h or older (the F1 post-hoc split, now registered)",
+        "status": "passed"
+      },
+      {
+        "name": "summarize under rules F3 keeps H1 to H4 and adds nothing to F1 or F2 locks",
+        "status": "passed"
+      },
+      {
+        "name": "exitTrend names a narrowed exit when the same position loses a level as the reserve falls",
+        "status": "passed"
+      },
+      {
+        "name": "exitTrend falls back to the reference position without a holder estimate",
+        "status": "passed"
+      },
+      {
+        "name": "exitTrend reads a reserve move under liquidityEvent as a reserve that held",
+        "status": "passed"
+      },
+      {
+        "name": "exitTrend is null without an earlier reserve",
+        "status": "passed"
+      },
+      {
+        "name": "VAL-01 grades outcomes from the registered reserve and swap rules even when fresh state disagrees",
+        "status": "passed"
+      },
+      {
+        "name": "VAL-01 groups by age at lock and keeps invalid dates and unread outcomes visible",
+        "status": "passed"
+      },
+      {
+        "name": "published forward artifacts serves the original lock bytes with the checksum and timestamp receipt in the manifest",
+        "status": "passed"
+      },
+      {
+        "name": "published forward artifacts exports the grade counts by locked state and pool age with unread coverage",
+        "status": "passed"
+      }
+    ],
+    "test/golden-sql.test.ts": [
+      {
+        "name": "goldenPicks picks the same readings in SQL as the JS rule, at every horizon",
+        "status": "passed"
+      }
+    ],
+    "test/golden.test.ts": [
+      {
+        "name": "goldenHistory follows the stored Golden state and counts the current run",
+        "status": "passed"
+      },
+      {
+        "name": "goldenHistory marks a check without its read as missing and leaves it out of k of n",
+        "status": "passed"
+      },
+      {
+        "name": "goldenHistory reports a lost run, a token never Golden and the latest check to change",
+        "status": "passed"
+      },
+      {
+        "name": "goldenHistory keeps at most historyPoints points",
+        "status": "passed"
+      },
+      {
+        "name": "Golden evidence from trades clean flow leaves two-way wallets out of the sums and counts them",
+        "status": "passed"
+      },
+      {
+        "name": "Golden evidence from trades a large entry bought entryShare of the reserve and holds while it sold at most 1 − holdConviction",
+        "status": "passed"
+      },
+      {
+        "name": "Golden evidence from trades TRADE-03 does not replace a sold setup entry with a new follow-up buyer",
+        "status": "passed"
+      },
+      {
+        "name": "Golden evidence from trades holder change compares the newest reading with the newest one at least holderHours older",
+        "status": "passed"
+      }
+    ],
+    "test/heat.test.ts": [
+      {
+        "name": "Hot by liquidity counts the five heat signals at their cutoffs",
+        "status": "passed"
+      },
+      {
+        "name": "Hot by liquidity reads only backed pools: no Outflow, no LP removal, reserve at least heat.minReserve",
+        "status": "passed"
+      },
+      {
+        "name": "Hot by liquidity ranks by signal count, then relative flow, then 24h volume",
+        "status": "passed"
+      },
+      {
+        "name": "Hot by liquidity keeps a Zombie token hot and says the heat is not the state, in clean text",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity answer card takes the first rule that applies",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity answer card tests turnover in multiples of reserve with an inclusive cutoff",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity answer card uses the absolute depth cutoff to distinguish price-led inflow from filling",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity answer card LIQ-04 lets a returned removal event override Inflow and high turnover",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity answer card writes clean text with the window and the estimate-by-reserve notice",
+        "status": "passed"
+      },
+      {
+        "name": "LIQ-03 counts a backed pool with unread signals in coverage, but not as hot",
+        "status": "passed"
+      }
+    ],
+    "test/invariants.test.ts": [
+      {
+        "name": "classifier and Methodology oracle agree on observations at, below and above every cutoff",
+        "status": "passed"
+      },
+      {
+        "name": "classifier and Methodology oracle agree on every frozen real case",
+        "status": "passed"
+      },
+      {
+        "name": "Reviving after silence a Dormant pool that trades again, with no volume in the earlier 18h, is Reviving",
+        "status": "passed"
+      },
+      {
+        "name": "Reviving after silence the reason names the 6h volume and the silent 18h, never a ratio it cannot compute",
+        "status": "passed"
+      },
+      {
+        "name": "Reviving after silence a Reviving reason with earlier volume gives the ratio and never claims silence",
+        "status": "passed"
+      },
+      {
+        "name": "Reviving after silence a launch is not a revival: the same silence on a pool younger than revivalAgeHours stays Alive",
+        "status": "passed"
+      },
+      {
+        "name": "reasons name the value that decided them a Declining pool with no 6h volume says so instead of printing −100%",
+        "status": "passed"
+      },
+      {
+        "name": "reasons name the value that decided them a slowing pool that still trades gives its rate, never \"no volume\"",
+        "status": "passed"
+      },
+      {
+        "name": "reasons name the value that decided them a Golden reason names the setup, the six checks and the entries kept at the next snapshot",
+        "status": "passed"
+      },
+      {
+        "name": "every Token Screener row says what its data says score, signals, state, code, floors, reference position, grade and Golden checks follow the rules",
+        "status": "passed"
+      },
+      {
+        "name": "every Token Screener row says what its data says covers every watch grade and every reference position level",
+        "status": "passed"
+      },
+      {
+        "name": "every Token Screener row says what its data says the reference position sits at the exit limits inclusive",
+        "status": "passed"
+      },
+      {
+        "name": "every Token Screener row says what its data says every generated string is complete and passes the wording checks",
+        "status": "passed"
+      },
+      {
+        "name": "every Token Screener row says what its data says a counter built from the rows equals the list it opens",
+        "status": "passed"
+      },
+      {
+        "name": "the checks catch what would mislead a reader a grade the rule does not give",
+        "status": "passed"
+      },
+      {
+        "name": "the checks catch what would mislead a reader a score that does not count the fired signals",
+        "status": "passed"
+      },
+      {
+        "name": "the checks catch what would mislead a reader a state its rule code does not name",
+        "status": "passed"
+      },
+      {
+        "name": "the checks catch what would mislead a reader a reference position level that does not follow the limits",
+        "status": "passed"
+      },
+      {
+        "name": "the checks catch what would mislead a reader an empty slot, forbidden wording or an empty reason",
+        "status": "passed"
+      }
+    ],
+    "test/liquidity.test.ts": [
+      {
+        "name": "Liquidity Flow level Inflow at liquidityFlow.move, Outflow at −liquidityFlow.move, Steady between",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity Flow level reads the reserve change against the same pool and says so in generated text",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity Flow level is Unknown without an earlier reading, with a changed pool or a zero reserve",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity Flow level accepts an earlier snapshot only within toleranceHours of the window",
+        "status": "passed"
+      },
+      {
+        "name": "Price and depth split splits a constant-product reserve change so (1 + price)(1 + depth) = 1 + change",
+        "status": "passed"
+      },
+      {
+        "name": "Price and depth split reads swaps alone as no depth change: reserve with √price",
+        "status": "passed"
+      },
+      {
+        "name": "Price and depth split names liquidity removed at −lpMove of depth and added at +lpMove",
+        "status": "passed"
+      },
+      {
+        "name": "Price and depth split does not split a pool outside liquidityPools",
+        "status": "passed"
+      },
+      {
+        "name": "Track record counts faded, active and unread per flow level and marker, and leaves Dormant out",
+        "status": "passed"
+      },
+      {
+        "name": "main-pool switches (Survival Study, liquidity between pools) lists a token whose stored earlier pool differs from the pool read now, largest new reserve first",
+        "status": "passed"
+      },
+      {
+        "name": "main-pool switches (Survival Study, liquidity between pools) never calls a token switched when the earlier reading stored no pool or the token is new",
+        "status": "passed"
+      }
+    ],
+    "test/margins.test.ts": [
+      {
+        "name": "stateMargins names the rule with the least room for Alive",
+        "status": "passed"
+      },
+      {
+        "name": "stateMargins reads negative room past the recovery cutoff for Declining",
+        "status": "passed"
+      },
+      {
+        "name": "stateMargins for Reviving names an entry condition, and a Zombie signal on its own line",
+        "status": "passed"
+      },
+      {
+        "name": "stateMargins measures nothing for states without a cutoff",
+        "status": "passed"
+      },
+      {
+        "name": "STATE-03 reports an already-crossed decay threshold while the stored state is still Alive",
+        "status": "passed"
+      }
+    ],
+    "test/math-spec-evidence.test.tsx": [
+      {
+        "name": "MATH_SPEC evidence from CoinGecko fields to the historical screen POOL-01 selects an active representative pool without substituting a dust pool",
+        "status": "passed"
+      },
+      {
+        "name": "MATH_SPEC evidence from CoinGecko fields to the historical screen EXIT-01 renders the reference position and larger holder against the same reserve",
+        "status": "passed"
+      },
+      {
+        "name": "MATH_SPEC evidence from CoinGecko fields to the historical screen HIST-03 keeps unread mints out of the outcome bar and its faded denominator",
+        "status": "passed"
+      },
+      {
+        "name": "MATH_SPEC evidence from CoinGecko fields to the historical screen LIQ-01/02/03 and WALLET-02 preserve identity and evidence from HTTP to React",
+        "status": "passed"
+      },
+      {
+        "name": "COHORT-01 launch survival COHORT-01 excludes Unknown and trending-only mints from launch outcomes",
+        "status": "passed"
+      },
+      {
+        "name": "COHORT-01 launch survival COHORT-01 includes exact ages, excludes younger launches and preserves thin-sample counts",
+        "status": "passed"
+      },
+      {
+        "name": "COHORT-01 launch survival COHORT-01 keeps a launch with unknown age out of age-band denominators",
+        "status": "passed"
+      },
+      {
+        "name": "COHORT-01 launch survival COHORT-01 intersects DEX and launchpad filters without conflating the two dimensions",
+        "status": "passed"
+      },
+      {
+        "name": "COHORT-02 edition arithmetic COHORT-02 uses all trending observations including Unknown in the Zombie denominator",
+        "status": "passed"
+      },
+      {
+        "name": "COHORT-02 edition arithmetic COHORT-02 keeps a large non-trending listing out of edition liquidity and Zombie evidence",
+        "status": "passed"
+      },
+      {
+        "name": "COHORT-02 edition arithmetic COHORT-02 compares observed shares in percentage points across different trending sample sizes",
+        "status": "passed"
+      },
+      {
+        "name": "COHORT-02 edition arithmetic COHORT-02 applies the day-one sample floor and skips editions with no trending observations",
+        "status": "passed"
+      },
+      {
+        "name": "COHORT-02 edition arithmetic COHORT-02 exports the edition scope, original observation time and attribution",
+        "status": "passed"
+      },
+      {
+        "name": "Adversarial CoinGecko pool responses POOL-01 takes activity and reserve from one pool even when an idle pool reports more volume",
+        "status": "passed"
+      },
+      {
+        "name": "Adversarial CoinGecko pool responses POOL-01 treats omitted swap counts as unread activity even with reported wallets and volume",
+        "status": "passed"
+      },
+      {
+        "name": "Adversarial CoinGecko pool responses LIQ-01 leaves a mint unread when the same pool address appears under a different mint",
+        "status": "passed"
+      },
+      {
+        "name": "Adversarial CoinGecko pool responses LIQ-01 uses the earlier reserve as the base even when the same dollars return",
+        "status": "passed"
+      },
+      {
+        "name": "Adversarial CoinGecko pool responses LIQ-02 preserves a measured Outflow when CoinGecko omits the price needed to infer LP change",
+        "status": "passed"
+      },
+      {
+        "name": "Adversarial CoinGecko pool responses LIQ-02 detects price-masked depth loss in a pool with flat reported reserve",
+        "status": "passed"
+      },
+      {
+        "name": "Adversarial CoinGecko pool responses LIQ-03 excludes high activity from heat coverage when rising price masks depth loss",
+        "status": "passed"
+      },
+      {
+        "name": "Adversarial CoinGecko pool responses STATE-02 distinguishes omitted transaction counts from explicitly zero swaps",
+        "status": "passed"
+      },
+      {
+        "name": "Adversarial CoinGecko pool responses STATE-01 counts concentration in the trade audit without changing the snapshot score",
+        "status": "passed"
+      },
+      {
+        "name": "Adversarial CoinGecko pool responses EXIT-01 leaves holder capacity unread when only the position is known",
+        "status": "passed"
+      }
+    ],
+    "test/methodology.test.ts": [
+      {
+        "name": "Zombie Detector cutoffs starts from a pool where no signal fires",
+        "status": "passed"
+      },
+      {
+        "name": "Zombie Detector cutoffs repetition fires at signals.repetition trades per wallet, not below",
+        "status": "passed"
+      },
+      {
+        "name": "Zombie Detector cutoffs cycling fires at signals.cycling of wallets on both sides, not below",
+        "status": "passed"
+      },
+      {
+        "name": "Zombie Detector cutoffs turnover fires at signals.turnover times the reserve, not below",
+        "status": "passed"
+      },
+      {
+        "name": "Zombie Detector cutoffs no new participants needs the share, the recent volume, enough wallets and a full day of pool age",
+        "status": "passed"
+      },
+      {
+        "name": "Zombie Detector cutoffs concentration needs a trade sample and fires at signals.concentration of its USD",
+        "status": "passed"
+      },
+      {
+        "name": "Zombie Detector cutoffs never fires a signal on a missing input and says what is missing instead",
+        "status": "passed"
+      },
+      {
+        "name": "state rules in documented order Unknown without reserve or trade count",
+        "status": "passed"
+      },
+      {
+        "name": "state rules in documented order Dormant at zero trades comes before the reserve floor",
+        "status": "passed"
+      },
+      {
+        "name": "state rules in documented order the reserve floor comes before the trade floor and before Zombie",
+        "status": "passed"
+      },
+      {
+        "name": "state rules in documented order the trade floor applies at minTrades24h",
+        "status": "passed"
+      },
+      {
+        "name": "state rules in documented order Zombie at zombieScore signals, and the score is the count of fired signals",
+        "status": "passed"
+      },
+      {
+        "name": "state rules in documented order Zombie comes before Reviving and Declining",
+        "status": "passed"
+      },
+      {
+        "name": "state rules in documented order Reviving needs revivalRate, revivalWallets and a pool older than revivalAgeHours",
+        "status": "passed"
+      },
+      {
+        "name": "state rules in documented order Declining on a reserve drop of reserveDrop between snapshots, not less",
+        "status": "passed"
+      },
+      {
+        "name": "state rules in documented order volume decay sits at declineRate and holds at declineHoldRate",
+        "status": "passed"
+      },
+      {
+        "name": "state rules in documented order a young pool does not decline on volume",
+        "status": "passed"
+      },
+      {
+        "name": "Exit Capacity levels sit at exit.high and exit.medium inclusive",
+        "status": "passed"
+      },
+      {
+        "name": "Exit Capacity never improves as the position grows",
+        "status": "passed"
+      },
+      {
+        "name": "Exit Capacity sizes the reference position the same way for every reserve",
+        "status": "passed"
+      },
+      {
+        "name": "Exit Capacity skips liquidity accounts and prints the share it classified",
+        "status": "passed"
+      },
+      {
+        "name": "Exit Capacity explains why the reference grade does not carry over to a holder-sized position",
+        "status": "passed"
+      },
+      {
+        "name": "Exit Capacity is Unknown with no holder input and says so",
+        "status": "passed"
+      },
+      {
+        "name": "text says what the numbers say each fired signal prints its own value, formatted as everywhere else",
+        "status": "passed"
+      },
+      {
+        "name": "text says what the numbers say the Zombie reason counts the signals and carries the caveat",
+        "status": "passed"
+      },
+      {
+        "name": "invariants over seeded random observations classifies every observation into one of the six states with a matching rule code",
+        "status": "passed"
+      },
+      {
+        "name": "invariants over seeded random observations only calls Zombie on classified inputs with zombieScore signals, and every Zombie with that score is Zombie",
+        "status": "passed"
+      },
+      {
+        "name": "invariants over seeded random observations writes a non-empty reason that passes the wording checks, with the Zombie caveat",
+        "status": "passed"
+      },
+      {
+        "name": "invariants over seeded random observations is deterministic for a seed",
+        "status": "passed"
+      },
+      {
+        "name": "invariants over seeded random observations more volume against the same reserve never turns turnover off",
+        "status": "passed"
+      },
+      {
+        "name": "invariants over seeded random observations every observation yields an Exit level for the reference position that matches its share",
+        "status": "passed"
+      },
+      {
+        "name": "invariants over seeded random observations keeps the six states reachable",
+        "status": "passed"
+      },
+      {
+        "name": "STATE-01 separates extreme absolute volume from reserve-relative turnover and repetition",
+        "status": "passed"
+      },
+      {
+        "name": "STATE-02 keeps a first slow window Alive and records decline when the same decay repeats",
+        "status": "passed"
+      }
+    ],
+    "test/migration.test.ts": [
+      {
+        "name": "poolActivity uses equal windows, leaves out the split hour and the unfinished hour",
+        "status": "passed"
+      },
+      {
+        "name": "poolActivity names a move out of the main pool and compares its change with the token across pools",
+        "status": "passed"
+      },
+      {
+        "name": "poolActivity names a move into the main pool",
+        "status": "passed"
+      },
+      {
+        "name": "poolActivity a shift just under shiftMin is held; a total drop of fadeMin is faded",
+        "status": "passed"
+      },
+      {
+        "name": "poolActivity does not compare under windowMinHours and says why",
+        "status": "passed"
+      },
+      {
+        "name": "poolActivity names depth across pools only when the others add depthMin",
+        "status": "passed"
+      },
+      {
+        "name": "Pool Migration on a stored snapshot compares nothing and says pools are read only for the newest snapshot",
+        "status": "passed"
+      },
+      {
+        "name": "POOL-02 prioritizes a shift away from the main pool when both pools also lose volume",
+        "status": "passed"
+      }
+    ],
+    "test/now.test.ts": [
+      {
+        "name": "Daily Research current read leads with outcomes only when enough moves were read again",
+        "status": "passed"
+      },
+      {
+        "name": "Daily Research current read renders every headline and snapshot line within the wording rules",
+        "status": "passed"
+      },
+      {
+        "name": "Daily Research current read names the missing day comparison instead of leaving a gap",
+        "status": "passed"
+      },
+      {
+        "name": "Lifecycle Feed newest snapshot counts moves the snapshot recorded and earlier moves it read again for the first time",
+        "status": "passed"
+      },
+      {
+        "name": "Lifecycle Feed newest snapshot says the list is unchanged when the snapshot changed nothing",
+        "status": "passed"
+      },
+      {
+        "name": "Current read evidence lists one move per outcome kind before repeating a kind",
+        "status": "passed"
+      }
+    ],
+    "test/pin.test.ts": [
+      {
+        "name": "pinned findings returns nothing without a snapshot or a move",
+        "status": "passed"
+      },
+      {
+        "name": "pinned findings says the newest snapshot has nothing after the move",
+        "status": "passed"
+      },
+      {
+        "name": "pinned findings says an older snapshot held through the newest",
+        "status": "passed"
+      },
+      {
+        "name": "pinned findings names the last move recorded after the pinned one, in a newer snapshot or the same window",
+        "status": "passed"
+      },
+      {
+        "name": "pinned findings says when the named move is not in the stored history",
+        "status": "passed"
+      }
+    ],
+    "test/pools.test.ts": [
+      {
+        "name": "mainPool prefers the largest active pool over a larger idle one",
+        "status": "passed"
+      },
+      {
+        "name": "mainPool ignores an active dust pool below mainPoolActiveShare of the largest reserve",
+        "status": "passed"
+      },
+      {
+        "name": "mainPool falls back to the largest reserve when nothing traded",
+        "status": "passed"
+      }
+    ],
+    "test/questions.test.ts": [
+      {
+        "name": "Evidence source labels labels trades and pool volume kept with a move as kept, with the time of that read",
+        "status": "passed"
+      },
+      {
+        "name": "Evidence source labels labels the Exit Capacity reserve and the state as stored at the snapshot, never as a kept or live read",
+        "status": "passed"
+      },
+      {
+        "name": "Evidence source labels never ties holders to the trades kept with a move",
+        "status": "passed"
+      },
+      {
+        "name": "Evidence source labels shows no CoinGecko read on a stored snapshot that kept none",
+        "status": "passed"
+      },
+      {
+        "name": "Evidence source labels labels the rule reason with the snapshot of the move it was recorded at, not the snapshot viewed",
+        "status": "passed"
+      },
+      {
+        "name": "Evidence source labels labels liquidity events by where they came from",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move asks nothing without a move",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move answers all four questions in order, each with a source and an anchor",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move reserve names a withdrawal only with a CoinGecko removal event, and links it",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move reserve calls a drop between snapshots a fall of the reserve, not a removal",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move reserve says no removal was returned only when the events cover the span",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move reserve does not answer \"held\" when the reserve rule read a fall from its 24h high before the move",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move reserve holds a small change as no reserve change",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move reserve warns when the readings name different main pools",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move participants tells fewer traders from the same traders trading less",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move participants compares two windows that do not overlap",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move participants does not compare when no two readings are a window apart",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move participants never claims a count held still when it moved just under the cutoff",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move participants prints both sample sides and does not compare wallets inside a thin sample",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move activity tells a move between pools from a fade, and lists the pools compared",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move activity cannot call a single pool a move between pools",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move activity is a caveat on a stored snapshot whose pools were not read",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move does not call a move pending on a stored snapshot whose next observation exists",
+        "status": "passed"
+      },
+      {
+        "name": "Questions to the move leads with a liquidity removal over a pool shift and a pool shift over a change in traders",
+        "status": "passed"
+      },
+      {
+        "name": "TRADE-04 withholds a participant change when the later six-hour wallet denominator is zero",
+        "status": "passed"
+      }
+    ],
+    "test/regime.test.ts": [
+      {
+        "name": "four reads bands depth by the reference position",
+        "status": "passed"
+      },
+      {
+        "name": "four reads sums outcomes by state and band, faded excluding the same state",
+        "status": "passed"
+      },
+      {
+        "name": "four reads reads a deep, buying, holding token with inflow as steady",
+        "status": "passed"
+      },
+      {
+        "name": "four reads reads a thin, two-way, outflowing token as at risk",
+        "status": "passed"
+      },
+      {
+        "name": "four reads falls back to the state, then to unread, below confirmMin",
+        "status": "passed"
+      },
+      {
+        "name": "four reads groups by verdict with value shares and phrases the wallet line",
+        "status": "passed"
+      },
+      {
+        "name": "four reads compares deep and thin pools only when both are counted",
+        "status": "passed"
+      }
+    ],
+    "test/retention.test.ts": [
+      {
+        "name": "goldenHold counts one reading per token, preferring its first Golden one",
+        "status": "passed"
+      },
+      {
+        "name": "goldenHold skips readings without a later reading inside the tolerance",
+        "status": "passed"
+      },
+      {
+        "name": "goldenHold claims no difference under minGroup and still shows the counts",
+        "status": "passed"
+      },
+      {
+        "name": "goldenHold tests the pairs with a one-sided Fisher exact test",
+        "status": "passed"
+      },
+      {
+        "name": "HIST-03 matches Exit High on the earlier observation even when the later pool loses depth",
+        "status": "passed"
+      }
+    ],
+    "test/segments.test.ts": [
+      {
+        "name": "lifecycle moves by segment counts moved tokens of the segment, split by the state reached, and its moves at the next read",
+        "status": "passed"
+      },
+      {
+        "name": "lifecycle moves by segment names the segment by its share, not by size, with the view as the base",
+        "status": "passed"
+      },
+      {
+        "name": "lifecycle moves by segment says so when nothing moved or no segment is large enough",
+        "status": "passed"
+      },
+      {
+        "name": "one comparable segment gives its counts and says there is nothing to compare it with",
+        "status": "passed"
+      },
+      {
+        "name": "COHORT-03 ignores moves outside the view and pending checks in the held-rate base",
+        "status": "passed"
+      }
+    ],
+    "test/share.test.ts": [
+      {
+        "name": "a move share tells the move as recorded uses the recorded pairs and compares wallet shares only from the selected move windows",
+        "status": "passed"
+      },
+      {
+        "name": "a move share tells the move as recorded prints the reason recorded at the move, never the newer snapshot reason (MET 01:49: −51%, not −56%)",
+        "status": "passed"
+      },
+      {
+        "name": "a move share tells the move as recorded leads a pinned move with the move, not with the grade of the snapshot shown",
+        "status": "passed"
+      },
+      {
+        "name": "a move share tells the move as recorded names how the move did after it only when the run is that move's run",
+        "status": "passed"
+      },
+      {
+        "name": "a move share tells the move as recorded carries what changed in the market for the move shown, and never for a move a later one left behind",
+        "status": "passed"
+      },
+      {
+        "name": "a move share tells the move as recorded prints no Zombie signal count of a later snapshot for an earlier move",
+        "status": "passed"
+      },
+      {
+        "name": "every token share move fits one X post with attribution and the snapshot time",
+        "status": "passed"
+      },
+      {
+        "name": "every token share move never draws an empty Exit meter or prints Exit Unknown when a reserve is known",
+        "status": "passed"
+      },
+      {
+        "name": "every token share move says \"estimate by reserve\" wherever a position is sized",
+        "status": "passed"
+      },
+      {
+        "name": "every token share move draws no arrow on the card, whose font has none",
+        "status": "passed"
+      },
+      {
+        "name": "every token share pinned move fits one X post with attribution and the snapshot time",
+        "status": "passed"
+      },
+      {
+        "name": "every token share pinned move never draws an empty Exit meter or prints Exit Unknown when a reserve is known",
+        "status": "passed"
+      },
+      {
+        "name": "every token share pinned move says \"estimate by reserve\" wherever a position is sized",
+        "status": "passed"
+      },
+      {
+        "name": "every token share pinned move draws no arrow on the card, whose font has none",
+        "status": "passed"
+      },
+      {
+        "name": "every token share state, holder unknown fits one X post with attribution and the snapshot time",
+        "status": "passed"
+      },
+      {
+        "name": "every token share state, holder unknown never draws an empty Exit meter or prints Exit Unknown when a reserve is known",
+        "status": "passed"
+      },
+      {
+        "name": "every token share state, holder unknown says \"estimate by reserve\" wherever a position is sized",
+        "status": "passed"
+      },
+      {
+        "name": "every token share state, holder unknown draws no arrow on the card, whose font has none",
+        "status": "passed"
+      },
+      {
+        "name": "every token share move, holder unknown fits one X post with attribution and the snapshot time",
+        "status": "passed"
+      },
+      {
+        "name": "every token share move, holder unknown never draws an empty Exit meter or prints Exit Unknown when a reserve is known",
+        "status": "passed"
+      },
+      {
+        "name": "every token share move, holder unknown says \"estimate by reserve\" wherever a position is sized",
+        "status": "passed"
+      },
+      {
+        "name": "every token share move, holder unknown draws no arrow on the card, whose font has none",
+        "status": "passed"
+      },
+      {
+        "name": "every token share sizes the reference position when the holder is unknown",
+        "status": "passed"
+      }
+    ],
+    "test/strip.test.ts": [
+      {
+        "name": "whoTrades groups a large entry before both sides, by the Golden rule",
+        "status": "passed"
+      },
+      {
+        "name": "whoTrades names the group that made at least strip.leadShare of the volume",
+        "status": "passed"
+      },
+      {
+        "name": "whoTrades reads Mixed below strip.leadShare and Not read without trades",
+        "status": "passed"
+      },
+      {
+        "name": "whoTrades keeps at most strip.mapWallets wallets for the map, busiest first",
+        "status": "passed"
+      },
+      {
+        "name": "stateOutcome counts tokens of the state by their later state, as k of n",
+        "status": "passed"
+      },
+      {
+        "name": "stateOutcome withholds the count below confirmMin, and says when it was not read",
+        "status": "passed"
+      }
+    ],
+    "test/structure.test.ts": [
+      {
+        "name": "pool structure Before / At move / Now names a change at its cutoff and not one step below",
+        "status": "passed"
+      },
+      {
+        "name": "pool structure Before / At move / Now says nothing changed when every measure stays within changeMin",
+        "status": "passed"
+      },
+      {
+        "name": "pool structure Before / At move / Now leaves out missing inputs instead of reading them as zero",
+        "status": "passed"
+      },
+      {
+        "name": "pool structure Before / At move / Now names a main pool change first and never claims one without stored pools",
+        "status": "passed"
+      },
+      {
+        "name": "trade sample splits at the move and compares when both sides hold compareMinTrades trades",
+        "status": "passed"
+      },
+      {
+        "name": "trade sample does not compare the busiest wallets when one side is under compareMinTrades",
+        "status": "passed"
+      },
+      {
+        "name": "trade sample reads one window and says so when the sample starts after the move",
+        "status": "passed"
+      },
+      {
+        "name": "trade sample counts a one-way wallet only at oneWayTrades trades",
+        "status": "passed"
+      },
+      {
+        "name": "Trading structure coverage note says the measures show the snapshot alone when no move is recorded",
+        "status": "passed"
+      },
+      {
+        "name": "Trading structure coverage note adds no note when a move is recorded",
+        "status": "passed"
+      }
+    ],
+    "test/traders.test.ts": [
+      {
+        "name": "topTraders ranks wallets by window volume and marks the side of each",
+        "status": "passed"
+      },
+      {
+        "name": "topTraders names a sample and an unread holder list",
+        "status": "passed"
+      },
+      {
+        "name": "topTraders measures listed wallet shares against the full trade window before truncating the ranking",
+        "status": "passed"
+      },
+      {
+        "name": "topTraders preserves missing holder values separately from reported zero",
+        "status": "passed"
+      },
+      {
+        "name": "topTraders keeps at most traders.rows wallets and says when no trade was read",
+        "status": "passed"
+      },
+      {
+        "name": "isAccumulation needs an active state, enough wallets and mostly bought-only wallets",
+        "status": "passed"
+      },
+      {
+        "name": "TRADE-01 wallet-side arithmetic conserves unique wallets across the three disjoint sides",
+        "status": "passed"
+      },
+      {
+        "name": "TRADE-01 wallet-side arithmetic clamps reported overlap without inventing missing participants",
+        "status": "passed"
+      },
+      {
+        "name": "TRADE-01 wallet-side arithmetic returns no proportions when the wallet denominator or either side is unread",
+        "status": "passed"
+      },
+      {
+        "name": "TRADE-01 rejects apparent buying pressure when most buyers also sold",
+        "status": "passed"
+      },
+      {
+        "name": "TRADE-02 aggregates opposing swaps before ranking",
+        "status": "passed"
+      }
+    ],
+    "test/wallet.test.ts": [
+      {
+        "name": "Wallet Check lifecycle moves leads with the share of value in tokens that changed state within movedHours",
+        "status": "passed"
+      },
+      {
+        "name": "Wallet Check lifecycle moves ignores a move older than movedHours and any live read",
+        "status": "passed"
+      },
+      {
+        "name": "walletAddress accepts an address and explorer links, rejects anything else",
+        "status": "passed"
+      },
+      {
+        "name": "pickHoldings counts base assets, leaves out thin pools and sorts the rest",
+        "status": "passed"
+      },
+      {
+        "name": "pickHoldings keeps trading evidence from the token read and exposes counts only for complete Golden windows",
+        "status": "passed"
+      },
+      {
+        "name": "pickHoldings measures each position against its main pool reserve",
+        "status": "passed"
+      },
+      {
+        "name": "Wallet grade grades Outflow with LP removed as risk and slowing, worst reason first",
+        "status": "passed"
+      },
+      {
+        "name": "Wallet grade grades an Inflow as watch, never as good",
+        "status": "passed"
+      },
+      {
+        "name": "Wallet grade grades Golden with a Steady pool as ok and gaining",
+        "status": "passed"
+      },
+      {
+        "name": "Wallet grade groups the shares of the checked value by grade and trend",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity risk to the holdings reads every holding with a flow and sets the same position against the reserve then and now",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity risk to the holdings puts LP removed first, then a lost Exit level, then Outflow and Inflow",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity risk to the holdings sums the checked value by flow level, LP removed and lost Exit level",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity risk to the holdings writes its lines from templates, with no empty slot and no forbidden wording",
+        "status": "passed"
+      },
+      {
+        "name": "Liquidity risk to the holdings says so when no holding has a reading, instead of borrowing the market map",
+        "status": "passed"
+      },
+      {
+        "name": "WALLET-01 keeps unread value in the checked base and native value outside it",
+        "status": "passed"
+      }
+    ],
+    "test/watch.test.ts": [
+      {
+        "name": "Golden conditions (v0.14) a setup read meeting every check reads Alive with the setup code, not yet Golden",
+        "status": "passed"
+      },
+      {
+        "name": "Golden conditions (v0.14) the next snapshot confirms the setup when the entries hold and the reserve stays within reserveDrop",
+        "status": "passed"
+      },
+      {
+        "name": "Golden conditions (v0.14) the confirmation fails on a sold entry, a reserve drop or a partial read",
+        "status": "passed"
+      },
+      {
+        "name": "Golden conditions (v0.14) a Golden token stays Golden while the hold passes and returns to Alive on the first failure",
+        "status": "passed"
+      },
+      {
+        "name": "Golden conditions (v0.14) a setup needs a fresh read: evidence carried from an earlier snapshot is not a setup",
+        "status": "passed"
+      },
+      {
+        "name": "Golden conditions (v0.14) each trade check fails at its cutoff and a missing read never passes",
+        "status": "passed"
+      },
+      {
+        "name": "Golden conditions (v0.14) exit: a reserve of minReserve passes, a thinner one fails",
+        "status": "passed"
+      },
+      {
+        "name": "Golden conditions (v0.14) signals: more than maxSignals fired signals fails",
+        "status": "passed"
+      },
+      {
+        "name": "Golden conditions (v0.14) a single read without history is not Reviving on a rising rate alone",
+        "status": "passed"
+      },
+      {
+        "name": "Golden conditions (v0.14) a Reviving token short of Golden is graded Revival",
+        "status": "passed"
+      },
+      {
+        "name": "Watchlist selection reports depth and Golden counts across all candidates before limiting the watchlist",
+        "status": "passed"
+      },
+      {
+        "name": "Watchlist selection lists only Reviving or Alive tokens with at most watchScore signals, Golden first, at most watch.rows",
+        "status": "passed"
+      },
+      {
+        "name": "Edition ranks rank 1 is the largest value; ties share a rank; missing values are not counted",
+        "status": "passed"
+      },
+      {
+        "name": "Edition ranks a rank stands out within the top standoutShare, and never rounds to zero places",
+        "status": "passed"
+      },
+      {
+        "name": "Edition ranks recent wallet share is not ranked for pools younger than expansionAgeHours",
+        "status": "passed"
+      },
+      {
+        "name": "Watch lens on seeded editions covers every grade",
+        "status": "passed"
+      },
+      {
+        "name": "Watch lens on seeded editions the grade follows the rule, and a Golden token meets every check",
+        "status": "passed"
+      },
+      {
+        "name": "Watch lens on seeded editions the reason is never empty and counts the missed conditions",
+        "status": "passed"
+      },
+      {
+        "name": "Watch lens on seeded editions standouts are real edition ranks within the top share, best first, at most standoutsMax",
+        "status": "passed"
+      },
+      {
+        "name": "Watch lens on seeded editions the interest line counts every standout measure, or says none stands out",
+        "status": "passed"
+      },
+      {
+        "name": "Watch lens on seeded editions all text passes the wording checks and renders the same twice",
+        "status": "passed"
+      },
+      {
+        "name": "Watch templates every measure has a tag, a standout line and a meaning",
+        "status": "passed"
+      },
+      {
+        "name": "Watch templates every Golden condition has a check line and a name",
+        "status": "passed"
+      },
+      {
+        "name": "Token lens on Token Screener and Token Autopsy a token on the watchlist keeps the Daily Research grade and reason",
+        "status": "passed"
+      },
+      {
+        "name": "Token lens on Token Screener and Token Autopsy a token outside the watchlist gets no grade, even when every Golden check is met",
+        "status": "passed"
+      },
+      {
+        "name": "Token lens on Token Screener and Token Autopsy an Alive token above watchScore names its signal count",
+        "status": "passed"
+      },
+      {
+        "name": "Token lens on Token Screener and Token Autopsy a watchable token outside the trending set is ranked against it and says so",
+        "status": "passed"
+      },
+      {
+        "name": "Token lens on Token Screener and Token Autopsy text passes the wording checks for every state",
+        "status": "passed"
+      }
+    ],
+    "test/watchlist-invariants.test.ts": [
+      {
+        "name": "WALLET-02 saved exposure joins by distinct saved mint and counts missing mints outside the matched sample",
+        "status": "passed"
+      },
+      {
+        "name": "WALLET-02 saved exposure flags each risk category independently and counts overlapping risks once",
+        "status": "passed"
+      },
+      {
+        "name": "WALLET-02 saved exposure keeps unread evidence out of the risk count and preserves order within each risk group",
+        "status": "passed"
+      },
+      {
+        "name": "WALLET-02 recomputes flags after a newer snapshot and keeps missing mints in saved coverage",
+        "status": "passed"
+      }
+    ]
+  },
+  "guide": {
+    "token": "ELON",
+    "mint": "AeQofNN41VhTLzXg3akv6fYWiHPHfmoknwKwfEPjMqX7",
+    "snapshot": {
+      "id": 2150,
+      "asOf": "2026-12-14T19:49:54.373Z",
+      "source": "pro",
+      "trendingRank": 51
+    },
+    "previousAt": "2026-12-14T19:33:57.551Z",
+    "previousState": "Zombie",
+    "state": "Zombie",
+    "volume": 546341.692305587,
+    "move": {
+      "source": "/api/tokens/AeQofNN41VhTLzXg3akv6fYWiHPHfmoknwKwfEPjMqX7?snapshot=2150",
+      "at": "2026-12-14T10:10:22.196Z",
+      "from": "Unknown",
+      "to": "Zombie",
+      "version": "v0.11",
+      "before": {
+        "asOf": "2026-12-14T05:25:21.028Z",
+        "state": "Unknown",
+        "reserve": 2.784,
+        "volume24h": 1714.9031236218,
+        "trades24h": 484,
+        "wallets24h": 122,
+        "score": 1
+      },
+      "recorded": {
+        "asOf": "2026-12-14T10:10:22.196Z",
+        "state": "Zombie",
+        "reserve": 6405.9142,
+        "volume24h": 534920.444343163,
+        "trades24h": 20575,
+        "wallets24h": 2687,
+        "score": 3
+      },
+      "walletsBothShare": 0.74
+    },
+    "why": "3 of 5 signals fired: 24h volume is 156.5× the pool reserve; 76% of wallets both bought and sold in 24h; 7.8 trades per wallet in 24h.",
+    "before": 4926.0266,
+    "after": 3492.0206,
+    "illustrativePosition": {
+      "usd": 1500,
+      "before": {
+        "share": 0.30450505484481144,
+        "level": "Medium"
+      },
+      "after": {
+        "share": 0.4295507305999283,
+        "level": "Low"
+      }
+    },
+    "beforeAt": "2026-12-14T13:55:22.752Z",
+    "change": -0.29110805045185917,
+    "depth": -0.07347209605168503,
+    "poolUrl": "https://www.geckoterminal.com/solana/pools/AwWtBxtzEpzps6GPE7aGHRBuULwhdZnUXSh6saWCMNUM",
+    "transaction": {
+      "usd": 203,
+      "kind": "sell",
+      "wallet": "DQYWv1q5hWLUiKxFTotjeYVFLUYeuGdU9S4FGua3DaHX",
+      "tx": "https://solscan.io/tx/5nwhPqn6vdSvDyWMCoB862pUdWDpUi3t14tQR1gkgzt4shKqewyZSg5SgqH8YLPynmbb2Y8Wf1NpGXZGAAwytRMa"
+    }
+  }
+}

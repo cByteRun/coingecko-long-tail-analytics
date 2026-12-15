@@ -231,7 +231,7 @@ function gradeText(grade: ForwardSummary, seed: string): string[] {
 }
 
 /** The newest graded forward-test lock and its reading, or the lock waiting for its grade. Only on the newest snapshot. */
-function forwardRead(seed: string): Pulse['forward'] {
+export function forwardRead(seed = 'forward-proof'): Pulse['forward'] {
   const { locks, graded } = forwardResults();
   const pendingLock = locks.find((lock) => lock.due.length);
   const pending = pendingLock ? {

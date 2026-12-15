@@ -35,21 +35,32 @@ export async function checkWallet(address: string): Promise<WalletCheck> {
 }
 
 const live = { refetchInterval: 60000, placeholderData: keepPreviousData };
+const retrySnapshot = (failureCount: number, error: Error | null) =>
+  failureCount < 2 && (!(error instanceof ApiError) || error.status >= 500 || error.status === 429);
+const retrySnapshotDelay = (attempt: number) => 1000 * 2 ** attempt;
 
 /** `since` is the reader's previous visit (ISO time); the server decides whether it opens the Daily Brief window. */
-export const usePulse = (compare: string, scope: PulseScope = 'trending', snapshot?: string, since?: string) => useQuery({
+export const usePulse = (compare: string, scope: PulseScope = 'trending', snapshot?: string, since?: string, enabled = true) => useQuery({
   ...live,
+  enabled,
   queryKey: ['pulse', compare, scope, snapshot, since],
   queryFn: ({ signal }) => get<Pulse>(`/api/pulse?compare=${compare}&scope=${scope}${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}${since ? `&since=${encodeURIComponent(since)}` : ''}`,
-    AbortSignal.any([signal, AbortSignal.timeout(8000)])),
-  retry: (failureCount, error) => failureCount < 2 && (!(error instanceof ApiError) || error.status >= 500 || error.status === 429),
-  retryDelay: (attempt) => 1000 * 2 ** attempt,
+    AbortSignal.any([signal, AbortSignal.timeout(30_000)])),
+  retry: retrySnapshot,
+  retryDelay: retrySnapshotDelay,
   refetchInterval: (query) => query.state.status === 'error' ? 15000 : live.refetchInterval,
   refetchOnReconnect: 'always',
   // Keep the previous snapshot on screen while the next one loads, so marked values can show what changed.
   placeholderData: (previous) => (previous?.scope === scope ? previous : undefined),
 });
-export const tokenLoadTimeoutSeconds = 15;
+export function useMarketPulse(compare: string, scope: PulseScope, snapshot?: string, since?: string) {
+  const shared = usePulse(compare, scope, snapshot);
+  const personal = usePulse(compare, scope, snapshot, since, !!since && (!!shared.data?.meta.asOf || shared.isError));
+  return since && personal.data?.meta.snapshotId === shared.data?.meta.snapshotId && personal.data ? personal
+    : since && !shared.data && personal.data ? personal : shared;
+}
+
+export const tokenLoadTimeoutSeconds = 30;
 
 /** Optional before/after details for a move already shown in the selected snapshot. */
 /** Pool depth and category map of one token for the Token Screener side panel. docs/METHODOLOGY.md#depth-and-category. */
@@ -63,10 +74,11 @@ export const useTokenMove = (mint: string, snapshotId: number | undefined) => us
   queryFn: ({ signal }) => get<{ read: LifecycleRead }>(`/api/tokens/${mint}/read?snapshot=${snapshotId}`, signal),
 });
 
-export const useTokens = (snapshot?: string, movedSince?: string, then?: string, enabled = true) => useQuery({
-  queryKey: ['tokens', snapshot, movedSince, then], ...live, placeholderData: undefined, retry: false, networkMode: 'always',
+export const useTokens = (snapshot?: string, movedSince?: string, then?: string, enabled = true) => useQuery<ScreenerPage>({
+  queryKey: ['tokens', snapshot, movedSince, then], ...live, placeholderData: undefined, retry: retrySnapshot, retryDelay: retrySnapshotDelay, networkMode: 'always',
   enabled,
-  refetchInterval: snapshot ? false : live.refetchInterval,
+  refetchInterval: (query) => query.state.status === 'error' && retrySnapshot(0, query.state.error)
+    ? 15000 : snapshot ? false : live.refetchInterval,
   queryFn: async ({ signal }) => {
     const timeout = AbortSignal.timeout(tokenLoadTimeoutSeconds * 1000);
     try {

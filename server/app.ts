@@ -11,7 +11,9 @@ import { createReport, editionLaunchpads, listReports, readReport, reportUpdate,
 import { rowsOf } from './store.ts';
 import { takeSnapshot } from './snapshot.ts';
 import { NotFound, tokenChart } from './views/autopsy.ts';
-import { pulse } from './views/pulse.ts';
+import { readFileSync } from 'node:fs';
+import { forwardArtifact, forwardCsv, forwardOutcomesCsv, forwardSeals } from './forward-artifacts.ts';
+import { forwardRead, pulse } from './views/pulse.ts';
 import { lifecycleFeed } from './views/feed.ts';
 import { screener, rowRead } from './views/screener.ts';
 import { survival } from './views/survival.ts';
@@ -72,6 +74,28 @@ app.use('/api/*', etag({ weak: true }));
 app.use('/api/*', async (c, next) => {
   if (c.req.method === 'GET' && revalidated.test(c.req.path) && !c.req.path.endsWith('/icon')) await syncReads();
   await next();
+});
+
+app.get('/api/proof/forward', (c) => c.json({ forward: forwardRead(), seals: forwardSeals() }));
+app.get('/api/proof/forward.csv', (c) => {
+  const ledger = forwardCsv();
+  if (!ledger) return c.notFound();
+  c.header('content-type', 'text/csv; charset=utf-8');
+  c.header('content-disposition', 'attachment; filename="forward-ledger.csv"');
+  return c.body(ledger);
+});
+app.get('/api/proof/outcomes.csv', (c) => {
+  c.header('content-type', 'text/csv; charset=utf-8');
+  c.header('content-disposition', 'attachment; filename="forward-outcomes.csv"');
+  return c.body(forwardOutcomesCsv());
+});
+app.get('/api/proof/forward/:id/:kind', (c) => {
+  const { id, kind } = c.req.param();
+  const path = forwardArtifact(id, kind);
+  if (!path) return c.notFound();
+  c.header('content-type', kind === 'ots' ? 'application/octet-stream' : 'application/json');
+  c.header('content-disposition', `attachment; filename="${path.split('/').at(-1)}"`);
+  return c.body(new Uint8Array(readFileSync(path)));
 });
 
 app.get('/api/pulse', async (c) => {

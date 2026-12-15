@@ -25,6 +25,7 @@ const router = createBrowserRouter([
       { path: 'survival', lazy: async () => ({ Component: (await import('@/screens/Survival')).Survival }) },
       { path: 'feed', lazy: async () => ({ Component: (await import('@/screens/Feed')).Feed }) },
       { path: 'research/:id?', lazy: async () => ({ Component: (await import('@/screens/Research')).Research }) },
+      { path: 'proof', lazy: async () => ({ Component: (await import('@/screens/Proof')).Proof }) },
       { path: 'guide', lazy: async () => ({ Component: (await import('@/screens/Guide')).Guide }) },
       { path: 'saved', lazy: async () => ({ Component: (await import('@/screens/Saved')).Saved }) },
       { path: 'watchlist', lazy: async () => ({ Component: (await import('@/screens/Watchlist')).Watchlist }) },

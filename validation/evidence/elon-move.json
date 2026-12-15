@@ -1,0 +1,26 @@
+{
+  "source": "/api/tokens/AeQofNN41VhTLzXg3akv6fYWiHPHfmoknwKwfEPjMqX7?snapshot=2150",
+  "at": "2026-12-14T10:10:22.196Z",
+  "from": "Unknown",
+  "to": "Zombie",
+  "version": "v0.11",
+  "before": {
+    "asOf": "2026-12-14T05:25:21.028Z",
+    "state": "Unknown",
+    "reserve": 2.784,
+    "volume24h": 1714.9031236218,
+    "trades24h": 484,
+    "wallets24h": 122,
+    "score": 1
+  },
+  "recorded": {
+    "asOf": "2026-12-14T10:10:22.196Z",
+    "state": "Zombie",
+    "reserve": 6405.9142,
+    "volume24h": 534920.444343163,
+    "trades24h": 20575,
+    "wallets24h": 2687,
+    "score": 3
+  },
+  "walletsBothShare": 0.74
+}

@@ -173,16 +173,18 @@ export function InsightRail() {
   return (
     <aside className="insight-rail sticky top-[60px] hidden h-[calc(100vh-60px-var(--ticker-h))] w-[232px] shrink-0 flex-col overflow-y-auto border-r bg-background/90 px-2 py-3 scrollbar-thin lg:flex">
       <nav aria-label="Key insights" className="flex flex-col gap-3 pb-3">
+        <p className={group}>Methodology</p>
         <Link to="/guide" className={cn('flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-[13px] font-semibold text-primary transition-colors hover:bg-primary/20',
           location.pathname === '/guide' && 'bg-primary/20')}>
           <Compass className="size-4 shrink-0" /><span className="min-w-0 flex-1">How to use Token Pulse</span><ArrowRight className="size-3.5 shrink-0" />
         </Link>
+        <Link to="/proof" aria-current={location.pathname === "/proof" ? "page" : undefined} className="rounded-lg border px-3 py-2 text-[13px] font-semibold hover:bg-primary/10 aria-[current=page]:border-primary/40 aria-[current=page]:text-primary">Why trust Token Pulse?</Link>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
           <p className={group}>{onToken ? 'This token over time' : 'The question'}</p>
           {onToken ? <TokenRoute here={here} data={tokenView.data} /> : <>
             <RailLink step={1} to={steps.what} title="Which tokens moved" hint={<Marked text={read?.tags.what ?? 'Moves between states'} />} badge={pulse.data?.brief?.moved} />
             <RailLink step={2} to={steps.why} title="Which rule fired" hint={<Marked text={read?.tags.why ?? 'Signals, wallets and metrics at the move'} />} />
-            <RailLink step={3} to={steps.position} title="Did past signals hold" hint={<Marked text={read?.answers?.held ?? 'Confirmation, controls, forward test'} />} badge={!pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
+            <RailLink step={3} to={steps.position} title="Did past signals hold" hint={<Marked text={read?.answers?.held ?? 'Confirmation and controls'} />} badge={!pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
           </>}
         </div>
 

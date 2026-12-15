@@ -194,3 +194,28 @@ it('VAL-01 groups by age at lock and keeps invalid dates and unread outcomes vis
     { state: 'Alive', age: 'unknown', locked: 3, read: 1, faded: 0 },
   ]);
 });
+
+describe('published forward artifacts', () => {
+  it('serves the original lock bytes with the checksum and timestamp receipt in the manifest', async () => {
+    const { createHash } = await import('node:crypto');
+    const { app } = await import('../server/app.ts');
+    const response = await app.request('/api/proof/forward');
+    expect(response.status).toBe(200);
+    const manifest = await response.json();
+    const seal = manifest.seals.find(({ id }: { id: string }) => id === '2026-12-13T1421Z');
+    expect(seal).toMatchObject({ hashMatches: true, timestampReceipt: true, tokens: 727 });
+    const download = await app.request(`/api/proof/forward/${seal.id}/json`);
+    expect(download.headers.get('content-disposition')).toContain('attachment');
+    expect(createHash('sha256').update(new Uint8Array(await download.arrayBuffer())).digest('hex')).toBe(seal.sha256);
+    expect((await app.request(`/api/proof/forward/${seal.id}/ots`)).status).toBe(200);
+    expect((await app.request('/api/proof/forward/ledger/json')).status).toBe(404);
+  });
+
+  it('exports the grade counts by locked state and pool age with unread coverage', async () => {
+    const { app } = await import('../server/app.ts');
+    const csv = await app.request('/api/proof/outcomes.csv');
+    const rows = (await csv.text()).trim().split('\n');
+    expect(rows[0]).toContain('reread,faded,persisted,unread');
+    expect(rows.find((row) => row.startsWith('2026-12-13T1421Z,F1,24,') && row.includes(',Alive,under24h,'))).toMatch(/,211,211,168,43,0$/);
+  });
+});

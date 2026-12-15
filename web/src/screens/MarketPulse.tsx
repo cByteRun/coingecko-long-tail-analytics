@@ -6,7 +6,7 @@ import { outcomeLabel } from '@/components/verdict';
 import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ArrowRight, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Layers, Search, Activity, Sprout, HelpCircle } from 'lucide-react';
+import { ArrowRight, CalendarDays, Download, FileText, Share2, Sparkles, Layers, Search, Activity, Sprout, HelpCircle } from 'lucide-react';
 import type { Pulse, PulseScope, SegmentKind, SegmentMetric, SegmentMoves, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,7 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { screenQuestion, MoreSection, Attribution, Emphasis, MarkLegend, Empty, Finding, Findings, InfoTip, InsightArt, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
 import { methodology } from '@shared/methodology';
-import { useLiquidity, usePulse } from '@/lib/api';
+import { useLiquidity, useMarketPulse } from '@/lib/api';
 import { FlowBadge, LiquidityMapPanel, useFlowMap } from '@/components/liquidity';
 import { readLastVisit, writeLastVisit } from '@/lib/saved';
 import { cn } from '@/lib/utils';
@@ -486,115 +486,6 @@ function TransitionMatrix({ data }: { data: Pulse }) {
   );
 }
 
-/** Forward test: states locked in the repository before their outcome, graded after the horizon. */
-function ForwardTest({ data }: { data: Pulse }) {
-  const forward = data.forward;
-  const [selected, setSelected] = useState('');
-  const keyOf = (grade: { lock: string; horizon: number }) => `${grade.lock}|${grade.horizon}`;
-  const choices = forward?.results ?? [];
-  const grade = choices.find((result) => keyOf(result) === selected) ?? choices.find((result) => result.lock === forward?.lock && result.horizon === forward?.horizon);
-  const locked = grade?.rows.reduce((sum, row) => sum + row.locked, 0) ?? 0;
-  const read = grade?.rows.reduce((sum, row) => sum + row.read, 0) ?? 0;
-  const evidenceRoot = 'https://github.com/cByteRun/coingecko-long-tail-analytics/blob/main';
-  return (
-    <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0">
-        <CardTitle><CheckCircle2 className="size-5 text-primary" /> Forward Test <InfoTip>States of one snapshot are written to the repository with a SHA-256 hash before their outcome exists. After 24h and 48h the same pools are read again from CoinGecko. The hypotheses and the fade rule were written before the first lock, and every result is published whatever it shows. Method and p-values are in the validation ledger.</InfoTip></CardTitle>
-        <CardDescription>Did the locked readings separate later pool outcomes?</CardDescription>
-      </CardHeader>
-      <CardContent className="mt-3 flex flex-col gap-3">
-        {!forward && <Empty className="h-[160px]">Forward grades are available on the latest market snapshot.</Empty>}
-        {grade && (
-          <div className="rounded-lg border bg-background/50 p-3">
-            <label className="block text-xs font-semibold" htmlFor="forward-grade">Graded horizon</label>
-            <select id="forward-grade" className="mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-sm"
-              value={keyOf(grade)} onChange={(event) => setSelected(event.target.value)}>
-              {choices.map((result) => <option key={keyOf(result)} value={keyOf(result)}>{dateTime(result.snapshotAsOf)} UTC · {result.horizon}h · {result.rules}</option>)}
-            </select>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {count(read)} of {count(locked)} re-read · {grade.hours}h elapsed · methodology {grade.methodology}
-            </p>
-            <div className="mt-2 flex flex-wrap gap-x-3 text-xs text-primary">
-              <a className="hover:underline" href={`${evidenceRoot}/validation/forward/locks/${grade.lock}.json`}>Locked snapshot</a>
-              <a className="hover:underline" href={`${evidenceRoot}/docs/VALIDATION.md#locks-and-grades`}>Validation ledger</a>
-            </div>
-          </div>
-        )}
-        {grade && (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {grade.tests.map((test) => (
-              <div key={test.id} className="rounded-lg border bg-background/50 px-3 py-2">
-                <div className="flex items-center justify-between gap-2 text-[12px]">
-                  <span className="font-semibold">{test.id} · {test.state} vs {test.against}</span>
-                  <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', test.supported ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground')}>
-                    {test.p == null ? 'No comparison' : test.supported ? 'Supported' : 'Not supported'}
-                  </span>
-                </div>
-                {test.p != null && <p className="text-[11px] text-muted-foreground num">One-sided Fisher p {test.p.toPrecision(3)}</p>}
-                {[{ label: test.state, k: test.k, n: test.n }, { label: test.against, k: test.baseK, n: test.baseN }].map((bar) => (
-                  <div key={bar.label} className="mt-1.5 flex items-center gap-2 text-[12px]">
-                    <span className="w-[72px] text-muted-foreground">{bar.label}</span>
-                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                      <span className="block h-full" style={{ width: `${bar.n ? (bar.k / bar.n) * 100 : 0}%`, background: stateColor[bar.label as State] }} />
-                    </span>
-                    <span className="w-[72px] text-right num">{count(bar.k)} of {count(bar.n)}</span>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
-        {grade && grade.ageBreakdown?.some((row) => row.locked > 0) && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <caption className="pb-2 text-left font-semibold">Outcomes by pool age at lock</caption>
-              <thead className="text-muted-foreground">
-                <tr><th scope="col">State at lock</th><th scope="col">Under 24h</th><th scope="col">24h or older</th><th scope="col">Age unknown</th></tr>
-              </thead>
-              <tbody>
-                {grade.rows.filter((row) => row.locked > 0).map(({ state }) => (
-                  <tr key={state} className="border-t">
-                    <th scope="row" className="py-2 pr-2 font-medium">{state}</th>
-                    {grade.ageBreakdown.filter((row) => row.state === state).map(({ age, locked, read, faded }) => (
-                      <td key={age} className="py-2 pr-2 num">
-                        {locked === 0 ? '—' : read === 0 ? 'No re-read' : `${count(faded)} of ${count(read)} faded`}
-                        {locked > read && <span className="block text-muted-foreground">{count(locked - read)} unread</span>}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {forward?.pending && (
-          <div className="rounded-lg border bg-background/50 px-3 py-2.5">
-            <p className="flex flex-wrap items-baseline justify-between gap-2 text-[12.5px]"><span className="font-semibold">Locked before the outcome</span>
-              <span className="text-muted-foreground">{dateTime(forward.pending.snapshotAsOf)} UTC · {count(forward.pending.tokens)} states</span></p>
-            <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={forward.pending.states.map((item) => `${item.state} ${item.count}`).join(', ')}>
-              {forward.pending.states.map((item) => <span key={item.state} style={{ width: `${(item.count / forward.pending!.tokens) * 100}%`, background: stateColor[item.state] }} />)}
-            </div>
-            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px]">
-              {forward.pending.states.map((item) => <span key={item.state} className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{ background: stateColor[item.state] }} />{item.state} <b className="num">{count(item.count)}</b></span>)}
-            </div>
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
-              {forward.pending.due.map((hours, index) => (
-                <div key={hours} className="rounded-md border border-dashed px-2 py-1.5 text-[11.5px]">
-                  <p className="font-semibold">{hours}h grade</p>
-                  <p className="text-muted-foreground">{dateTime(forward.pending!.dueAt[index])} UTC</p>
-                  <p className="text-muted-foreground">Closes {dateTime(new Date(Date.parse(forward.pending!.dueAt[index]) + methodology.forward.graceHours * 3600000).toISOString())} UTC</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        {grade && <Findings lines={grade.text} kinds={grade.text.map((_, index) => (index < grade.tests.length ? 'finding' : 'caveat'))} />}
-        {forward?.pendingText?.length ? <Findings lines={forward.pendingText} /> : null}
-      </CardContent>
-    </Card>
-  );
-}
-
 function WhyItMatters({ data }: { data: Pulse }) {
   return (
     <section aria-labelledby="why-it-matters" className="panel px-4 py-4">
@@ -620,7 +511,7 @@ export function MarketPulse() {
   const requestedScope = params.get('scope');
   const scope: PulseScope = requestedScope === 'all' || requestedScope === 'watch' ? requestedScope : 'trending';
   const [lastVisit] = useState(readLastVisit);
-  const { data, error, isFetching, isPending, isPaused, failureCount, isPlaceholderData, refetch } = usePulse(compare, scope, snapshot, params.get('since') ?? (snapshot ? undefined : lastVisit));
+  const { data, error, isFetching, isPending, isPaused, failureCount, isPlaceholderData, refetch } = useMarketPulse(compare, scope, snapshot, params.get('since') ?? (snapshot ? undefined : lastVisit));
   const useLatest = Boolean(snapshot && data && !isPlaceholderData && !data.meta.asOf && data.snapshots.length);
   useEffect(() => {
     if (!useLatest) return;
@@ -678,14 +569,14 @@ export function MarketPulse() {
           </> : undefined} />}
           <section id="outcomes" aria-labelledby="outcomes-title" className="scroll-mt-20">
             <h2 id="outcomes-title" className="mb-0.5 flex items-center gap-2 px-1 text-[15px] font-semibold">Did yesterday’s calls hold?
-              <InfoTip>Four checks on the states, each with its own rule in the validation ledger: whether a move survives the next snapshot, whether healthy markets stay quiet, where an earlier snapshot’s states went, and states locked before their outcome.</InfoTip></h2>
-            <p className="mb-2 px-1 text-[12.5px] text-muted-foreground">Move held · controls stay quiet · states a day later · locked before the outcome</p>
+              <InfoTip>Compare moves at the next snapshot, healthy market controls and states across two observations.</InfoTip></h2>
+            <p className="mb-2 px-1 text-[12.5px] text-muted-foreground">Move held · controls stay quiet · states a day later</p>
             <div className="grid gap-3 min-[1024px]:grid-cols-2">
               <MoveConfirmCard confirm={data.confirm} action={data.confirm && data.confirm.held + data.confirm.reverted + data.confirm.onward > 0 &&
                 <MarketFindingShare topic="confirm" snapshotId={data.meta.snapshotId ?? null} label="Share move confirmation" scope={data.scope} since={data.confirm.since} />} />
               <ControlsCard controls={data.controls} />
               <TransitionMatrix data={data} />
-              <ForwardTest data={data} />
+
             </div>
           </section>
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-1 pt-1" role="status">

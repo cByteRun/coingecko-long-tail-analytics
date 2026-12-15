@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ArrowDownRight, ArrowUpRight, CheckCircle2, Crown, History, Lock, Skull, Unplug } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CheckCircle2, Crown, History, Skull, Unplug } from 'lucide-react';
 import { methodology } from '@shared/methodology';
 import { useLiquidity, usePulse, useTokenIndex } from '@/lib/api';
 import { count, dateTime, pct } from '@/lib/format';
@@ -8,8 +8,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * The bar under the header: the product's memory in one line. What moved and whether earlier moves held, where
- * liquidity went in the last `liquidityFlow.hours`, Golden tokens, the trending Zombie share and the forward test
- * waiting for its grade. Every figure is a count from the API and links to the screen that explains it.
+ * liquidity went in the last `liquidityFlow.hours`, Golden tokens, the trending Zombie share. Every figure is a count from the API and links to the screen that explains it.
  */
 export function PulseBar() {
   const pulse = usePulse('7');
@@ -24,7 +23,6 @@ export function PulseBar() {
   const rows = tokens.data?.tokens ?? [];
   const golden = rows.filter((row) => row.state === 'Golden').length;
   const setups = rows.filter((row) => row.golden?.stage === 'setup').length;
-  const pending = data.forward?.pending;
   const moves = data.brief?.moved ?? data.transitions?.length ?? 0;
 
   return (
@@ -61,12 +59,6 @@ export function PulseBar() {
       {data.insight.total > 0 && (
         <Chip to="/screener?trending=1&state=Zombie&sort=score" icon={<Skull className="size-3.5" />} tone="text-zombie" label="Zombie">
           <b className="num">{pct(data.insight.share, 1)}</b>
-        </Chip>
-      )}
-      {pending && (
-        <Chip to="/pulse#memory-title" icon={<Lock className="size-3.5" />} tone="text-ring" label="Forward test"
-          title={`States locked ${dateTime(pending.snapshotAsOf)} UTC before their outcome`}>
-          <b className="num">{count(pending.tokens)}</b><span className="text-muted-foreground"> locked · due {dateTime(pending.dueAt[0])}</span>
         </Chip>
       )}
     </nav>

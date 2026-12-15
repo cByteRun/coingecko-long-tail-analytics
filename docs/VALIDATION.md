@@ -155,6 +155,9 @@ Liquid-reference false alarms, v0.1: Zombie 0 of 2, Exit Low 2 of 2 (BOME, ZEC).
 
 ### Format check
 
+On the local production build, the pinned Doodles move from the 2026-12-15 09:37 UTC snapshot and the Daily Research edition from 08:52 UTC rendered their generated PNG previews in Chrome. The edition preview was 1,200 px wide and its X draft used 230 of 280 characters, including CoinGecko attribution. The PNG preview uses a browser object URL allowed by the image Content Security Policy. Agent verification.
+
+
 
 On snapshot 2226 (2026-12-15 14:56 UTC), headless Chrome opened the Wallet Check public HAMX finding and its reserve comparison, Daily Research’s edition, Zombie share, liquidity trend and launchpad comparison, and Survival Study’s all-ages and 7d+ and 1d+ cards. The five documented examples use 188–259 of 280 X characters with attribution and a test evidence URL. Each browser export was 1200 × 675 and matched the PNG served by its local Open Graph preview. A 30-day Pump.fun filter at 7d+ restored the selected snapshot and returned 0 of 152 eligible launches. Wallet Check exports showed public state, trading and reserve evidence. Agent verification.
 
@@ -366,7 +369,7 @@ Written on 2026-12-13, before the first lock. A change to these rules is a new r
    - **H1.** Zombie fades more often than Alive.
    - **H2.** Declining fades more often than Alive.
 5. **Described, not tested.** The full matrix of locked state against the state at the grade, classified with the locked observation as the previous one; Dormant tokens that traded again; Reviving tokens that faded; and how often a $1,000 position (`positionProbeUsd`) lost an Exit Capacity level as the reserve moved.
-6. **Reporting.** Every graded horizon is listed below as `k of n` with its real hours, the p-value and the verdict, including results against the hypotheses. Market Pulse **Forward Test** lets readers select each graded lock and horizon, view re-read coverage and compare the reported tests. The pending lock shows UTC opening and closing times. The snapshot workflow does not run the grader.
+6. **Reporting.** Every graded horizon is listed below as `k of n` with its real hours, the p-value and the verdict, including results against the hypotheses. Proof & Trust → **Forward Test** lets readers select each graded lock and horizon, view re-read coverage and compare the reported tests. The pending lock shows UTC opening and closing times. The snapshot workflow does not run the grader.
 
 Limits: one lock is one market day, and its tokens share that day's conditions. Many locked Alive tokens are young pools that fade within a day too, so H1 and H2 compare rates, not absolute fates. Fading by reserve or silence is not a price outcome and says nothing about the people behind a pool.
 
@@ -396,7 +399,7 @@ Written on 2026-12-15 before 02:30 UTC, before the first F3 lock, and committed 
    - **H8. Tokens with a Wallet Check risk reading fade more often than tokens with none.** Risk: Zombie or Declining, Outflow, LP removed, or the $1,000 position at Exit Low. None: Golden, Alive or Reviving, Steady or Inflow with no LP reading, and the position at Exit High or Medium. Dormant and tokens in neither group are left out.
    - **H9. Alive pools under 24h old fade more often than Alive pools 24h or older.** Age is the hours from pool creation to the locked snapshot; a pool without a creation time is in neither group.
 3. **Reading the result.** Nine tests at 0.05 on one lock can give one support by chance. A hypothesis counts as **held** only when it is supported at both 24h and 48h and on at least two locks; one support is reported as such, never as held.
-4. **Reporting.** As F1. Market Pulse shows each graded test next to H1 to H4 (`forward.markerTests`).
+4. **Reporting.** As F1. Proof & Trust shows each graded test next to H1 to H4 (`forward.markerTests`).
 
 **Why these five, for the reader.** Each test grades a claim a screen makes before anyone knows the outcome, so it cannot be fitted after the fact.
 
@@ -419,7 +422,7 @@ Written on 2026-12-15 before 02:30 UTC, before the first F3 lock, and committed 
 
 **Independent timestamp.** The lock commit (`46f2497`, 14:35 UTC) was not pushed when it was made, so the push time cannot serve as the public timestamp F1 asks for. To make up for it, the lock file was stamped with [OpenTimestamps](https://opentimestamps.org) at 2026-12-13 16:05 UTC, before either grade window: `validation/forward/locks/2026-12-13T1421Z.json.ots` holds the proof of SHA-256 `9da258a0…`, submitted to four public calendars. Check it with `uvx --from opentimestamps-client ots verify validation/forward/locks/2026-12-13T1421Z.json.ots`; once a calendar anchors it in a Bitcoin block, `ots upgrade` adds the block. The stamp proves the file existed by 16:05 UTC, 1h44m after its snapshot and about 22h before the 24h window opens.
 
-**Grade schedule.** Both F1 horizons were graded in their registered windows. The F2 windows open at 19:49 UTC on December 15 and 16. `pnpm forward:grade` reads the frozen lock files and CoinGecko and does not open the database.
+**Grade schedule.** Both F1 horizons were graded in their registered windows. The F2 windows open at 19:49:54 UTC on December 15 and 16 and close 12 hours later. Proof & Trust labels each remaining window and serves the original lock bytes, OpenTimestamps receipts and a grade CSV by state and pool age. Its SHA-256 status checks the raw lock against the ledger. Timestamp verification is performed independently with OpenTimestamps. `pnpm forward:grade` reads the frozen lock files and CoinGecko and does not open the database.
 
 **24h result.** Neither hypothesis holds on this lock: Alive tokens faded more often (181 of 273) than Zombie (6 of 13) or Declining (82 of 141). Of the 152 Alive tokens that turned Dormant, all 152 showed 0 trades in 24h at the grade; at the lock each had all of its 24h trades inside the last hour (h1 = h24), that is, pools in their first hour.
 

@@ -25,7 +25,8 @@
     "validate:moves": "node scripts/move-check.ts",
     "validate:flows": "node scripts/flow-check.ts",
     "validate:controls": "node --env-file-if-exists=.env scripts/controls.ts",
-    "validate:links": "node --env-file-if-exists=.env scripts/link-check.ts"
+    "validate:links": "node --env-file-if-exists=.env scripts/link-check.ts",
+    "validate:proof": "node scripts/export-proof.ts"
   },
   "dependencies": {
     "@coingecko/coingecko-typescript": "^9.1.0",

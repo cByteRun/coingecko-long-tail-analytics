@@ -33,7 +33,7 @@ Most numeric examples below are historical, from the 2026-12-14 00:14 UTC snapsh
 | **Changed state** | Tokens whose latest move in the window is between two classified states | Tokens in the view | Last 24h or since the last visit | Market Pulse lead, Daily brief | 53 of 94 |
 | **Lifecycle Track Record** | Stored states that match at both snapshots | Tokens with a classified state at both snapshots | Actual elapsed snapshot hours, rounded | Market Pulse lead, State Transition Matrix | 43 of 63 |
 | **Move Confirmation** | Each move at its first later read: held, went back, moved on | Moves read again | Next snapshot (about 15 min) | Market Pulse, Lifecycle Feed, Daily Research | 98 of 113 held |
-| **Forward Test** | Locked states graded against their outcome by rules written in advance | Pools with a readable fade outcome in each locked group | Registered 24h and 48h windows | Market Pulse → Forward Test, [validation/forward](../validation/forward/) | First F1 grade at 24.5h: Alive 181 of 273 faded, Zombie 6 of 13 |
+| **Forward Test** | Locked states graded against their outcome by rules written in advance | Pools with a readable fade outcome in each locked group | Registered 24h and 48h windows | Proof & Trust → Forward Test, [validation/forward](../validation/forward/) | First F1 grade at 24.5h: Alive 181 of 273 faded, Zombie 6 of 13 |
 | **Zombie share** | Tokens classified Zombie (≥ 3 of 5 signals) | Tokens in the view | One snapshot | Market Pulse, Daily Research title | 14 of 94 (14.9%) |
 | **Day-old launches trading** | Launch-cohort tokens aged 1 to 2 days that are not Dormant | Classified launch-cohort tokens of that age | One snapshot | Market Pulse survival note, Daily Research edition | 28 of 164 at 00:14 |
 | **Active at an age** (Survival curve D1+, D7+ …) | Launch-cohort tokens **at least** that age that are Golden, Alive, Reviving or Declining | Classified launch-cohort tokens of at least that age | One snapshot | Survival Study and Daily Research | — |
@@ -91,3 +91,11 @@ A recovery band for the reserve rule would change results. It needs a methodolog
 - Who traded is counted, not named: no wallet is called a whale, a bot or an insider.
 - No figure is a probability or a forecast. Whether a state says anything about the next day is what the Forward Test checks, and its result is published whatever it shows.
 - Hand labels: 0 so far ([validation ledger](VALIDATION.md)).
+
+## Follow a token from the guide to a proof
+
+Open **How to use Token Pulse** and select **Find the pool**, **Read the state**, then **Size the exposure**. ELON's frozen CoinGecko case joins the same pool at two observation times. Compare the reserve, the recorded Zombie checks and an illustrative $1,500 position before opening the pinned Autopsy. It moves from Medium to Low Exit as its share of reserve rises from 30.5% to 43%. **Compare Golden** uses a labeled synthetic test to show how the next snapshot confirms an entry setup.
+
+In **Why trust Token Pulse?**, choose the same calculation ID. The spec map shows its input, calculation, interpretation, delivery path and tests. Use **Inspect fixture JSON** to see the inputs and expected result of a P0 case. For real outcomes, choose a locked horizon and read the state and age denominators. Download the results CSV or the original lock JSON and compare its SHA-256 with the lock ledger. Use the OpenTimestamps receipt to check its independent timestamp.
+
+[ELON frozen case](../validation/cases/10-elon.json) · [Math spec](MATH_SPEC.md) · [Math spec validation](MATH_SPEC_VALIDATION.md) · [Locks and grades](VALIDATION.md#locks-and-grades)
