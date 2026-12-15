@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bookmark, Copy, Download, ExternalLink, Share2 } from 'lucide-react';
 import { saveDraft, useSavedDrafts } from '@/lib/saved';
-import type { LiveShareCard, ResearchReport } from '@shared/types';
+import type { LiveShareCard, PulseScope, ResearchReport } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { LoadingPanel } from '@/components/loading';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -62,7 +62,7 @@ export function TokenShareDialog({ mint, symbol, snapshotId, move, topic, open, 
   if (topic) params.set('topic', topic);
   const cardQuery = params.size ? `?${params}` : '';
   // These views can use supplemental pool and trade reads. Export their PNG here and link to the pinned evidence.
-  const link = topic === 'wallets' || topic === 'depth' ? path : `/api/share/token/${mint}${cardQuery}`;
+  const link = topic === 'wallets' || topic === 'depth' || topic === 'move-trading' ? path : `/api/share/token/${mint}${cardQuery}`;
   return <ShareDialog open={open} onOpenChange={onOpenChange} live={{
     api: `/api/tokens/${mint}/share${cardQuery}`,
     path, link,
@@ -81,18 +81,23 @@ export function TokenFindingShare({ label, compact, ...source }: TokenShareSourc
   </>;
 }
 
-export function MarketFindingShare({ topic, snapshotId, label }: { topic: MarketShareTopic; snapshotId: number | null; label: string }) {
-  const [opened, setOpened] = useState<number>();
+export function MarketFindingShare({ topic, snapshotId, label, scope, since }: { topic: MarketShareTopic; snapshotId: number | null; label: string; scope?: PulseScope; since?: string }) {
+  const [opened, setOpened] = useState<{ snapshot: number; query: string }>();
   if (snapshotId == null) return null;
   const { title, anchor } = marketShareTopics[topic];
-  const query = `?snapshot=${opened}`;
+  const open = () => {
+    const params = new URLSearchParams({ snapshot: String(snapshotId) });
+    if (scope && scope !== 'trending') params.set('scope', scope);
+    if (since) params.set('since', since);
+    setOpened({ snapshot: snapshotId, query: `?${params}` });
+  };
   return <>
-    <Button type="button" variant="outline" size="sm" onClick={() => setOpened(snapshotId)}><Share2 /> {label}</Button>
+    <Button type="button" variant="outline" size="sm" onClick={open}><Share2 /> {label}</Button>
     {opened != null && <ShareDialog open onOpenChange={(open) => { if (!open) setOpened(undefined); }} live={{
-      api: `/api/pulse/share/${topic}${query}`,
-      path: `/pulse${query}#${anchor}`,
-      link: `/api/share/market/${topic}${query}`,
-      title, filename: `token-pulse-${topic}-${opened}.png`,
+      api: `/api/pulse/share/${topic}${opened.query}`,
+      path: `/pulse${opened.query}#${anchor}`,
+      link: `/api/share/market/${topic}${opened.query}`,
+      title, filename: `token-pulse-${topic}-${opened.snapshot}.png`,
     }} />}
   </>;
 }

@@ -908,6 +908,17 @@ export const templates: Template[] = [
   t('COV_TAG_EXIT', 'read_tag', 'No reserve to compare'),
 
   // Cards and X drafts.
+  t('SHARE_FEED_MOVE', 'x_post', '{{ticker}} (Solana): {{from_state}} to {{to_state}} at {{moved_at}}.'),
+  t('SHARE_FEED_PAIR', 'x_post', '{{metric}}: {{before}} → {{after}}.'),
+  t('SHARE_FEED_WALLET_SHIFT', 'x_post', '{{ticker}}: the five busiest wallets made {{before}} → {{after}} of observed volume around the move.'),
+  t('SHARE_FEED_TRADE_SHIFT', 'x_post', 'Observed trades: {{before_trades}} → {{after_trades}}. Window volume: {{before_volume}} → {{after_volume}}.'),
+  t('SHARE_FEED_TRADE_COVERAGE', 'x_post', 'Wallet-level trades were unavailable for this comparison.'),
+  t('SHARE_VENUE_FLOW', 'x_post', 'Solana DEX reserve changes (~{{hours}}h), {{n}} main pools read twice.'),
+  t('SHARE_VENUE_SWING', 'x_post', '{{venue}}: {{net}} across {{n}} pools.'),
+  t('SHARE_MOVE_CONFIRM', 'x_post', '{{held}} of {{read}} Solana moves held at the next snapshot ({{scope}}).'),
+  t('SHARE_MOVE_WINDOW', 'x_post', 'Moves since {{since}}. {{pending}} still pending.'),
+  t('SHARE_HOT_RESERVE', 'x_post', 'Main pool reserve {{reserve}} ({{change}}). 24h volume {{volume}}.'),
+  t('SHARE_TRACK_COMPARE', 'x_post', 'Faded after Inflow: {{faded}} of {{n}} read again.'),
   t('SHARE_CATEGORY_RANK', 'x_post', '{{ticker}} (Solana) ranks {{rank}} of {{n}} {{category}} by main-pool reserve ({{reserve}}).'),
   t('SHARE_CATEGORY_TURNOVER', 'x_post', '24h volume {{volume}}, or {{turnover}} the pool reserve. State: {{state}}.'),
   t('SHARE_DEX_MAP', 'x_post', 'Solana DEX liquidity in this Screener view: {{reserve}} across {{n}} tokens and {{venues}} venues.'),

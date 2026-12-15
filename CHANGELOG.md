@@ -6,6 +6,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **Lifecycle Feed evidence cards** — share the recorded before/at metrics of a move, the wallets and volume around it, or the pool's depth. The new Market context block also exports the biggest token and DEX reserve changes.
+- **Share Market Pulse evidence** — Liquidity Map exports paired reserve changes by DEX, and Move Confirmation exports the next-snapshot outcomes for the current scope and window. Hot by liquidity includes individual heat checks, and the flow track record compares historical outcomes with unread counts shown separately. Liquidity Map sits directly below the hot pools.
 - **Share Screener comparison charts** — export the selected token's category depth rank and reserve/turnover scatter, or the filtered Liquidity by DEX map with reserve and paired ~6h net by venue.
 - **Share individual findings** — Market Pulse exports Hot by liquidity, USD reserve leaders and the Liquidity Flow track record. Lifecycle Feed shares individual moves and lane evidence. Token Autopsy and Token Screener export evidence such as Wallet Map, reserve change, historical 24h outcomes, State Durability, pool depth and Golden checks as attributed PNGs and X drafts.
 - **Share Daily Research from the Market Pulse lead** — the edition export is visible beside the snapshot timestamp.

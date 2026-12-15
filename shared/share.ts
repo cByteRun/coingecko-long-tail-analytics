@@ -2,6 +2,8 @@ import { plain } from './marks.ts';
 
 export const tokenShareTopics = {
   snapshot: { title: 'Snapshot finding', anchor: 'token-evidence' },
+  'move-metrics': { title: 'Metrics at the move', anchor: 'move-verdict' },
+  'move-trading': { title: 'Trading around the move', anchor: 'trading-structure' },
   wallets: { title: 'Wallet map', anchor: 'wallet-map' },
   liquidity: { title: 'Liquidity Flow', anchor: 'liquidity-pulse' },
   outcome: { title: '24h outcomes', anchor: 'state-outcome' },
@@ -15,7 +17,9 @@ export type TokenShareTopic = keyof typeof tokenShareTopics;
 export const marketShareTopics = {
   hot: { title: 'Hot by liquidity', anchor: 'hot' },
   leaders: { title: 'Liquidity leaders', anchor: 'liquidity-map' },
+  venues: { title: 'Reserve change by DEX', anchor: 'reserve-by-dex' },
   track: { title: 'Liquidity Flow track record', anchor: 'liquidity-track' },
+  confirm: { title: 'Move Confirmation', anchor: 'move-confirmation' },
 } as const;
 export type MarketShareTopic = keyof typeof marketShareTopics;
 /** X post budget shared by the server, which assembles the lines, and the share dialog, which adds the footer and page link. */

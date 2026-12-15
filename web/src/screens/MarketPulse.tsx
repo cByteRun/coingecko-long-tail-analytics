@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 import { LifecycleReadCard } from '@/components/read';
 import { count, date, dateTime, pct, pp, time } from '@/lib/format';
 import { GradeChip, GradeDefinition, GradedAvatar } from '@/components/watch';
-import { ShareDialog, TokenFindingShare } from './ShareDialog';
+import { MarketFindingShare, ShareDialog, TokenFindingShare } from './ShareDialog';
 import { ControlsCard, MoveConfirmCard } from '@/components/checks';
 import { MemoryStrip } from '@/components/memory';
 import { HotPanel } from '@/components/hot';
@@ -568,12 +568,13 @@ export function MarketPulse() {
   const requestedScope = params.get('scope');
   const scope: PulseScope = requestedScope === 'all' || requestedScope === 'watch' ? requestedScope : 'trending';
   const [lastVisit] = useState(readLastVisit);
-  const { data, error, isFetching, isPending, isPaused, failureCount, isPlaceholderData, refetch } = usePulse(compare, scope, snapshot, snapshot ? undefined : lastVisit);
+  const { data, error, isFetching, isPending, isPaused, failureCount, isPlaceholderData, refetch } = usePulse(compare, scope, snapshot, params.get('since') ?? (snapshot ? undefined : lastVisit));
   const useLatest = Boolean(snapshot && data && !isPlaceholderData && !data.meta.asOf && data.snapshots.length);
   useEffect(() => {
     if (!useLatest) return;
     const next = new URLSearchParams(params);
     next.delete('snapshot');
+    next.delete('since');
     navigate({ pathname, search: next.toString(), hash }, { replace: true });
   }, [hash, navigate, params, pathname, useLatest]);
   const loading = !data?.meta.asOf && (isFetching || useLatest || (isPending && !isPaused));
@@ -582,6 +583,7 @@ export function MarketPulse() {
   }, [snapshot, data?.meta.asOf]);
   const setOption = (key: string, value: string, fallback: string) => {
     const next = new URLSearchParams(params);
+    if (key === 'snapshot') next.delete('since');
     if (value === fallback) next.delete(key); else next.set(key, value);
     setParams(next);
   };
@@ -616,6 +618,7 @@ export function MarketPulse() {
         <>
           <MemoryStrip data={data} />
           {data.scope !== 'watch' && liquidity.data?.hot && <HotPanel id="hot" data={liquidity.data} />}
+          {data.scope !== 'watch' && liquidity.data?.meta.asOf && <LiquidityMapPanel id="liquidity-map" data={liquidity.data} />}
           {data.read && <LifecycleReadCard id="the-read" read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
           {data.outcomes && <DayLaterPanel id="day-later" table={data.outcomes} title="Which tokens hold steady, and what came a day later?" lead={data.regime ? <>
             <RegimeBar regime={data.regime} onPick={(verdict) => navigate(`/screener?regime=${verdict}&sort=regime${data.scope === 'trending' ? '&trending=1' : ''}`)} />
@@ -626,13 +629,13 @@ export function MarketPulse() {
               <InfoTip>Four checks on the states, each with its own rule in the validation ledger: whether a move survives the next snapshot, whether healthy markets stay quiet, where an earlier snapshot’s states went, and states locked before their outcome.</InfoTip></h2>
             <p className="mb-2 px-1 text-[12.5px] text-muted-foreground">Move held · controls stay quiet · states a day later · locked before the outcome</p>
             <div className="grid gap-3 min-[1024px]:grid-cols-2">
-              <MoveConfirmCard confirm={data.confirm} />
+              <MoveConfirmCard confirm={data.confirm} action={data.confirm && data.confirm.held + data.confirm.reverted + data.confirm.onward > 0 &&
+                <MarketFindingShare topic="confirm" snapshotId={data.meta.snapshotId ?? null} label="Share move confirmation" scope={data.scope} since={data.confirm.since} />} />
               <ControlsCard controls={data.controls} />
               <TransitionMatrix data={data} />
               <ForwardTest data={data} />
             </div>
           </section>
-          {data.scope !== 'watch' && liquidity.data?.meta.asOf && <LiquidityMapPanel id="liquidity-map" data={liquidity.data} />}
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-1 pt-1" role="status">
             <div className="min-w-0">
               <h2 id="lifecycle-mix" className="flex scroll-mt-20 flex-wrap items-center gap-x-2 text-[15px] font-semibold">Lifecycle mix

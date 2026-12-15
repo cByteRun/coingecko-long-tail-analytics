@@ -5,7 +5,7 @@ import { etag } from 'hono/etag';
 import { timing } from 'hono/timing';
 import { z } from 'zod';
 import { CoinGeckoError } from './coingecko.ts';
-import { dexMapShare, marketShare, researchCard, researchPost, researchThread, survivalShare, tokenShare } from './media/card.ts';
+import { dexMapShare, marketShare, moveConfirmationShare, researchCard, researchPost, researchThread, survivalShare, tokenShare } from './media/card.ts';
 import { marketShareTopics, tokenShareTopics, type MarketShareTopic, type TokenShareTopic } from '../shared/share.ts';
 import { createReport, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
 import { takeSnapshot } from './snapshot.ts';
@@ -190,33 +190,40 @@ const publicOrigin = (c: { req: { url: string; header: (name: string) => string 
   return /^[\w.-]+(:\d+)?$/.test(host) && /^https?$/.test(proto) ? `${proto}://${host}` : url.origin;
 };
 const unfurlCsp = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
-const marketCard = (id: number, topic: MarketShareTopic) => cachedCard(`market|${id}|${topic}`, async () => {
-  const data = await cachedLiquidity(id);
-  const card = await marketShare(data, topic);
+const marketExport = z.object({ snapshot: snapshotId.pipe(z.number()), topic: marketTopic,
+  scope: z.enum(['all', 'trending', 'watch']).default('trending'), since: z.iso.datetime().optional() });
+const marketCard = ({ snapshot, topic, scope, since }: z.infer<typeof marketExport>) => cachedCard(`market|${snapshot}|${topic}|${scope}|${since ?? ''}`, async () => {
+  const card = topic === 'confirm'
+    ? await moveConfirmationShare(since ? await pulse(7, scope, snapshot, new Date(since)) : await cachedPulse(7, scope, snapshot))
+    : await marketShare(await cachedLiquidity(snapshot), topic);
   if (!card) throw new NotFound('This finding has no shareable evidence in the selected snapshot.');
   return card;
 });
-const marketExport = z.object({ snapshot: snapshotId.pipe(z.number()), topic: marketTopic });
 app.get('/api/pulse/share/:topic', async (c) => {
-  const selected = marketExport.safeParse({ snapshot: c.req.query('snapshot'), topic: c.req.param('topic') });
+  const selected = marketExport.safeParse({ ...c.req.query(), topic: c.req.param('topic') });
   if (!selected.success) return c.json({ error: 'A valid snapshot and share topic are required.' }, 400);
-  return c.json(await marketCard(selected.data.snapshot, selected.data.topic));
+  return c.json(await marketCard(selected.data));
 });
 app.get('/api/share/market/:topic', async (c) => {
-  const selected = marketExport.safeParse({ snapshot: c.req.query('snapshot'), topic: c.req.param('topic') });
+  const selected = marketExport.safeParse({ ...c.req.query(), topic: c.req.param('topic') });
   if (!selected.success) return c.json({ error: 'A valid snapshot and share topic are required.' }, 400);
-  const { snapshot, topic } = selected.data;
-  const card = await marketCard(snapshot, topic);
+  const { snapshot, topic, scope, since } = selected.data;
+  const card = await marketCard(selected.data);
+  const query = new URLSearchParams({ snapshot: String(snapshot) });
+  if (topic === 'confirm') {
+    if (scope !== 'trending') query.set('scope', scope);
+    if (since) query.set('since', since);
+  }
   const { title, anchor } = marketShareTopics[topic];
   c.header('content-security-policy', unfurlCsp);
   c.header('cache-control', 'public, max-age=600');
   return c.html(unfurlHtml({ title: `${title} · Token Pulse`, description: card.headline,
-    image: `/api/share/market/${topic}/card.png?snapshot=${snapshot}`, target: `/pulse?snapshot=${snapshot}#${anchor}`, origin: publicOrigin(c) }));
+    image: `/api/share/market/${topic}/card.png?${query}`, target: `/pulse?${query}#${anchor}`, origin: publicOrigin(c) }));
 });
 app.get('/api/share/market/:topic/card.png', async (c) => {
-  const selected = marketExport.safeParse({ snapshot: c.req.query('snapshot'), topic: c.req.param('topic') });
+  const selected = marketExport.safeParse({ ...c.req.query(), topic: c.req.param('topic') });
   if (!selected.success) return c.json({ error: 'A valid snapshot and share topic are required.' }, 400);
-  const { png } = await marketCard(selected.data.snapshot, selected.data.topic);
+  const { png } = await marketCard(selected.data);
   return c.body(new Uint8Array(Buffer.from(png, 'base64')), 200, {
     'content-type': 'image/png', 'cache-control': 'public, max-age=86400', 'cross-origin-resource-policy': 'cross-origin',
   });

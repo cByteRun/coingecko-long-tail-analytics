@@ -20,9 +20,18 @@ export function Feed() {
         jump={{ to: '#lifecycle-feed', label: 'See the moves' }}>
         <Button variant="outline" asChild><Link to="/pulse#transition-matrix"><LayoutGrid /> State Transition Matrix</Link></Button>
         <Button variant="outline" asChild><Link to="/pulse#liquidity-map"><Droplets /> Liquidity map</Link></Button>
-        {(liquidity?.leaders.added || liquidity?.leaders.lost) && <MarketFindingShare topic="leaders" snapshotId={liquidity.snapshotId} label="Share liquidity leaders" />}
         <Button variant="outline" asChild><Link to="/research"><FileText /> Daily Research</Link></Button>
       </PageHeader>
+      {liquidity?.read ? <section className="panel flex flex-wrap items-center justify-between gap-2 px-4 py-3" aria-labelledby="feed-pool-context">
+        <div>
+          <h2 id="feed-pool-context" className="text-sm font-semibold">Market context for these moves</h2>
+          <p className="text-xs text-muted-foreground">Reserve changes across observed Solana pools · {liquidity.hours}h window</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {(liquidity.leaders.added || liquidity.leaders.lost) && <MarketFindingShare topic="leaders" snapshotId={liquidity.snapshotId} label="Share liquidity leaders" />}
+          {liquidity.byDex.some((venue) => venue.before > 0) && <MarketFindingShare topic="venues" snapshotId={liquidity.snapshotId} label="Share DEX reserve change" />}
+        </div>
+      </section> : null}
       <FeedLanes />
       <LifecycleFeed />
       {data?.meta.asOf && <Attribution asOf={data.meta.asOf} />}

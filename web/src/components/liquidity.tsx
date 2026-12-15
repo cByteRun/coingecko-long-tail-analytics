@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useTokens } from '@/lib/api';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CircleDashed, Droplets, Minus, Unplug, PlugZap, Users } from 'lucide-react';
 import { MarketFindingShare } from '@/screens/ShareDialog';
+import { venueReserveMoves } from '@shared/market-flow';
 import type { FlowLevel, FlowRow, FlowTrack, LiquidityFlow, LiquidityMap, PoolFlowGroup, PoolFlowMap, State } from '@shared/types';
 import { plain } from '@shared/marks';
 import { methodology } from '@shared/methodology';
@@ -154,8 +155,8 @@ export function FlowTrackBars({ track, className }: { track: FlowTrack; classNam
  */
 export function LiquidityMapPanel({ data, className, id }: { data: LiquidityMap; className?: string; id?: string }) {
   const total = data.counts.Inflow + data.counts.Steady + data.counts.Outflow;
-  const dexes = data.byDex.filter((group) => group.before > 0).slice(0, 5);
-  const maxShift = Math.max(...dexes.map((group) => Math.abs(group.now / group.before - 1)), 0.01);
+  const { shown: dexes } = venueReserveMoves(data.byDex);
+  const maxShift = Math.max(...dexes.map((group) => Math.abs(group.delta)), 1);
   return (
     <section id={id} aria-label="Liquidity map" className={cn('panel scroll-mt-20 p-4', className)}>
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -183,15 +184,18 @@ export function LiquidityMapPanel({ data, className, id }: { data: LiquidityMap;
         <FlowList title="Outflow: USD left the pool" rows={data.outflow} level="Outflow" />
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        {dexes.length > 0 && <div className="min-w-0 rounded-lg border bg-background/40 p-3">
-          <p className="mb-2 text-[12px] font-semibold">Reserve by DEX, then → now</p>
+        {dexes.length > 0 && <div id="reserve-by-dex" className="min-w-0 scroll-mt-20 rounded-lg border bg-background/40 p-3">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[12px] font-semibold">Reserve by DEX, then → now in USD</p>
+            <MarketFindingShare topic="venues" snapshotId={data.snapshotId} label="Share DEX reserve change" />
+          </div>
           <ul className="space-y-1.5">{dexes.map((group) => {
-            const shift = group.now / group.before - 1;
+            const shift = group.delta;
             return <li key={group.dex} className="grid grid-cols-[5.5rem_1fr_4.5rem] items-center gap-2 text-[11.5px]">
               <span className="truncate font-medium">{group.dex}</span>
               <span className="relative h-2 rounded-full bg-white/[0.06]"><span className="absolute inset-y-0 left-1/2 w-px bg-white/25" />
                 <span className={cn('absolute inset-y-0', shift >= 0 ? 'left-1/2 rounded-r-full bg-inflow' : 'right-1/2 rounded-l-full bg-outflow')} style={{ width: `${(Math.abs(shift) / maxShift) * 50}%` }} /></span>
-              <span className={cn('text-right num', shift >= 0 ? 'text-inflow' : 'text-outflow')}>{shift >= 0 ? '+' : '−'}{pct(Math.abs(shift))}</span>
+              <span className={cn('text-right num', shift >= 0 ? 'text-inflow' : 'text-outflow')}>{shift > 0 ? '+' : shift < 0 ? '−' : ''}{usd(Math.abs(shift))}</span>
               <span className="col-span-3 -mt-1 text-[10.5px] text-muted-foreground num">{group.tokens} tokens · {group.inflow} in · {group.outflow} out · {usd(group.before)} → {usd(group.now)}</span>
             </li>;
           })}</ul>

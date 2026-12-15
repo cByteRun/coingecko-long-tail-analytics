@@ -40,13 +40,16 @@ export function ConfirmBars({ confirm, limit = 6 }: { confirm: MoveConfirmation;
 }
 
 /** Move confirmation: did each recorded move survive the token's next snapshot? */
-export function MoveConfirmCard({ confirm }: { confirm: MoveConfirmation | null }) {
+export function MoveConfirmCard({ confirm, action }: { confirm: MoveConfirmation | null; action?: React.ReactNode }) {
   const read = confirm ? confirm.held + confirm.reverted + confirm.onward : 0;
   return (
-    <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0">
+    <Card id="move-confirmation" className="h-full scroll-mt-20">
+      <CardHeader className="gap-2">
+        <div>
         <CardTitle><CheckCircle2 className="size-5 text-primary" /> Move Confirmation <InfoTip>Each recorded move between classified states is read against the token’s next snapshot. Held: the new state is still there. Moved on: a third state. Went back: the state the move left. Moves without a later snapshot are counted apart. This checks that a move is not snapshot noise; it does not say the state was right.</InfoTip></CardTitle>
         <CardDescription>Is each move still there one snapshot later?</CardDescription>
+        </div>
+        {action}
       </CardHeader>
       <CardContent className="mt-3 flex flex-col gap-3">
         {!confirm || !read ? <Empty className="h-[140px]">No move in this window has been read again yet.</Empty> : (

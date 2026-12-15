@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { methodology as m } from '../shared/methodology.ts';
 import { plain } from '../shared/marks.ts';
 import { fitsPost } from '../shared/share.ts';
-import type { Autopsy, MoveQuestions, StateDurability, TokenLens, TokenRow, Transition } from '../shared/types.ts';
+import type { Autopsy, MoveQuestions, StateDurability, StructureWindow, TokenLens, TokenRow, Transition } from '../shared/types.ts';
 import { exitEstimate, probeExit } from '../server/exit.ts';
 import { classify } from '../server/lifecycle/classify.ts';
-import { tokenShareModel } from '../server/media/card.ts';
+import { tokenShareModel, tokenTopicModel } from '../server/media/card.ts';
 import { readCases } from '../scripts/cases.ts';
 
 /**
@@ -59,6 +59,23 @@ const cardLines = (model: ReturnType<typeof tokenShareModel>) => model.card.colu
   'lines' in column ? column.lines.map((line) => plain(typeof line === 'string' ? line : line.text)) : []);
 
 describe('a move share tells the move as recorded', () => {
+  it('uses the recorded pairs and compares wallet shares only from the selected move windows', () => {
+    const meta = { asOf, snapshotId: 9 } as Autopsy['meta'];
+    const pin = { move: move({ changes: [{ label: 'Pool reserve', before: '$100.4K', after: '$107.2K' }] }), newer: [] } as unknown as Autopsy['pin'];
+    const pairCard = tokenTopicModel(view({ meta, pin }), 'move-metrics')!;
+    expect(pairCard.card.columns[0]).toMatchObject({ pairs: [{ label: 'Pool reserve', before: '$100.4K', after: '$107.2K' }] });
+    const window = (label: StructureWindow['label'], top5Share: number, trades: number): StructureWindow => ({
+      label, top5Share, trades, wallets: 12, from: moveAt, to: asOf, volumeUsd: trades * 10,
+      twoSidedWallets: 4, twoSidedShare: 0.3, oneWayWallets: 0, oneWayShare: 0, examples: [],
+    });
+    const structure: Autopsy['structure'] = { rows: [], material: null, materialSource: null, lead: null, note: null, brief: null, text: [],
+      sample: { comparable: true, coverage: 'split', moveAt, windows: [window('Before move', 0.25, 50), window('After move', 0.6, 80)] } };
+    const trading = tokenTopicModel(view({ meta, pin, structure }), 'move-trading')!;
+    expect(trading.post.join(' ')).toContain('25% → 60%');
+    expect(trading.card.columns[1]).toMatchObject({ pairs: [{ label: 'Trades', before: '50', after: '80' },
+      { label: 'Volume', before: '$500', after: '$800' }, { label: 'Volume from wallets that bought and sold', before: '30%', after: '30%' }] });
+  });
+
   it('prints the reason recorded at the move, never the newer snapshot reason (MET 01:49: −51%, not −56%)', () => {
     const pinned = view({ pin: { move: move(), newer: [], current: true } as unknown as Autopsy['pin'] });
     for (const model of [tokenShareModel(view({})), tokenShareModel(pinned)]) {

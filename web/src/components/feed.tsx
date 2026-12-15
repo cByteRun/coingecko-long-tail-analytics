@@ -71,7 +71,6 @@ function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?
           </span>
         </Link>
         <span className="flex shrink-0 flex-col items-end gap-1 text-[11px] text-muted-foreground">
-          <TokenFindingShare label={`Share ${item.symbol} move from ${item.from} to ${item.to}`} compact mint={item.mint} symbol={item.symbol} snapshotId={snapshotId} move={item.at} />
           <span className="num">{ago(item.at, now)}</span>
           {item.sinceRead === 'move' && <span className="rounded border border-primary/50 px-1 text-[10px] font-semibold text-primary">New move</span>}
           {item.sinceRead === 'outcome' && <span className="rounded border border-[#a78bfa]/60 px-1 text-[10px] font-semibold text-[#c4b5fd]">New outcome</span>}
@@ -89,7 +88,13 @@ function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?
         {item.stateNow && item.stateNow !== item.to && <span className="flex items-center gap-1 text-[11px] text-muted-foreground">now <StateBadge state={item.stateNow} className="px-1.5 py-0 text-[10.5px]" /></span>}
       </div>
       <FlowStrip flow={flow} />
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+      <div className="mt-auto flex flex-wrap gap-2 border-t pt-2">
+        <TokenFindingShare label="Share move" topic="move-metrics" mint={item.mint} symbol={item.symbol} snapshotId={snapshotId} move={item.at} />
+        <TokenFindingShare label="Share trading" topic="move-trading" mint={item.mint} symbol={item.symbol} snapshotId={snapshotId} move={item.at} />
+        {flow?.reserveNow != null && flow.reserveNow > 0 && <TokenFindingShare label="Pool depth" topic="depth"
+          mint={item.mint} symbol={item.symbol} snapshotId={snapshotId} move={item.at} />}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <EvidencePath mint={item.mint} snapshot={snapshotId} move={item.at} className="text-[11.5px]" />
         <ExternalIcons mint={item.mint} pool={poolOf.get(item.mint)} />
       </div>
