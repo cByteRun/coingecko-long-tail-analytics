@@ -31,16 +31,27 @@
 
 Who traded is counted, never named: no wallet is called a whale, a bot or an insider ([limits](#findings-limits)).
 
-## 💼 Business opportunities
+## 🎯 User Value & Research Workflow
 
-| Opportunity | Feature | Audience | Value | MATH_SPEC IDs |
+Token hunters and onchain analysts follow a Solana token across snapshots. Researchers and writers can share the same observation with readers who want to check it.
+
+| Value | User question | Token Pulse solution | User outcome | Analytical evidence |
 | --- | --- | --- | --- | --- |
-| Spot active, liquid tokens early | **Hot by liquidity**, **Liquidity leaders**, Lifecycle Feed lanes, Token Screener **Where is liquidity moving?** presets | Token hunters | Trading and reserve rising together, or a reserve draining under a steady price, at the snapshot it happens, with moves into Golden and Alive beside them | [LIQ-03](docs/MATH_SPEC.md#liq-03), [LIQ-01](docs/MATH_SPEC.md#liq-01), [STATE-02](docs/MATH_SPEC.md#state-02) |
-| Protect a position in time | **Wallet Check** with a public address and the browser watchlist | Holders, hunters | Which holdings are Risk or Watch and why: Zombie, Declining, Outflow, LP removed, Low Exit by the reserve estimate, without searching each token | [WALLET-01](docs/MATH_SPEC.md#wallet-01), [WALLET-02](docs/MATH_SPEC.md#wallet-02), [EXIT-01](docs/MATH_SPEC.md#exit-01) |
-| Evidence-led triage | **Token Autopsy** move comparison, reserve waterfall, Pool depth, Wallet map and Top wallets by volume | Hunters, analysts | The rule, whether liquidity backs the state, the wallets that traded and the Solscan trades, before spending time on a token | [STATE-02](docs/MATH_SPEC.md#state-02), [LIQ-01](docs/MATH_SPEC.md#liq-01), [LIQ-04](docs/MATH_SPEC.md#liq-04), [TRADE-02](docs/MATH_SPEC.md#trade-02), [TRADE-04](docs/MATH_SPEC.md#trade-04) |
-| Daily reason to return | **Market Pulse**, **Lifecycle Feed**, **Daily Research** | Traders, analysts | What moved and where liquidity went since the last visit, and what became of earlier moves | [STATE-02](docs/MATH_SPEC.md#state-02), [LIQ-01](docs/MATH_SPEC.md#liq-01), [HIST-01](docs/MATH_SPEC.md#hist-01), [HIST-02](docs/MATH_SPEC.md#hist-02) |
-| Launchpad benchmarking | **Survival Study** | Researchers, launchpads | Share of observed launches active at an age, by launch source, pool venue or sector, and reserve between venues | [COHORT-01](docs/MATH_SPEC.md#cohort-01), [LIQ-01](docs/MATH_SPEC.md#liq-01) |
-| Onchain research and media | **Daily Research**: Copy X thread, Copy research brief, PNG cards, unfurling links | Writers, newsletters | A dated edition written by rules, ready for X or Substack, with its source, snapshot time and CoinGecko attribution | [COHORT-02](docs/MATH_SPEC.md#cohort-02), [STATE-01](docs/MATH_SPEC.md#state-01) |
+| **Opportunity** | What deserves a closer look today? | Hot by liquidity, Liquidity leaders, Lifecycle Feed | Pick a token to investigate where trading has picked up, then check how its pool reserve changed. | [LIQ-03](docs/MATH_SPEC.md#liq-03), [LIQ-01](docs/MATH_SPEC.md#liq-01) |
+| **Protection** | Which holding needs review? | Wallet Check, Liquidity Flow, Exit Capacity | See which holdings are graded Risk or Watch and whether a reserve outflow or a large position relative to the reserve contributed. | [WALLET-01](docs/MATH_SPEC.md#wallet-01), [LIQ-01](docs/MATH_SPEC.md#liq-01), [EXIT-01](docs/MATH_SPEC.md#exit-01) |
+| **Efficiency** | How quickly can I put this pool in context? | Token Screener, Token Autopsy, Pool depth, Wallet map | Narrow the list, compare a pool with its depth peers and inspect the wallets behind the sampled trades in one investigation. | [POOL-02](docs/MATH_SPEC.md#pool-02), [TRADE-02](docs/MATH_SPEC.md#trade-02) |
+| **Understanding** | Why did this token change state? | Lifecycle Feed, Token Autopsy | Find the rule behind the recorded move, compare the metrics before and at the move, and check whether liquidity backs the new state. | [STATE-01](docs/MATH_SPEC.md#state-01), [STATE-02](docs/MATH_SPEC.md#state-02), [TRADE-04](docs/MATH_SPEC.md#trade-04), [LIQ-04](docs/MATH_SPEC.md#liq-04) |
+| **Media** | What can my readers verify? | Survival Study, Daily Research, PNG cards and X drafts | Cite activity by age for an observed launch cohort or share a dated market finding with its evidence and CoinGecko attribution. | [COHORT-01](docs/MATH_SPEC.md#cohort-01), [COHORT-02](docs/MATH_SPEC.md#cohort-02) |
+
+**Discover → Investigate → Understand → Assess exposure → Share → Revisit.** On the next visit, use Track Record to see what became of an earlier state.
+
+### Analytical Value Chain
+
+**CoinGecko API → Mathematical features → Analytical rules → Validation → Visual evidence → User outcome**
+
+For example, Token Pulse pairs two CoinGecko reserve readings for the same pool, computes the change and classifies Liquidity Flow. A switch of main pool makes that comparison Unknown. The reserve waterfall in Token Autopsy lets a reader inspect the movement behind the reading. [Liquidity Flow specification](docs/MATH_SPEC.md#liq-01)
+
+Pool trades, holder observations, OHLCV and wallet balances support other readings. The mathematical specification links inputs and formulas to rules, code and screens. Frozen cases check whether those rules still produce the recorded results. Forward tests compare locked hypotheses with later observations. Maps, cards and generated explanations communicate the findings. [Generated text contract](docs/GENERATED_TEXT.md) · [Validation ledger](docs/VALIDATION.md)
 
 | Research evidence | What you can verify |
 | --- | --- |
