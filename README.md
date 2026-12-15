@@ -9,7 +9,7 @@
     <a href="#how-solana-is-used"><img alt="Solana network" src="https://img.shields.io/badge/Network-Solana-9945ff?style=flat-square&amp;labelColor=08150f"></a>
   </p>
   <p><strong><a href="https://token-pulse-blue.vercel.app/pulse">▶ Open the live app</a></strong> · <a href="https://token-pulse-blue.vercel.app/guide">How to use it</a> · <a href="https://token-pulse-blue.vercel.app/proof">Proof &amp; Trust</a></p>
-  <p><a href="#setup">5-minute quickstart</a> · <a href="#judges">For judges</a> · <a href="#demo">Demo</a> · <a href="docs/READING_GUIDE.md">Reading guide</a> · <a href="#proof-and-trust">Proof &amp; Trust</a> · <a href="#docs">Documentation</a></p>
+  <p><a href="#setup">5-minute quickstart</a> · <a href="#judges">For judges</a> · <a href="#demo">Demo</a> · <a href="docs/READING_GUIDE.md">Reading guide</a> · <a href="#proof--trust">Proof &amp; Trust</a> · <a href="#docs">Documentation</a></p>
 </div>
 
 ## 🎯 The challenge, the user, and the product
@@ -42,6 +42,12 @@ Who traded is counted, never named: no wallet is called a whale, a bot or an ins
 | Launchpad benchmarking | **Survival Study** | Researchers, launchpads | Share of observed launches active at an age, by launch source, pool venue or sector, and reserve between venues |
 | Onchain research and media | **Daily Research**: Copy X thread, Copy research brief, PNG cards, unfurling links | Writers, newsletters | A dated edition written by rules, ready for X or Substack, with its source, snapshot time and CoinGecko attribution |
 
+| Research evidence | What you can verify |
+| --- | --- |
+| [MATH_SPEC](docs/MATH_SPEC.md) | 24 calculation IDs trace CoinGecko endpoints and fields through Token Pulse’s formulas and interpretation to the backend API and frontend screens or exports. |
+| [MATH_SPEC validation](docs/MATH_SPEC_VALIDATION.md) | Business invariants and linked tests for each ID. For example, a main-pool switch yields Unknown Liquidity Flow. The matrix identifies which checks exercise the calculation, HTTP response and UI. |
+| [Validation ledger](docs/VALIDATION.md) | Results from real snapshot audits, controls, frozen cases and preregistered forward tests, with sample sizes, horizons and coverage limits. |
+
 <a id="setup"></a>
 
 ## 🚀 Run and check it in five minutes
@@ -69,7 +75,7 @@ Moves start with the second snapshot (every `SNAPSHOT_INTERVAL_MINUTES`, default
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm test` | 550 tests: every cutoff at its parameter, an oracle written from Methodology, generated-text checks, replay of 11 frozen real cases and the cross-format check (Screener, Autopsy, PNG, X draft) |
+| `pnpm test` | Checks cutoff boundaries, agreement with the Methodology oracle, generated text, frozen case replay and consistency across Screener, Autopsy, PNG and X drafts |
 | `pnpm typecheck` | TypeScript |
 | `pnpm build && pnpm start` | Production UI and API on port 8787 |
 | `pnpm validate:proof` | Run the full Vitest suite and export the [calculation map and test evidence](validation/evidence.json) |
@@ -99,8 +105,7 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`, serves `web/dist`
 | Move Confirmation over the stored history | 1,457 of 2,131 moves held at the next snapshot. The weak move (Alive → Declining) was found and its rule fixed in v0.11: moves that went back fell from 349 to 20 on the reclassified history | Next snapshot |
 | Controls: 8 deep markets (JUP, BONK, WIF, RAY, PYTH, JTO, POPCAT, ORCA), expectations hashed before scoring | 8 of 8 read Alive with Exit High (fresh recording 2026-12-13 16:04 UTC); none Zombie or Dormant | One snapshot |
 | Snapshot audit | 1,338 of 1,338 states on the 2026-12-13 14:03 UTC snapshot match the Methodology oracle, with every count and text | One snapshot |
-| Forward Test | 727 states locked 2026-12-13 14:21 UTC with SHA-256 and an OpenTimestamps proof. Both grades re-read 727 of 727 pools. Neither hypothesis was supported at 24.5h or 48.2h. Select either horizon in Market Pulse. [Results](docs/VALIDATION.md#locks-and-grades) | 24h, 48h |
-| Hand labels | 0 so far | — |
+| Forward Test | 727 states locked 2026-12-13 14:21 UTC with SHA-256 and an OpenTimestamps proof. Both grades re-read 727 of 727 pools. Neither hypothesis was supported at 24.5h or 48.2h. Select either horizon in **Proof & Trust**. [Results](docs/VALIDATION.md#locks-and-grades) | 24h, 48h |
 
 Known limit: a reserve hovering near the 30% drop cutoff can flip a token between Alive and Declining. See [Moves that flip](docs/READING_GUIDE.md#moves-that-flip).
 
@@ -118,9 +123,9 @@ The demo runs on the [live app](https://token-pulse-blue.vercel.app/pulse). It f
 
 The focused PNGs give an analyst a finding to send for review and give a writer a chart with its source, window and sample. A public X draft links to the underlying evidence. Share a holding’s public pool-reserve change from Wallet Check, the publication’s trending Zombie share from Daily Research, or the selected age comparison from Survival Study. **Export PNG** downloads the image for attachment. [Shareable findings by screen and PNG examples](docs/SHARING.md)
 
-| Market Pulse · 2026-12-15 14:56 UTC | Token Autopsy · 2026-12-15 14:56 UTC |
+| Market Pulse · 2026-12-15 17:19 UTC | Token Autopsy · 2026-12-15 17:19 UTC |
 | --- | --- |
-| [![Market Pulse with PENGUIN’s lifecycle move and six-hour liquidity leaders](docs/screenshots/market-pulse.png)](docs/screenshots/market-pulse.png) | [![Token Autopsy with PENGUIN’s recorded Declining-to-Alive move and reserve evidence](docs/screenshots/token-autopsy.png)](docs/screenshots/token-autopsy.png) |
+| [![Market Pulse with Doodles’ recorded Alive-to-Declining move and its next-snapshot outcome](docs/screenshots/market-pulse.png)](docs/screenshots/market-pulse.png) | [![Token Autopsy pinned to the Doodles move, with wallet participation and reserve evidence](docs/screenshots/token-autopsy.png)](docs/screenshots/token-autopsy.png) |
 | **How to use Token Pulse · frozen ELON case at 2026-12-14 19:49 UTC** | **Proof & Trust · 48h F1 grade at 2026-12-15 14:34 UTC** |
 | [![Guide showing ELON’s earlier and later reserves and the linked calculation IDs](docs/screenshots/guide.png)](docs/screenshots/guide.png) | [![Proof and Trust showing the lock checksum, downloadable artifacts and graded forward outcomes](docs/screenshots/proof-trust.png)](docs/screenshots/proof-trust.png) |
 
@@ -128,7 +133,7 @@ The focused PNGs give an analyst a finding to send for review and give a writer 
 
 In the left rail, **How to use Token Pulse** follows a frozen CoinGecko pool observation from trending activity through the rule audit to position exposure. **Why trust Token Pulse?** opens the companion calculation map and forward evidence. The registered F1 grades re-read 727 of 727 pools at each horizon. Neither F1 hypothesis was supported at either horizon. See the [validation ledger](docs/VALIDATION.md#locks-and-grades) for the counts, pool-age split and next lock windows.
 
-The [math spec](docs/MATH_SPEC.md) and [validation matrix](docs/MATH_SPEC_VALIDATION.md) share 24 calculation IDs. Run `pnpm validate:proof` to replay the suite and regenerate the [JSON evidence](validation/evidence.json). The proof screen offers the original lock JSON, SHA-256, timestamp receipt, ledger CSV and outcomes CSV. [CoinGecko attribution guide](https://brand.coingecko.com/resources/attribution-guide)
+Run `pnpm validate:proof` to rerun the test suite and regenerate the [JSON evidence](validation/evidence.json). The proof screen offers the original lock JSON, SHA-256, timestamp receipt, ledger CSV and outcomes CSV. [CoinGecko attribution guide](https://brand.coingecko.com/resources/attribution-guide)
 
 ## How CoinGecko API is used
 
@@ -175,7 +180,7 @@ The [calculation map](docs/MATH_SPEC.md) traces these inputs to the published fi
 - **Who traded** is counted, not identified: Participant Breakdown and the Accumulation preset count wallet sides, and Top wallets by volume ranks wallets by window volume. No role (whale, bot, market maker) is named, and no profit is read because CoinGecko `top_traders` is not available to the key.
 - **Exit Capacity** is an estimate by reserve of the main pool only, not an execution simulation. Tokens traded on many venues read less liquid than they are. **Unknown** when inputs are missing.
 - **Cohorts** cover only observed launches; a survival point needs at least three tokens. Ages without enough tokens stay pending.
-- **Validation status.** 0 hand labels. Forward test at 24h: neither hypothesis supported (Zombie faded 6 of 13, Alive 181 of 273); 48h grade due 2026-12-15 14:21 UTC. State persistence over 2.2h: 474 of 497 states held; the seven-day read needs seven days of history. [Methodology](docs/METHODOLOGY.md) · [Validation ledger](docs/VALIDATION.md)
+- **Validation status.** Neither registered F1 hypothesis was supported at 24.5h or 48.2h. The available 2.2h persistence check found that 474 of 497 states held. The ledger has 0 hand labels, and the seven-day persistence study is pending. [Methodology](docs/METHODOLOGY.md) · [Validation ledger](docs/VALIDATION.md)
 
 <a id="docs"></a>
 
