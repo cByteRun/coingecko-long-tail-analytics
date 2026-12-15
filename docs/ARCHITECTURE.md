@@ -162,7 +162,7 @@ token-pulse/
 │   ├── lifecycle/confirm.ts        [implemented]  move confirmation: held, went back, moved on at the next snapshot
 │   ├── lifecycle/durability.ts     [implemented]  State Durability: level, last move outcome and its move type's base rate
 │   ├── lifecycle/structure.ts      [implemented]  Trading structure around the last move: pool measures Before / At move / Now, trade sample split at the move, main pool change
-│   ├── lifecycle/traders.ts        [implemented]  Whale & Top Trader Activity: busiest wallets of the trade window, bought / sold / net, matched to the ten largest holders
+│   ├── lifecycle/traders.ts        [implemented]  Top wallets by volume: busiest wallets of the trade window, bought / sold / net, matched to the ten largest holders
 │   ├── lifecycle/golden.ts         [implemented]  Golden over time: the six Golden checks re-applied to each stored observation
 │   ├── lifecycle/flow.ts           [implemented]  Golden evidence: clean flow, two-way share, large entries, holder change, setup checks and the hold rule
 │   ├── lifecycle/liquidity.ts      [implemented]  Liquidity Flow: reserve against the same pool 6h earlier, price and depth split, LP added or removed, track record by marker

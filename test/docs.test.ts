@@ -10,6 +10,7 @@ import { templates } from '../server/copy/templates.ts';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const methodologyDoc = read('docs/METHODOLOGY.md');
+const textDoc = read('docs/GENERATED_TEXT.md');
 const validationDoc = read('docs/VALIDATION.md');
 
 /** Rows of the first Markdown table after a heading, as arrays of trimmed cells. */
@@ -35,7 +36,7 @@ function leaves(value: object, prefix = ''): [string, unknown][] {
 }
 
 describe('Methodology Parameters table', () => {
-  const rows = table(methodologyDoc, '## Parameters');
+  const rows = [...table(methodologyDoc, '## Parameters'), ...table(methodologyDoc, '### Collection and display limits')];
   const documented = new Map<string, string>();
   for (const [, keyCell, valueCell] of rows) for (const key of codes(keyCell)) documented.set(key, valueCell);
 
@@ -82,14 +83,14 @@ describe('Methodology version', () => {
 
 describe('Text generation tables', () => {
   it('every template code belongs to a documented code family', () => {
-    const families = table(methodologyDoc, '### Code families').flatMap(([cell]) => codes(cell));
+    const families = table(textDoc, '## Code families').flatMap(([cell]) => codes(cell));
     const orphans = [...new Set(templates.map((template) => template.code))]
       .filter((code) => !families.some((family) => (family.endsWith('_') ? code.startsWith(family) : code === family)));
     expect(orphans).toEqual([]);
   });
 
-  it('every template context is listed in Where each text appears', () => {
-    const listed = table(methodologyDoc, '### Where each text appears').flatMap(([cell]) => codes(cell));
+  it('every template context is listed in the context index', () => {
+    const listed = table(textDoc, '### Context index').flatMap(([cell]) => codes(cell));
     const unlisted = [...new Set(templates.map((template) => template.context))]
       .filter((context) => !listed.some((item) => item === context || (item.endsWith('*') && context.startsWith(item.slice(0, -1)))));
     expect(unlisted).toEqual([]);

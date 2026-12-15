@@ -9,7 +9,6 @@ The [Math spec](MATH_SPEC.md) maps each shipped finding from CoinGecko input to 
 | Version | `v0.14`, set in [shared/methodology.ts](../shared/methodology.ts) |
 | Calibration | None. Every parameter is a judgment value |
 | Labels | 0 hand labels. 11 frozen real cases replay in `pnpm test`, see [validation ledger](VALIDATION.md#frozen-cases) |
-| Text | Generated on the server from [templates](../server/copy/templates.ts). React adds no findings |
 | Checked | An oracle restates the state path and Golden rule from this page; `pnpm test` and `pnpm validate:snapshot` compare it with the classifier on boundary inputs and on every stored observation, see [validation ledger](VALIDATION.md#snapshot-audit) |
 | Claims | Signal counts and observed values. No probabilities, forecasts or statements of intent |
 | Liquidity | Liquidity Flow (reserve against about 6h earlier) and Hot by liquidity (heat signals on backed pools) move no state; they are evidence beside it |
@@ -36,20 +35,7 @@ The [Math spec](MATH_SPEC.md) maps each shipped finding from CoinGecko input to 
 
 ## Data model
 
-The mint address identifies a token everywhere: rows, links, labels and template seeds. Symbols repeat and are only displayed. The token's **main pool** is the pool with the largest reported reserve among those that traded in the last 24h and hold at least `mainPoolActiveShare` of the token's largest reserve. When no pool qualifies, it is the pool with the largest reserve (`mainPool` in [pools.ts](../server/universe/pools.ts)). An idle pool can hold a large reserve while trading happens elsewhere, and a dust pool with a few trades must not stand for the token. Reserve, trades and wallets are read from the main pool alone, never summed across pools.
-
-| Object | Key | Table | Written by | Holds |
-| --- | --- | --- | --- | --- |
-| Token | `mint` | `tokens` | [snapshot.ts](../server/snapshot.ts) | Main pool, DEX, launchpad, sector, first-seen time |
-| Snapshot | `id`, `as_of` | `snapshots` | [snapshot.ts](../server/snapshot.ts) | One pass over trending, new and known pools |
-| Observation | `snapshot_id` + `mint` | `token_states` | [classify.ts](../server/lifecycle/classify.ts) | Metrics, signals, score, state, rule code and reason |
-| Transition | `mint` + `as_of` | `transitions` | [snapshot.ts](../server/snapshot.ts) | Previous and new state with the reason |
-| Report | `id` | `reports` | [daily.ts](../server/media/daily.ts) | One immutable daily finding with its text |
-| Exit estimate | — | computed on request | [autopsy.ts](../server/views/autopsy.ts) | Holder position against the main pool reserve |
-| Wallet Check | — | computed on request, not stored | [wallet.ts](../server/wallet.ts) | A wallet's holdings, each token's state and each position against its main pool reserve |
-| Cohort, segment | — | derived | [views/common.ts](../server/views/common.ts) | Launch-time tokens, grouped by launchpad, DEX or sector |
-
-Times are measured from the snapshot `as_of`. Ages, deltas and the word "yesterday" refer to it, not to the moment a page is opened.
+A Solana mint identifies the token. Each snapshot stores the selected pool address, metrics, state and rule reason for that mint. A transition records the earlier and current states when they differ. Compare by snapshot `as_of`; Liquidity Flow requires the same pool on both sides. See [main pool selection](MATH_SPEC.md#pool-01) and [storage](ARCHITECTURE.md#storage).
 
 ## Metrics from CoinGecko fields
 
@@ -194,7 +180,7 @@ An absent value stays absent: it is not read as zero, a rule that needs it does 
 <a id="share-card-and-x-draft"></a>
 <a id="wording-rules"></a>
 
-[Generated analytical text](GENERATED_TEXT.md) describes rendering, [code families](GENERATED_TEXT.md#code-families), [API fields and screen elements](GENERATED_TEXT.md#where-each-text-appears), [share output](SHARING.md#share-card-and-x-draft) and [wording rules](GENERATED_TEXT.md#wording-rules). See [Architecture](ARCHITECTURE.md#generated-text-storage) for persistence.
+The [text contract](GENERATED_TEXT.md) owns rule wording, coverage notices and published copy. The [Math spec](MATH_SPEC.md) owns the measured values shown in charts and tables.
 
 ## Move confirmation
 
@@ -249,7 +235,7 @@ Two counts sit beside the level. The last move's own outcome follows [Move confi
 
 ## Parameters
 
-Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Changing one changes results: record validation figures before and after, raise the version and add a line to [Version history](#version-history).
+The table keeps analytical cutoffs and sample gates. [shared/methodology.ts](../shared/methodology.ts) also defines fetch budgets, chart sizes and display limits. For changes that move results, record validation figures before and after, raise the version and update [Version history](#version-history).
 
 | Component | Key | Value | Reason | Calibrated |
 | --- | --- | --- | --- | --- |
@@ -277,7 +263,6 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Liquidity Flow | `liquidityFlow.move` | 10% | The same size as `liquidityEvent`, so a flow and a reserve event agree | No |
 | Liquidity Flow | `liquidityFlow.lpMove` | 5% | Price-adjusted depth of 90% of classified constant-product and other pools moved less than 5% either way over 6h on 2026-12-14 (84 pools read twice) | No |
 | Liquidity Flow | `liquidityFlow.outcomeHours` | 12 | Half a day: inside the stored history and long enough for a state to change | No |
-| Liquidity Flow | `liquidityFlow.rows` | 6 | Tokens listed each way on the Liquidity map | No |
 | Hot by liquidity | `heat.signals` | 5 | Price, pace, buyers, wallets and inflow | No |
 | Hot by liquidity | `heat.price` | +50% | A move large enough to show on a trending list; SKYNET read +229% on 2026-12-14 | No |
 | Hot by liquidity | `heat.pace` | 1× | The last hour trades at least at the day's average hourly pace | No |
@@ -285,7 +270,6 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Hot by liquidity | `heat.wallets` | 300 | Breadth beyond a handful of wallets; at `minWallets24h` scale a few wallets decide | No |
 | Hot by liquidity | `heat.minReserve` | $20,000 | Twenty times the `positionProbeUsd` reference, so the pool can take a position | No |
 | Hot by liquidity | `heat.minSignals` | 3 | A majority of the five signals; on 2026-12-14 21:05 UTC 9 of 56 backed pools reached it | No |
-| Hot by liquidity | `heat.rows` | 6 | Tiles on Market Pulse | No |
 | Liquidity Flow | `liquidityPools` | PumpSwap, Raydium AMM, Raydium CP | CoinGecko DEX ids of constant-product pools, where the reserve splits into price and depth | No |
 | Samples | `curveMin`, `d1Min` | 3, 3 tokens | Smallest publishable rate | No |
 | Samples | `cohortAges.days`, `cohortAges.min` | 1, 7, 30 days; 10 tokens | A day, a week and a month after launch; ten launches is the least that makes a share worth comparing between platforms | No |
@@ -294,17 +278,12 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Framing | `zombieShareHigh` | 25% | A quarter of the list on a narrow base | No |
 | Comparisons | `compareDayHours`, `compareWeekDays` | 20h, 6 days | A delta must be as old as its label | By definition |
 | Daily Brief | `briefVisit.minHours`, `briefVisit.maxDays` | 1h, 7 days | A reload is not a visit; an older visit falls back to the last 24h | No |
-| Daily Research | `reportEditionHours` | 6h | Four editions a day keep the published finding within a quarter day of the market while each link stays stable | No |
-| Stored history | `history.days`, `history.hostedRows` | 35 days, 350,000 token states | Long enough for the 7-day persistence read and a month of comparisons. The row cap applies to a hosted Postgres only: about 2 KB a state keeps it near 0.8 GB, inside a 1 GB free database, and drops whole snapshots, oldest first, at about ten days of hourly collection | By definition |
-| Daily Research | `researchNow.evidence` | 3 moves | One example per outcome kind (went back, moved on, held) checks the headline by hand; the full list, and what is new for the reader, is on Lifecycle Feed | No |
 | Track record | `trackMinHours` | 6h | Shortest horizon worth showing while no day-old snapshot exists; the text prints the real horizon | No |
 | Golden retention | `goldenHold.hours`, `goldenHold.toleranceHours` | 12h, 1h | Half a day leaves enough tokens read twice in the first two days of history; an hour absorbs a late snapshot | No |
 | Golden retention | `goldenHold.minGroup`, `goldenHold.alpha` | 10 tokens, 0.05 | Fewer than ten tokens cannot separate rates; the level matches the forward test | No |
 | Pool Migration | `pools.compare`, `pools.windowMaxHours`, `pools.windowMinHours` | 3 pools, 24h, 2h | Three pools cover nearly all volume of a long-tail token; 24h matches the other windows, and two hours is the least that is more than one candle | No |
 | Pool Migration | `pools.depthMin` | 1.25× | Below a quarter more reserve the two shares read nearly alike | No |
 | Pool Migration | `pools.shiftMin`, `pools.fadeMin` | 20 percentage points, 50% | A fifth of the token's volume moving into or out of the main pool is visible on any chart; a halving matches `declineRate` | No |
-| Holders over time | `holders.days`, `holders.cacheMinutes` | 7 days, 60 minutes | A week shows a trend around a move of the last days; CoinGecko updates the holder count about every 15 minutes, so an hour-old read is close enough for evidence | No |
-| Golden over time | `watch.historyPoints` | 48 snapshots | About half a day at the 15-minute interval: enough to see a run start or end | No |
 | Trading structure | `structure.changeMin` | 25% | A quarter of the earlier value is a change worth naming, above snapshot noise in these ratios | No |
 | Trading structure | `structure.windowMinTrades`, `structure.oneWayTrades` | 20 trades, 5 trades | Fewer than 20 trades cannot show concentration; five trades on one side is a repeat, not chance | No |
 | Trading structure | `structure.compareMinTrades` | 100 trades a side | The five busiest wallets' share has a floor near 5 of n trades: at 22 trades it can read above 20% by count alone, at 100 near 5%, below the `structure.changeMin` change that is named | No |
@@ -316,14 +295,11 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | State Durability | `durability.churnMoves`, `durability.churnHours` | 3, 24h | Three moves in a day means the state did not hold through one market day | No |
 | Answer cards | `answer.edgeRoom` | 25% of the cutoff | Judgment value: close enough to a cutoff to name it before reading the rest. Text only, the classifier does not read it, so changing it moves no state | No |
 | Decision strip | `strip.leadShare`, `strip.mapWallets`, `strip.outcomeHours`, `strip.outcomeToleranceHours`, `strip.snapshots` | 50% of window volume, 150 wallets, 24h, 1h, 24 snapshots | A group that made half the volume leads; below that the card reads Mixed. 150 points stay legible on the wallet map. One market day, the horizon of Market Pulse Track Record, with the tolerance of Does Golden hold Alive. 24 squares are six hours at the snapshot interval. Text and charts only, the classifier does not read them, so changing them moves no state | No |
-| Depth and category | `depthMap.ladderUsd`, `depthMap.peerTokens` | $100, $1,000, $10,000, $100,000; 300 tokens | Four orders of magnitude cover a small trade to a position larger than most observed pools; 300 points stay legible on the category map. Text and charts only, the classifier does not read them | No |
 | Four reads | `regime.fadeHigh`, `regime.fadeLow`, `regime.riskMarks`, `regime.steadyMarks`, `regime.minReads` | 60%, 35%, 2, 2, 3 | Judgment values: 60% sits between the deep and thin rates of every active state on 2026-12-15 (Alive 45% and 79%), 35% below the deep-pool rate of Alive. Two risk marks of four is a majority of the read ones in most rows; three reads keep a verdict from resting on one mark. Text and charts only, the classifier does not read them | No |
-| Lifecycle Feed | `feed.hours`, `feed.limit`, `feed.scan` | 24h, 60 moves, 5000 moves | One market day; enough moves to read without paging; covers a day of recorded moves (about 3,900 on 2026-12-13) | No |
 | Move confirmation | `confirmMin` | 10 | A move type read again fewer than ten times is too thin to call the least stable | No |
 | Forward test | `forward.horizons`, `forward.graceHours` | 24h and 48h, within 12h | One market day and the next; a grade run later than the window could pick its moment. Read only by the grader, so no state moves | By definition |
 | Forward test | `forward.fadeReserveDrop`, `forward.alpha` | 50%, 0.05 | Half the locked reserve gone is a fade no reading noise explains; the usual one-sided test level, fixed before the first lock | No |
 | Watchlist | `watchScore` | ≤ 1 | Alive with at most one signal | No |
-| Watchlist | `watch.rows` | 4 | One screen of rows with full text | By definition |
 | Golden | `golden.maxSignals` | 0 signals | Golden means no Zombie signal at all; one signal is still Clean | No |
 | Golden | `golden.minReserve` | $30,000 | A $1,000 position is about 3% of the reserve, well inside Exit High | No |
 | Golden | `golden.flowHours`, `golden.flowEdge` | 6h, 20% | One-way buying beats one-way selling by a fifth in the last hour and the last six, so neither a single burst nor an old trend passes alone | No |
@@ -331,7 +307,6 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Golden | `golden.entryShare`, `golden.minEntries`, `golden.holdConviction` | 1.5% of the reserve, 2 wallets, 85% | A buy of 1.5% of a $30,000 reserve is $450, several retail positions; two wallets rule out one buyer alone; keeping 85% allows a small trim | No |
 | Golden | `golden.holderGrowth`, `golden.holderHours` | 3%, 6h | Holders grow beside the flow over the same six hours, so the buying spreads to new wallets | No |
 | Golden | `golden.reserveDrop` | 5% | A smaller reserve change between snapshots is price noise; a larger one at confirmation undoes the depth check | No |
-| Golden reads | `golden.pages`, `golden.candidates`, `golden.setupEveryMinutes` | 20 pages, 40 tokens, 60 minutes | Twenty pages of 100 trades cover six hours of most candidate pools; 40 candidates and an hourly setup read keep the CoinGecko calls of a snapshot bounded | By definition |
 | Tokens to watch | `watch.standoutShare`, `watch.standoutsMax` | 25%, 3 | Top quarter of the edition stands out; three bars fit a row | No |
 | Main pool | `mainPoolActiveShare` | 5% of the largest reserve | An active pool smaller than this is dust, not the token's market | Checked on 2 wallets |
 | Wallet Check | `wallet.holdingsRead` | 100 | One CoinGecko page of holdings, largest first | No |
@@ -339,6 +314,22 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Wallet Check | `wallet.minReserve` | $1,000 total reserve | Below it a price can be set by a few dollars | No |
 | Wallet Check | `wallet.movedHours` | 24h | One market day: the moves a holder would have missed since yesterday | No |
 | Wallet Check | `walletBase` | Native SOL, wrapped SOL, USDC, USDT | Base and settlement assets have no token lifecycle | By definition |
+
+### Collection and display limits
+
+| Component | Key | Value |
+| --- | --- | --- |
+| Liquidity Flow | `liquidityFlow.rows` | 6 |
+| Hot by liquidity | `heat.rows` | 6 |
+| Daily Research | `reportEditionHours` | 6h |
+| Stored history | `history.days`, `history.hostedRows` | 35 days, 350,000 token states |
+| Daily Research | `researchNow.evidence` | 3 moves |
+| Holders over time | `holders.days`, `holders.cacheMinutes` | 7 days, 60 minutes |
+| Golden over time | `watch.historyPoints` | 48 snapshots |
+| Depth and category | `depthMap.ladderUsd`, `depthMap.peerTokens` | $100, $1,000, $10,000, $100,000; 300 tokens |
+| Lifecycle Feed | `feed.hours`, `feed.limit`, `feed.scan` | 24h, 60 moves, 5000 moves |
+| Watchlist | `watch.rows` | 4 |
+| Golden reads | `golden.pages`, `golden.candidates`, `golden.setupEveryMinutes` | 20 pages, 40 tokens, 60 minutes |
 
 ## Version history
 

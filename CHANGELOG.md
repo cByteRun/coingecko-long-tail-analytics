@@ -11,6 +11,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Token Autopsy evidence** — pool depth stays in the main view and the Category map opens on demand. **Top wallets by volume** names the ranking shown for the trade window.
+
 - **Wallet Check leads with Holdings risk** — holdings show their grade reasons, last lifecycle move, reserve change, position share then and now, fired Zombie signals and large entries where the trade read is complete. The watchlist shows the same trading evidence beside its reference Exit Capacity.
 
 - **Faster screens on slow CPUs** — the header art moves its glyphs with a transform instead of `left`, which had re-laid out the page on every frame (main-thread work while Market Pulse loads, 6× CPU slowdown: 6.1 s → 3.2 s). Number and time formatters are built once, Token Screener counts its presets once per data change, feed tiles share one pool and flow map, and off-screen feed tiles skip layout until scrolled to. Median blocking time from browser long tasks over three loads per build at 6× CPU slowdown and 10 Mbps on the same local API: Lifecycle Feed 2,147 → 1,622 ms, Daily Research 1,579 → 1,373 ms, Market Pulse 1,450 → 1,271 ms and Token Screener 4,182 → 2,419 ms. Token Screener requests both lists and had a later median largest paint (1,680 → 3,992 ms).

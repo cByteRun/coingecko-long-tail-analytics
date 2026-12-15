@@ -4,7 +4,7 @@ import { solscanAccount } from '@shared/links';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { Pin, Activity, ArrowUpRight, BarChart3, Copy, Crown, Droplet, Repeat, Star, Users } from 'lucide-react';
+import { Pin, Activity, ArrowUpRight, BarChart3, Copy, Droplet, Repeat, Star, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { Autopsy as AutopsyData, Signal } from '@shared/types';
 import { methodology } from '@shared/methodology';
@@ -270,7 +270,7 @@ function TopTradersCard({ data }: { data: AutopsyData }) {
   return (
     <Card id="top-traders" className="scroll-mt-16">
       <CardHeader className="flex-col items-start gap-0">
-        <CardTitle className="flex items-center gap-2"><Crown className="size-4 text-[#f5c84c]" /> Whale &amp; Top Trader Activity <EvidenceTag sources={data.sources} of="trades" />
+        <CardTitle className="flex items-center gap-2"><Users className="size-4 text-primary" /> Top wallets by volume <EvidenceTag sources={data.sources} of="trades" />
           <InfoTip>The wallets with the most USD volume in the trades read from CoinGecko trades/range, with what each bought and sold there. Group marks the two Golden inputs: a large entry bought at least {pct(methodology.golden.entryShare, 1)} of the reserve and sold at most {pct(1 - methodology.golden.holdConviction, 0)} of it; two-way bought and sold in the window. Holder rank and share come from CoinGecko top_holders now (Analyst key). Window totals, not profit: CoinGecko top_traders is not available to this key. No role is named.</InfoTip></CardTitle>
         <CardDescription>{window ? `${count(window.trades)} trades by ${count(window.wallets)} wallets, ${dateTime(window.from)} – ${time(window.to)} UTC · ${window.complete ? 'whole window' : 'sample'}` : 'No trades read for the main pool.'}</CardDescription>
       </CardHeader>
@@ -462,13 +462,8 @@ export function Autopsy() {
             <WalletMap data={data} />
             <LifecycleStory data={data} moveShown />
           </div>
-          {/* Two more answers in pictures: how deep its pool is and where it came from, and where that depth sits among
-              tokens of its category. */}
-          <div className="grid gap-3 xl:grid-cols-2">
-            <PoolDepthCard depth={data.depth} action={data.depth.mainReserve ? <TokenFindingShare label="Share pool depth" topic="depth"
-              mint={mint} symbol={data.token.symbol} snapshotId={data.meta.snapshotId} move={data.pin?.move?.at} /> : undefined} />
-            <CategoryMapCard category={data.category} />
-          </div>
+          <PoolDepthCard depth={data.depth} action={data.depth.mainReserve ? <TokenFindingShare label="Share pool depth" topic="depth"
+            mint={mint} symbol={data.token.symbol} snapshotId={data.meta.snapshotId} move={data.pin?.move?.at} /> : undefined} />
           {/* 3. Evidence on request: each block a card above links to opens its section. */}
           <SectionLabel step="3" id="evidence" title="Evidence" hint="Wallets · rule audit · the move · trading structure · liquidity and exit · log" />
           <MoreSection title="Wallets of the trade window" hint="Bought, sold, net and holder rank of the busiest wallets" anchors={['#top-traders']} defaultOpen>
@@ -503,6 +498,9 @@ export function Autopsy() {
             </div>
             <div id="exit-capacity" className="scroll-mt-16"><ExitGauge data={data} /></div>
             {data.holdersHistory.length > 1 && <div id="holders" className="scroll-mt-16"><HoldersCard data={data} /></div>}
+          </MoreSection>
+          <MoreSection title="Category map" hint="Pool reserve against tokens in the same category" anchors={['#category-map']}>
+            <CategoryMapCard category={data.category} />
           </MoreSection>
           <MoreSection title="Evidence log" hint="Transitions, liquidity events and the largest trades, each with its source" anchors={['#evidence-log']}>
             <EvidenceLog data={data} />
