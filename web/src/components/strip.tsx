@@ -157,7 +157,7 @@ function ReserveWaterfall({ data }: { data: Autopsy }) {
 }
 
 /** 2 · Is liquidity entering or leaving: the Liquidity answer, the reserve at stored snapshots and the price and depth parts. */
-export function LiquidityPulse({ data }: { data: Autopsy }) {
+function LiquidityPulse({ data }: { data: Autopsy }) {
   const answer = data.answer.liquidity;
   const flow = data.liquidityFlow;
   const turnover = answer?.figures.turnover;
@@ -243,10 +243,11 @@ function HoldCard({ data }: { data: Autopsy }) {
   );
 }
 
-export function ParticipationHistory({ data }: { data: Autopsy }) {
+export function DecisionStrip({ data }: { data: Autopsy }) {
   return (
-    <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+    <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
       <WhoCard data={data} />
+      <LiquidityPulse data={data} />
       <OutcomeCard data={data} />
       <HoldCard data={data} />
     </div>

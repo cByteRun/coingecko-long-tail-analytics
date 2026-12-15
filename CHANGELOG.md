@@ -19,7 +19,7 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 - **Lifecycle Track Record and Forward Test** — Market Pulse shows the elapsed snapshot interval and adds a horizon selector, pool-age counts, p-values and coverage for saved forward grades.
 
-- **Token Autopsy evidence** — the recorded move, reserve waterfall, pool depth, Wallet map and **Top wallets by volume** lead the page. The waterfall plots stored readings of the same pool. Category map and historical outcomes open on demand.
+- **Token Autopsy evidence** — the decision strip leads with wallet participation, reserve flow, historical outcomes and state durability. Wallet map and Lifecycle Story follow, then pool depth and Category map. Open **The move and the market around it** under **Evidence** for the recorded move.
 
 - **Wallet Check leads with Holdings risk** — holdings show their grade reasons, last lifecycle move, reserve change, position share then and now, fired Zombie signals and large entries where the trade read is complete. The watchlist shows the same trading evidence beside its reference Exit Capacity.
 
