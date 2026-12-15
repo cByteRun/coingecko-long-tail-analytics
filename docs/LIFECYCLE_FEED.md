@@ -70,3 +70,5 @@ New events carry **New in this snapshot**. An event read again shows **read agai
 ## Links to evidence
 
 Each event opens Token Autopsy (State Durability) and its evidence path: **Who traded** (Trading Structure, with Solscan transactions), **Which pool** (Pool Migration) and **Did it hold** (State Durability). The header links to the State Transition Matrix on Market Pulse and to Daily Research. When the app shell sees a new snapshot, the feed refetches with the other open screens.
+
+The share button beside an event exports its recorded move, rule and outcome as a PNG and X draft. It carries the feed snapshot and the event time. Each lane row opens its own finding: **Where large entries hold** shares the Golden checks, **Active states that held longest** shares the stored state sequence, and **Active tokens losing liquidity** shares the main-pool reserve comparison. The header also opens the market-wide USD reserve leaders.

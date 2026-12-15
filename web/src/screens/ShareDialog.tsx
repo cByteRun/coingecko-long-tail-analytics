@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Bookmark, Copy, Download, ExternalLink } from 'lucide-react';
+import { Bookmark, Copy, Download, ExternalLink, Share2 } from 'lucide-react';
 import { saveDraft, useSavedDrafts } from '@/lib/saved';
 import type { LiveShareCard, ResearchReport } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { LoadingPanel } from '@/components/loading';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { get } from '@/lib/api';
-import { xLength, xLimit } from '@shared/share';
+import { marketShareTopics, tokenShareTopics, xLength, xLimit, type MarketShareTopic, type TokenShareTopic } from '@shared/share';
 import { attributedPost, researchPng, researchPost } from '@/lib/format';
 
 const timeoutMs = 10_000;
@@ -48,24 +48,59 @@ type LiveCardSource = { api: string; path: string; link?: string; title: string;
 type ShareDialogProps = { open: boolean; onOpenChange: (open: boolean) => void } &
   ({ reportId: string; live?: never } | { reportId?: never; live: LiveCardSource });
 
-export function TokenShareDialog({ mint, symbol, snapshotId, move, open, onOpenChange }: { mint: string; symbol?: string; snapshotId?: number; move?: string | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+type TokenShareSource = { mint: string; symbol?: string; snapshotId?: number; move?: string | null; topic?: TokenShareTopic };
+
+export function TokenShareDialog({ mint, symbol, snapshotId, move, topic, open, onOpenChange }: TokenShareSource & { open: boolean; onOpenChange: (open: boolean) => void }) {
   // The pinned snapshot, and the move the page was opened on, so the card, the X draft and the link read one finding.
   const params = new URLSearchParams();
   if (snapshotId != null) params.set('snapshot', String(snapshotId));
   if (snapshotId != null && move) params.set('move', move);
   const query = params.size ? `?${params}` : '';
+  const label = topic ? tokenShareTopics[topic].title : undefined;
+  const anchor = topic ? tokenShareTopics[topic].anchor : move ? 'state-hold' : '';
+  const path = `/autopsy/${mint}${query}${anchor ? `#${anchor}` : ''}`;
+  if (topic) params.set('topic', topic);
+  const cardQuery = params.size ? `?${params}` : '';
+  // These views can use supplemental pool and trade reads. Export their PNG here and link to the pinned evidence.
+  const link = topic === 'wallets' || topic === 'depth' ? path : `/api/share/token/${mint}${cardQuery}`;
   return <ShareDialog open={open} onOpenChange={onOpenChange} live={{
-    api: `/api/tokens/${mint}/share${query}`,
-    path: `/autopsy/${mint}${query}`,
-    link: `/api/share/token/${mint}${query}`,
-    title: symbol ? `Share ${symbol.toUpperCase()}` : 'Share this token',
-    filename: `token-pulse-${mint}.png`,
+    api: `/api/tokens/${mint}/share${cardQuery}`,
+    path, link,
+    title: label ? `${label}${symbol ? ` · ${symbol.toUpperCase()}` : ''}` : symbol ? `Share ${symbol.toUpperCase()}` : 'Share this token',
+    filename: `token-pulse-${mint}${topic ? `-${topic}` : ''}.png`,
   }} />;
+}
+
+export function TokenFindingShare({ label, compact, ...source }: TokenShareSource & { label: string; compact?: boolean }) {
+  const [opened, setOpened] = useState<TokenShareSource>();
+  if (source.snapshotId == null) return null;
+  return <>
+    <Button type="button" variant="outline" size={compact ? 'icon' : 'sm'} className={compact ? 'size-7 shrink-0' : 'shrink-0'}
+      title={label} aria-label={label} onClick={() => setOpened(source)}><Share2 />{!compact && label}</Button>
+    {opened && <TokenShareDialog {...opened} open onOpenChange={(open) => { if (!open) setOpened(undefined); }} />}
+  </>;
+}
+
+export function MarketFindingShare({ topic, snapshotId, label }: { topic: MarketShareTopic; snapshotId: number | null; label: string }) {
+  const [opened, setOpened] = useState<number>();
+  if (snapshotId == null) return null;
+  const { title, anchor } = marketShareTopics[topic];
+  const query = `?snapshot=${opened}`;
+  return <>
+    <Button type="button" variant="outline" size="sm" onClick={() => setOpened(snapshotId)}><Share2 /> {label}</Button>
+    {opened != null && <ShareDialog open onOpenChange={(open) => { if (!open) setOpened(undefined); }} live={{
+      api: `/api/pulse/share/${topic}${query}`,
+      path: `/pulse${query}#${anchor}`,
+      link: `/api/share/market/${topic}${query}`,
+      title, filename: `token-pulse-${topic}-${opened}.png`,
+    }} />}
+  </>;
 }
 
 export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogProps) {
   const [copied, setCopied] = useState('');
   const [saveError, setSaveError] = useState(false);
+  const [copyError, setCopyError] = useState(false);
   const drafts = useSavedDrafts();
   const path = `/api/research/${reportId}`;
   const report = useQuery({
@@ -107,18 +142,28 @@ export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogP
   const saved = drafts.some((draft) => draft.id === draftId);
   const draftPng = live ? previewUrl : reportId && researchPng(reportId);
   const intent = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
-  const copy = async (value: string, what: string) => { await navigator.clipboard.writeText(value); setCopied(what); setTimeout(() => setCopied(''), 1500); };
+  const copy = async (value: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyError(false);
+      setCopied(what);
+      setTimeout(() => setCopied(''), 1500);
+    } catch {
+      setCopyError(true);
+    }
+  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl lg:max-w-5xl">
         <DialogHeader>
           <DialogTitle>{live?.title ?? 'Share this research'}</DialogTitle>
-          <DialogDescription>The card and the post lead with the finding, then why and what it means for a position. Both read the same CoinGecko snapshot, and the link opens the evidence behind them.</DialogDescription>
+          <DialogDescription>Download the PNG and attach it to your X draft. The draft includes the evidence link and CoinGecko attribution.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap gap-2">
           {text && <Button asChild><a href={intent} target="_blank" rel="noreferrer"><ExternalLink /> Open X draft</a></Button>}
           {previewUrl && <Button variant="outline" asChild><a href={previewUrl} download={filename}><Download /> Export PNG</a></Button>}
         </div>
+        <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] md:items-start">
         {previewUrl
           ? <img src={previewUrl} alt="Share card" className="w-full rounded-lg border" />
           : live
@@ -136,6 +181,7 @@ export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogP
             </div>
           )
           : !live && <ShareStatus error={report.isFetching ? null : report.error} label="post text" retry={() => void report.refetch()} />}
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={!text || !previewUrl || saved} onClick={() => {
             if (draftPng) setSaveError(!saveDraft({ id: draftId, path: pathToSource, title: report.data?.title ?? live?.title ?? 'Share card',
@@ -145,6 +191,7 @@ export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogP
           <Button variant="outline" onClick={() => copy(link, 'link')}><Copy /> {copied === 'link' ? 'Copied' : 'Copy link'}</Button>
         </div>
         {saveError && <p role="status">Could not save this draft. Browser storage may be unavailable or full.</p>}
+        {copyError && <p role="status">Clipboard access is unavailable. You can select and copy the draft text.</p>}
       </DialogContent>
     </Dialog>
   );

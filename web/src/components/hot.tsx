@@ -7,6 +7,7 @@ import { ExternalIcons } from '@/components/external';
 import { FlowBadge, FlowMeter, LpChip } from '@/components/liquidity';
 import { count, pct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { MarketFindingShare } from '@/screens/ShareDialog';
 
 /**
  * Hot by liquidity on Market Pulse, docs/METHODOLOGY.md#hot-by-liquidity. The server picks the tokens and writes every
@@ -104,7 +105,10 @@ export function HotPanel({ data, id }: { data: LiquidityMap; id?: string }) {
             <InfoTip>Five heat signals counted on each token of the snapshot: price, trading pace, buyers over sellers, wallet breadth and liquidity inflow. Only pools that are backed are read: the reserve was read twice, it is not an Outflow, no LP was removed and it holds at least {usd(h.minReserve)}. Hot at {h.minSignals} or more signals. A count of signals, not a forecast; no lifecycle state reads it, so a Zombie token can be hot.</InfoTip></p>
           <h2 id="hot-title" className="mt-1 text-[18px] leading-tight font-semibold">Where is trading heating up on a pool that keeps its liquidity?</h2>
         </div>
-        <Link to="/screener?flow=Inflow&sort=flow" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary hover:underline">All inflows in Token Screener <ArrowRight className="size-3.5" /></Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {hot.rows.length > 0 && <MarketFindingShare topic="hot" snapshotId={data.snapshotId} label="Share hot pools" />}
+          <Link to="/screener?flow=Inflow&sort=flow" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary hover:underline">All inflows in Token Screener <ArrowRight className="size-3.5" /></Link>
+        </div>
       </header>
       <ul className="mt-2 space-y-1 text-[13px] leading-relaxed">{hot.text.map((line) => <li key={line}><Marked text={line} /></li>)}</ul>
       {hot.rows.length > 0 && <ol className="mt-3 grid gap-3 sm:grid-cols-2 min-[1300px]:grid-cols-3">{hot.rows.map((row, index) => <HotTile key={row.mint} row={row} rank={index + 1} />)}</ol>}

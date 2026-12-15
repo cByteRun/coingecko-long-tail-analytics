@@ -25,7 +25,7 @@ import { MoveQuestions } from '@/components/questions';
 import { DecisionStrip, WalletMap } from '@/components/strip';
 import { CategoryMapCard, PoolDepthCard } from '@/components/depth';
 import { MoveVerdict, SectionLabel, poolsMatter } from '@/components/verdict';
-import { TokenShareDialog } from './ShareDialog';
+import { TokenFindingShare, TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
 import { GoldenLadder, GoldenStageChip } from '@/components/golden-stage';
 import { FlowBadge, FlowDetail, LpChip } from '@/components/liquidity';
@@ -465,7 +465,8 @@ export function Autopsy() {
           {/* Two more answers in pictures: how deep its pool is and where it came from, and where that depth sits among
               tokens of its category. */}
           <div className="grid gap-3 xl:grid-cols-2">
-            <PoolDepthCard depth={data.depth} />
+            <PoolDepthCard depth={data.depth} action={data.depth.mainReserve ? <TokenFindingShare label="Share pool depth" topic="depth"
+              mint={mint} symbol={data.token.symbol} snapshotId={data.meta.snapshotId} move={data.pin?.move?.at} /> : undefined} />
             <CategoryMapCard category={data.category} />
           </div>
           {/* 3. Evidence on request: each block a card above links to opens its section. */}
@@ -476,7 +477,11 @@ export function Autopsy() {
           <MoreSection title={`Rule audit: why ${data.token.state}`} hint="Signals against cutoffs · distance to the next state · Golden checks" anchors={['#token-evidence', '#margins', '#state-margins', '#golden-stage', '#golden-over-time', '#watch-grade']} defaultOpen>
             <RuleAudit key={mint} data={data} />
             <MarginsCard margins={data.margins} />
-            {data.golden && <div id="golden-stage" className="scroll-mt-16"><GoldenLadder golden={data.golden} className="panel border-0 p-4" /></div>}
+            {data.golden && <div id="golden-stage" className="scroll-mt-16">
+              {!!data.golden.entries?.of && <div className="mb-2 flex justify-end"><TokenFindingShare label="Share Golden checks" topic="golden"
+                mint={mint} symbol={data.token.symbol} snapshotId={data.meta.snapshotId} move={data.pin?.move?.at} /></div>}
+              <GoldenLadder golden={data.golden} className="panel border-0 p-4" />
+            </div>}
             <WatchPanel data={data} />
           </MoreSection>
           <MoreSection title={data.lastMove ? 'The move and the market around it' : 'The state and its sources'} hint={data.lastMove ? 'The rule that fired · before, at and after · what changed in the market' : 'Sources of this reading'} anchors={['#move-verdict', '#move-questions', '#market-change']}>

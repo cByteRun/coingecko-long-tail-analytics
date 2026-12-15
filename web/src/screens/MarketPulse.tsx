@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 import { LifecycleReadCard } from '@/components/read';
 import { count, date, dateTime, pct, pp, time } from '@/lib/format';
 import { GradeChip, GradeDefinition, GradedAvatar } from '@/components/watch';
-import { ShareDialog } from './ShareDialog';
+import { ShareDialog, TokenFindingShare } from './ShareDialog';
 import { ControlsCard, MoveConfirmCard } from '@/components/checks';
 import { MemoryStrip } from '@/components/memory';
 import { HotPanel } from '@/components/hot';
@@ -71,6 +71,7 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] font-medium">
           <span className="live-dot" aria-hidden="true" />
           <span className="text-muted-foreground">{date(data.meta.asOf!)} · {time(data.meta.asOf!)} UTC · CoinGecko {watchScope ? 'snapshot watchlist' : data.scope === 'trending' ? 'trending' : 'observed'} tokens</span>
+          {data.research && <Button className="ml-auto" variant="outline" size="sm" onClick={onShare}><Share2 /> Share Daily Research</Button>}
         </p>
         <p className="mt-2 inline-flex w-fit max-w-full items-center gap-1.5 rounded-full border border-primary/35 bg-primary/[0.07] px-2.5 py-0.5 text-[12.5px] text-foreground/90"><HelpCircle className="size-3.5 shrink-0 text-primary" /><span className="text-muted-foreground">This screen answers:</span> {screenQuestion.pulse}</p>
         {watchScope ? <h1 id="daily-brief" className="brief-title mt-3">Snapshot Watchlist</h1> : (
@@ -91,7 +92,10 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
         {move && <section aria-label="Inspected transition" className="mt-4 rounded-xl border border-primary/30 bg-background/65 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <h2 className="font-semibold text-primary">{latest ? 'A move and what became of it' : 'Latest transition in this view'}</h2>
-            <time dateTime={move.at} className="text-muted-foreground">{dateTime(move.at)} UTC</time>
+            <div className="flex flex-wrap items-center gap-2">
+              <time dateTime={move.at} className="text-muted-foreground">{dateTime(move.at)} UTC</time>
+              <TokenFindingShare label="Share move" mint={move.mint} symbol={move.symbol} snapshotId={sourceSnapshot} move={move.at} />
+            </div>
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex min-w-0 items-center gap-2.5">

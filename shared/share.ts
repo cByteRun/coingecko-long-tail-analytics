@@ -1,4 +1,22 @@
 import { plain } from './marks.ts';
+
+export const tokenShareTopics = {
+  snapshot: { title: 'Snapshot finding', anchor: 'token-evidence' },
+  wallets: { title: 'Wallet map', anchor: 'wallet-map' },
+  liquidity: { title: 'Liquidity Flow', anchor: 'liquidity-pulse' },
+  outcome: { title: '24h outcomes', anchor: 'state-outcome' },
+  durability: { title: 'State Durability', anchor: 'state-hold' },
+  depth: { title: 'Pool depth', anchor: 'pool-depth' },
+  golden: { title: 'Golden checks', anchor: 'golden-stage' },
+} as const;
+export type TokenShareTopic = keyof typeof tokenShareTopics;
+
+export const marketShareTopics = {
+  hot: { title: 'Hot by liquidity', anchor: 'hot' },
+  leaders: { title: 'Liquidity leaders', anchor: 'liquidity-map' },
+  track: { title: 'Liquidity Flow track record', anchor: 'liquidity-track' },
+} as const;
+export type MarketShareTopic = keyof typeof marketShareTopics;
 /** X post budget shared by the server, which assembles the lines, and the share dialog, which adds the footer and page link. */
 export const xLimit = 280;
 export const xFooter = 'Powered by CoinGecko API @coingecko_api\nhttps://www.coingecko.com/en/api';

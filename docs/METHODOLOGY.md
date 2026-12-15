@@ -351,6 +351,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `WGRADE_`, `WTREND_` | Wallet Check: a grade or trend group with its count and share of the checked value | `WGRADE_RISK`, `WTREND_SLOWING` |
 | `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION`, `SNAPSHOT` | Study limits, required notices, card lines, data credit and snapshot time | `NOTE_ZOMBIE` |
 | `POST_` | X draft lines: the move or state, why (the rule recorded with the move), how the move held, what changed in the market, the position against the reserve, tokens to watch | `POST_WHY`, `POST_RULE`, `POST_RUN_HELD`, `POST_MARKET`, `POST_EXIT_PROBE` |
+| `SHARE_` | Standalone evidence card headlines and notices for Market Pulse and Token Autopsy | `SHARE_HOT`, `SHARE_LEADERS`, `SHARE_WALLETS`, `SHARE_OUTCOME` |
 | `PLAIN_`, `READ_` | States in plain words; the three steps of the lifecycle read | `PLAIN_ZOMBIE`, `READ_MKT_POSITION` |
 | `ANSWER_`, `HOLD_`, `CHANGE_`, `OFTEN_`, `BASIS_`, `POSITION_`, `BACK_` | Token Autopsy answer cards: the headline, the Hold verdict, what would change it, the move type's base rate, the Basis verdict, the position line and the Liquidity verdict with the busiest wallets' sides | `HOLD_EDGE_RULE`, `BASIS_NARROW`, `BACK_OUTFLOW` |
 | `DEPTH_`, `PEER_` | [Depth and category](#depth-and-category): the token's pools and positions against the main reserve, and its depth among tokens of its category | `DEPTH_POOLS`, `DEPTH_BANDS`, `PEER_RANK`, `PEER_BAND`, `COV_PEER_THIN` |
@@ -420,7 +421,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `wallet_liquidity` | Wallet Check: Liquidity risk to your holdings, its summary lines and each holding's position then and now | `liquidity.text`, `liquidity.rows[].text` |
 | `wallet_grade` | Wallet Check: the risk board and the gaining and slowing groups | `grades[].text`, `trends[].text` |
 | `wallet_reason`, `wallet_exit` | Wallet Check holdings, Why and Exit Capacity columns | `holdings[].reason`, `holdings[].exitText` |
-| `card_dek`, `x_post`, `notice` | PNG cards, X drafts | `post`, PNG |
+| `card_dek`, `x_post`, `notice` | PNG cards and X drafts, including the evidence cards on Market Pulse, Lifecycle Feed, Token Screener and Token Autopsy | `headline`, `dek`, `post`, `png` on the share routes |
 | `POST_TOKEN_MOVE`, `POST_LATER`, `CARD_DEK_LATER` | Token exports of a [pinned finding](#pinned-findings). The card and the draft read the pinned move, not a later one. When a later move left its state, the draft names the move with its time (`POST_TOKEN_MOVE`), the card shows its reason and no snapshot grade or signals. When moves were recorded after it, the draft and the line under the card headline name the last of them (`POST_LATER`, `CARD_DEK_LATER`); the share link uses that line as its description | `GET /api/tokens/{mint}/share?snapshot=&move=`, `/api/share/token/{mint}` |
 | `CARD_HEAD_GOLDEN`, `CARD_HEAD_WATCH_GRADE`, `POST_TOKEN_WATCH_GRADE`, `POST_GOLDEN_CHECKS`, `POST_CLEAN_*`, `POST_REVIVAL_CHECKS`, `POST_WATCH_*` | Token exports show the snapshot’s Golden, Clean or Revival grade. The PNG uses the same `watch.checks` as Autopsy, labels passed checks and gaps, and keeps the holder comparison separate. The X draft carries the Golden checks, the Clean signal count and gaps, or the Revival volume comparison. If clean flow is the only Clean gap, the draft shows the flow edge. Compact wording reserves space for the holder estimate, time, attribution and evidence link. | `GET /api/tokens/{mint}/share` |
 | `read_what`, `read_why`, `read_position`, `read_tag` | The read on Market Pulse, Token Autopsy, Daily Research and the Token Screener preview | `read`, `tokens[].read`, `/api/tokens/:mint/read` |
@@ -428,6 +429,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `state_tag`, `state_plain` | State cards, Autopsy state badge, plain-words box of the read | `glossary`, `read.plain` |
 
 ### Share card and X draft
+
+The [sharing catalog](SHARING.md#export-catalog) documents the reader's question, UI entry point and visual for each export.
 
 Cards and posts follow the three product questions in order: how the token or cohort changed, which signals explain it, and what the pool says about a position.
 
@@ -445,7 +448,20 @@ A token share is built once by `tokenShareModel` in [card.ts](../server/media/ca
 - **Survival card and post.** `CARD_HEAD_COHORT`, a stacked bar of the three shares, the takeaways with caveats drawn quieter, and the alive rate by launchpad with its classified n. The post is `POST_COHORT`, optional `POST_TAKEAWAY` (first finding), `NOTE_COHORT`, optional filters and `SNAPSHOT`.
 - **Daily Research card and post.** The stored title and dek, three KPIs with their change, evidence lines and tokens to watch. The post (`researchPost`, served as `share` on `/api/research/:id`) is `POST_RESEARCH`, optional `POST_WATCH` and one evidence line, the Zombie notice and `SNAPSHOT`.
 
-Cards draw marked snapshot values highlighted, as on screen, and carry `NOTE_MARKS`. Posts are plain text. `fitPost` in [share.ts](../shared/share.ts) keeps required lines and adds optional ones only while the post, the CoinGecko footer and a page link fit one X post. The share dialog adds the footer and never drops a server line.
+The focused cards reuse the following screen reads. A topic with missing evidence returns 404 from its share route.
+
+| Card | Reading used in PNG and X |
+| --- | --- |
+| Screener snapshot finding | The stored reason and main-pool metrics of the selected Screener row. The X draft uses the full reason or its first metric clause when space is limited. |
+| Hot by liquidity | The first ranked pool, its fired heat count and lifecycle state, and qualified pools out of the backed sample. The PNG adds volume, wallets, reserve and the leading rows. |
+| Liquidity leaders | The largest positive and negative changes in main-pool USD reserve among classified tokens read twice, with the actual interval. These USD ranks can include Steady pools. The PNG charts earlier and current reserve for each leader and shows the count by flow class. |
+| Liquidity Flow track record | Historical read-again count after Inflow, Steady and Outflow. Faded means Declining, Zombie or Dormant. The draft leads with Outflow when its outcome is available. |
+| Wallet map | Trade-window volume by wallet group and the busiest wallets plotted by net side and log-scaled volume. The PNG names the trade interval and the sample; the draft names the group with the largest observed share and the trade count. |
+| Liquidity Flow | The same main pool's reserve before and at the selected observation with signed change and elapsed hours. The PNG includes the price/depth reading when available. |
+| 24h outcomes and State Durability | The first-reading cohort's historical outcome counts, or this token's own recent state sequence and durability evidence. |
+| Pool depth and Golden checks | The reference position's share of the main reserve and Exit Capacity, or the count of large entries still held and the observed Golden checks. Pool depth identifies whether the reserve came from the snapshot or a supplemental pool read. |
+
+Cards highlight marked values and carry CoinGecko attribution and snapshot time. Posts use plain text. `fitPost` in [share.ts](../shared/share.ts) reserves space for the CoinGecko footer and an evidence link. The share dialog adds the footer and attaches a public link when available.
 
 ### Wording rules
 

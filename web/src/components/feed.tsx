@@ -13,6 +13,7 @@ import type { MoveEvent, MoveOutcome, MoveTally } from '@shared/types';
 import { cn } from '@/lib/utils';
 import { FlowStrip, useFlowMap } from '@/components/liquidity';
 import type { LiquidityFlow } from '@shared/types';
+import { TokenFindingShare } from '@/screens/ShareDialog';
 
 /** Outcome of a move at its first later read; the same chip on Lifecycle Feed and on Daily Research. */
 export const outcome = {
@@ -70,6 +71,7 @@ function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?
           </span>
         </Link>
         <span className="flex shrink-0 flex-col items-end gap-1 text-[11px] text-muted-foreground">
+          <TokenFindingShare label={`Share ${item.symbol} move from ${item.from} to ${item.to}`} compact mint={item.mint} symbol={item.symbol} snapshotId={snapshotId} move={item.at} />
           <span className="num">{ago(item.at, now)}</span>
           {item.sinceRead === 'move' && <span className="rounded border border-primary/50 px-1 text-[10px] font-semibold text-primary">New move</span>}
           {item.sinceRead === 'outcome' && <span className="rounded border border-[#a78bfa]/60 px-1 text-[10px] font-semibold text-[#c4b5fd]">New outcome</span>}

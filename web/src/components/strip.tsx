@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { ArrowDownRight, CalendarClock, Droplets, ShieldCheck, Users } from 'lucide-react';
 import { CartesianGrid, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip as ChartTooltip, XAxis, YAxis, ZAxis, Cell } from 'recharts';
 import { methodology, states } from '@shared/methodology';
-import { walletSides } from '@shared/participants';
+import { walletMapSide, walletSides } from '@shared/participants';
 import { solscanAccount } from '@shared/links';
 import type { Autopsy, WhoGroup } from '@shared/types';
 import { InfoTip, Marked, StateBadge, chartTooltipAppearance, stateColor } from '@/components/common';
@@ -10,6 +10,8 @@ import { Pill } from '@/components/answer';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { count, dateTime, pct, shortAddress, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { TokenFindingShare } from '@/screens/ShareDialog';
+import { tokenShareTopics, type TokenShareTopic } from '@shared/share';
 
 /** Wallet groups of the trade window: what each wallet did in it, never who it is. Interface names and colours only. */
 export const whoGroups: Record<WhoGroup, { label: string; color: string }> = {
@@ -33,13 +35,21 @@ function ProofLinks({ links }: { links: { label: string; anchor: string }[] }) {
   );
 }
 
-function CardShell({ icon: Icon, title, tip, children, id }: { icon: typeof Users; title: string; tip: string; children: React.ReactNode; id?: string }) {
+function CardShell({ icon: Icon, title, tip, children, id, share }: { icon: typeof Users; title: string; tip: string; children: React.ReactNode; id?: string; share?: React.ReactNode }) {
   return (
     <section id={id} aria-label={title} className="panel flex min-w-0 scroll-mt-16 flex-col gap-2.5 px-4 py-3.5">
-      <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground"><Icon className="size-4 text-primary" />{title}<InfoTip>{tip}</InfoTip></p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground"><Icon className="size-4 shrink-0 text-primary" />{title}<InfoTip>{tip}</InfoTip></p>
+        {share}
+      </div>
       {children}
     </section>
   );
+}
+
+function StripShare({ data, topic }: { data: Autopsy; topic: TokenShareTopic }) {
+  return <TokenFindingShare compact label={`Share ${tokenShareTopics[topic].title}`} mint={data.token.mint} symbol={data.token.symbol}
+    snapshotId={data.meta.snapshotId} move={data.pin?.move?.at} topic={topic} />;
 }
 
 /** A 100% bar of parts with their colours; parts below a hair are still drawn a hair wide. */
@@ -60,7 +70,7 @@ function WhoCard({ data }: { data: Autopsy }) {
   const sides = walletSides(data.token.metrics);
   const window = who.window;
   return (
-    <CardShell id="who-trades" icon={Users} title="Who trades it" tip={`The trade window's USD volume split by what each wallet did in it: a large entry still held (bought at least ${pct(methodology.golden.entryShare, 1)} of the reserve, sold at most ${pct(1 - methodology.golden.holdConviction, 0)} of it), bought only, bought and sold, or sold only. A group leads with ${pct(methodology.strip.leadShare, 0)} of the volume. The thin bar is CoinGecko's 24h wallet count by side, the Token Screener column. Observed trading: no role or intent is named.`}>
+    <CardShell id="who-trades" icon={Users} title="Who trades it" share={who.points.length > 0 && <StripShare data={data} topic="wallets" />} tip={`The trade window's USD volume split by what each wallet did in it: a large entry still held (bought at least ${pct(methodology.golden.entryShare, 1)} of the reserve, sold at most ${pct(1 - methodology.golden.holdConviction, 0)} of it), bought only, bought and sold, or sold only. A group leads with ${pct(methodology.strip.leadShare, 0)} of the volume. The thin bar is CoinGecko's 24h wallet count by side, the Token Screener column. Observed trading: no role or intent is named.`}>
       <div className="flex flex-wrap items-center gap-2"><Pill tone={who.tone}>{who.verdict}</Pill>
         {window && <span className="text-[11.5px] text-muted-foreground num">{count(window.trades)} trades · {count(window.wallets)} wallets · {time(window.from)}–{time(window.to)} UTC{window.complete ? '' : ' · sample'}</span>}</div>
       {who.groups.length > 0 && <>
@@ -157,7 +167,7 @@ function LiquidityPulse({ data }: { data: Autopsy }) {
   const flow = data.liquidityFlow;
   const lp = data.liquiditySource === 'coingecko' ? data.liquidity : [];
   return (
-    <CardShell id="liquidity-pulse" icon={Droplets} title={`Liquidity in or out (${methodology.liquidityFlow.hours}h)`} tip={`The main-pool reserve against its reading ${methodology.liquidityFlow.hours}h earlier (Liquidity Flow), hour by hour from stored snapshots. On a constant-product pool the change splits into a price part and a depth part: depth is liquidity added or removed. Triangles mark CoinGecko liquidity events. Where USD entered or left, not why; no state rule reads it.`}>
+    <CardShell id="liquidity-pulse" icon={Droplets} title={`Liquidity in or out (${methodology.liquidityFlow.hours}h)`} share={data.liquidityFlow.level !== 'Unknown' && <StripShare data={data} topic="liquidity" />} tip={`The main-pool reserve against its reading ${methodology.liquidityFlow.hours}h earlier (Liquidity Flow), hour by hour from stored snapshots. On a constant-product pool the change splits into a price part and a depth part: depth is liquidity added or removed. Triangles mark CoinGecko liquidity events. Where USD entered or left, not why; no state rule reads it.`}>
       <div className="flex flex-wrap items-center gap-2">
         {answer && <Pill tone={answer.tone}>{answer.verdict}</Pill>}
         <span className={cn('text-[20px] font-bold num', flow.change == null ? 'text-muted-foreground' : flow.change >= 0 ? 'text-inflow' : 'text-outflow')}>{signedPct(flow.change)}</span>
@@ -184,7 +194,7 @@ function OutcomeCard({ data }: { data: Autopsy }) {
   const quiet = token.state === 'Dormant' || token.state === 'Unknown'
     ? null : states.filter((state) => state !== token.state && (state === 'Dormant' || state === 'Unknown')).reduce((sum, state) => sum + outcome.to[state], 0);
   return (
-    <CardShell id="state-outcome" icon={CalendarClock} title={`${outcome.hours}h after reading ${token.state}`} tip={`Every observed token's first stored reading in ${token.state}, against its reading ${outcome.hours}h later (within ${methodology.strip.outcomeToleranceHours}h), over the stored history. One reading per token. Counts of what happened, not a probability or a forecast for this token; below ${methodology.confirmMin} tokens no count is shown.`}>
+    <CardShell id="state-outcome" icon={CalendarClock} title={`${outcome.hours}h after reading ${token.state}`} share={shown && <StripShare data={data} topic="outcome" />} tip={`Every observed token's first stored reading in ${token.state}, against its reading ${outcome.hours}h later (within ${methodology.strip.outcomeToleranceHours}h), over the stored history. One reading per token. Counts of what happened, not a probability or a forecast for this token; below ${methodology.confirmMin} tokens no count is shown.`}>
       {shown ? <>
         <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
           <p><span className="text-[22px] font-bold num" style={{ color: stateColor[token.state] }}>{count(outcome.to[token.state])}</span><span className="text-[13px] text-muted-foreground num"> of {count(outcome.n)}</span>
@@ -213,7 +223,7 @@ function HoldCard({ data }: { data: Autopsy }) {
   const points = data.story.points.slice(-methodology.strip.snapshots);
   const same = points.filter((point) => point.state === data.token.state).length;
   return (
-    <CardShell id="state-hold" icon={ShieldCheck} title="Does the state hold?" tip={`State Durability and the rule nearest to a change. Each square is one of the last ${methodology.strip.snapshots} stored observations of this token, coloured by its state. Counts of snapshots and moves, not a probability.`}>
+    <CardShell id="state-hold" icon={ShieldCheck} title="Does the state hold?" share={points.length > 1 && <StripShare data={data} topic="durability" />} tip={`State Durability and the rule nearest to a change. Each square is one of the last ${methodology.strip.snapshots} stored observations of this token, coloured by its state. Counts of snapshots and moves, not a probability.`}>
       <div className="flex flex-wrap items-center gap-2"><Pill tone={hold.tone}>{hold.verdict}</Pill>
         {points.length > 0 && <span className="text-[11.5px] text-muted-foreground num">{data.token.state} in {count(same)} of the last {count(points.length)} snapshots</span>}</div>
       {points.length > 0 && (
@@ -248,13 +258,6 @@ export function DecisionStrip({ data }: { data: Autopsy }) {
   );
 }
 
-/** Small deterministic spread for one-way wallets that would sit on the same x, so each stays visible. */
-const spread = (wallet: string) => {
-  let hash = 0;
-  for (const char of wallet) hash = (hash * 31 + char.charCodeAt(0)) | 0;
-  return ((Math.abs(hash) % 1000) / 1000 - 0.5) * 0.08;
-};
-
 /**
  * Wallet map: each of the window's busiest wallets by its net side (sold only ← bought and sold → bought only) and its
  * window volume against the pool reserve. A swarm in the middle is wallets trading both ways; large points to the right
@@ -266,14 +269,17 @@ export function WalletMap({ data }: { data: Autopsy }) {
   const rows = who.points.map((point) => {
     const volume = point.boughtUsd + point.soldUsd;
     const net = volume > 0 ? (point.boughtUsd - point.soldUsd) / volume : 0;
-    return { ...point, volume, net, x: Math.max(-1.05, Math.min(1.05, net + (Math.abs(net) > 0.98 ? spread(point.wallet) : 0))), y: reserve ? volume / reserve : volume };
+    return { ...point, volume, net, x: walletMapSide(net, point.wallet), y: reserve ? volume / reserve : volume };
   });
   const yLabel = reserve ? (value: number) => pct(value, value < 0.01 ? 2 : 1) : (value: number) => usd(value, 0);
   return (
     <Card id="wallet-map" className="h-full scroll-mt-16">
       <CardHeader className="flex-col items-start gap-0">
+        <div className="flex w-full items-center justify-between gap-2">
         <CardTitle className="flex items-center gap-2"><Users className="size-4 text-primary" /> Wallet map
           <InfoTip>{`The ${methodology.strip.mapWallets} busiest wallets of the trade window. Across: net side, (bought − sold) ÷ the wallet's window volume, from sold only on the left to bought only on the right; the shaded band is about even, within ${pct(methodology.traders.evenShare, 0)}; wallets at either edge are spread slightly so they stay visible. Up: the wallet's window volume ${reserve ? 'as a share of the pool reserve' : 'in USD'}, log scale. Point size: window volume. Colour: the wallet's group. Observed trading in one window; a wallet address is a route, not a person.`}</InfoTip></CardTitle>
+        {rows.length >= 2 && <StripShare data={data} topic="wallets" />}
+        </div>
         <CardDescription>{who.window ? `${count(rows.length)} of ${count(who.window.wallets)} wallets · ${usd(who.window.volumeUsd)} in ${count(who.window.trades)} trades · ${dateTime(who.window.from)} – ${time(who.window.to)} UTC` : 'No trade window was read for the main pool.'}</CardDescription>
       </CardHeader>
       <CardContent className="mt-1">

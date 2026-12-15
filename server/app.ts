@@ -5,7 +5,8 @@ import { etag } from 'hono/etag';
 import { timing } from 'hono/timing';
 import { z } from 'zod';
 import { CoinGeckoError } from './coingecko.ts';
-import { researchCard, researchPost, researchThread, survivalShare, tokenShare } from './media/card.ts';
+import { marketShare, researchCard, researchPost, researchThread, survivalShare, tokenShare } from './media/card.ts';
+import { marketShareTopics, tokenShareTopics, type MarketShareTopic, type TokenShareTopic } from '../shared/share.ts';
 import { createReport, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
 import { takeSnapshot } from './snapshot.ts';
 import { NotFound, tokenChart } from './views/autopsy.ts';
@@ -22,6 +23,8 @@ import { clientKey, limiters, limits, sameOrigin, securityHeaders } from './secu
 const mint = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
 const uuid = z.string().uuid();
 const snapshotId = z.coerce.number().int().positive().max(2147483647).optional();
+const tokenTopic = z.custom<TokenShareTopic>((topic) => typeof topic === 'string' && Object.hasOwn(tokenShareTopics, topic)).optional();
+const marketTopic = z.custom<MarketShareTopic>((topic) => typeof topic === 'string' && Object.hasOwn(marketShareTopics, topic));
 const readAutopsy = cachedAutopsy;
 /** `/api/tokens` without each row's signal evidence: Token Autopsy sends it, and each row's read says which signals fired. */
 const screenerPage = (data: ScreenerResponse): ScreenerPage => ({ ...data, tokens: data.tokens.map(({ signals: _signals, ...row }) => row) });
@@ -118,7 +121,10 @@ app.get('/api/tokens/:mint/icon', async (c) => {
 app.get('/api/tokens/:mint/share', async (c) => {
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
-  return c.json(await tokenShare(await readAutopsy(mint.parse(c.req.param('mint')), selected.data, moveParam(c.req.query('move')))));
+  const topic = tokenTopic.safeParse(c.req.query('topic'));
+  if (!topic.success) return c.json({ error: 'Unknown share topic.' }, 400);
+  const { card } = await shareCard(mint.parse(c.req.param('mint')), selected.data, moveParam(c.req.query('move')), topic.data);
+  return c.json(card);
 });
 app.get('/api/tokens/:mint/depth', async (c) => {
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
@@ -151,10 +157,14 @@ app.get('/api/survival/share', async (c) => {
   return c.json(await survivalShare(await survival(filters), scope));
 });
 // Share links that unfurl on X and in chat apps: Open Graph page and the same PNG card as the share dialog.
-const shareCard = async (id: string, snapshot: number | undefined, move: string | undefined) => {
+const shareCard = async (id: string, snapshot: number | undefined, move: string | undefined, topic?: TokenShareTopic) => {
   const view = await readAutopsy(id, snapshot, move);
   // The pinned move is part of the key: two findings on one token at one snapshot are two cards.
-  const card = await cachedCard(`${id}|${view.meta.snapshotId ?? view.meta.asOf}|${view.pin?.move?.at ?? ''}`, () => tokenShare(view));
+  const card = await cachedCard(`${id}|${view.meta.snapshotId ?? view.meta.asOf}|${view.pin?.move?.at ?? ''}|${topic ?? ''}`, async () => {
+    const result = topic ? await tokenShare(view, topic) : await tokenShare(view);
+    if (!result) throw new NotFound('This finding has no shareable evidence in the selected snapshot.');
+    return result;
+  });
   return { view, card };
 };
 /** Public origin for absolute share URLs: PUBLIC_ORIGIN when set, else the forwarded or requested host. */
@@ -166,27 +176,64 @@ const publicOrigin = (c: { req: { url: string; header: (name: string) => string 
   return /^[\w.-]+(:\d+)?$/.test(host) && /^https?$/.test(proto) ? `${proto}://${host}` : url.origin;
 };
 const unfurlCsp = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
+const marketCard = (id: number, topic: MarketShareTopic) => cachedCard(`market|${id}|${topic}`, async () => {
+  const data = await cachedLiquidity(id);
+  const card = await marketShare(data, topic);
+  if (!card) throw new NotFound('This finding has no shareable evidence in the selected snapshot.');
+  return card;
+});
+const marketExport = z.object({ snapshot: snapshotId.pipe(z.number()), topic: marketTopic });
+app.get('/api/pulse/share/:topic', async (c) => {
+  const selected = marketExport.safeParse({ snapshot: c.req.query('snapshot'), topic: c.req.param('topic') });
+  if (!selected.success) return c.json({ error: 'A valid snapshot and share topic are required.' }, 400);
+  return c.json(await marketCard(selected.data.snapshot, selected.data.topic));
+});
+app.get('/api/share/market/:topic', async (c) => {
+  const selected = marketExport.safeParse({ snapshot: c.req.query('snapshot'), topic: c.req.param('topic') });
+  if (!selected.success) return c.json({ error: 'A valid snapshot and share topic are required.' }, 400);
+  const { snapshot, topic } = selected.data;
+  const card = await marketCard(snapshot, topic);
+  const { title, anchor } = marketShareTopics[topic];
+  c.header('content-security-policy', unfurlCsp);
+  c.header('cache-control', 'public, max-age=600');
+  return c.html(unfurlHtml({ title: `${title} · Token Pulse`, description: card.headline,
+    image: `/api/share/market/${topic}/card.png?snapshot=${snapshot}`, target: `/pulse?snapshot=${snapshot}#${anchor}`, origin: publicOrigin(c) }));
+});
+app.get('/api/share/market/:topic/card.png', async (c) => {
+  const selected = marketExport.safeParse({ snapshot: c.req.query('snapshot'), topic: c.req.param('topic') });
+  if (!selected.success) return c.json({ error: 'A valid snapshot and share topic are required.' }, 400);
+  const { png } = await marketCard(selected.data.snapshot, selected.data.topic);
+  return c.body(new Uint8Array(Buffer.from(png, 'base64')), 200, {
+    'content-type': 'image/png', 'cache-control': 'public, max-age=86400', 'cross-origin-resource-policy': 'cross-origin',
+  });
+});
 app.get('/api/share/token/:mint', async (c) => {
   const id = mint.parse(c.req.param('mint'));
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
+  const topic = tokenTopic.safeParse(c.req.query('topic'));
+  if (!topic.success) return c.json({ error: 'Unknown share topic.' }, 400);
   const pinned = moveParam(c.req.query('move'));
-  const { view, card } = await shareCard(id, selected.data, pinned);
-  const at = view.meta.snapshotId ? `?snapshot=${view.meta.snapshotId}` : '';
-  const query = `${at}${at && pinned ? `&move=${encodeURIComponent(pinned)}` : ''}`;
-  const target = `/autopsy/${id}${query}`;
+  const { view, card } = await shareCard(id, selected.data, pinned, topic.data);
+  const params = new URLSearchParams();
+  if (view.meta.snapshotId != null) params.set('snapshot', String(view.meta.snapshotId));
+  if (params.size && pinned) params.set('move', pinned);
+  const target = `/autopsy/${id}${params.size ? `?${params}` : ''}${topic.data ? `#${tokenShareTopics[topic.data].anchor}` : pinned ? '#state-hold' : ''}`;
+  if (topic.data) params.set('topic', topic.data);
   c.header('content-security-policy', unfurlCsp);
   c.header('cache-control', 'public, max-age=600');
   return c.html(unfurlHtml({
-    title: `$${(view.token.symbol || id.slice(0, 6)).toUpperCase()} · ${view.pin?.move ? `${view.pin.move.from} → ${view.pin.move.to}` : card.state} · Token Pulse`,
-    description: [card.headline, card.dek].filter(Boolean).join(' '), image: `/api/share/token/${id}/card.png${query}`, target, origin: publicOrigin(c),
+    title: `$${(view.token.symbol || id.slice(0, 6)).toUpperCase()} · ${topic.data ? tokenShareTopics[topic.data].title : view.pin?.move ? `${view.pin.move.from} → ${view.pin.move.to}` : card.state} · Token Pulse`,
+    description: [card.headline, card.dek].filter(Boolean).join(' '), image: `/api/share/token/${id}/card.png${params.size ? `?${params}` : ''}`, target, origin: publicOrigin(c),
   }));
 });
 app.get('/api/share/token/:mint/card.png', async (c) => {
   const id = mint.parse(c.req.param('mint'));
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
-  const { card } = await shareCard(id, selected.data, moveParam(c.req.query('move')));
+  const topic = tokenTopic.safeParse(c.req.query('topic'));
+  if (!topic.success) return c.json({ error: 'Unknown share topic.' }, 400);
+  const { card } = await shareCard(id, selected.data, moveParam(c.req.query('move')), topic.data);
   return c.body(new Uint8Array(Buffer.from(card.png, 'base64')), 200, {
     'content-type': 'image/png', 'cache-control': selected.data ? 'public, max-age=86400' : 'public, max-age=600', 'cross-origin-resource-policy': 'cross-origin',
   });

@@ -17,16 +17,19 @@ export const venue = (id: string) => ({ 'pump-fun': 'Pump.fun', pumpswap: 'PumpS
 const poolColors = ['#4fb8ff', '#9b7bf0', '#f5c84c', '#27e38a', '#f08a4b', '#8b93a7'];
 const bandColor: Record<ExitLevel, string> = { High: 'var(--alive)', Medium: '#f5c84c', Low: 'var(--zombie)', Unknown: '#8b93a7' };
 
-function Shell({ id, step, icon: Icon, title, tip, children, links, base = '', compact }: {
+function Shell({ id, step, icon: Icon, title, tip, children, links, base = '', compact, action }: {
   id?: string; step?: number; icon: typeof Waves; title: string; tip: string; children: React.ReactNode; links: { label: string; anchor: string }[];
   /** Path the evidence links start from: empty on Token Autopsy, `/autopsy/<mint>` elsewhere. */
-  base?: string; compact?: boolean;
+  base?: string; compact?: boolean; action?: React.ReactNode;
 }) {
   return (
     <section id={id} aria-label={title} className={cn('flex h-full min-w-0 scroll-mt-16 flex-col gap-3', compact ? 'rounded-lg border p-3' : 'panel px-4 py-3.5')}>
-      <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground">
-        {step != null && <span className="grid size-5 place-items-center rounded-full border text-[11px] num">{step}</span>}<Icon className="size-4 text-primary" /><span className={cn(compact && 'text-[13.5px] font-semibold text-foreground')}>{title}</span><InfoTip>{tip}</InfoTip>
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground">
+          {step != null && <span className="grid size-5 place-items-center rounded-full border text-[11px] num">{step}</span>}<Icon className="size-4 text-primary" /><span className={cn(compact && 'text-[13.5px] font-semibold text-foreground')}>{title}</span><InfoTip>{tip}</InfoTip>
+        </p>
+        {action}
+      </div>
       {children}
       <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
         {links.map((item) => (
@@ -104,10 +107,10 @@ function LadderRows({ depth }: { depth: PoolDepth }) {
   );
 }
 
-export function PoolDepthCard({ depth, mint, compact }: { depth: PoolDepth; mint?: string; compact?: boolean }) {
+export function PoolDepthCard({ depth, mint, compact, action }: { depth: PoolDepth; mint?: string; compact?: boolean; action?: React.ReactNode }) {
   const total = depth.allReserve ?? 0;
   return (
-    <Shell id={compact ? undefined : 'pool-depth'} step={compact ? undefined : 5} compact={compact} base={mint ? `/autopsy/${mint}` : ''} icon={Waves} title="How deep is its pool?" links={[{ label: 'Exit Capacity', anchor: 'exit-capacity' }, { label: 'Pool migration', anchor: 'pool-migration' }]}
+    <Shell id={compact ? undefined : 'pool-depth'} step={compact ? undefined : 5} compact={compact} action={action} base={mint ? `/autopsy/${mint}` : ''} icon={Waves} title="How deep is its pool?" links={[{ label: 'Exit Capacity', anchor: 'exit-capacity' }, { label: 'Pool migration', anchor: 'pool-migration' }]}
       tip={`Where the token launched and the pools it trades in now, by USD reserve as CoinGecko reads them. Below: positions of ${methodology.depthMap.ladderUsd.map((value) => usd(value, 0)).join(', ')} as a share of the main pool reserve, on a log scale. Within ${pct(methodology.exit.high, 0)} of the reserve reads Exit High, within ${pct(methodology.exit.medium, 0)} Medium, above that Low. The diamond is the holder-sized position Exit Capacity reads. Estimate by reserve, not an execution simulation.`}>
       <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
         <span className="flex items-center gap-1.5"><SegmentGlyph kind="launchpad" name={depth.launchpad} /><span><span className="block text-[10.5px] text-muted-foreground">Launched on</span><span className="font-semibold">{depth.launchpad}</span></span></span>

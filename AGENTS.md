@@ -9,7 +9,7 @@
 - In Wallet Check, grade the user's holdings and watchlist (Risk, Watch, Ok) by state, recent move, Liquidity Flow and Exit Capacity.
 - Show forward that the states mean something: lock a snapshot's states in `validation/forward/` before their outcome and grade them after 24h and 48h by the pre-registered rules. Publish the result whatever it shows.
 - Track lifecycle transitions and publish Daily Research so there is a reason to return.
-- Provide evidence-backed PNG cards and X drafts with CoinGecko attribution.
+- Provide evidence-backed PNG cards and X drafts with CoinGecko attribution. Use the [sharing catalog](docs/SHARING.md) to decide which findings earn a share action and what makes them useful to the recipient.
 - Demo the path from where liquidity moves to one token's evidence, the user's wallet and a share draft.
 - Map each judging criterion to a runnable screen, route or source file.
 - Track manual validation in the planned `validation/labels.csv` and measure outcomes after seven days. Report their actual status.
@@ -56,6 +56,14 @@ Judges score the accuracy of the analysis first. Each published sentence must tr
 5. **Any change that moves results.** Raise the version in `shared/methodology.ts`, add a Version history line, and record Scoreboard figures before and after.
 6. Mark synthetic examples as illustrative. Keep the At a glance table true.
 
+### Keeping the sharing catalog
+
+1. **Purpose.** Start with the reader, the [product question](docs/PRODUCT_FOCUS.md#one-visit-four-questions), and what the recipient can check, compare or cite. Add a share action when the evidence supports that use. Reuse the same export when several screens show the same finding.
+2. **One row per export.** Update [Sharing research](docs/SHARING.md#export-catalog) in the same change as a new or revised post, PNG, action or evidence URL. Record the stable topic key or export name, exact UI entry points, recipient's question, PNG visual and required context, and evidence destination. Update the screen summary when the reader-facing options change. Put proposed exports under Planned exports until the full path works.
+3. **Design for the recipient.** Put the share action beside its evidence. Label compact controls for assistive technology. Give the PNG one finding and a chart suited to it. Keep magnitude, direction, window, denominator and notices readable in a feed preview. Use emoji sparingly for navigation in the guide and keep meaning in the labels and chart.
+4. **Use the same evidence.** Derive the PNG and X draft from the server reading and check the linked observation, move or edition. Preserve scope and filters, UTC time and CoinGecko attribution. Name any supplemental trade or pool read and carry required caveats. In Wallet Check, share public token evidence only. Do not include the connected or pasted address, holding size, position value or private portfolio grade.
+5. **Check the complete share.** Inspect the real PNG and draft from the UI, including the X character budget with attribution and the public link. Follow the evidence link and verify the public preview where supported. Record export verification in [Format check](docs/VALIDATION.md#format-check). Store reusable real PNG examples in `docs/screenshots/` with alt text and the observation time in the catalog. Keep metric definitions, cutoffs and analytical wording in Methodology and the server templates.
+
 ### Keeping the validation ledger
 
 1. Label blind, then append rows to [`validation/labels.csv`](validation/labels.csv). Never edit a hand label once the model columns are filled.
@@ -98,6 +106,7 @@ Write repository documentation in English. Use the product’s UI names and pres
 | [CHANGELOG.md](CHANGELOG.md) | What changed for the reader, by date | Any change a reader sees or runs, in the same commit ([rules](#keeping-the-changelog)) |
 | [README.md](README.md) | Product case, opportunities, quickstart, judging map, demo and integrations | User-visible features, setup, endpoints, TTLs or submission links change |
 | [Product focus](docs/PRODUCT_FOCUS.md) | The main question, the users, the four questions of one visit and what the product does not claim | The question, the audience or the screen that answers a question changes |
+| [Sharing research](docs/SHARING.md) | Who would share a finding, why its recipient would use it, the export catalog, card design and evidence destinations | A post, PNG, share action, link target, export status or design rule changes |
 | [Product concept](docs/CONCEPT.md) | Organizer goals, audience, hypotheses, scope, a methodology summary and the product validation plan | The audience, criteria or MVP scope changes, or the summary no longer matches Methodology |
 | [Methodology](docs/METHODOLOGY.md) | Data model, metrics, Zombie Detector, state flow, Exit Capacity, findings, missing data, text generation and parameters | A metric, rule, parameter, template or screen text changes |
 | Screen notes: [Lifecycle Feed](docs/LIFECYCLE_FEED.md), [Daily Research](docs/DAILY_RESEARCH.md), [Token Autopsy answer cards](docs/AUTOPSY_ANSWER.md) | How one screen builds its events, text and exports, and why it is shaped that way | That screen's events, blocks or text change |

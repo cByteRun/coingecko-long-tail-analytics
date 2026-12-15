@@ -908,6 +908,23 @@ export const templates: Template[] = [
   t('COV_TAG_EXIT', 'read_tag', 'No reserve to compare'),
 
   // Cards and X drafts.
+  t('SHARE_HOT', 'x_post', '{{ticker}} led Hot by liquidity: {{fired}} of {{signals}} signals, {{state}} state. {{hot}} of {{read}} backed pools qualified.'),
+  t('SHARE_LEADERS', 'x_post', 'Solana pool reserves over {{hours}}h. Biggest gain: {{gain}} +{{gain_usd}}. Biggest loss: {{loss}} {{loss_usd}}.'),
+  t('SHARE_GAIN', 'x_post', 'Biggest Solana pool reserve gain over {{hours}}h: {{gain}} +{{gain_usd}}.'),
+  t('SHARE_LOSS', 'x_post', 'Biggest Solana pool reserve loss over {{hours}}h: {{loss}} {{loss_usd}}.'),
+  t('SHARE_WALLETS', 'x_post', '{{ticker}} (Solana): {{share}} of observed volume came from {{group}}, across {{trades}} trades.'),
+  t('SHARE_RESERVE', 'x_post', '{{ticker}} (Solana) main pool reserve over {{hours}}h: {{before}} → {{after}} ({{change}}).'),
+  t('SHARE_OUTCOME', 'x_post', '{{kept}} of {{n}} observed Solana tokens still read {{state}} {{hours}}h after their first reading in that state.'),
+  t('SHARE_HOLD', 'x_post', '{{ticker}} (Solana) read {{state}} in {{same}} of its last {{n}} stored snapshots.'),
+  t('SHARE_DEPTH', 'x_post', '{{ticker}} (Solana) main pool reserve ({{basis}}): {{reserve}}. A {{probe_usd}} position is {{share}} of reserve (Exit {{level}}, estimate by reserve).'),
+  t('SHARE_GOLDEN', 'x_post', '{{ticker}} (Solana): {{held}} of {{entries}} large entries still held on the Golden read. State: {{state}}.'),
+  t('SHARE_FLOW_TRACK', 'x_post', '{{faded}} of {{n}} tokens read again {{hours}}h after {{level}} were Declining, Zombie or Dormant.'),
+  t('SHARE_COHORT_HISTORY', 'notice', 'Historical cohort · one first reading per token'),
+  t('SHARE_RESERVE_NOTE', 'notice', 'Main-pool USD reserve · includes price effects'),
+  t('SHARE_HEURISTIC_NOTE', 'notice', 'Heat counts observed signals · lifecycle state is read separately'),
+  t('SHARE_WINDOW', 'notice', '{{from}} to {{to}} · {{wallets}} wallets in {{trades}} observed trades'),
+  t('SHARE_POOL_READ', 'notice', 'Pool evidence read {{at}}'),
+  t('SHARE_TRADES_THROUGH', 'x_post', 'Observed trades through {{to}}.'),
   t('CARD_TOKEN', 'card_dek', '{{ticker}} (Solana): {{state}}, {{score}} of {{signals_total}} Zombie signals.', '{{ticker}} (Solana): {{state}}.'),
   // Non-Zombie states: the short rule reason, so the card says why without the dashboard.
   t('CARD_STATE', 'card_dek', '{{ticker}} (Solana): {{state}}, {{reason}}.', '{{ticker}} (Solana): {{state}}.'),

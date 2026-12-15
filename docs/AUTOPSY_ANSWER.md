@@ -92,5 +92,8 @@ Snapshot 2084, 2026-12-14 03:07 UTC, `v0.11`. Trade samples read at about 03:21 
 
 - **Where tokens in this state went.** The State Transition Matrix of Market Pulse (`track.matrix`) as a second How often line, with its own scope and horizon.
 - **Forward test by state.** Once graded, the result for the token's state from [Locks and grades](VALIDATION.md#locks-and-grades).
-- **Share card and X draft.** The headline and the change line in exports, read from the same `answer` with the same seed.
 - **Frozen cases.** One frozen real case per verdict where real data has it, replayed by `pnpm test`.
+
+## Share the evidence
+
+**Share Token Card** exports the lifecycle finding. The decision strip has its own share buttons for Wallet Map, Liquidity Flow, historical 24h outcomes and State Durability. Pool depth and Golden checks have share buttons in their headers. Each opens a PNG and attributed X draft tied to the selected snapshot. Wallet Map and Pool depth link directly to their evidence sections. See [the fields behind each post](METHODOLOGY.md#share-card-and-x-draft).

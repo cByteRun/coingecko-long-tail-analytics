@@ -31,7 +31,7 @@ import { methodology } from '@shared/methodology';
 import { DurabilityChip } from '@/components/durability';
 import type { ExitLevel } from '@shared/types';
 import { LifecycleReadCard } from '@/components/read';
-import { TokenShareDialog } from './ShareDialog';
+import { TokenFindingShare, TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradeLegend, GradedAvatar, LensChecks, LensStandouts, StandoutTags } from '@/components/watch';
 import { GoldenLadder, GoldenMeter, GoldenStageChip } from '@/components/golden-stage';
 import { ExternalButtons, ExternalIcons } from '@/components/external';
@@ -464,7 +464,6 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, out
   const observationPath = rowMove && snapshotId != null ? findingPath(row.mint, snapshotId, rowMove.at) : `/autopsy/${row.mint}`;
   const move = useTokenMove(row.mint, row.read?.visual.move?.at ? snapshotId : undefined);
   const read = row.read && { ...row.read, pairs: move.data?.read.pairs ?? row.read.pairs };
-  const [shareMint, setShareMint] = useState<string>();
   const chart = useTokenChart(historical ? undefined : row.mint, row.pool);
   const m = row.metrics;
   const candles = chart.data?.candles ?? [];
@@ -492,8 +491,11 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, out
           <Button asChild className="h-auto min-h-9 min-w-0 whitespace-normal px-2 text-center text-[13px]">
             <Link to={observationPath}>{historical && !row.briefMove ? 'Open live Autopsy' : 'Open Autopsy'} <ArrowRight /></Link>
           </Button>
-          {!historical && <Button className="h-auto min-h-9 min-w-0 whitespace-normal px-2 text-center text-[13px]"
-            variant="outline" onClick={() => setShareMint(row.mint)}><Share2 /> Share Token Card</Button>}
+          <TokenFindingShare label="Share Token Card" topic="snapshot" mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {row.liquidity && row.liquidity.level !== 'Unknown' && <TokenFindingShare label="Share reserve change" topic="liquidity" mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} />}
+          {!!row.golden?.entries?.of && <TokenFindingShare label="Share Golden checks" topic="golden" mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} />}
         </div>
         <ExternalButtons mint={row.mint} pool={row.pool} />
       </header>
@@ -512,7 +514,8 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, out
         {row.liquidity && <FlowDetail flow={row.liquidity} />}
         {/* The token's pool depth and its place in its category, as Token Autopsy answers 5 and 6. */}
         {depth.data ? <>
-          <PoolDepthCard compact depth={depth.data.depth} mint={row.mint} />
+          <PoolDepthCard compact depth={depth.data.depth} mint={row.mint} action={depth.data.depth.mainReserve ? <TokenFindingShare label="Share pool depth"
+            topic="depth" compact mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} /> : undefined} />
           <CategoryMapCard compact category={depth.data.category} mint={row.mint} onPick={onPick} />
         </> : depth.isLoading ? <LoadingPanel compact className="min-h-[160px]" title="Reading pools…" detail="The token's DEX pools and its category in this snapshot." /> : null}
         {row.lens && <WatchCard row={row} />}
@@ -545,7 +548,6 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, out
           ))}
         </div>
       </div>
-      {!historical && <TokenShareDialog mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} move={rowMove?.at} open={shareMint === row.mint} onOpenChange={(open) => setShareMint(open ? row.mint : undefined)} />}
     </aside>
   );
 }
@@ -647,7 +649,7 @@ export function Screener() {
   });
   const [queryNotice, setQueryNotice] = useState('');
   // Token card opened from a table row or a grid card, the same dialog as the side panel.
-  const [share, setShare] = useState<TokenRow>();
+  const [share, setShare] = useState<{ row: TokenRow; snapshotId?: number }>();
   const grid = params.get('layout') === 'grid';
   const columns = params.get('columns') === '8' ? 8 : 4;
   const rows = useFiltered(data, params, watch);
@@ -822,7 +824,7 @@ export function Screener() {
                 <p className="text-[11.5px] text-muted-foreground">Trending tokens that are Reviving, or Alive with at most {methodology.watchScore} Zombie signal: the Daily Research rule applied to this snapshot. Ranks compare each token with the snapshot's trending tokens.</p>
               </CardContent>}
               {rows.length === 0 ? <CardContent><Empty className="h-[200px]">No tokens match these filters in the current snapshot.</Empty></CardContent> : grid ? (
-                <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} snapshotId={data?.snapshotId} now={now} onShare={snapshot ? undefined : setShare} outcomes={data?.outcomes} />
+                <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} snapshotId={data?.snapshotId} now={now} onShare={(row) => setShare({ row, snapshotId: data.snapshotId })} outcomes={data?.outcomes} />
               ) : (
                 <Table className={cn('text-[11.5px]', active && '[&_td]:px-1.5 [&_th]:px-1.5')}>
                   <TableHeader><TableRow>
@@ -848,7 +850,7 @@ export function Screener() {
                         <TableCell className={cn('text-right num', active && 'hidden 2xl:table-cell')}>{usd(row.metrics.volume.h24)}</TableCell>
                         <TableCell className={cn(active && 'hidden 2xl:table-cell')}><Sparkline values={row.metrics.pricePath} color={(row.metrics.priceChange24h ?? 0) >= 0 ? '#27e38a' : '#f0566b'} width={44} height={20} /></TableCell>
                         <TableCell className="pr-4"><span className="flex items-center gap-1"><span className="num">{age(row.poolCreatedAt, now).split(' ')[0]}</span>
-                          {!snapshot && <Button variant="ghost" size="icon" className="size-7" aria-label={`Share ${row.symbol.toUpperCase()} card`} title="Share Token Card" onClick={(event) => { event.stopPropagation(); setShare(row); }}><Share2 /></Button>}</span></TableCell>
+                          <Button variant="ghost" size="icon" className="size-7" aria-label={`Share ${row.symbol.toUpperCase()} card`} title="Share Token Card" onClick={(event) => { event.stopPropagation(); setShare({ row, snapshotId: data.snapshotId }); }}><Share2 /></Button></span></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -869,7 +871,7 @@ export function Screener() {
               </div>
             </Card>
             <Attribution asOf={data.meta.asOf} />
-            {share && <TokenShareDialog mint={share.mint} symbol={share.symbol} snapshotId={data.snapshotId} move={(share.briefMove ?? share.moveCheck)?.at} open onOpenChange={(open) => { if (!open) setShare(undefined); }} />}
+            {share && <TokenShareDialog mint={share.row.mint} symbol={share.row.symbol} snapshotId={share.snapshotId} topic="snapshot" open onOpenChange={(open) => { if (!open) setShare(undefined); }} />}
           </div>
           {active && <div ref={panel} className="min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[calc(var(--chrome-h)+0.5rem)]">
             <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} snapshot={snapshot} snapshotId={data?.snapshotId} outcomes={data?.outcomes} onPick={inspect} />

@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTokens } from '@/lib/api';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, CircleDashed, Copy, Droplets, Minus, Unplug, PlugZap, Users } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CircleDashed, Droplets, Minus, Unplug, PlugZap, Users } from 'lucide-react';
+import { MarketFindingShare } from '@/screens/ShareDialog';
 import type { FlowLevel, FlowRow, FlowTrack, LiquidityFlow, LiquidityMap, PoolFlowGroup, PoolFlowMap, State } from '@shared/types';
 import { plain } from '@shared/marks';
 import { methodology } from '@shared/methodology';
@@ -156,7 +156,6 @@ export function LiquidityMapPanel({ data, className, id }: { data: LiquidityMap;
   const total = data.counts.Inflow + data.counts.Steady + data.counts.Outflow;
   const dexes = data.byDex.filter((group) => group.before > 0).slice(0, 5);
   const maxShift = Math.max(...dexes.map((group) => Math.abs(group.now / group.before - 1)), 0.01);
-  const [copied, setCopied] = useState(false);
   return (
     <section id={id} aria-label="Liquidity map" className={cn('panel scroll-mt-20 p-4', className)}>
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -165,7 +164,7 @@ export function LiquidityMapPanel({ data, className, id }: { data: LiquidityMap;
           <h2 className="mt-1 text-[18px] leading-tight font-semibold">Where did liquidity enter and leave, and what became of earlier flows?</h2>
         </div>
         <span className="flex flex-wrap items-center gap-2">
-          {data.post.length > 0 && <Button variant="outline" size="sm" title={data.post.join('\n')} onClick={async () => { await navigator.clipboard.writeText(data.post.join('\n\n')); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? <Check /> : <Copy />}{copied ? 'X draft copied' : 'Copy X draft'}</Button>}
+          {(data.leaders.added || data.leaders.lost) && <MarketFindingShare topic="leaders" snapshotId={data.snapshotId} label="Share biggest gain and loss" />}
           <Link to="/screener?flow=Inflow&sort=flow" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary hover:underline">Open in Token Screener <ArrowRight className="size-3.5" /></Link>
         </span>
       </header>
@@ -197,8 +196,11 @@ export function LiquidityMapPanel({ data, className, id }: { data: LiquidityMap;
             </li>;
           })}</ul>
         </div>}
-        <div className="min-w-0 rounded-lg border bg-background/40 p-3">
-          <p className="mb-2 text-[12px] font-semibold">Did earlier flows hold? State {methodology.liquidityFlow.outcomeHours}h after the flow</p>
+        <div id="liquidity-track" className="min-w-0 scroll-mt-20 rounded-lg border bg-background/40 p-3">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[12px] font-semibold">Did earlier flows hold? State {methodology.liquidityFlow.outcomeHours}h after the flow</p>
+            {data.track?.rows.some((row) => row.active + row.faded > 0) && <MarketFindingShare topic="track" snapshotId={data.snapshotId} label="Share flow track record" />}
+          </div>
           {data.track ? <>
             <FlowTrackBars track={data.track} />
             <ul className="mt-2 space-y-1 text-[12px] leading-relaxed text-foreground/85">{data.track.text.map((line) => <li key={line}><Marked text={line} /></li>)}</ul>

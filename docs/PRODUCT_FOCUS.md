@@ -28,6 +28,8 @@ A hunter opens the app, scans the market, opens a token, checks the wallet, and 
 
 Daily Research turns the same readings into a dated edition, an X thread and a Markdown research brief.
 
+An analyst can also send one finding for review, and a writer can cite its chart with the sample, window and CoinGecko credit. [Sharing research](SHARING.md) maps the questions to the available posts, their visuals and the evidence a recipient can open.
+
 ## Why this is useful
 
 - **Earlier than a price chart.** Hot by liquidity and Liquidity Flow mark a pool whose trading and reserve both rise, or whose reserve drains while price still looks fine, at the snapshot it happens (every 15 minutes locally, hourly on Vercel). A move into Golden needs a setup and its confirmation at the next snapshot, so the earliest call is still a checked one.
