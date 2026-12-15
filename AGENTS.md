@@ -37,24 +37,22 @@ Use the CoinGecko Pump.fun study as published, with its sample and cutoff. Keep 
 - **When it will not open,** do not point `.env` at a new empty directory: the server would start a fresh history. Keep the damaged directory, repair a copy, and switch only after the copy opens and its snapshot, state and transition counts check out.
 - **`PGLITE_DIR` changes need a full restart** of `pnpm dev`. `node --watch` keeps the environment of its parent process.
 
-## Analytics and generated text
+## Analytics and product value
 
-Judges score the accuracy of the analysis first. Each published sentence must trace to a rule in [Methodology](docs/METHODOLOGY.md), and the [validation ledger](docs/VALIDATION.md) must show how well it holds.
+[**MATH_SPEC**](docs/MATH_SPEC.md) is the project's primary map of product value. Every shipped analytical result must trace from a CoinGecko endpoint and field (or an earlier calculation) through Token Pulse's formula and deterministic interpretation to the user question it answers and the screen, component or export that carries the evidence. Start there when changing analytics or how an analytical result is presented. [Product focus](docs/PRODUCT_FOCUS.md) owns the audience and scope.
 
-- **No static analytical copy.** Verdicts, reasons, outlooks, risk text, report titles, takeaways, card text and X drafts are assembled on the server from rule codes and snapshot values. React renders strings from the API and draws no conclusion of its own. Titles, metric definitions, empty, loading and error states remain interface copy.
-- **Pipeline.** Collect → Classify (signals, state, rule code) → Phrase (templates and checks) → Keep and serve. Text tied to an observation, transition or report is stored with it. Other text is rendered on request from the stored snapshot with a seed of subject and snapshot time, so a screen, its PNG card and its X draft read the same values.
-- **Templates.** Add wording only to [server/copy/templates.ts](server/copy/templates.ts), following the [wording rules](docs/METHODOLOGY.md#wording-rules). A clause with an empty slot is skipped. Use no external language model.
-- **Wording.** Count signals, never state intent, give no probability or forecast and give no trading advice. Keep the required notices: "estimate by reserve" for Exit Capacity, the classified sample for cohorts, and CoinGecko attribution with the snapshot time in posts.
-- **Parameters live in [shared/methodology.ts](shared/methodology.ts).** Do not write a numeric cutoff anywhere else, including React.
+### Keeping MATH_SPEC current
 
-### Keeping Methodology current
+1. Update it in the same change as a new or changed input, calculation, classification, interpretation, generated claim, analytical component or evidence destination. Use the existing row ID when the result is shared across screens. Add a row for a distinct result and group it with related calculations.
+2. Follow the [row format and update guide](docs/MATH_SPEC.md#keeping-this-spec-current). Record source fields, units and denominator, time alignment, coverage and missing-input behavior, the rule and its effect, the user question and the exact UI destination. Link the implementation and detailed rule. Verify the chain against code and the consuming screen or export.
+3. Link the [generated text contract](docs/GENERATED_TEXT.md) from the analytical catalog. Whenever an analytical sentence or its placement changes, update its [API field and context mapping](docs/GENERATED_TEXT.md#where-each-text-appears) and link the calculation ID. Add a [code family](docs/GENERATED_TEXT.md#code-families) if needed. Implement the wording in [server/copy/templates.ts](server/copy/templates.ts), follow the [wording rules](docs/GENERATED_TEXT.md#wording-rules) and run `pnpm test`. React renders server findings and owns interface copy. Screens, cards and drafts trace back to the same scoped evidence.
+4. Link the detailed rule from its owning document in the table below, measured outcomes in [Validation](docs/VALIDATION.md) and export destinations in [Sharing research](docs/SHARING.md). Document shipped behavior from code and label synthetic examples as illustrative.
 
-1. **Signal.** Add it to the Zombie Detector table with value, firing parameter, evidence code and blind spot. Add new fields to Metrics from CoinGecko fields.
-2. **State rule.** Update the flow diagram and, when the condition does not fit a box, the exact-condition table. Add its effect to When data is missing if it introduces a gap.
-3. **Parameter.** Add the key, value, reason and calibration status to Parameters, grouped by component.
-4. **Text.** Add the template, its family to Code families if new, and its context with the API field to Where each text appears. Run `pnpm test`.
-5. **Any change that moves results.** Raise the version in `shared/methodology.ts`, add a Version history line, and record Scoreboard figures before and after.
-6. Mark synthetic examples as illustrative. Keep the At a glance table true.
+### Keeping analytical specifications current
+
+1. **Inputs and signals.** Add new CoinGecko fields to Metrics from CoinGecko fields. For detector changes, document each signal's formula, firing parameter, evidence code and blind spot. Link its MATH_SPEC row.
+2. **Rules and gaps.** Document precise conditions, precedence and boundary behavior in the owning specification. Update the state flow diagram and exact-condition table when state logic changes, and When data is missing when coverage changes. Link back to the corresponding MATH_SPEC row for its interpretation and user destination.
+3. **Parameters and versions.** Implement cutoffs in [shared/methodology.ts](shared/methodology.ts), including those consumed by React. Document the key, value, reason and calibration status in Methodology. When a change moves results, raise the version, add a Version history line and record before and after figures in the validation Scoreboard. Keep At a glance current.
 
 ### Keeping the sharing catalog
 
@@ -62,7 +60,7 @@ Judges score the accuracy of the analysis first. Each published sentence must tr
 2. **One row per export.** Update [Sharing research](docs/SHARING.md#export-catalog) in the same change as a new or revised post, PNG, action or evidence URL. Record the stable topic key or export name, exact UI entry points, recipient's question, PNG visual and required context, and evidence destination. Update the screen summary when the reader-facing options change. Put proposed exports under Planned exports until the full path works.
 3. **Design for the recipient.** Put the share action beside its evidence. Label compact controls for assistive technology. Give the PNG one finding and a chart suited to it. Keep magnitude, direction, window, denominator and notices readable in a feed preview. Use emoji sparingly for navigation in the guide and keep meaning in the labels and chart.
 4. **Use the same evidence.** Derive the PNG and X draft from the server reading and check the linked observation, move or edition. Preserve scope and filters, UTC time and CoinGecko attribution. Name any supplemental trade or pool read and carry required caveats. In Wallet Check, share public token evidence only. Do not include the connected or pasted address, holding size, position value or private portfolio grade.
-5. **Check the complete share.** Inspect the real PNG and draft from the UI, including the X character budget with attribution and the public link. Follow the evidence link and verify the public preview where supported. Record export verification in [Format check](docs/VALIDATION.md#format-check). Store reusable real PNG examples in `docs/screenshots/` with alt text and the observation time in the catalog. Keep metric definitions, cutoffs and analytical wording in Methodology and the server templates.
+5. **Check the complete share.** Inspect the real PNG and draft from the UI, including the X character budget with attribution and the public link. Follow the evidence link and verify the public preview where supported. Record export verification in [Format check](docs/VALIDATION.md#format-check). Store reusable real PNG examples in `docs/screenshots/` with alt text and the observation time in the catalog. Link the MATH_SPEC row behind the export. Keep exact metric definitions and cutoffs in Methodology and analytical wording in the server templates.
 
 ### Keeping the validation ledger
 
@@ -108,11 +106,15 @@ Write repository documentation in English. Use the product’s UI names and pres
 | [Product focus](docs/PRODUCT_FOCUS.md) | The main question, the users, the four questions of one visit and what the product does not claim | The question, the audience or the screen that answers a question changes |
 | [Sharing research](docs/SHARING.md) | Who would share a finding, why its recipient would use it, the export catalog, card design and evidence destinations | A post, PNG, share action, link target, export status or design rule changes |
 | [Product concept](docs/CONCEPT.md) | Organizer goals, audience, hypotheses, scope, a methodology summary and the product validation plan | The audience, criteria or MVP scope changes, or the summary no longer matches Methodology |
-| [Methodology](docs/METHODOLOGY.md) | Data model, metrics, Zombie Detector, state flow, Exit Capacity, findings, missing data, text generation and parameters | A metric, rule, parameter, template or screen text changes |
-| Screen notes: [Lifecycle Feed](docs/LIFECYCLE_FEED.md), [Daily Research](docs/DAILY_RESEARCH.md), [Token Autopsy answer cards](docs/AUTOPSY_ANSWER.md) | How one screen builds its events, text and exports, and why it is shaped that way | That screen's events, blocks or text change |
+| [MATH_SPEC](docs/MATH_SPEC.md) | Product value from CoinGecko input through formula, interpretation, user question and UI evidence | An analytical input, calculation, rule, claim, API field or screen/export destination changes |
+| [Generated analytical text](docs/GENERATED_TEXT.md) | Template rules, code families, API fields and wording checks | A template, context, generated field or rendering rule changes |
+| [Methodology](docs/METHODOLOGY.md) | Core observation model, Zombie Detector, state classification and confirmation, Wallet Check grades, parameters and version history | A core input, state or grade rule, coverage condition, parameter or methodology version changes |
+| [Pool and trade analytics](docs/POOL_ANALYTICS.md) | Reserve and LP change, Exit Capacity, heat, pool migration, depth peers, wallet sides, trade windows and holder series | A pool or trade calculation, evidence window, grouping or coverage rule changes |
+| [Market and cohort analytics](docs/MARKET_ANALYTICS.md) | Market and cohort denominators, segment comparisons, watch ranks, Golden retention and Four reads | A market-scope, cohort, historical comparison or cross-screen aggregation changes |
+| Screen notes: [Lifecycle Feed](docs/LIFECYCLE_FEED.md), [Daily Research](docs/DAILY_RESEARCH.md), [Token Autopsy](docs/AUTOPSY_ANSWER.md) | How each screen assembles and presents evidence, including event provenance and Autopsy answer rules | That screen's events, blocks or text change |
 | [Reading guide](docs/READING_GUIDE.md) | The demo checkpoints, term levels, key figures with definition, denominator and horizon, why two figures differ, known limits | A figure, its definition or where it appears changes, or a new figure could be read as contradicting another |
 | [Validation ledger](docs/VALIDATION.md) | Blind labeling, labels.csv columns, metrics, sample plan, persistence, text checks and scoreboard | Labels are added, a seven-day read is done, a check changes or the methodology version changes |
 | [Architecture](docs/ARCHITECTURE.md) | Runtime, file map, data flow, integrations, storage and HTTP behavior | Significant files move or integration, deployment, cache, contracts or storage changes |
 | [Track brief](docs/BRIEF.md) | Organizer’s published requirements | The organizer changes the track requirements |
 
-Document implemented behavior from code. Mark planned features explicitly. Keep the architecture file map current and verify relative links and anchors whenever you revise the documentation.
+Use the [four questions of a visit](docs/PRODUCT_FOCUS.md#one-visit-four-questions) to place a finding in scope. Name the question and user action on its MATH_SPEC row, then put exact rules in the owning specification and screen-specific assembly in the screen notes. Document implemented behavior from code. Mark planned features explicitly. Keep the architecture file map current and verify relative links and anchors whenever you revise the documentation.

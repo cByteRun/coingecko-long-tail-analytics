@@ -1,5 +1,5 @@
 /**
- * Template registry: the only place where analytical wording lives. See docs/METHODOLOGY.md#wording-rules.
+ * Template registry: the only place where analytical wording lives. See docs/GENERATED_TEXT.md#wording-rules.
  * Every `{{slot}}` must be present for a variant to qualify. Numbers in text come only from slots.
  */
 export type Context =

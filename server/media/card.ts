@@ -327,7 +327,7 @@ const firstSentence = (text: string | null | undefined) => (text ? text.split(/(
 const firstClause = (text: string | null | undefined) => (text ? firstSentence(text)!.split(/[,;]\s/)[0] : null);
 
 /**
- * What a token share says, before it is drawn. docs/METHODOLOGY.md#share-card-and-x-draft.
+ * What a token share says, before it is drawn. docs/SHARING.md#share-card-and-x-draft.
  *
  * A share is a finding with its evidence. With a move in focus (the move a link pins, else the last move into the state
  * read here) the finding is the move as recorded: its direction and time, the rule reason stored with it and the metric

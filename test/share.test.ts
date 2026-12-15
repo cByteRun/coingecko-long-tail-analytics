@@ -9,7 +9,7 @@ import { tokenShareModel, tokenTopicModel } from '../server/media/card.ts';
 import { readCases } from '../scripts/cases.ts';
 
 /**
- * Business invariants of what a token share says (docs/METHODOLOGY.md#share-card-and-x-draft). The share must state the
+ * Business invariants of what a token share says (docs/SHARING.md#share-card-and-x-draft). The share must state the
  * same finding as the screen it comes from: a move is told with the reason and metrics recorded at it, never with a later
  * snapshot's numbers. Built on a frozen real observation; the moves, grades and runs around it are illustrative.
  */

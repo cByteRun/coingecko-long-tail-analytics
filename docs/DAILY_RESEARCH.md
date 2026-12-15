@@ -1,6 +1,6 @@
 # Daily Research
 
-Daily Research answers the screen question **what is today’s publishable finding, with its evidence and outcome?**: what changed on the market, and what became of the earlier moves. On the current view it also shows the Liquidity map of the newest snapshot ([Liquidity Flow](METHODOLOGY.md#liquidity-flow)). It is the publishing workflow for the [Analytics, Data & Media scope](CONCEPT.md#workflows-and-mvp-scope). It has two parts with different lifetimes:
+Daily Research answers the screen question **what is today’s publishable finding, with its evidence and outcome?**: what changed on the market, and what became of the earlier moves. On the current view it also shows the Liquidity map of the newest snapshot ([Liquidity Flow](POOL_ANALYTICS.md#liquidity-flow)). It is the publishing workflow for the [Analytics, Data & Media scope](CONCEPT.md#workflows-and-mvp-scope). It has two parts with different lifetimes:
 
 | Part | Changes when | Stored | Code |
 | --- | --- | --- | --- |
@@ -35,6 +35,8 @@ The most common move type is the pair of states with the most moves in the windo
 **Refresh.** The app shell reads the newest `snapshotId` every minute. When it changes, every open screen refetches at once, so the Now block, Lifecycle Feed, Token Screener and Token Autopsy move to the new snapshot together. The text seed is the snapshot time, so a reload of the same snapshot reads the same.
 
 ## The published edition
+
+Daily Research counts the Zombie classification within the observed trending sample and names Unknown separately. Detector results establish neither organic trading nor manipulation. Archived reports retain their original snapshot, link and counts with corrected display wording.
 
 **When.** After each snapshot, a new edition is written when the latest edition is at least `reportEditionHours` older than the snapshot. There is one edition per snapshot.
 

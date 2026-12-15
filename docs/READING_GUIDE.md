@@ -10,7 +10,7 @@ Token Pulse asks **where is liquidity entering and leaving Solana pools, which t
 | --- | --- | --- | --- |
 | 1 | Market Pulse | Where is trading heating up on backed pools, which tokens changed state, and did earlier signals hold? | Hot by liquidity: heat signals fired out of five, on pools with a read, non-Outflow reserve. Then the two lead counts: tokens that changed state in 24h and states that held a day later. The rail's Liquidity leaders rank the USD gain and loss over 6h |
 | 2 | Lifecycle Feed | What moved since my last read, where is liquidity leaving, and did earlier moves hold? | The three lanes, then each move tile: reason, next-snapshot outcome, reserve then → now |
-| 3 | Token Autopsy | Why did this token move, does liquidity back it, who traded around it, and did the move hold? | The decision strip (Who trades it, Liquidity in or out, A day later, Does the state hold?), the Wallet map beside the Lifecycle Story, Pool depth beside the Category map, then in Evidence the pinned move with the rule's metric Before, At move and Now, and Whale & Top Trader Activity for the busiest wallets in the displayed window. Share Token Card exports the finding. Token Screener, Wallet Check and Market Pulse show the same four questions as marks ([Four reads](METHODOLOGY.md#four-reads)) |
+| 3 | Token Autopsy | Why did this token move, does liquidity back it, who traded around it, and did the move hold? | The decision strip (Who trades it, Liquidity in or out, A day later, Does the state hold?), the Wallet map beside the Lifecycle Story, Pool depth beside the Category map, then in Evidence the pinned move with the rule's metric Before, At move and Now, and Whale & Top Trader Activity for the busiest wallets in the displayed window. Share Token Card exports the finding. Token Screener, Wallet Check and Market Pulse show the same four questions as marks ([Four reads](MARKET_ANALYTICS.md#four-reads)) |
 | 4 | Wallet Check | Which tokens I hold or watch are at risk: Zombie or Declining, losing liquidity, or at Low Exit Capacity? | Holdings risk opens with grade reasons, lifecycle moves, reserve change and trading evidence. The Risk board reports shares of checked value by grade and trend. Your watchlist reads the tokens saved in this browser from the latest snapshot, even without a wallet address |
 | 5 | Daily Research | What is today’s publishable finding, with its evidence and outcome? | The dated headline, sample size, launchpad survival by age, Copy X thread and Copy research brief |
 
@@ -81,7 +81,7 @@ How the product shows it:
 - **State Durability** marks such a token New or Unsettled. The Feed lists each move with its outcome.
 - The **featured move** on Market Pulse and in the rail is a move that held, of the token that moved the fewest times in the window (`featuredMove`). A flipping token is never the example.
 
-A recovery band for the reserve rule would change results. It needs a methodology version, Scoreboard figures before and after, and a replay of the frozen cases ([AGENTS.md](../AGENTS.md#keeping-methodology-current)). It is not part of v0.11.
+A recovery band for the reserve rule would change results. It needs a methodology version, Scoreboard figures before and after, and a replay of the frozen cases ([AGENTS.md](../AGENTS.md#keeping-analytical-specifications-current)). It is not part of v0.11.
 
 ## What the figures do not claim
 

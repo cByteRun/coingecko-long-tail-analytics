@@ -16,7 +16,7 @@ A share gives an analyst a finding they can ask a colleague to check and gives a
 
 ## Export catalog
 
-Each row documents one export, with all entry points that reuse it. Rows below are implemented. Topic keys come from [shared/share.ts](../shared/share.ts). The [share models](../server/media/card.ts) assemble the evidence, and [Methodology](METHODOLOGY.md#share-card-and-x-draft) owns the definitions and wording rules.
+Each row documents one export, with all entry points that reuse it. Rows below are implemented. Topic keys come from [shared/share.ts](../shared/share.ts). The [share models](../server/media/card.ts) assemble the evidence, and the [share contract](#share-card-and-x-draft) describes their field selection. The [wording rules](GENERATED_TEXT.md#wording-rules) apply to each published claim.
 
 | Export / topic | Entry point | Question the reader can answer | PNG visual and required context | Link opens |
 | --- | --- | --- | --- | --- |
@@ -85,6 +85,50 @@ Token Screener examples from the **2026-12-15 07:09 UTC** CoinGecko snapshot.
 | Category depth rank | DEX liquidity map |
 | --- | --- |
 | [![TRUMP ranks eighth among 205 Direct DEX tokens, with its scatter marker and snapshot metrics](screenshots/share-screener-category.png)](screenshots/share-screener-category.png) | [![Filtered DEX lanes with token dots, current reserve and six-hour net across paired pools](screenshots/share-screener-dex-map.png)](screenshots/share-screener-dex-map.png) |
+
+## Share card and X draft
+
+<details>
+<summary>Share model, card and post field contracts</summary>
+
+The [export catalog](#export-catalog) identifies each topic and its entry points. The contract below details how exports preserve the selected calculation and recorded evidence.
+
+The lifecycle card and post present the observed change, the rule or signal behind it and, when relevant, the position against the pool reserve.
+
+A token share is built once by `tokenShareModel` in [card.ts](../server/media/card.ts) and then drawn, so the PNG, the X draft and the share dialog read one model. Its invariants are tested in [share.test.ts](../test/share.test.ts):
+
+- **A move is told as recorded.** With a move in focus (the pinned move, else the last move into the current state), the headline, the X draft and the first card column print the reason stored with the move (`transitions.reason`) and the card prints the metric pairs stored with it. No figure of a later snapshot's metrics appears under the move's direction and time. Example (MET, Alive → Declining at 2026-12-14 01:49 UTC): the draft says −51%, as recorded, even when the 02:21 snapshot reads −56%.
+- **The grade is a chip.** A Golden, Clean or Revival grade of the snapshot viewed never replaces the move as the headline or the first column.
+- **How the move did.** The draft names how the move held when State Durability measures that same move: `POST_RUN_HELD` (later snapshots and hours), `POST_RUN_PENDING`, `POST_RUN_REVERTED`, `POST_RUN_ONWARD`. A later move is named with `POST_LATER` instead.
+- **No empty position.** Without a holder estimate the card and the draft size the reference position (`POST_EXIT_PROBE`, "$1K reference" meter) and never print Exit Unknown. Exit Capacity is optional on a move draft and joins only when the move, its rule and its outcome fit.
+
+- **Token card, move** (`tokenShare` in [card.ts](../server/media/card.ts)). Headline `CARD_HEAD_MOVE`: the move, its time and the main clause of the recorded reason. Under it `CARD_DEK_LATER` or the State Durability line. Columns: Why the rule fired (the whole recorded reason), What changed in the market (`questions.lead` and the other answers, only for the move the page explains), Recorded at the move (stored metric pairs), then the Exit Capacity meter if a column is free.
+- **Token card, state.** `CARD_HEAD_ZOMBIE` (signal count and reserve), `CARD_HEAD_GOLDEN`, `CARD_HEAD_WATCH_GRADE` or `CARD_HEAD_STATE`; up to three fired signals or the rule reason or the Golden checks; the holder Exit Capacity meter, else the reference meter.
+- **Token post, move.** `POST_TOKEN_MOVE` (without the time when the move is the snapshot's own, `POST_TOKEN_MOVE_TIME` with the time only when the date is the snapshot's) or `POST_TOKEN_MOVE_ZOMBIE`; `POST_LATER`; `POST_RULE` with the recorded reason, shortened to its first sentence or main clause (`POST_RULE_SHORT`) only when the post would not fit; `POST_RUN_*`; optional `POST_MARKET`; optional `POST_EXIT*` or `POST_EXIT_PROBE`; the Zombie notice; `SNAPSHOT`.
+- **Token post, state.** `POST_TOKEN_ZOMBIE` (state, signal count and the state before the move) or `POST_TOKEN_STATE`; `POST_WHY` (required outside Zombie: the rule reason; optional for Zombie: the strongest fired signal); `POST_EXIT` with "estimate by reserve", `POST_EXIT_SHORT` when the full line would leave no room for the page link, or `POST_EXIT_PROBE` without a holder estimate; the Zombie notice; `SNAPSHOT`. The PNG carries the full position figures.
+- **Survival card and post.** `CARD_HEAD_COHORT`, a stacked bar of the three shares, the takeaways with caveats drawn quieter, and the alive rate by launchpad with its classified n. The post is `POST_COHORT`, optional `POST_TAKEAWAY` (first finding), `NOTE_COHORT`, optional filters and `SNAPSHOT`.
+- **Daily Research card and post.** The stored title and dek, three KPIs with their change, evidence lines and tokens to watch. The post (`researchPost`, served as `share` on `/api/research/:id`) is `POST_RESEARCH`, optional `POST_WATCH` and one evidence line, the Zombie notice and `SNAPSHOT`.
+
+The focused cards reuse the following screen reads. A topic with missing evidence returns 404 from its share route.
+
+| Card | Reading used in PNG and X |
+| --- | --- |
+| Screener depth rank and DEX map | The rank uses the full set of observed sector or launchpad peers with positive reserve, while the plot uses `depthMap.peerTokens` and keeps the selected token. The DEX map uses the same filtered mints and venue aggregation as the screen. Reserve sums use all plotted rows, while net change uses only paired reserve readings. |
+| Screener snapshot finding | The stored reason and main-pool metrics of the selected Screener row. The X draft uses the full reason or its first metric clause when space is limited. |
+| Lifecycle Feed move metrics and trading | Move metrics use the changed pairs stored with the pinned event. Trading uses the comparable split in Trading Structure, with the printed interval of each sample, or a single Wallet Map read. When wallet-level evidence is unavailable, it uses before/at Trading Structure aggregates and discloses the gap. |
+| Hot by liquidity | The first ranked pool, its fired heat count and lifecycle state, and qualified pools out of the backed sample. The PNG adds volume, wallets, reserve and the leading rows. |
+| Liquidity leaders | The largest positive and negative changes in main-pool USD reserve among classified tokens read twice, with the actual interval. These USD ranks can include Steady pools. The PNG charts earlier and current reserve for each leader and shows the count by flow class. |
+| Reserve change by DEX | Paired reserve change in USD, drawn on the same signed axis for every displayed venue. The view and card show the positive and negative leaders followed by the remaining largest absolute changes. Each venue shows the paired pool count. |
+| Liquidity Flow track record | Historical read-again count after Inflow, Steady and Outflow. Faded means Declining, Zombie or Dormant. The draft leads with Outflow when its outcome is available. |
+| Move Confirmation | Held, moved-on and reverted counts at the next observation. The export preserves the Market Pulse scope and start time passed by the confirmation block. Pending outcomes stay outside the read-again denominator. |
+| Wallet map | Trade-window volume by wallet group and the busiest wallets plotted by net side and log-scaled volume. The PNG names the trade interval and the sample; the draft names the group with the largest observed share and the trade count. |
+| Liquidity Flow | The same main pool's reserve before and at the selected observation with signed change and elapsed hours. The PNG includes the price/depth reading when available. |
+| 24h outcomes and State Durability | The first-reading cohort's historical outcome counts, or this token's own recent state sequence and durability evidence. |
+| Pool depth and Golden checks | The reference position's share of the main reserve and Exit Capacity, or the count of large entries still held and the observed Golden checks. Pool depth identifies whether the reserve came from the snapshot or a supplemental pool read. |
+
+Cards highlight marked values and carry CoinGecko attribution and snapshot time. Posts use plain text. `fitPost` in [share.ts](../shared/share.ts) reserves space for the CoinGecko footer and an evidence link. The share dialog adds the footer and attaches a public link when available.
+
+</details>
 
 ## 🧪 How to add or revise an export
 

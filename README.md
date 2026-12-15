@@ -29,7 +29,7 @@
 | --- | --- |
 | What are volume, holders and liquidity now? | Where did liquidity go since my last visit, which tokens moved between lifecycle states on it and on whose trading, which of my positions sit in a draining pool, and did earlier calls hold? |
 
-Who traded is counted, never named: no wallet is called a whale, a bot or an insider ([limits](#-limits-of-the-findings)).
+Who traded is counted, never named: no wallet is called a whale, a bot or an insider ([limits](#findings-limits)).
 
 ## 💼 Business opportunities
 
@@ -157,7 +157,7 @@ The [server client](server/coingecko.ts) uses the official TypeScript SDK with a
 | `{solana}/tokens/{mint}/top_holders` | Up to ten holders · 60 min, Analyst | Holder position for Exit Capacity; which top traders still hold | Actionable interpretation |
 | `/onchain/wallets/{address}/balances` | Holdings, USD value, pool reserve · 10 min, Analyst, cached without the address | Wallet Check | Wallet-level insight |
 
-**Liquidity Flow from stored reserves.** No extra call: each snapshot stores the main pool's `reserve_in_usd`, price and volume from the endpoints above. Liquidity Flow reads the reserve now against the same pool's stored reading `liquidityFlow.hours` (6h) earlier, within `liquidityFlow.toleranceHours`. A change of at least +10% reads **Inflow**, at most −10% **Outflow**, anything between **Steady**, and no earlier reading **Unknown**. On constant-product pools the change is split into price and depth, and depth beyond ±5% reads **LP added** or **LP removed**. `GET /api/liquidity` serves the Liquidity map: counts by level, the largest Inflow and Outflow tokens with their wallets traded in 24h, reserve by DEX and by state, and the track record of flows 12h earlier. The map appears on Market Pulse and Daily Research; Lifecycle Feed links to it. **Hot by liquidity** (`hot` in the same response) counts five heat signals on backed pools, and **Liquidity leaders** (`leaders`) rank the largest USD gain and loss. Wallet Check reads the same flows as risk to the wallet's own holdings (the position against the pool reserve then and now), and Survival Study reads them between pools (`GET /api/liquidity/pools`: reserve by venue and launchpad, tokens whose main pool changed). Token Screener rows, Token Autopsy, the snapshot memory bar and the footer ticker carry the same read. Wallet Check reads a live-read holding against its stored reading 6h earlier when one exists. The forward lock of 2026-12-14 19:49 UTC (rules F2) records each token's flow so Outflow and Inflow can be graded against Steady. Rules F3 add LP removed, Exit Low, Golden, the Wallet Check risk reading and pool age as pre-registered tests for the next lock. [Liquidity Flow](docs/METHODOLOGY.md#liquidity-flow)
+**Liquidity Flow from stored reserves.** No extra call: each snapshot stores the main pool's `reserve_in_usd`, price and volume from the endpoints above. Liquidity Flow reads the reserve now against the same pool's stored reading `liquidityFlow.hours` (6h) earlier, within `liquidityFlow.toleranceHours`. A change of at least +10% reads **Inflow**, at most −10% **Outflow**, anything between **Steady**, and no earlier reading **Unknown**. On constant-product pools the change is split into price and depth, and depth beyond ±5% reads **LP added** or **LP removed**. `GET /api/liquidity` serves the Liquidity map: counts by level, the largest Inflow and Outflow tokens with their wallets traded in 24h, reserve by DEX and by state, and the track record of flows 12h earlier. The map appears on Market Pulse and Daily Research; Lifecycle Feed links to it. **Hot by liquidity** (`hot` in the same response) counts five heat signals on backed pools, and **Liquidity leaders** (`leaders`) rank the largest USD gain and loss. Wallet Check reads the same flows as risk to the wallet's own holdings (the position against the pool reserve then and now), and Survival Study reads them between pools (`GET /api/liquidity/pools`: reserve by venue and launchpad, tokens whose main pool changed). Token Screener rows, Token Autopsy, the snapshot memory bar and the footer ticker carry the same read. Wallet Check reads a live-read holding against its stored reading 6h earlier when one exists. The forward lock of 2026-12-14 19:49 UTC (rules F2) records each token's flow so Outflow and Inflow can be graded against Steady. Rules F3 add LP removed, Exit Low, Golden, the Wallet Check risk reading and pool age as pre-registered tests for the next lock. [Liquidity Flow](docs/POOL_ANALYTICS.md#liquidity-flow)
 
 **External links.** Every token row, preview and Token Autopsy links to the main pool's chart on GeckoTerminal (`geckoterminal.com/solana/pools/{pool}`), to the mint on Solscan and, when `coingecko_coin_id` is set, to its CoinGecko coin page. A link is made only from a valid Solana address or signature; a token without a known pool gets a dimmed GeckoTerminal button that asks to check the link by hand, instead of a token page that can 404. `pnpm validate:links` found 1,348 of 1,348 main pools of the 2026-12-14 20:51 UTC snapshot on CoinGecko's pool index, each trading its own mint. [links.ts](shared/links.ts) · [external.tsx](web/src/components/external.tsx)
 
@@ -173,6 +173,8 @@ The [server client](server/coingecko.ts) uses the official TypeScript SDK with a
 - **Token metadata.** Without a CoinGecko image, `/api/tokens/{mint}/icon` reads Token-2022 or Metaplex metadata over Solana RPC (`SOLANA_RPC_URL`). [icons.ts](server/icons.ts)
 - **Libraries.** CoinGecko SDK for data, `@solana/kit` `isAddress` and Zod for input validation.
 - **Privacy.** The API key stays on the server. A wallet address is never returned, logged, stored or put in a URL; `pnpm test` checks this. [Security and privacy](docs/ARCHITECTURE.md#security-and-privacy)
+
+<a id="findings-limits"></a>
 
 ## 🔎 Limits of the findings
 
@@ -193,10 +195,14 @@ The [server client](server/coingecko.ts) uses the official TypeScript SDK with a
 - [Reading guide](docs/READING_GUIDE.md) · the key figures, where they appear and why two can differ
 - [Track brief](docs/BRIEF.md) · organizer goals, judging criteria, submission requirements
 - [Product concept](docs/CONCEPT.md) · audience, hypotheses and the seven-screen MVP scope
-- [Methodology](docs/METHODOLOGY.md) · states, Zombie Detector, parameters, text generation
+- [Math spec](docs/MATH_SPEC.md) · CoinGecko inputs, Token Pulse calculations, decision rules and where the evidence appears
+- [Methodology](docs/METHODOLOGY.md) · lifecycle model, Zombie Detector, Wallet Check grades and parameters
+- [Pool and trade analytics](docs/POOL_ANALYTICS.md) · liquidity, exit, pool migration and wallet behavior
+- [Market and cohort analytics](docs/MARKET_ANALYTICS.md) · scope, denominators, segmentation and comparisons over time
 - [Validation ledger](docs/VALIDATION.md) · frozen cases, controls, forward test, scoreboard
 - [Architecture](docs/ARCHITECTURE.md) · runtime, screens and components, storage, cache
-- [Daily Research](docs/DAILY_RESEARCH.md) · [Lifecycle Feed](docs/LIFECYCLE_FEED.md) · [Token Autopsy answer cards](docs/AUTOPSY_ANSWER.md) · [Repository instructions](AGENTS.md)
+- [Generated analytical text](docs/GENERATED_TEXT.md) · template codes, API fields and wording checks
+- [Daily Research](docs/DAILY_RESEARCH.md) · [Lifecycle Feed](docs/LIFECYCLE_FEED.md) · [Token Autopsy](docs/AUTOPSY_ANSWER.md) · [Repository instructions](AGENTS.md)
 - [Changelog](CHANGELOG.md) · what changed, by date
 
 **Built during the track.** Repository history starts on December 8, 2026. The [changelog](CHANGELOG.md) lists the changes by date. All of it was built for this track: Solana snapshot collection, lifecycle classification, seven research screens, the validation suite and the forward test, and evidence-backed exports for X.
