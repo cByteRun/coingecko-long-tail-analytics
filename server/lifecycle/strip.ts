@@ -1,6 +1,7 @@
 import { aliveStates, methodology as m, states } from '../../shared/methodology.ts';
-import type { AnswerTone, State, StateOutcome, Trade, WhoGroup, WhoTrades, WhoVerdict } from '../../shared/types.ts';
+import type { AnswerTone, ExitLevel, State, StateOutcome, Trade, WhoGroup, WhoTrades, WhoVerdict } from '../../shared/types.ts';
 import { say, slot } from '../copy/render.ts';
+import { depthBand } from '../../shared/regime.ts';
 
 /**
  * Token Autopsy decision strip, docs/METHODOLOGY.md#decision-strip. Two readings the page did not have in one place:
@@ -79,10 +80,10 @@ export function whoTrades({ trades, reserveUsd, complete, seed }: {
  * What came next: every observed token's first reading in `state` against its reading `strip.outcomeHours` later, as
  * counted by `stateOutcomes` in store.ts. Below `confirmMin` tokens the count is withheld.
  */
-export function stateOutcome({ state, pairs, self, seed }: {
-  state: State;
+export function stateOutcome({ state, pairs, self, seed, reserveUsd = null }: {
+  state: State; reserveUsd?: number | null;
   /** Earlier state, later state and tokens counted, for every state. */
-  pairs: { from: State; to: State; n: number; since: string | null }[] | null;
+  pairs: { from: State; band?: ExitLevel; to: State; n: number; since: string | null }[] | null;
   /** This token's state about `strip.outcomeHours` before this observation. */
   self: State | null; seed: string;
 }): StateOutcome {
@@ -104,5 +105,17 @@ export function stateOutcome({ state, pairs, self, seed }: {
     say(code, 'autopsy_strip', slots, key),
     self ? say('NEXT_SELF', 'autopsy_strip', slots, key) : null,
   ].filter((line): line is string => !!line);
-  return { state, hours, since, n: n >= m.confirmMin ? n : 0, to: n >= m.confirmMin ? to : Object.fromEntries(states.map((item) => [item, 0])) as Record<State, number>, self, text };
+  // The depth band of this token now: the reference position against its reserve, as the four reads use it.
+  const band = depthBand(reserveUsd);
+  const banded = (pairs ?? []).filter((pair) => pair.from === state && pair.band === band);
+  const bandN = banded.reduce((sum, pair) => sum + pair.n, 0);
+  const depth = pairs && bandN >= m.confirmMin ? {
+    band, n: bandN, kept: banded.filter((pair) => pair.to === state).reduce((sum, pair) => sum + pair.n, 0),
+    faded: banded.filter((pair) => pair.to !== state && (pair.to === 'Dormant' || pair.to === 'Unknown')).reduce((sum, pair) => sum + pair.n, 0),
+  } : null;
+  if (depth) {
+    const line = say('NEXT_DEPTH', 'autopsy_strip', { band: slot.text(band), probe_usd: slot.usd(m.positionProbeUsd), n: slot.count(depth.n), kept: slot.count(depth.kept), state: slot.text(state), quiet: slot.count(depth.faded) }, key);
+    if (line) text.splice(1, 0, line);
+  }
+  return { state, hours, since, depth, n: n >= m.confirmMin ? n : 0, to: n >= m.confirmMin ? to : Object.fromEntries(states.map((item) => [item, 0])) as Record<State, number>, self, text };
 }

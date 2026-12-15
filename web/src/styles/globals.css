@@ -605,3 +605,11 @@
   .ticker-copy { display: none; }
   .screen-jump:hover svg { transform: none; }
 }
+
+/* The card a link landed on: a short ring so the reader sees where the jump ended. */
+.hash-target { animation: hash-target 1.6s ease-out; border-radius: 0.75rem; }
+@keyframes hash-target {
+  0%, 35% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 85%, transparent), 0 0 24px color-mix(in srgb, var(--primary) 30%, transparent); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .hash-target { animation: none; outline: 2px solid var(--primary); outline-offset: 2px; } }

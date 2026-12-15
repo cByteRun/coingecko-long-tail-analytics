@@ -127,6 +127,13 @@ export const methodology = {
    */
   strip: { leadShare: 0.5, mapWallets: 150, outcomeHours: 24, outcomeToleranceHours: 1, snapshots: 24 },
   /**
+   * Four reads of a token, docs/METHODOLOGY.md#four-reads: who trades it, liquidity, a day later and does it hold, each
+   * good, neutral or risk. A day later reads risk when at least `fadeHigh` of tokens in the same state and depth band read
+   * Dormant or Unknown a day on, good at or below `fadeLow`. A token is at risk with `riskMarks` risk reads, steady with
+   * no risk read and `steadyMarks` good ones; fewer than `minReads` reads is not read. No state rule reads it.
+   */
+  regime: { fadeHigh: 0.6, fadeLow: 0.35, riskMarks: 2, steadyMarks: 2, minReads: 3 },
+  /**
    * Trading structure, docs/METHODOLOGY.md#trading-structure. A pool measure changed when it moved by at least `changeMin`
    * of its earlier value. The trade sample is split at the move when each side holds `windowMinTrades` trades. A one-way
    * repeat wallet made at least `oneWayTrades` trades, all buys or all sells.

@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { methodology } from '../shared/methodology.ts';
-import type { Meta, Metrics, Sector, Signal, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
+import type { ExitLevel, Meta, Metrics, OutcomeTable, Sector, Signal, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
 import { cleanArchivedEvidence, legacyCode, stateReason, stateShort, transitionDetail } from './copy/narratives.ts';
 import { format, slot, type Slot } from './copy/render.ts';
 import { poolAge, zombieSignals } from './detectors/zombie.ts';
@@ -281,7 +281,8 @@ export async function goldenPicks(until: Date): Promise<HoldPick[]> {
  * `strip.outcomeToleranceHours` of it. Counted inside the database by earlier state and later state; tokens are not weighted
  * by how often they were read. Cached per `until`, since stored history before it does not change.
  */
-const outcomeCache = new Map<number, Promise<{ from: State; to: State; n: number; since: string | null }[]>>();
+export type OutcomePair = { from: State; band: ExitLevel; to: State; n: number; since: string | null };
+const outcomeCache = new Map<number, Promise<OutcomePair[]>>();
 export function stateOutcomes(until: Date) {
   const key = until.getTime();
   let entry = outcomeCache.get(key);
@@ -293,24 +294,38 @@ export function stateOutcomes(until: Date) {
   return entry;
 }
 
-async function loadOutcomes(until: Date) {
+/** The outcome table screens ship: what came next by first-reading state and depth band, with its earliest reading. */
+export async function outcomeTable(until: Date): Promise<OutcomeTable> {
+  const pairs = await stateOutcomes(until);
+  return {
+    hours: methodology.strip.outcomeHours,
+    since: pairs.map((pair) => pair.since).filter((at): at is string => !!at).sort()[0] ?? null,
+    rows: pairs.map(({ from, band, to, n }) => ({ from, band, to, n })),
+  };
+}
+
+async function loadOutcomes(until: Date): Promise<OutcomePair[]> {
   const database = await db();
   const span = methodology.strip.outcomeHours * 3600000;
   const tolerance = methodology.strip.outcomeToleranceHours * 3600000;
-  const result = await database.execute<{ from_state: State; to_state: State; n: number; since: string | null }>(sql`
+  const probe = methodology.positionProbeUsd;
+  // Depth band of the first reading: the `positionProbeUsd` reference position against the stored reserve, as Exit Capacity reads it.
+  const band = sql.raw(`case when f.reserve is null or f.reserve <= 0 then 'Unknown' when ${probe}::float8 / f.reserve <= ${methodology.exit.high}::float8 then 'High'
+    when ${probe}::float8 / f.reserve <= ${methodology.exit.medium}::float8 then 'Medium' else 'Low' end`);
+  const result = await database.execute<{ from_state: State; band: ExitLevel; to_state: State; n: number; since: string | null }>(sql`
     with first as (
-      select distinct on (mint, state) mint, state, as_of from token_states
+      select distinct on (mint, state) mint, state, as_of, (metrics->>'reserveUsd')::float8 as reserve from token_states
       where as_of <= ${new Date(until.getTime() - span)} order by mint, state, as_of
     )
-    select f.state as from_state, nxt.state as to_state, count(*)::int as n, min(f.as_of) as since
+    select f.state as from_state, ${band} as band, nxt.state as to_state, count(*)::int as n, min(f.as_of) as since
     from first f
     join lateral (
       select n.state, n.as_of from token_states n
       where n.mint = f.mint and n.as_of >= f.as_of + ${span} * interval '1 millisecond' and n.as_of <= ${until}
       order by n.as_of limit 1
     ) nxt on nxt.as_of <= f.as_of + ${span + tolerance} * interval '1 millisecond'
-    group by 1, 2`);
-  return result.rows.map((row) => ({ from: row.from_state, to: row.to_state, n: Number(row.n), since: row.since ? new Date(row.since).toISOString() : null }));
+    group by 1, 2, 3`);
+  return result.rows.map((row) => ({ from: row.from_state, band: row.band, to: row.to_state, n: Number(row.n), since: row.since ? new Date(row.since).toISOString() : null }));
 }
 
 /** Sum of a metric over trending tokens for every snapshot in a window. */

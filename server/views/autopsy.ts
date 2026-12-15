@@ -28,6 +28,7 @@ import { holdersSeries } from '../lifecycle/holders.ts';
 import { tradeRow } from '../lifecycle/flow.ts';
 import { goldenStage } from '../copy/watch.ts';
 import { stateOutcome, whoTrades } from '../lifecycle/strip.ts';
+import { fourReads } from '../../shared/regime.ts';
 import { latestSnapshot, latestTokenSnapshot, meta, stateOutcomes, moveChecks, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, snapshotVersion, storedEvidence, storeEvidence, tokenHistory } from '../store.ts';
 import { dexName, mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
@@ -467,9 +468,10 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const outcomeAt = until.getTime() - methodology.strip.outcomeHours * 3600000;
   const selfThen = history.filter((row) => Math.abs(row.asOf.getTime() - outcomeAt) <= methodology.strip.outcomeToleranceHours * 3600000)
     .sort((a, b) => Math.abs(a.asOf.getTime() - outcomeAt) - Math.abs(b.asOf.getTime() - outcomeAt))[0];
+  const outcomePairs = snapshot ? await optionalEvidence(stateOutcomes(until), null) : [];
   const outcome = stateOutcome({
-    state: token.state, pairs: snapshot ? await optionalEvidence(stateOutcomes(until), null) : [],
-    self: (selfThen?.state as State | undefined) ?? null, seed,
+    state: token.state, pairs: outcomePairs,
+    self: (selfThen?.state as State | undefined) ?? null, seed, reserveUsd: reserve,
   });
   answer.liquidity = liquidityAnswer({
     ticker: token.symbol || token.mint.slice(0, 6), flow, metrics: token.metrics,
@@ -481,6 +483,8 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     meta: info,
     who,
     outcome,
+    reads: fourReads({ state: token.state, metrics: token.metrics, liquidity: flow, durability: durability.level },
+      outcomePairs ? { hours: methodology.strip.outcomeHours, since: null, rows: outcomePairs } : null),
     answer,
     liquidityFlow: flow,
     questions,

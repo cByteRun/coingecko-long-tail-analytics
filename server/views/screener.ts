@@ -3,7 +3,7 @@ import { methodology } from '../../shared/methodology.ts';
 import { durabilityLevel, inChurnWindow } from '../lifecycle/durability.ts';
 import { referencePosition, tokenRead } from '../copy/read.ts';
 import { goldenStage, tokenLens, watchable } from '../copy/watch.ts';
-import { heldSince, latestSnapshot, lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
+import { outcomeTable, heldSince, latestSnapshot, lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear } from '../store.ts';
 import { ageDays, day } from './common.ts';
 import { confirmation } from './confirm.ts';
 import { say, slot } from '../copy/render.ts';
@@ -79,9 +79,11 @@ export async function screener(snapshotId?: number, movedSince?: Date, then?: { 
     const after = shared.reduce((sum, row) => sum + (row.metrics.volume.h24 ?? 0), 0);
     volumeChange = before > 0 ? after / before - 1 : null;
   }
+  const outcomes = await outcomeTable(snapshot.asOf).catch(() => undefined);
   return {
     meta: info,
     snapshotId: snapshot.id,
+    ...(outcomes ? { outcomes } : {}),
     // Same rule as the read: a reference position against each main pool reserve.
     // Trending tokens on the watchlist carry the same lens as a Daily Research row, ranked against this snapshot's trending set.
     tokens: tokens.map(({ transitionTo, ...row }) => {

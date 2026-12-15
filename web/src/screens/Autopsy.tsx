@@ -100,7 +100,7 @@ function TokenStrip({ data, onShare, watching, onWatch }: { data: AutopsyData; o
               <Icon className="size-4" />{token.state}
             </span>
             {data.golden && data.golden.stage !== 'confirmed' ? <GoldenStageChip golden={data.golden} /> : data.watch?.grade && <GradeChip grade={data.watch.grade} />}
-            <a href="#liquidity-flow"><FlowBadge flow={flow} className="py-[3px]" /></a>
+            <a href="#liquidity-pulse"><FlowBadge flow={flow} className="py-[3px]" /></a>
             <LpChip lp={flow.lp} />
             <a href="#exit-capacity" className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-[2px] text-[11px] font-semibold', exitTone[data.exit.level])} title="Exit Capacity, estimate by reserve"><ShieldCheck className="size-3" />Exit {data.exit.level}</a>
             {data.durability.level !== 'Unknown' && <DurabilityChip level={data.durability.level} />}

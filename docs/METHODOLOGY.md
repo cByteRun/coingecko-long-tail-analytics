@@ -353,6 +353,7 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `POST_` | X draft lines: the move or state, why (the rule recorded with the move), how the move held, what changed in the market, the position against the reserve, tokens to watch | `POST_WHY`, `POST_RULE`, `POST_RUN_HELD`, `POST_MARKET`, `POST_EXIT_PROBE` |
 | `PLAIN_`, `READ_` | States in plain words; the three steps of the lifecycle read | `PLAIN_ZOMBIE`, `READ_MKT_POSITION` |
 | `ANSWER_`, `HOLD_`, `CHANGE_`, `OFTEN_`, `BASIS_`, `POSITION_`, `BACK_` | Token Autopsy answer cards: the headline, the Hold verdict, what would change it, the move type's base rate, the Basis verdict, the position line and the Liquidity verdict with the busiest wallets' sides | `HOLD_EDGE_RULE`, `BASIS_NARROW`, `BACK_OUTFLOW` |
+| `REG_` | [Four reads](#four-reads): holdings or tokens by verdict, and deep against thin pools a day later | `REG_WALLET`, `REG_DEPTH`, `COV_REG_NONE` |
 | `WHO_`, `NEXT_` | Token Autopsy [decision strip](#decision-strip): who made the trade window's volume by wallet group, and what came of tokens in this state a day after their first reading in it | `WHO_LEAD`, `NEXT_QUIET`, `COV_NEXT_THIN` |
 | `HOT_` | [Hot by liquidity](#hot-by-liquidity): heat signals on a backed pool and the state beside them | `HOT_SIGNALS`, `HOT_STATE_WARN` |
 
@@ -379,7 +380,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `research_now` | Daily Research, Now block above the published edition: the headline chosen by [the current read](DAILY_RESEARCH.md#the-current-read) (`NOW_OUTCOME` with `NOW_TOP_HELD`, `NOW_TOP_MOVE` with `COV_NOW_THIN`, or `NOW_QUIET`), the market line (`NOW_ZOMBIE`) and the snapshot line (`NOW_SNAPSHOT`, `NOW_SNAPSHOT_QUIET`) | `now.text.headline`, `now.text.market`, `now.text.change` |
 | `autopsy_margins` | Token Autopsy State Durability card, Margins to the next state | `margins.text`, `margins.rows` |
 | `autopsy_answer` | Token Autopsy answer cards at the top of the page: headline, Hold and Basis verdict lines, Changes if, How often, position | `answer.headline`, `answer.hold`, `answer.basis` |
-| `autopsy_strip` | Token Autopsy decision strip at the top of the page: Who trades it (`WHO_LEAD`, `WHO_MIXED`, `WHO_ENTRIES`, `WHO_NONE`) and A day later (`NEXT_QUIET`, `NEXT_WOKE`, `NEXT_SELF`, `COV_NEXT_PENDING`, `COV_NEXT_THIN`, `COV_NEXT_UNREAD`). The Liquidity and Does the state hold cards reuse `answer.liquidity` and `answer.hold` | `who.text`, `who.groups`, `outcome.text`, `outcome.to` |
+| `autopsy_strip` | Token Autopsy decision strip at the top of the page: Who trades it (`WHO_LEAD`, `WHO_MIXED`, `WHO_ENTRIES`, `WHO_NONE`) and A day later (`NEXT_QUIET`, `NEXT_WOKE`, `NEXT_DEPTH`, `NEXT_SELF`, `COV_NEXT_PENDING`, `COV_NEXT_THIN`, `COV_NEXT_UNREAD`). The Liquidity and Does the state hold cards reuse `answer.liquidity` and `answer.hold` | `who.text`, `who.groups`, `outcome.text`, `outcome.to`, `outcome.depth` |
+| `regime` | [Four reads](#four-reads): Wallet Check (`REG_WALLET`), Market Pulse (`REG_SCOPE`), Survival Study (`REG_DEPTH`), and `COV_REG_UNREAD`, `COV_REG_NONE` | `regime.text` (wallet, pulse), `depthText` (survival) |
 | `golden_hold` | Market Pulse Did the calls hold: Does Golden hold Alive; Token Autopsy Golden over time footnote | `goldenHold.text`, `goldenHold.groups` |
 | `autopsy_pools` | Token Autopsy Pool Migration: verdict, shares per pool before and after the move, depth across pools, or `COV_POOLS_ARCHIVED` on a stored snapshot; the one-line brief (`POOLS_BRIEF_*`) in the first block's Which pool line | `poolActivity.text`, `poolActivity.pools`, `poolActivity.brief` |
 | `autopsy_golden` | Token Autopsy Tokens to watch panel, Golden over time: the run of the Golden state and the latest change, with a strip per check | `goldenHistory.text`, `goldenHistory.points` |
@@ -761,6 +763,29 @@ Token Autopsy opens with four cards of the same shape for every token ([strip.ts
 
 Blind spots. The window is minutes to hours on a busy pool, so the wallet groups describe that window, not the day; the 24h side bar is the day. The A day later count starts in 2026-12 with the stored history and mixes tokens of every size and launchpad.
 
+**At this depth.** The A day later card adds a second count when at least `confirmMin` tokens of the same state had a first reading in this token's depth band now (`NEXT_DEPTH`, API `outcome.depth`). The band is the `positionProbeUsd` reference position against the reserve, read as [Exit Capacity](#exit-capacity): High, Medium or Low.
+
+## Four reads
+
+The four strip cards as four marks, so Token Screener, Wallet Check, Market Pulse and Survival Study read every token by the same questions as Token Autopsy ([regime.ts](../shared/regime.ts) for the marks, shared by server and React; [server/lifecycle/regime.ts](../server/lifecycle/regime.ts) for groups and text; [reads.tsx](../web/src/components/reads.tsx) on screen). Each mark is good, neutral, risk or not read. They are counts of readings and move no state.
+
+| Read | Good | Risk | Not read |
+| --- | --- | --- | --- |
+| Who trades it | Bought-only wallets at least `accumulation.buyOnly` of 24h wallets ([Participant Breakdown](#participant-breakdown)) | Wallets that bought and sold at least `signals.cycling` of them | No buyer and seller counts |
+| Liquidity | [Liquidity Flow](#liquidity-flow) Inflow | Outflow, or LP removed | No reading about `liquidityFlow.hours` earlier |
+| A day later | Of tokens in the same state and depth band, at most `regime.fadeLow` read Dormant or Unknown `strip.outcomeHours` after their first reading | At least `regime.fadeHigh` of them did, or the token is Dormant or Unknown now | Fewer than `confirmMin` tokens counted in the band and in the state |
+| Does it hold | [State Durability](#state-durability) Holding or Settled | Unsettled | No stored run |
+
+The band is used when it counts at least `confirmMin` tokens, otherwise the state alone. Between the cutoffs a read is neutral.
+
+**Verdict.** Not read when fewer than `regime.minReads` of the four are read. **At risk of a state change** when at least `regime.riskMarks` read risk. **Holds steady** when none reads risk and at least `regime.steadyMarks` read good. Otherwise **Watch**.
+
+**Outcome table.** `/api/tokens`, `/api/pulse`, `/api/survival` and `POST /api/wallet` ship `outcomes`: rows of first-reading state, depth band, state a day later and count (`outcomeTable` in [store.ts](../server/store.ts), the same pairs as the A day later card). Wallet Check groups holdings by value (`regime`, `REG_WALLET`), Market Pulse groups the tokens in view by count (`REG_SCOPE`), and Survival Study compares deep and thin pools for the active state with the most counted tokens when both bands count at least `confirmMin` (`depthText`, `REG_DEPTH`). Wallet Check adds `COV_REG_UNREAD` for holdings with too few reads. With no token read, `COV_REG_NONE`.
+
+Observed on the 2026-12-15 history (all tokens, a day after the first reading): Alive at Exit High faded 76 of 169, at Exit Low 351 of 444; Declining 3 of 57 and 239 of 250; Zombie 2 of 20 and 55 of 58. Pool depth separates what came next more than the state alone. These counts mix launchpads and sizes and are not calibrated.
+
+Blind spots. Who trades it uses CoinGecko's 24h counts, not the trade window, so it can differ from the strip card. The depth band is read now, while the table bands each token at its first reading. Wallet Check live reads have no Liquidity Flow or durability, so they are often Not read.
+
 ## Participant Breakdown
 
 Token Screener's side panel splits the main pool's 24h wallets by side (`walletSides` in [participants.ts](../shared/participants.ts)): **Bought only**, **Bought and sold** and **Sold only**, as shares of the CoinGecko 24h wallet count. A wallet that both bought and sold counts once among wallets and once among buyers and sellers, so bought and sold = buyers + sellers − wallets. That share is the value of the “Same wallets buy and sell” Zombie signal, and the panel names its `signals.cycling` cutoff. Without buyer or seller counts the panel says so. It describes observed trading: a wallet that trades both ways can be a market maker, an arbitrage route or a holder who sold part, so no role is named. Trade-level shares (top-5 wallets, two-sided and one-way repeat wallets by volume) are in Token Autopsy [Trading structure](#trading-structure).
@@ -848,6 +873,7 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | State Durability | `durability.churnMoves`, `durability.churnHours` | 3, 24h | Three moves in a day means the state did not hold through one market day | No |
 | Answer cards | `answer.edgeRoom` | 25% of the cutoff | Judgment value: close enough to a cutoff to name it before reading the rest. Text only, the classifier does not read it, so changing it moves no state | No |
 | Decision strip | `strip.leadShare`, `strip.mapWallets`, `strip.outcomeHours`, `strip.outcomeToleranceHours`, `strip.snapshots` | 50% of window volume, 150 wallets, 24h, 1h, 24 snapshots | A group that made half the volume leads; below that the card reads Mixed. 150 points stay legible on the wallet map. One market day, the horizon of Market Pulse Track Record, with the tolerance of Does Golden hold Alive. 24 squares are six hours at the snapshot interval. Text and charts only, the classifier does not read them, so changing them moves no state | No |
+| Four reads | `regime.fadeHigh`, `regime.fadeLow`, `regime.riskMarks`, `regime.steadyMarks`, `regime.minReads` | 60%, 35%, 2, 2, 3 | Judgment values: 60% sits between the deep and thin rates of every active state on 2026-12-15 (Alive 45% and 79%), 35% below the deep-pool rate of Alive. Two risk marks of four is a majority of the read ones in most rows; three reads keep a verdict from resting on one mark. Text and charts only, the classifier does not read them | No |
 | Lifecycle Feed | `feed.hours`, `feed.limit`, `feed.scan` | 24h, 60 moves, 5000 moves | One market day; enough moves to read without paging; covers a day of recorded moves (about 3,900 on 2026-12-13) | No |
 | Move confirmation | `confirmMin` | 10 | A move type read again fewer than ten times is too thin to call the least stable | No |
 | Forward test | `forward.horizons`, `forward.graceHours` | 24h and 48h, within 12h | One market day and the next; a grade run later than the window could pick its moment. Read only by the grader, so no state moves | By definition |

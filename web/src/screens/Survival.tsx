@@ -18,6 +18,7 @@ import { ShareDialog } from './ShareDialog';
 import { MarkerSurvival } from '@/components/markers';
 import { PoolFlowPanel } from '@/components/liquidity';
 import { usePoolFlows } from '@/lib/api';
+import { DayLaterPanel, RegimeText } from '@/components/reads';
 
 const curveColors: Record<string, string> = { all: '#27e38a', ai: '#9b7bf0', meme: '#e8d13a' };
 
@@ -406,6 +407,7 @@ export function Survival() {
         <>
           <ActiveAtAge data={data} age={age} onAge={setAge} />
           <MarkerSurvival track={data.markers} />
+          {data.outcomes && <DayLaterPanel id="day-later" table={data.outcomes} lead={data.depthText?.length ? <RegimeText lines={data.depthText} /> : undefined} />}
           {pools.data?.meta.asOf && <PoolFlowPanel id="liquidity-pools" data={pools.data} />}
           <Filters key={JSON.stringify(filters)} value={filters} onApply={setFilters} options={options} />
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><LaunchpadComparison data={data} age={age} filters={filters} /><Curve data={data} /></div>

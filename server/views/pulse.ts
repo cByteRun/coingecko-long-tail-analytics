@@ -8,7 +8,9 @@ import { readReport, reportUpdate } from '../media/daily.ts';
 import { forwardResults } from '../forward.ts';
 import { confirmation } from './confirm.ts';
 import { latestControls } from '../controls.ts';
-import { lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear, tokenHistory, goldenPicks } from '../store.ts';
+import { fourReads } from '../../shared/regime.ts';
+import { regimeSummary } from '../lifecycle/regime.ts';
+import { outcomeTable, lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear, tokenHistory, goldenPicks } from '../store.ts';
 import { stateDurability } from '../lifecycle/durability.ts';
 import { holdSummary } from '../lifecycle/retention.ts';
 import { tally } from '../lifecycle/confirm.ts';
@@ -422,8 +424,16 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     hoursBack: trackFrom ? Math.round((now - trackFrom.asOf.getTime()) / 3600000) : null,
   };
   const confirmed = confirmation(viewChecks, since, seed, scope);
+  // Four reads of the tokens in view, docs/METHODOLOGY.md#four-reads: Liquidity Flow and durability come with the Screener rows.
+  const outcomes = await outcomeTable(snapshot.asOf).catch(() => null);
+  const screened = await (await import('./cached.ts')).cachedScreener(snapshot.id === history[0]?.id ? undefined : snapshot.id).catch(() => null);
+  const readRows = screened ? selectScope(screened.tokens) : [];
+  const regime = outcomes && readRows.length
+    ? regimeSummary(readRows.map((row) => ({ mint: row.mint, weight: 1, reads: fourReads(row, outcomes) })), 'scope', seed) : undefined;
   return {
     scope, snapshots, meta: info,
+    ...(outcomes ? { outcomes } : {}),
+    ...(regime ? { regime } : {}),
     featuredTransition: windowMoves[0] ?? null,
     latestMove,
     goldenHold: await goldenHoldOf(snapshot.id, snapshot.asOf),

@@ -37,7 +37,19 @@ import { GoldenLadder, GoldenMeter, GoldenStageChip } from '@/components/golden-
 import { ExternalButtons, ExternalIcons } from '@/components/external';
 import { walletSides } from '@shared/participants';
 import { FlowBadge, FlowCell, FlowDetail, LpChip, flowDefinition } from '@/components/liquidity';
-import { ArrowDownRight, ArrowUpRight, Unplug } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Unplug, ShieldAlert, ShieldCheck as ShieldOk } from 'lucide-react';
+import { fourReads } from '@shared/regime';
+import type { FourReads, OutcomeTable } from '@shared/types';
+import { ReadDots, ReadsPanel, verdictInfo } from '@/components/reads';
+
+/** The four reads of a row, docs/METHODOLOGY.md#four-reads, computed once per row and outcome table. */
+const readCache = new WeakMap<object, FourReads>();
+function readsOf(row: TokenRow, table: OutcomeTable | undefined): FourReads {
+  let reads = readCache.get(row);
+  if (!reads) { reads = fourReads(row, table); readCache.set(row, reads); }
+  return reads;
+}
+const regimeRank = { risk: 3, watch: 2, steady: 1, unread: 0 } as const;
 
 const dexLabel = (id: string) => ({ 'pump-fun': 'Pump.fun', pumpswap: 'PumpSwap', raydium: 'Raydium', 'raydium-clmm': 'Raydium', 'raydium-cp': 'Raydium', 'raydium-launchlab': 'LaunchLab', meteora: 'Meteora', 'meteora-damm-v2': 'Meteora', 'meteora-dbc': 'Meteora DBC', orca: 'Orca' } as Record<string, string>)[id] ?? id;
 
@@ -65,6 +77,10 @@ const presetGroups: { question: string; presets: Preset[] }[] = [
     { label: 'Zombie evidence', detail: 'Repeat trades, two-way wallets, turnover', icon: Repeat, apply: { state: 'Zombie', sort: 'score' } },
     { label: 'Golden candidates', detail: 'Read for Golden, short of a setup', icon: Users, apply: { golden: 'candidate', sort: 'golden' } },
   ] },
+  { question: 'Which hold steady, and which are at risk?', presets: [
+    { label: 'At risk of a state change', detail: `${methodology.regime.riskMarks}+ of the four reads at risk`, icon: ShieldAlert, apply: { regime: 'risk', sort: 'regime' } },
+    { label: 'Holds steady', detail: `No risk read, ${methodology.regime.steadyMarks}+ good`, icon: ShieldOk, apply: { regime: 'steady', sort: 'liquidity' } },
+  ] },
   { question: 'Where is liquidity moving?', presets: [
     { label: 'Liquidity inflow', detail: `Reserve +${pct(methodology.liquidityFlow.move, 0)} or more in ${methodology.liquidityFlow.hours}h`, icon: ArrowUpRight, apply: { flow: 'Inflow', sort: 'flow' } },
     { label: 'Liquidity outflow', detail: `Reserve −${pct(methodology.liquidityFlow.move, 0)} or more in ${methodology.liquidityFlow.hours}h`, icon: ArrowDownRight, apply: { flow: 'Outflow', sort: 'outflow' } },
@@ -74,7 +90,7 @@ const presetGroups: { question: string; presets: Preset[] }[] = [
 
 const stageRank = { confirmed: 4, setup: 3, lost: 2, candidate: 1 } as const;
 /** Table columns folded while the side panel is open below 2xl, so flow, exit and Share stay in view: sides, signals, volume, price line. */
-const slim = new Set([0, 5, 7, 9, 10]);
+const slim = new Set([0, 6, 8, 10, 11]);
 const checkLabel = { held: 'Held', reverted: 'Reverted', onward: 'Moved on', pending: 'Pending' } as const;
 const goldenLabel = { confirmed: 'Golden · held at T+1', setup: 'Setup · T+1 pending', lost: 'Did not hold', candidate: 'Candidate' } as const;
 
@@ -124,6 +140,7 @@ function filterRows(data: ScreenerResponse, params: URLSearchParams, watch: Set<
       && (!params.get('flow') || row.liquidity?.level === params.get('flow'))
       && (!params.get('lp') || row.liquidity?.lp === params.get('lp'))
       && (!params.get('check') || row.moveCheck?.check === params.get('check'))
+      && (!params.get('regime') || readsOf(row, data.outcomes).verdict === params.get('regime'))
       && (!params.get('trap') || ((row.metrics.reserveUsd ?? 0) < 20000 && (row.metrics.volume.h24 ?? 0) > 5 * (row.metrics.reserveUsd ?? Infinity)))
       && (!params.get('watch') || watch.has(row.mint))
       && (!params.get('grade') || row.lens?.grade === params.get('grade'))
@@ -144,6 +161,8 @@ function filterRows(data: ScreenerResponse, params: URLSearchParams, watch: Set<
       // Liquidity Flow: largest reserve rise first, or largest fall first; tokens without a reading last.
       flow: (row) => row.liquidity?.change ?? -1e9,
       outflow: (row) => (row.liquidity?.change == null ? -1e9 : -row.liquidity.change),
+      // Four reads: at risk first, then by the share of tokens of the state and depth that faded a day later.
+      regime: (row) => { const reads = readsOf(row, data.outcomes); return regimeRank[reads.verdict] * 1e6 + (reads.faded ? Math.round((reads.faded.k / reads.faded.n) * 1e5) : 0); },
     };
     rows = [...rows].sort((a, b) => (key[sort] ?? key.score)(b) - (key[sort] ?? key.score)(a));
     return rows;
@@ -196,6 +215,7 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
     { key: 'exit', label: 'Exit Capacity', icon: BarChart3, values: ['High', 'Medium', 'Low', 'Unknown'] },
     { key: 'flow', label: `Liquidity Flow (${methodology.liquidityFlow.hours}h)`, icon: Droplet, values: ['Inflow', 'Steady', 'Outflow', 'Unknown'] },
     { key: 'pattern', label: 'Trading pattern', icon: TrendingUp, values: ['Accumulation'] },
+    { key: 'regime', label: 'Four reads', icon: ShieldAlert, values: ['steady', 'watch', 'risk', 'unread'], names: Object.fromEntries(Object.entries(verdictInfo).map(([key, info]) => [key, info.label])) },
   ] as { key: string; label: string; icon: typeof Activity; values: string[]; names?: Record<string, string> }[];
   return (
     <Card id="token-filters" className="scroll-mt-16 px-4 py-3">
@@ -434,7 +454,7 @@ function LiquidityCell({ row }: { row: TokenRow }) {
   );
 }
 
-function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; snapshot?: string; snapshotId?: number }) {
+function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, outcomes }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; snapshot?: string; snapshotId?: number; outcomes?: OutcomeTable }) {
   const historical = !!snapshot;
   // The row's move, pinned with its snapshot, so Autopsy opens that move rather than a later one.
   const rowMove = row.briefMove ?? row.moveCheck ?? null;
@@ -481,6 +501,8 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId }: {
             <div key={label} className="rounded-lg border bg-background/50 px-1.5 py-1.5"><p className="text-[10.5px] text-muted-foreground">{label}</p><p className="text-[13px] font-semibold num">{value}</p></div>
           ))}
         </div>
+        {/* The four reads lead, as the Token Autopsy decision strip: each line opens its card there. */}
+        <ReadsPanel reads={readsOf(row, outcomes)} state={row.state} metrics={row.metrics} liquidity={row.liquidity} durability={row.durability} mint={row.mint} />
         {row.golden && <GoldenLadder golden={row.golden} compact={row.golden.stage === 'candidate'} />}
         {read ? <LifecycleReadCard compact read={read} title={`The read on $${row.symbol.toUpperCase()}`} traders={<ParticipantBreakdown metrics={row.metrics} state={row.state} />} />
           : <ParticipantBreakdown metrics={row.metrics} state={row.state} />}
@@ -536,8 +558,8 @@ function WatchCard({ row }: { row: TokenRow }) {
   );
 }
 
-function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshotId, now, onShare }: {
-  rows: TokenRow[]; columns: 4 | 8; now: number; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void; snapshotId?: number;
+function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshotId, now, onShare, outcomes }: {
+  outcomes?: OutcomeTable; rows: TokenRow[]; columns: 4 | 8; now: number; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void; snapshotId?: number;
   onShare?: (row: TokenRow) => void;
 }) {
   return <div className="grid gap-3 p-4" style={{
@@ -573,6 +595,7 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshot
           </div>}
         </div>
         {row.golden && <div className="flex items-center gap-2"><GoldenStageChip golden={row.golden} /><GoldenMeter golden={row.golden} className="flex-1" /></div>}
+        <ReadDots reads={readsOf(row, outcomes)} mint={row.mint} />
         <div className="flex flex-wrap items-start justify-between gap-2"><HoldCell row={row} /><SidesCell row={row} /></div>
         {row.liquidity && row.liquidity.level !== 'Unknown' && <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground"><FlowBadge flow={row.liquidity} /><LpChip lp={row.liquidity.lp} /><span className="num">{usd(row.liquidity.reserveBefore)} → {usd(row.liquidity.reserveNow)}</span></div>}
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] gap-2 text-xs">
@@ -722,18 +745,19 @@ export function Screener() {
             {segment && <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>}
             {!segment && <section className="rounded-xl border bg-card p-3" aria-label="Research presets">
               <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Research presets <span className="font-normal text-muted-foreground">· tokens in this snapshot</span></h2>
-              <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
+              {/* Columns follow the section's own width, which the side panel narrows, not the window's. */}
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15.5rem),1fr))] gap-3">
                 {presetGroups.map(({ question, presets }) => (
                   <div key={question} className="min-w-0">
                     <p className="mb-1.5 text-[11.5px] font-semibold text-muted-foreground">{question}</p>
-                    <div className="grid gap-1.5">
+                    <div className="grid grid-cols-1 gap-1.5">
                       {presets.map(({ label, detail, icon: Icon, apply }) => {
                         const filterKeys = [...params.keys()].filter((key) => !['snapshot', 'layout', 'columns', 'watch'].includes(key));
                         const current = filterKeys.length === Object.keys(apply).length
                           && Object.entries(apply).every(([key, value]) => params.get(key) === value);
                         const n = presetCount(data, apply, watch);
                         return <button key={label} type="button" aria-pressed={current} onClick={() => applyPreset(apply)}
-                          className={cn('flex cursor-pointer items-center gap-2.5 rounded-lg border bg-background/55 px-2.5 py-2 text-left hover:border-primary/55', current && 'border-primary/55 bg-primary/10', !n && 'opacity-60')}>
+                          className={cn('flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border bg-background/55 px-2.5 py-2 text-left hover:border-primary/55', current && 'border-primary/55 bg-primary/10', !n && 'opacity-60')}>
                           <Icon className={cn('size-4 shrink-0', apply.golden ? 'text-golden' : apply.flow === 'Inflow' ? 'text-inflow' : apply.flow || apply.lp ? 'text-outflow' : 'text-primary')} />
                           <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold leading-tight">{label}</span><span className="block truncate text-[11px] text-muted-foreground" title={detail}>{detail}</span></span>
                           <span className="shrink-0 rounded-md bg-white/5 px-1.5 text-[12px] font-semibold num">{count(n)}</span>
@@ -787,11 +811,11 @@ export function Screener() {
                 <p className="text-[11.5px] text-muted-foreground">Trending tokens that are Reviving, or Alive with at most {methodology.watchScore} Zombie signal: the Daily Research rule applied to this snapshot. Ranks compare each token with the snapshot's trending tokens.</p>
               </CardContent>}
               {rows.length === 0 ? <CardContent><Empty className="h-[200px]">No tokens match these filters in the current snapshot.</Empty></CardContent> : grid ? (
-                <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} snapshotId={data?.snapshotId} now={now} onShare={snapshot ? undefined : setShare} />
+                <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} snapshotId={data?.snapshotId} now={now} onShare={snapshot ? undefined : setShare} outcomes={data?.outcomes} />
               ) : (
                 <Table className={cn('text-[11.5px]', active && '[&_td]:px-1.5 [&_th]:px-1.5')}>
                   <TableHeader><TableRow>
-                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'Move in\nwindow' : 'Lifecycle\nmove'], ['Rule · why'], ['Did it\nhold?'], ['Whose trading\n(24h sides)'], [`Liquidity flow\n(${methodology.liquidityFlow.hours}h)`], ['Zombie\nsignals'], ['Liquidity\n· exit', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Age', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra, active && slim.has(index) && 'hidden 2xl:table-cell')}>{label}</TableHead>)}
+                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'Move in\nwindow' : 'Lifecycle\nmove'], ['Four reads\nwho · liq · 24h · hold'], ['Rule · why'], ['Did it\nhold?'], ['Whose trading\n(24h sides)'], [`Liquidity flow\n(${methodology.liquidityFlow.hours}h)`], ['Zombie\nsignals'], ['Liquidity\n· exit', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Age', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra, active && slim.has(index) && 'hidden 2xl:table-cell')}>{label}</TableHead>)}
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
@@ -800,6 +824,7 @@ export function Screener() {
                         <TableCell className={cn('pl-4 num', active && 'hidden 2xl:table-cell')}>{(current - 1) * perPage + index + 1}</TableCell>
                         <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[88px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[88px] truncate text-[11px] text-muted-foreground">{row.name}</span><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="mt-0.5 max-w-[88px] text-[10.5px] text-muted-foreground" /><ExternalIcons mint={row.mint} pool={row.pool} className="mt-1" /></span></span></TableCell>
                         <TableCell><StateMove row={row} now={now} /></TableCell>
+                        <TableCell className="py-2"><ReadDots reads={readsOf(row, data?.outcomes)} mint={row.mint} className="flex-col items-start" /></TableCell>
                         <TableCell className={cn('max-w-[28rem] py-2', active ? 'min-w-[10rem] text-[11px]' : 'w-[30%] min-w-[16rem]')}><StateEvidence row={row} />
                           {row.golden && <div className="mt-1.5 flex items-center gap-2 border-t border-border/50 pt-1.5"><GoldenStageChip golden={row.golden} /><GoldenMeter golden={row.golden} className="w-20" /><span className="text-[10.5px] text-muted-foreground num">{row.golden.met}/{row.golden.of} checks</span></div>}
                           {row.lens && row.lens.standouts.length > 0 && <div className="mt-1.5 flex flex-wrap items-center gap-1.5">{row.lens.grade && <GradeChip grade={row.lens.grade} />}<StandoutTags lens={row.lens} /></div>}
@@ -836,7 +861,7 @@ export function Screener() {
             {share && <TokenShareDialog mint={share.mint} symbol={share.symbol} snapshotId={data.snapshotId} move={(share.briefMove ?? share.moveCheck)?.at} open onOpenChange={(open) => { if (!open) setShare(undefined); }} />}
           </div>
           {active && <div ref={panel} className="min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[calc(var(--chrome-h)+0.5rem)]">
-            <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} snapshot={snapshot} snapshotId={data?.snapshotId} />
+            <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} snapshot={snapshot} snapshotId={data?.snapshotId} outcomes={data?.outcomes} />
           </div>}
         </div>
       )}

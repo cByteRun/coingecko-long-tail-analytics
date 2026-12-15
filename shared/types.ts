@@ -451,6 +451,11 @@ export interface WalletHolding {
   /** Snapshot rows only: Liquidity Flow of the main pool and the Golden stage, as on Token Screener. */
   liquidity?: LiquidityFlow;
   golden?: GoldenStage['stage'];
+  /** 24h buyer and seller counts of the main pool, for the who-trades read. */
+  buyers24h?: number | null;
+  sellers24h?: number | null;
+  /** The four reads: who trades it, liquidity, a day later, does it hold. */
+  reads?: FourReads;
   /**
    * Wallet grade, docs/METHODOLOGY.md#wallet-check: risk when any risk flag fired, watch when any watch flag did,
    * ok otherwise; unread without a classified state. `trend` names the direction of the last move or pool change.
@@ -483,6 +488,15 @@ export interface WalletCheck {
   holdings: WalletHolding[];
   /** Liquidity risk to the holdings themselves: each holding's Liquidity Flow set against this position. */
   liquidity: WalletLiquidityRisk;
+  /** Holdings by their four reads: hold steady, watch, at risk of a state change. Generated `text`. */
+  regime: RegimeSummary;
+  outcomes: OutcomeTable | null;
+}
+
+/** Tokens (or holdings) by the verdict of their four reads, docs/METHODOLOGY.md#four-reads. `share` of value or of tokens. */
+export interface RegimeSummary {
+  groups: { verdict: RegimeVerdict; count: number; share: number; mints: string[] }[];
+  text: string[];
 }
 
 /** One holding whose pool has a Liquidity Flow reading, with the same position against the reserve then and now. */
@@ -532,6 +546,9 @@ export interface PulseWatch {
 
 export interface Pulse {
   scope: PulseScope;
+  /** What came next by state and depth band, and the tokens in view by their four reads. */
+  outcomes?: OutcomeTable;
+  regime?: RegimeSummary;
   /** Latest recorded classified transition in the brief window and selected token universe. */
   featuredTransition: Transition | null;
   /** Golden against other Alive tokens, on whether Alive held. */
@@ -599,6 +616,8 @@ export type ScreenerPage = Omit<ScreenerResponse, 'tokens'> & { tokens: Omit<Scr
 export interface ScreenerResponse {
   meta: Meta;
   snapshotId?: number;
+  /** What came next by state and depth band, for the four reads of each row (shared/regime.ts). */
+  outcomes?: OutcomeTable;
   tokens: TokenRow[];
   context: {
     volume24h: number;
@@ -918,6 +937,23 @@ export interface LiquidityAnswer {
   proof: AnswerProof[];
 }
 
+/** What came next over stored history, by first-reading state and depth band; see `stateOutcomes` in server/store.ts. */
+export interface OutcomeTable {
+  hours: number;
+  since: string | null;
+  rows: { from: State; band: ExitLevel; to: State; n: number }[];
+}
+
+/** One of the four reads of a token, docs/METHODOLOGY.md#four-reads. */
+export type ReadMark = 'good' | 'neutral' | 'risk' | 'unread';
+export type RegimeVerdict = 'steady' | 'watch' | 'risk' | 'unread';
+export interface FourReads {
+  who: ReadMark; liquidity: ReadMark; dayLater: ReadMark; hold: ReadMark;
+  verdict: RegimeVerdict;
+  /** The base rate behind a day later: tokens counted, and how many read Dormant or Unknown a day on; `band` when it was the depth band's own. */
+  faded: { n: number; k: number; band: ExitLevel | null } | null;
+}
+
 /**
  * Decision strip, docs/METHODOLOGY.md#decision-strip. Who trades: the trade window's volume split by what each wallet did
  * in it. Groups are observed behaviour, never roles: `entry` bought at least `golden.entryShare` of the reserve and sold at
@@ -950,6 +986,8 @@ export interface StateOutcome {
   n: number; to: Record<State, number>;
   /** This token's own state about `hours` before this observation, when it was read then. */
   self: State | null;
+  /** The same count for tokens whose first reading was in this token's depth band now; null below `confirmMin`. */
+  depth: { band: ExitLevel; n: number; kept: number; faded: number } | null;
   text: string[];
 }
 
@@ -959,6 +997,8 @@ export interface Autopsy {
   who: WhoTrades;
   /** Decision strip: what became of tokens in this state about a day later. */
   outcome: StateOutcome;
+  /** The four reads in one verdict, as Token Screener and Wallet Check show them. */
+  reads: FourReads;
   /** Liquidity Flow of the main pool at this observation, docs/METHODOLOGY.md#liquidity-flow. */
   liquidityFlow: LiquidityFlow;
   /** The two answer cards at the top of the page. */
@@ -1213,6 +1253,9 @@ export type LineKind = 'finding' | 'change' | 'risk' | 'caveat';
 
 export interface SurvivalStudy {
   meta: Meta;
+  /** What came next by state and depth band, with the depth comparison line. */
+  outcomes?: OutcomeTable;
+  depthText?: string[];
   insight: { aliveShare: number | null; zombieShare: number | null; dormantShare: number | null; launches: number; days: number; bestSector: string | null; bestRatio: number | null };
   narrative: Narrative;
   takeaways: { text: string; kind: LineKind }[];

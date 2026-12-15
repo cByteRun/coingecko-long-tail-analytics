@@ -344,8 +344,8 @@ export function MoreSection({ title, hint, anchors, id, defaultOpen = false, chi
   const [open, setOpen] = useState(inside || defaultOpen);
   useEffect(() => {
     if (!inside) return;
+    // Opening is enough: the shell scrolls to the hash once the section draws it.
     setOpen(true);
-    requestAnimationFrame(() => document.querySelector(hash)?.scrollIntoView({ block: 'start' }));
   }, [hash, inside]);
   return (
     <details id={id} open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="group scroll-mt-16 rounded-xl border bg-card/40">

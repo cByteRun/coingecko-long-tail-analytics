@@ -3,7 +3,8 @@ import { liquidityTrack } from './liquidity.ts';
 import type { State, SurvivalStudy, TokenRow } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
 import { format, join, lineKind, say, slot, type Slots } from '../copy/render.ts';
-import { latestSnapshot, meta, rowsOf, snapshotNear } from '../store.ts';
+import { latestSnapshot, meta, outcomeTable, rowsOf, snapshotNear } from '../store.ts';
+import { depthLine } from '../lifecycle/regime.ts';
 import { dexName } from '../universe/pools.ts';
 import { ageDays, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
 
@@ -137,8 +138,10 @@ export async function survival(filter: CohortFilter): Promise<SurvivalStudy> {
       best ? say('COH_WEEK_LEADER', 'survival_week', { ...base, ...bestSlots }, seed) : null]);
   const limits = ['LIMIT_DATA', 'LIMIT_STATES', 'LIMIT_COVERAGE'].map((code) => say(code, 'survival_limit', base, seed)).filter((text): text is string => !!text);
 
+  const outcomes = snapshot ? await outcomeTable(snapshot.asOf).catch(() => null) : null;
   return {
     meta: info,
+    ...(outcomes ? { outcomes, depthText: depthLine(outcomes, seed) } : {}),
     insight: {
       aliveShare, zombieShare, dormantShare, launches: rows.length, days: filter.days ?? 90,
       bestSector: best?.name ?? null, bestRatio,

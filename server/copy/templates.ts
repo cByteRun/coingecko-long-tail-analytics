@@ -12,7 +12,7 @@ export type Context =
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note' | 'wallet_flag' | 'wallet_grade' | 'wallet_liquidity'
   | 'watch_coverage' | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
   | 'report_update' | 'state_tag' | 'state_plain' | 'read_what' | 'read_why' | 'read_position' | 'read_tag'
-  | 'card_dek' | 'x_post' | 'notice' | 'feed_summary' | 'research_now' | 'autopsy_source' | 'autopsy_pin' | 'autopsy_evidence' | 'autopsy_event' | 'autopsy_revisit' | 'autopsy_questions' | 'autopsy_answer' | 'autopsy_strip';
+  | 'card_dek' | 'x_post' | 'notice' | 'feed_summary' | 'research_now' | 'autopsy_source' | 'autopsy_pin' | 'autopsy_evidence' | 'autopsy_event' | 'autopsy_revisit' | 'autopsy_questions' | 'autopsy_answer' | 'autopsy_strip' | 'regime';
 
 export interface Template {
   code: string;
@@ -379,10 +379,20 @@ export const templates: Template[] = [
     'Of {{n}} observed tokens with a reading {{hours}}h after their first {{state}} reading since {{since}}, {{kept}} still read {{state}} and {{quiet}} read Dormant or Unknown.'),
   t('NEXT_WOKE', 'autopsy_strip',
     'Of {{n}} observed tokens with a reading {{hours}}h after their first {{state}} reading since {{since}}, {{kept}} still read {{state}} and {{active}} read an active state.'),
+  t('NEXT_DEPTH', 'autopsy_strip', 'At this pool depth ({{probe_usd}} reads Exit {{band}}), {{kept}} of {{n}} still read {{state}} and {{quiet}} read Dormant or Unknown.'),
   t('NEXT_SELF', 'autopsy_strip', 'This token read {{self}} {{hours}}h before this observation.'),
   t('COV_NEXT_PENDING', 'autopsy_strip', 'No observed token has a stored reading {{hours}}h after a {{state}} reading yet, so what came next is not counted.'),
   t('COV_NEXT_UNREAD', 'autopsy_strip', 'The stored history was not counted in time for this view, so what came next is not shown; it is counted on the next open.'),
   t('COV_NEXT_THIN', 'autopsy_strip', 'Only {{n}} observed tokens have a reading {{hours}}h after their first {{state}} reading, fewer than {{confirm_min}}, so no count is given.'),
+  // Four reads, docs/METHODOLOGY.md#four-reads: tokens and holdings by who trades, liquidity, a day later and does it hold.
+  t('REG_WALLET', 'regime',
+    '{{steady}} holdings, {{steady_share}} of the checked value, hold steady on the four reads; {{risk}}, {{risk_share}} of the value, read at risk of a state change and {{watch}} need a watch.',
+    '{{steady}} holdings, {{steady_share}} of the checked value, hold steady on the four reads; {{risk}}, {{risk_share}} of the value, read at risk of a state change.'),
+  t('REG_SCOPE', 'regime', 'Of {{n}} tokens with the four reads, {{steady}} hold steady, {{watch}} need a watch and {{risk}} read at risk of a state change.'),
+  t('REG_DEPTH', 'regime',
+    '{{hours}}h after their first {{state}} reading, tokens with a deep pool ({{probe_usd}} at Exit High) read Dormant or Unknown {{high_k}} of {{high_n}} times; with a thin pool (Exit Low), {{low_k}} of {{low_n}}.'),
+  t('COV_REG_UNREAD', 'regime', '{{unread}} holdings, {{unread_share}} of the value, have fewer than {{min_reads}} of the four reads and are not grouped; a token read live has no Liquidity Flow or State Durability.'),
+  t('COV_REG_NONE', 'regime', 'No token has three of the four reads yet, so none is grouped.'),
   t('ANSWER_HEADLINE', 'autopsy_answer', '{{ticker}} reads {{state}}: {{hold}}, on {{basis}}.'),
   t('HOLD_UNREADABLE', 'autopsy_answer', 'Not classified at this snapshot. {{reason}}'),
   t('HOLD_NO_HISTORY', 'autopsy_answer', '{{state}} is read live, without stored history, so no run or outcome is counted yet.'),

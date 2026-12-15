@@ -2,11 +2,13 @@ import { createHash } from 'node:crypto';
 import { isAddress } from '@solana/kit';
 import { LRUCache } from 'lru-cache';
 import { methodology as m, states } from '../shared/methodology.ts';
-import type { DurabilityLevel, ExitLevel, GoldenStage, LiquidityFlow, Meta, State, TokenRow, WalletCheck, WalletGrade, WalletHolding, WalletLiquidityRisk, WalletLiquidityRow } from '../shared/types.ts';
+import type { DurabilityLevel, ExitLevel, GoldenStage, LiquidityFlow, Meta, OutcomeTable, State, TokenRow, WalletCheck, WalletGrade, WalletHolding, WalletLiquidityRisk, WalletLiquidityRow } from '../shared/types.ts';
 import { cgUncached, num, sourceMode } from './coingecko.ts';
 import { constants } from './copy/narratives.ts';
 import { format, say, slot, type Slots } from './copy/render.ts';
-import { heldSince, latestSnapshot, meta, moveChecks, observationsNear, rowsOf } from './store.ts';
+import { heldSince, latestSnapshot, meta, moveChecks, observationsNear, outcomeTable, rowsOf } from './store.ts';
+import { fourReads } from '../shared/regime.ts';
+import { regimeSummary } from './lifecycle/regime.ts';
 import { liquidityFlow } from './lifecycle/liquidity.ts';
 import { durabilityLevel } from './lifecycle/durability.ts';
 import { liveRow, NotFound } from './views/autopsy.ts';
@@ -91,7 +93,7 @@ export function holdingRows(picked: Picked, found: Map<string, Found>, seed: str
     const exit = exitLevel(positionShare);
     const slots: Slots = { share: slot.pct(positionShare), reserve_usd: slot.usd(reserve) };
     return {
-      mint: t.mint, pool: row?.pool ?? null, wallets24h: row?.metrics.wallets?.h24 ?? null, volume24h: row?.metrics.volume?.h24 ?? null, symbol: row?.symbol || t.symbol, name: row?.name || t.name, image: row?.image ?? null,
+      mint: t.mint, pool: row?.pool ?? null, wallets24h: row?.metrics.wallets?.h24 ?? null, buyers24h: row?.metrics.buyers24h ?? null, sellers24h: row?.metrics.sellers24h ?? null, volume24h: row?.metrics.volume?.h24 ?? null, symbol: row?.symbol || t.symbol, name: row?.name || t.name, image: row?.image ?? null,
       valueUsd: t.valueUsd, share: checkedUsd ? t.valueUsd / checkedUsd : 0, priceChange24h: t.priceChange24h,
       source: hit?.source ?? 'none', state: row?.state ?? null, code: row?.code ?? null, score: row ? row.score : null,
       reason: row ? row.reason : say('WALLET_NO_POOL', 'wallet_reason', {}, seed) ?? '',
@@ -154,9 +156,16 @@ export function gradeHolding(h: HoldingRow, asOf: number, seed: string): WalletH
 }
 
 /** Totals, mixes and the generated summary. Pure: the frozen-case test replays it. */
-export function summarize(picked: Picked, rows: HoldingRow[], info: Meta, readAt: string, seed: string): WalletCheck {
+export function summarize(picked: Picked, rows: HoldingRow[], info: Meta, readAt: string, seed: string, outcomes: OutcomeTable | null = null): WalletCheck {
   const asOfTime = info.asOf ? Date.parse(info.asOf) : Date.parse(readAt);
-  const holdings = rows.map((row) => gradeHolding(row, asOfTime, seed));
+  // The four reads of each holding, docs/METHODOLOGY.md#four-reads: the same rules as Token Screener and Token Autopsy.
+  const holdings = rows.map((row) => ({
+    ...gradeHolding(row, asOfTime, seed),
+    reads: fourReads({
+      state: row.state, liquidity: row.liquidity, durability: row.durability,
+      metrics: { wallets: { h1: null, h6: null, h24: row.wallets24h ?? null }, buyers24h: row.buyers24h ?? null, sellers24h: row.sellers24h ?? null, reserveUsd: row.reserveUsd },
+    }, outcomes),
+  }));
   const checkedUsd = holdings.reduce((sum, h) => sum + h.valueUsd, 0);
   const shareOf = (keep: (h: WalletHolding) => boolean) => holdings.filter(keep).reduce((sum, h) => sum + h.share, 0);
   const countOf = (keep: (h: WalletHolding) => boolean) => holdings.filter(keep).length;
@@ -237,6 +246,8 @@ export function summarize(picked: Picked, rows: HoldingRow[], info: Meta, readAt
     narrative: { headline, highlight, body: say('WALLET_BODY', 'wallet_body', slots, seed) ?? '', points, notes },
     holdings,
     liquidity: walletLiquidity(holdings, seed),
+    regime: regimeSummary(holdings.map((h) => ({ mint: h.mint, weight: h.valueUsd, reads: h.reads })), 'wallet', seed),
+    outcomes,
   };
 }
 
@@ -382,5 +393,6 @@ export async function walletCheck(address: string): Promise<WalletCheck> {
   const readAt = new Date().toISOString();
   // The seed never carries the address itself.
   const seed = `${digest(address).slice(0, 16)}|${info.asOf ?? readAt}`;
-  return summarize(picked, holdingRows(picked, found, seed), info, readAt, seed);
+  const outcomes = snapshot ? await outcomeTable(snapshot.asOf).catch(() => null) : null;
+  return summarize(picked, holdingRows(picked, found, seed), info, readAt, seed, outcomes);
 }

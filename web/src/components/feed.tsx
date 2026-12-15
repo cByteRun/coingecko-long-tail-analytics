@@ -62,7 +62,7 @@ function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?
       item.sinceRead === 'move' && 'border-primary/50', item.sinceRead === 'outcome' && 'border-[#a78bfa]/50')}
       style={{ boxShadow: `inset 3px 0 0 ${stateColor[item.to]}` }}>
       <div className="flex items-start justify-between gap-2">
-        <Link to={findingPath(item.mint, snapshotId, item.at, '#state-durability')} className="flex min-w-0 items-center gap-2.5 hover:text-primary">
+        <Link to={findingPath(item.mint, snapshotId, item.at, '#state-hold')} className="flex min-w-0 items-center gap-2.5 hover:text-primary">
           <TokenAvatar image={item.image} mint={item.mint} symbol={item.symbol} size={32} />
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-[15px] font-bold">{item.symbol}</span>

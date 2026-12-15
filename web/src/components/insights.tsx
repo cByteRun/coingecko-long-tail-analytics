@@ -112,8 +112,8 @@ function TokenRoute({ here, data }: { here: (hash: string) => string; data?: Aut
 
 const leaderKind = {
   hot: { label: 'Hottest backed pool', icon: Flame, tone: '#ff8a3d', hash: '#hot', title: 'Most heat signals on a pool that is not losing liquidity' },
-  added: { label: 'Most USD added', icon: ArrowUpRight, tone: 'var(--inflow)', hash: '#liquidity-flow', title: 'Largest reserve gain in USD over the Liquidity Flow window' },
-  lost: { label: 'Most USD lost', icon: ArrowDownRight, tone: 'var(--outflow)', hash: '#liquidity-flow', title: 'Largest reserve loss in USD over the Liquidity Flow window' },
+  added: { label: 'Most USD added', icon: ArrowUpRight, tone: 'var(--inflow)', hash: '#liquidity-pulse', title: 'Largest reserve gain in USD over the Liquidity Flow window' },
+  lost: { label: 'Most USD lost', icon: ArrowDownRight, tone: 'var(--outflow)', hash: '#liquidity-pulse', title: 'Largest reserve loss in USD over the Liquidity Flow window' },
 } as const;
 
 /** One liquidity leader in the rail: token, state, the reserve change in USD and its flow tag. */

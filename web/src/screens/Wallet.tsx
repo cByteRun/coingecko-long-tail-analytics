@@ -24,6 +24,9 @@ import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
 import { cn } from '@/lib/utils';
 import { DurabilityChip } from '@/components/durability';
 import { methodology } from '@shared/methodology';
+import { fourReads } from '@shared/regime';
+import { ReadDots, ReadsPanel, RegimeBar, RegimeChip, RegimeMap, RegimeText, verdictInfo } from '@/components/reads';
+import type { RegimeVerdict } from '@shared/types';
 
 /**
  * A public trader wallet, so the check can be tried without sharing a personal address: one of the busiest wallets of
@@ -301,7 +304,7 @@ function Mixes({ data }: { data: WalletCheck }) {
             <ul className="grid gap-1.5 text-[12.5px]">
               {moved.map((holding) => (
                 <li key={holding.mint} className="grid gap-0.5">
-                  <Link to={`/autopsy/${holding.mint}#state-durability`} className="flex items-center gap-1.5 hover:text-primary">
+                  <Link to={`/autopsy/${holding.mint}#state-hold`} className="flex items-center gap-1.5 hover:text-primary">
                     <span className="font-semibold">{holding.symbol}</span>
                     <span className="size-2 rounded-full" style={{ background: stateColor[holding.move!.from] }} />{holding.move!.from}
                     <span className="text-muted-foreground">→</span>
@@ -440,6 +443,59 @@ function ReadTrust({ holding }: { holding: WalletHolding }) {
  * Each holding as a graded row, laid out like Token Screener: the grade and trend first, then value, state with its
  * trust, liquidity, exit and the first reason. Every sentence is the server's. A click opens the preview.
  */
+/**
+ * Which holdings hold steady and which read at risk of a state change, by the four reads of the Token Autopsy decision
+ * strip. Left: value by verdict and the holdings in each. Right: the regime map, liquidity move against the base rate of
+ * the holding's state and pool depth. docs/METHODOLOGY.md#four-reads.
+ */
+function WalletRegime({ data, onSelect }: { data: WalletCheck; onSelect: (mint: string) => void }) {
+  const held = data.holdings.filter((holding) => holding.reads);
+  if (!held.length) return null;
+  const order: RegimeVerdict[] = ['risk', 'watch', 'steady', 'unread'];
+  return (
+    <Card id="wallet-regime" className="scroll-mt-16">
+      <CardHeader className="flex-col items-start gap-0">
+        <CardTitle>Holds steady or at risk of a state change <InfoTip>{`Each holding gets the four reads of the Token Autopsy decision strip: who trades it (24h wallet sides), liquidity (Liquidity Flow, LP removal), a day later (how often tokens of its state and pool depth read Dormant or Unknown ${methodology.strip.outcomeHours}h on) and does it hold (State Durability). At risk: ${methodology.regime.riskMarks} or more risk reads. Holds steady: no risk read and ${methodology.regime.steadyMarks} or more good. Counts of readings, not a probability or advice.`}</InfoTip></CardTitle>
+        <CardDescription>The four Autopsy reads for every holding: who trades it, liquidity, a day later, does it hold.</CardDescription>
+      </CardHeader>
+      <CardContent className="mt-3 grid gap-4 lg:grid-cols-2">
+        <div className="grid content-start gap-3">
+          <RegimeBar regime={data.regime} unit="value" />
+          <RegimeText lines={data.regime.text} />
+          <div className="grid gap-2">
+            {order.map((verdict) => {
+              const list = held.filter((holding) => holding.reads!.verdict === verdict).sort((a, b) => b.valueUsd - a.valueUsd);
+              if (!list.length) return null;
+              return (
+                <div key={verdict} className="rounded-lg border p-2" style={{ borderColor: `color-mix(in srgb, ${verdictInfo[verdict].color} 35%, transparent)` }}>
+                  <p className="mb-1 flex items-center gap-2 text-[12px]"><RegimeChip verdict={verdict} /><span className="text-muted-foreground num">{count(list.length)} · {usd(list.reduce((sum, h) => sum + h.valueUsd, 0))}</span></p>
+                  <ul className="grid gap-1">
+                    {list.slice(0, 5).map((holding) => (
+                      <li key={holding.mint}>
+                        <button type="button" onClick={() => onSelect(holding.mint)} className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-md px-1 py-0.5 text-left text-[12px] hover:bg-white/5">
+                          <span className="flex min-w-0 items-center gap-1.5 truncate font-semibold">{holding.state && <span className="size-2 shrink-0 rounded-full" style={{ background: stateColor[holding.state] }} />}${holding.symbol.toUpperCase()}</span>
+                          <ReadDots reads={holding.reads!} verdict={false} />
+                          <span className="w-16 text-right num">{usd(holding.valueUsd)}</span>
+                        </button>
+                      </li>
+                    ))}
+                    {list.length > 5 && <li className="px-1 text-[11px] text-muted-foreground">+{list.length - 5} more in Checked Holdings</li>}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <RegimeMap onSelect={onSelect} points={held.map((holding) => ({
+          mint: holding.mint, symbol: holding.symbol, weight: holding.valueUsd, reads: holding.reads!,
+          flow: holding.liquidity && holding.liquidity.level !== 'Unknown' ? holding.liquidity.change : null,
+          faded: holding.reads!.faded ? holding.reads!.faded.k / holding.reads!.faded.n : null,
+        }))} />
+      </CardContent>
+    </Card>
+  );
+}
+
 function Holdings({ data, selected, onSelect, filter, setFilter }: {
   data: WalletCheck; selected?: string; onSelect: (mint: string) => void; filter: WalletGrade | 'all'; setFilter: (grade: WalletGrade | 'all') => void;
 }) {
@@ -471,7 +527,7 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
         <Table className="text-[12px]">
           <TableHeader>
             <TableRow>
-              {([['Token', 'pl-4'], ['Grade · main reason'], ['Value · weight'], ['Lifecycle · trust'], [`Liquidity (${methodology.liquidityFlow.hours}h)`], ['Exit (your position)', 'pr-4']] as [string, string?][])
+              {([['Token', 'pl-4'], ['Grade · main reason'], ['Four reads'], ['Value · weight'], ['Lifecycle · trust'], [`Liquidity (${methodology.liquidityFlow.hours}h)`], ['Exit (your position)', 'pr-4']] as [string, string?][])
                 .map(([label, extra]) => <TableHead key={label} className={cn('h-9 text-[11px] leading-tight', extra)}>{label}</TableHead>)}
             </TableRow>
           </TableHeader>
@@ -494,6 +550,7 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
                       {holding.flags.length > 1 && <span className="text-[10.5px] text-muted-foreground">+{holding.flags.length - 1} more</span>}</span>
                     {first && FlagIcon && <span className={cn('mt-1 flex gap-1.5 text-[11.5px] leading-snug', flagTone[first.kind])}><FlagIcon className="mt-0.5 size-3 shrink-0" /><span className="text-foreground/80"><Marked text={first.text} /></span></span>}
                   </TableCell>
+                  <TableCell>{holding.reads ? <ReadDots reads={holding.reads} mint={holding.mint} className="flex-col items-start" /> : <span className="text-[10.5px] text-muted-foreground">—</span>}</TableCell>
                   <TableCell className="min-w-[110px]">
                     <span className="block font-semibold num">{usd(holding.valueUsd)}</span>
                     <span className="mt-1 flex items-center gap-1.5"><span className="h-1.5 w-14 overflow-hidden rounded-full bg-white/[0.07]"><span className="block h-full rounded-full bg-primary" style={{ width: `${(holding.share / max) * 100}%` }} /></span><span className="text-[11px] text-muted-foreground num">{pct(holding.share)}</span></span>
@@ -544,6 +601,8 @@ function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHoldi
         <ExternalButtons mint={holding.mint} pool={holding.pool} />
       </header>
       <div className="flex min-h-0 flex-col gap-3 p-3.5 xl:overflow-y-auto">
+        {holding.reads && <ReadsPanel reads={holding.reads} state={holding.state} mint={holding.mint} liquidity={holding.liquidity} durability={holding.durability}
+          metrics={{ wallets: { h1: null, h6: null, h24: holding.wallets24h ?? null }, buyers24h: holding.buyers24h ?? null, sellers24h: holding.sellers24h ?? null, reserveUsd: holding.reserveUsd }} />}
         <section aria-label="Why this grade">
           <p className="mb-1.5 text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase">Why {meta.label.toLowerCase()}</p>
           <ul className="grid gap-1.5">
@@ -632,7 +691,7 @@ function WatchlistCheck() {
       <CardContent className="mt-2">
         {rows.length > 0 && (
           <Table>
-            <TableHeader><TableRow><TableHead>Token</TableHead><TableHead>State</TableHead><TableHead>Last move</TableHead><TableHead>Liquidity flow ({methodology.liquidityFlow.hours}h)</TableHead><TableHead>{usd(methodology.positionProbeUsd)} Exit</TableHead><TableHead className="min-w-[260px]">Why this state</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Token</TableHead><TableHead>State</TableHead><TableHead>Four reads</TableHead><TableHead>Last move</TableHead><TableHead>Liquidity flow ({methodology.liquidityFlow.hours}h)</TableHead><TableHead>{usd(methodology.positionProbeUsd)} Exit</TableHead><TableHead className="min-w-[260px]">Why this state</TableHead></TableRow></TableHeader>
             <TableBody>
               {[...rows].sort((a, b) => Number(flagged.includes(b)) - Number(flagged.includes(a))).map((row) => (
                 <TableRow key={row.mint} className={cn(flagged.includes(row) && 'bg-zombie/[0.05]')}>
@@ -640,6 +699,7 @@ function WatchlistCheck() {
                     {flagged.includes(row) ? <AlertTriangle className="size-3.5 shrink-0 text-zombie" aria-label="Flagged" /> : <CheckCircle2 className="size-3.5 shrink-0 text-alive" aria-label="Not flagged" />}
                     <GradedAvatar image={row.image} symbol={row.symbol} mint={row.mint} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} />${row.symbol.toUpperCase()}</Link><ExternalIcons mint={row.mint} pool={row.pool} className="mt-1 ml-[22px]" /></TableCell>
                   <TableCell><span className="flex flex-wrap items-center gap-1"><StateBadge state={row.state} icon />{row.golden && row.golden.stage !== 'confirmed' && <span className="rounded-md border border-golden/40 bg-golden/10 px-1.5 py-[1px] text-[10.5px] font-semibold text-golden">{goldenStageLabel[row.golden.stage]}</span>}</span></TableCell>
+                  <TableCell><ReadDots reads={fourReads(row, tokens.data?.outcomes)} mint={row.mint} className="flex-col items-start" /></TableCell>
                   <TableCell className="text-[12.5px] text-muted-foreground">{row.previousState && row.changedAt ? <>{row.previousState} → {row.state} · {ago(row.changedAt)}</> : 'No recorded move'}</TableCell>
                   <TableCell><FlowCell flow={row.liquidity} /></TableCell>
                   <TableCell>{row.probe ? <span className={cn('rounded-full border px-2 py-0.5 text-[12px] font-semibold', exitTone[row.probe.level])}>{row.probe.level}</span> : '—'}</TableCell>
@@ -689,6 +749,7 @@ export function Wallet() {
           <WalletLiquidity data={data} onSelect={inspect} />
           <Kpis data={data} />
           <ReadDetails data={data} />
+          <WalletRegime data={data} onSelect={(mint) => { inspect(mint); document.getElementById('holdings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
           <div id="holdings" className={cn('grid scroll-mt-20 items-start gap-3', active && 'xl:grid-cols-[minmax(0,1fr)_380px]')}>
             <Holdings data={data} selected={active?.mint} onSelect={inspect} filter={filter} setFilter={setFilter} />
             {active && <div className="min-w-0 self-start xl:sticky xl:top-[calc(var(--chrome-h)+0.5rem)]"><HoldingPreview key={active.mint} holding={active} snapshotId={undefined} onClose={() => setSelected(null)} /></div>}

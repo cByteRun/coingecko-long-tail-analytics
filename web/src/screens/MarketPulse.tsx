@@ -27,6 +27,7 @@ import { ShareDialog } from './ShareDialog';
 import { ControlsCard, MoveConfirmCard } from '@/components/checks';
 import { MemoryStrip } from '@/components/memory';
 import { HotPanel } from '@/components/hot';
+import { DayLaterPanel, RegimeBar, RegimeText } from '@/components/reads';
 
 
 export function DateChip({ asOf }: { asOf: string | null }) {
@@ -612,6 +613,10 @@ export function MarketPulse() {
           <MemoryStrip data={data} />
           {data.scope !== 'watch' && liquidity.data?.hot && <HotPanel id="hot" data={liquidity.data} />}
           {data.read && <LifecycleReadCard id="the-read" read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
+          {data.outcomes && <DayLaterPanel id="day-later" table={data.outcomes} title="Which tokens hold steady, and what came a day later?" lead={data.regime ? <>
+            <RegimeBar regime={data.regime} onPick={(verdict) => navigate(`/screener?regime=${verdict}&sort=regime${data.scope === 'trending' ? '&trending=1' : ''}`)} />
+            <RegimeText lines={data.regime.text} />
+          </> : undefined} />}
           <section id="outcomes" aria-labelledby="outcomes-title" className="scroll-mt-20">
             <h2 id="outcomes-title" className="mb-0.5 flex items-center gap-2 px-1 text-[15px] font-semibold">Did yesterday’s calls hold?
               <InfoTip>Four checks on the states, each with its own rule in the validation ledger: whether a move survives the next snapshot, whether healthy markets stay quiet, where an earlier snapshot’s states went, and states locked before their outcome.</InfoTip></h2>
