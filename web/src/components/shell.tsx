@@ -159,6 +159,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild><Link to="/screener?watch=1"><Star />My watchlist</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/saved"><Bookmark />Saved drafts</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/guide"><Compass />How to use</Link></DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

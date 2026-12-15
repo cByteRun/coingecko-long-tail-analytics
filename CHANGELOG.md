@@ -2,6 +2,16 @@
 
 All notable changes to Token Pulse are recorded here, newest first, grouped by date (UTC). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): each date lists **Added**, **Changed**, **Fixed** and **Removed**, in that order, and leaves out empty groups. Token Pulse ships from `main` and has no release numbers; analytical rules carry the methodology version from [shared/methodology.ts](shared/methodology.ts), whose full record is the [Version history](docs/METHODOLOGY.md#version-history). How to write an entry: [Changelog rules](AGENTS.md#keeping-the-changelog).
 
+## Unreleased
+
+### Added
+
+- **How to use Token Pulse** — a new `/guide` screen, opened from the top of the left rail and the top-bar menu: the five-step daily routine (Market Pulse, Lifecycle Feed, Token Autopsy, Wallet Check, share), what to filter in Token Screener when you hold or trade a token, a path for writers, the seven states, and the notice that readings are signals, not advice.
+
+### Fixed
+
+- **Daily Research card on Market Pulse** — the bookmark only stored the edition id and gave no feedback. **Save X draft** now saves the edition's X draft with its PNG to Saved drafts and turns into **Saved**, a link to them. The download icon, which printed Market Pulse, now downloads the research PNG.
+
 ## 2026-12-15
 
 ### Added

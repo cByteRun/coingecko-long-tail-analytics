@@ -6,7 +6,7 @@ import { outcomeLabel } from '@/components/verdict';
 import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ArrowRight, Bookmark, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Layers, Search, Activity, Sprout, HelpCircle } from 'lucide-react';
+import { ArrowRight, CalendarDays, CheckCircle2, Download, FileText, Share2, Sparkles, Layers, Search, Activity, Sprout, HelpCircle } from 'lucide-react';
 import type { Pulse, PulseScope, SegmentKind, SegmentMetric, SegmentMoves, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,9 +21,10 @@ import { FlowBadge, LiquidityMapPanel, useFlowMap } from '@/components/liquidity
 import { readLastVisit, writeLastVisit } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 import { LifecycleReadCard } from '@/components/read';
-import { count, date, dateTime, pct, pp, time } from '@/lib/format';
+import { count, date, dateTime, pct, pp, researchPng, time } from '@/lib/format';
 import { GradeChip, GradeDefinition, GradedAvatar } from '@/components/watch';
-import { MarketFindingShare, ShareDialog, TokenFindingShare } from './ShareDialog';
+import { MarketFindingShare, SaveResearchDraft, ShareDialog, TokenFindingShare } from './ShareDialog';
+import { plain } from '@shared/marks';
 import { ControlsCard, MoveConfirmCard } from '@/components/checks';
 import { MemoryStrip } from '@/components/memory';
 import { HotPanel } from '@/components/hot';
@@ -358,8 +359,8 @@ function ResearchCard({ data, onShare }: { data: Pulse; onShare: () => void }) {
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild><Link to={`/research/${report.id}`}>Read Full Research <ArrowRight /></Link></Button>
               <Button variant="outline" onClick={onShare}><Share2 /> Share</Button>
-              <Button variant="outline" size="icon" aria-label="Export PDF" title="Export PDF" onClick={() => window.print()}><Download /></Button>
-              <Button variant="outline" size="icon" aria-label="Save" title="Save" onClick={() => localStorage.setItem('saved-report', report.id)}><Bookmark /></Button>
+              <Button variant="outline" size="icon" asChild><a href={researchPng(report.id)} download={`token-pulse-${report.id}.png`} aria-label="Download research PNG" title="Download research PNG"><Download /></a></Button>
+              <SaveResearchDraft reportId={report.id} title={plain(report.title)} />
             </div>
           </>
         )}

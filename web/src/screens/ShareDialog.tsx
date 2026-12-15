@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Bookmark, Copy, Download, ExternalLink, Share2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Copy, Download, ExternalLink, Share2 } from 'lucide-react';
+import { Link } from 'react-router';
 import { saveDraft, useSavedDrafts } from '@/lib/saved';
 import type { LiveShareCard, PulseScope, ResearchReport } from '@shared/types';
 import { Button } from '@/components/ui/button';
@@ -125,6 +126,40 @@ export function ResearchFindingShare({ reportId, topic, label }: { reportId: str
       link: `/api/share/research/${reportId}/${topic}`, filename: `token-pulse-${topic}-${reportId}.png`,
     }} />}
   </>;
+}
+
+/** Saves the edition's X draft (the server's post lines with attribution and link, plus its PNG) to Saved drafts in one click. */
+export function SaveResearchDraft({ reportId, title }: { reportId: string; title: string }) {
+  const drafts = useSavedDrafts();
+  const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle');
+  const path = `/research/${reportId}`;
+  const saved = drafts.some((draft) => draft.path === path);
+  const save = async () => {
+    setStatus('saving');
+    try {
+      const report = await get<ResearchReport>(`/api/research/${reportId}`);
+      const link = new URL(`/api/share/research/${reportId}`, location.origin).href;
+      const text = researchPost(report, link);
+      const ok = saveDraft({ id: `${path}|${text}`, path, title: report.title ?? title, text, png: researchPng(reportId),
+        filename: `token-pulse-${reportId}.png`, savedAt: new Date().toISOString() });
+      setStatus(ok ? 'idle' : 'error');
+    } catch {
+      setStatus('error');
+    }
+  };
+  if (saved) {
+    return (
+      <Button variant="outline" asChild title="Draft saved. Open Saved drafts">
+        <Link to="/saved"><BookmarkCheck /> Saved</Link>
+      </Button>
+    );
+  }
+  return (
+    <Button variant="outline" disabled={status === 'saving'} onClick={() => void save()}
+      title={status === 'error' ? 'Could not save the draft. Try again.' : 'Save the X draft and PNG to Saved drafts'}>
+      <Bookmark /> {status === 'saving' ? 'Saving…' : status === 'error' ? 'Retry save' : 'Save X draft'}
+    </Button>
+  );
 }
 
 export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogProps) {
