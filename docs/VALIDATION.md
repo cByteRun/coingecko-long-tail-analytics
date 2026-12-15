@@ -153,6 +153,8 @@ Liquid-reference false alarms, v0.1: Zombie 0 of 2, Exit Low 2 of 2 (BOME, ZEC).
 
 ### Format check
 
+On snapshot 2195 (2026-12-15 07:09 UTC), the TRUMP category export matched the Screener's Direct DEX rank (8 of 205). The full DEX map exported 1,324 tokens across 11 venues, with Raydium's −$649.3K change across 20 paired pools. The Direct DEX filter exported 205 tokens across seven venues, with Raydium's −$516.96K change across 15 paired pools. Both PNGs were 1200 × 675 and both drafts fit the X budget with a public evidence link. The browser also exercised the two export actions and checked an enriched token's selected marker. Agent verification.
+
 On snapshot 2189 (2026-12-15 05:38 UTC), HAMX showed 118.9× 24h volume / main-pool reserve in the Screener table, side panel and X draft. The archived Alive → Zombie move on 2026-12-14 22:20 UTC still exported its recorded 29.4×. An API check for HAMX, QEPE, xSOL, JOB and Suzy matched each Screener state and stored reason to its snapshot card, verified the same public PNG bytes, and checked the pinned Rule audit link. Agent verification.
 
 On snapshot 2189 (2026-12-15 05:38 UTC), three Market Pulse findings, a Lifecycle Feed move and six focused Token Autopsy findings for POIS returned 1200 × 675 PNGs. The ten X drafts used 187–274 of 280 characters with the CoinGecko footer and a sample public evidence URL. The eight public previews returned the same PNG bytes as their dialogs. Wallet Map and Pool depth linked directly to the pinned Autopsy, with the trade-window time and pool reading identified separately from the state snapshot. The browser check also opened the Screener reserve-change card and Daily Research from the Market Pulse lead. Agent verification, no blind labels.

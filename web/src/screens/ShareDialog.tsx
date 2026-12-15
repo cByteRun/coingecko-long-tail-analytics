@@ -44,7 +44,7 @@ function ShareStatus({ error, label, retry, wait = '10 seconds' }: { error: Erro
 }
 
 /** `link` is the public share URL that unfurls; `path` is the screen it opens. */
-type LiveCardSource = { api: string; path: string; link?: string; title: string; filename: string };
+type LiveCardSource = { api: string; path: string; link?: string; title: string; filename: string; body?: { snapshot: number; mints: string[] } };
 type ShareDialogProps = { open: boolean; onOpenChange: (open: boolean) => void } &
   ({ reportId: string; live?: never } | { reportId?: never; live: LiveCardSource });
 
@@ -97,6 +97,19 @@ export function MarketFindingShare({ topic, snapshotId, label }: { topic: Market
   </>;
 }
 
+export function DexMapShareButton({ snapshot, mints, query }: { snapshot: number; mints: string[]; query: string }) {
+  const [source, setSource] = useState<LiveCardSource>();
+  return <>
+    <Button type="button" variant="outline" size="sm" onClick={() => {
+      const params = new URLSearchParams(query);
+      params.set('snapshot', String(snapshot));
+      setSource({ api: '/api/tokens/dex-map/share', path: `/screener?${params}#dex-map`,
+        body: { snapshot, mints }, title: 'Liquidity by DEX', filename: `token-pulse-dex-map-${snapshot}.png` });
+    }}><Share2 /> Share DEX map</Button>
+    {source && <ShareDialog live={source} open onOpenChange={(open) => { if (!open) setSource(undefined); }} />}
+  </>;
+}
+
 export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogProps) {
   const [copied, setCopied] = useState('');
   const [saveError, setSaveError] = useState(false);
@@ -128,8 +141,15 @@ export function ShareDialog({ open, onOpenChange, reportId, live }: ShareDialogP
     },
   });
   const liveCard = useQuery({
-    queryKey: ['live-share-card', live?.api], enabled: open && !!live, refetchOnWindowFocus: false, retry: false, networkMode: 'always',
-    queryFn: ({ signal }) => get<LiveShareCard>(live!.api, requestSignal(signal, 25_000)),
+    queryKey: ['live-share-card', live?.api, live?.body], enabled: open && !!live, refetchOnWindowFocus: false, retry: false, networkMode: 'always',
+    queryFn: async ({ signal }) => {
+      if (!live?.body) return get<LiveShareCard>(live!.api, requestSignal(signal, 25_000));
+      const response = await fetch(live.api, { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(live.body), signal: requestSignal(signal, 25_000) });
+      const data = await response.json();
+      if (!response.ok) throw new CardRequestError(response.status, data.error ?? `HTTP ${response.status}`);
+      return data as LiveShareCard;
+    },
   });
   const reportPreview = usePreviewUrl(card.data);
   const previewUrl = live ? (liveCard.data ? `data:image/png;base64,${liveCard.data.png}` : undefined) : reportPreview;

@@ -51,4 +51,11 @@ describe('categoryMap', () => {
     const token = row('x', 1000, 'Alive', 'Unclassified');
     expect(categoryMap({ token, rows: [...rows, token], seed: 's' })).toMatchObject({ key: 'launchpad', name: 'Pump.fun' });
   });
+
+  it('includes the selected token when its enriched category differs from the stored row', () => {
+    const token = row('x', 90000, 'Alive', 'Meme');
+    const map = categoryMap({ token, rows: [...rows, row('x', 90000, 'Alive', 'Unclassified')], seed: 's' });
+    expect(map).toMatchObject({ name: 'Meme', n: 25, rank: 1 });
+    expect(map.points.filter((point) => point.self).map((point) => point.mint)).toEqual(['x']);
+  });
 });

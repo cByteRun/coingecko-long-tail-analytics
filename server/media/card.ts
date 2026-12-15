@@ -6,7 +6,9 @@ import satori from 'satori';
 import { methodology, states } from '../../shared/methodology.ts';
 import { walletMapSide } from '../../shared/participants.ts';
 import { fitPost, fitsPost, marketShareTopics, tokenShareTopics, xLength, xLimit, type MarketShareTopic, type TokenShareTopic } from '../../shared/share.ts';
-import type { Autopsy, FlowRow, LineKind, LiquidityMap, ResearchReport, State, SurvivalStudy, WatchGrade, WhoGroup } from '../../shared/types.ts';
+import type { Autopsy, FlowRow, LineKind, LiquidityMap, Meta, ResearchReport, State, SurvivalStudy, WatchGrade, WhoGroup } from '../../shared/types.ts';
+import { dexMapReading, mapJitter, type DexMapRow } from '../../shared/dex-map.ts';
+import { peerSpan } from '../../shared/peer-map.ts';
 import { constants, goldenSlots, rates, strongestHits } from '../copy/narratives.ts';
 import { say, slot, type Slots } from '../copy/render.ts';
 import { probeExit } from '../exit.ts';
@@ -95,7 +97,8 @@ type Column =
   | { title: string; kpis: { label: string; value: string; change?: string | null; up?: boolean | null }[] }
   | { title: string; bars: { label: string; value: number; text: string; color: string }[] }
   | { title: string; sequence: State[]; from: string; to: string }
-  | { title: string; plot: { x: number; y: number; radius: number; color: string }[]; scale: string; range: string }
+  | { title: string; plot: { x: number; y: number; radius: number; color: string; focus?: boolean }[]; scale: string; range: string; labels?: string[] }
+  | { title: string; dex: NonNullable<ReturnType<typeof dexMapReading>> }
   | { title: string; tokens: { symbol: string; state: State; grade?: WatchGrade }[] };
 
 interface CardModel {
@@ -181,14 +184,36 @@ function column(item: Column): Node {
     const even = methodology.traders.evenShare * 90 / 1.1;
     body.push(h('div', { justifyContent: 'space-between', fontSize: 14, color: ink.soft }, h('span', {}, item.scale), h('span', {}, item.range)));
     body.push(h('div', { height: 166, background: '#0b0d16', borderRadius: 8, position: 'relative' },
-      h('div', { position: 'absolute', left: `${50 - even / 2}%`, width: `${even}%`, height: 166, background: '#b99bff22' }),
+      item.labels ? null : h('div', { position: 'absolute', left: `${50 - even / 2}%`, width: `${even}%`, height: 166, background: '#b99bff22' }),
       h('div', { position: 'absolute', left: '50%', width: 1, height: 166, background: ink.line }),
-      ...item.plot.map(({ x, y, radius, color }) => h('div', {
+      ...item.plot.map(({ x, y, radius, color, focus }) => h('div', {
         position: 'absolute', left: `${5 + x * 90}%`, top: `${10 + (1 - y) * 80}%`, width: radius * 2,
         height: radius * 2, marginLeft: -radius, marginTop: -radius, borderRadius: radius,
-        background: `${color}80`, border: `1px solid ${color}`,
+        background: `${color}80`, border: focus ? '3px solid #ffffff' : `1px solid ${color}`,
       }))));
-    body.push(h('div', { justifyContent: 'space-between', fontSize: 14, color: ink.soft }, ...['Sold only', 'Even net', 'Bought only'].map((label) => h('span', {}, label))));
+    body.push(h('div', { justifyContent: 'space-between', fontSize: 14, color: ink.soft }, ...(item.labels ?? ['Sold only', 'Even net', 'Bought only']).map((label) => h('span', {}, label))));
+  } else if ('dex' in item) {
+    const { lanes, min, max } = item.dex;
+    const axis = (reserve: number) => 2 + 96 * (Math.log10(reserve) - min) / (max - min || 1);
+    const cell = (label: string, width: number, color = ink.soft) => h('div', { width, justifyContent: width === 150 ? 'flex-start' : 'flex-end', color }, label);
+    body.push(h('div', { alignItems: 'center', fontSize: 13 },
+      cell('DEX · tokens', 150), h('div', { flex: 1, justifyContent: 'space-between', color: ink.muted },
+        h('span', {}, 10 ** min < 0.01 ? '<$0.01' : format(10 ** min, 'usd')), h('span', {}, 'Main pool reserve · log scale'), h('span', {}, format(10 ** max, 'usd'))),
+      cell('Reserve', 120), cell(`~${methodology.liquidityFlow.hours}h net · read twice`, 200)));
+    for (const lane of lanes) {
+      const { flow } = lane;
+      const volume = Math.max(1, ...lane.list.map((row) => row.metrics.volume.h24 ?? 0));
+      body.push(h('div', { alignItems: 'center', fontSize: 16, height: 30, borderBottom: `1px solid ${ink.line}` },
+        cell(`${lane.name} · ${lane.list.length}`, 150),
+        h('div', { flex: 1, height: 24, position: 'relative', background: '#0b0d16' }, ...lane.list.map((row) => {
+          const size = 3 + 7 * Math.sqrt((row.metrics.volume.h24 ?? 0) / volume);
+          return h('div', { position: 'absolute', left: `${axis(row.metrics.reserveUsd!)}%`, top: 3 + 12 * mapJitter(row.mint),
+            width: size, height: size, borderRadius: size, background: `${stateHue[row.state]}88` });
+        })),
+        cell(format(lane.reserve, 'usd'), 120, ink.text),
+        cell(flow.read ? `${flow.net > 0 ? '+' : flow.net < 0 ? '−' : ''}${format(Math.abs(flow.net), 'usd')} · ${flow.read} pools` : 'No paired read', 200, flow.read ? colorFlow(flow.net) : ink.muted)));
+    }
+    body.push(h('div', { gap: 14, fontSize: 13 }, ...states.map((state) => h('span', { color: stateHue[state] }, state))));
   } else {
     item.tokens.slice(0, 4).forEach((token) => body.push(h('div', { justifyContent: 'space-between', alignItems: 'center' },
       h('div', { fontSize: 19, fontWeight: 700, color: ink.text, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }, token.symbol),
@@ -197,7 +222,7 @@ function column(item: Column): Node {
         pill(token.state, 13)))));
   }
   return h('div', {
-    flexDirection: 'column', gap: 12, flex: 1, minWidth: 0, padding: '18px 22px', borderRadius: 18,
+    flexDirection: 'column', gap: 'dex' in item ? 4 : 12, flex: 1, minWidth: 0, padding: '18px 22px', borderRadius: 18,
     border: `1px solid ${'checks' in item ? gradeHue[item.grade] + '66' : ink.line}`, background: ink.panel,
   }, h('div', { fontSize: 14, fontWeight: 700, color: 'checks' in item ? gradeHue[item.grade] : '#7ff5c1', letterSpacing: 2, textTransform: 'uppercase' }, item.title), ...body);
 }
@@ -443,7 +468,7 @@ function topicPost(asOf: string, headline: string, dek: string | null = null, se
 
 /** Topic cards read the same evidence as the block that opens them. Null means the evidence is unavailable. */
 export function tokenTopicModel(view: Autopsy, topic: TokenShareTopic) {
-  const { token, meta, who, liquidityFlow: flow, story, answer, outcome, depth, golden } = view;
+  const { token, meta, who, liquidityFlow: flow, story, answer, outcome, depth, golden, category } = view;
   if (!meta.asOf || meta.snapshotId == null) return null;
   const asOf = meta.asOf;
   const seed = `${token.mint}|${asOf}|${topic}`;
@@ -458,6 +483,36 @@ export function tokenTopicModel(view: Autopsy, topic: TokenShareTopic) {
   let columns: Column[];
   let notices: (string | null)[] = [];
   switch (topic) {
+    case 'category': {
+      const points = category.points.filter((point) => point.reserveUsd > 0);
+      const self = points.find((point) => point.self);
+      if (category.rank == null || points.length < 2 || !self) return null;
+      const title = category.key === 'launchpad' && category.name !== 'Direct DEX'
+        ? `tokens launched on ${category.name}` : `${category.name} tokens`;
+      headline = postLine('SHARE_CATEGORY_RANK', { rank: slot.text(`#${category.rank}`), n: slot.count(category.n),
+        category: slot.text(title), reserve: slot.usd(self.reserveUsd) });
+      const turnover = (point: typeof self) => point.volumeUsd / point.reserveUsd;
+      dek = postLine('SHARE_CATEGORY_TURNOVER', { volume: slot.usd(self.volumeUsd), turnover: slot.x(turnover(self)) });
+      const xs = points.map((point) => Math.log10(point.reserveUsd));
+      const ys = points.map((point) => Math.log10(Math.max(0.001, turnover(point))));
+      const [x0, x1] = peerSpan(xs, 0.15);
+      const [y0, y1] = peerSpan(ys, 0.2);
+      const position = (value: number, lo: number, hi: number) => Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
+      const multiple = (value: number) => value < 0.01 ? '<0.01×' : `${new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(value)}×`;
+      columns = [{
+        title: `${points.length} plotted · white ring marks $${ticker}`,
+        scale: '24h volume / reserve · log scales',
+        range: `${multiple(10 ** y0)} to ${multiple(10 ** y1)}`,
+        labels: [10 ** x0 < 0.01 ? '<$0.01' : format(10 ** x0, 'usd'), 'Main pool reserve', format(10 ** x1, 'usd')],
+        plot: points.map((point, index) => ({ x: position(xs[index], x0, x1), y: position(ys[index], y0, y1),
+          radius: point.self ? 11 : 4, color: stateHue[point.state], focus: point.self })).sort((a, b) => Number(a.focus) - Number(b.focus)),
+      }, { title: 'Selected token · snapshot', kpis: [
+        { label: 'Main pool reserve', value: format(self.reserveUsd, 'usd') },
+        { label: 'Trading volume · 24h', value: format(self.volumeUsd, 'usd') },
+        { label: 'Wallets · 24h', value: format(self.wallets, 'count') },
+      ] }];
+      break;
+    }
     case 'snapshot': {
       headline = postLine('POST_TOKEN_STATE', {});
       dek = token.reason;
@@ -661,6 +716,26 @@ export async function marketShare(data: LiquidityMap, topic: MarketShareTopic) {
   if (!model) return null;
   const { card, ...result } = model;
   return { ...result, png: (await renderModel(card)).toString('base64') };
+}
+
+export async function dexMapShare(rows: DexMapRow[], meta: Meta) {
+  const dex = dexMapReading(rows);
+  if (!meta.asOf || !dex) return null;
+  const asOf = meta.asOf;
+  const seed = `${asOf}|dex-map`;
+  const headline = say('SHARE_DEX_MAP', 'x_post', {
+    reserve: slot.usd(dex.total), n: slot.count(dex.pooled.length), venues: slot.count(dex.ranked.length),
+  }, seed)!;
+  const lead = dex.lanes.filter((lane) => lane.name !== 'Other' && lane.flow.read > 0)
+    .sort((a, b) => Math.abs(b.flow.net) - Math.abs(a.flow.net))[0];
+  const dek = lead && lead.flow.net !== 0 ? say('SHARE_DEX_NET', 'x_post', {
+    venue: slot.text(lead.name), hours: slot.count(methodology.liquidityFlow.hours),
+    net: slot.text(`${lead.flow.net > 0 ? '+' : '−'}${format(Math.abs(lead.flow.net), 'usd')}`), read: slot.count(lead.flow.read),
+  }, seed) : null;
+  const card: CardModel = { feature: true, label: 'Token Screener', asOf, subject: { title: 'Liquidity by DEX' },
+    headline, dek, columns: [{ title: 'Filtered view · one dot per token', dex }],
+    notices: [say('SHARE_RESERVE_NOTE', 'notice', {}, seed)] };
+  return { post: topicPost(asOf, headline, dek, seed), png: (await renderModel(card)).toString('base64') };
 }
 
 export async function survivalShare({ insight, meta, takeaways, launchpads }: SurvivalStudy, scope: string[]) {

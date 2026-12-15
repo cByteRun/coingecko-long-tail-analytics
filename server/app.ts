@@ -5,7 +5,7 @@ import { etag } from 'hono/etag';
 import { timing } from 'hono/timing';
 import { z } from 'zod';
 import { CoinGeckoError } from './coingecko.ts';
-import { marketShare, researchCard, researchPost, researchThread, survivalShare, tokenShare } from './media/card.ts';
+import { dexMapShare, marketShare, researchCard, researchPost, researchThread, survivalShare, tokenShare } from './media/card.ts';
 import { marketShareTopics, tokenShareTopics, type MarketShareTopic, type TokenShareTopic } from '../shared/share.ts';
 import { createReport, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
 import { takeSnapshot } from './snapshot.ts';
@@ -103,6 +103,19 @@ app.get('/api/liquidity/pools', async (c) => {
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
   return c.json(await cachedPoolFlows(selected.data));
 });
+app.post('/api/tokens/dex-map/share', async (c) => {
+  if (!sameOrigin(c.req.header('origin'), c.req.url)) return c.json({ error: 'Open Token Pulse on its own origin.' }, 403);
+  const request = z.object({ snapshot: snapshotId.pipe(z.number()), mints: z.array(mint).min(2).max(5000) })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!request.success) return c.json({ error: 'A snapshot and the filtered tokens are required.' }, 400);
+  const { snapshot, mints } = request.data;
+  const data = await cachedScreener(snapshot);
+  const ids = new Set(mints);
+  const rows = data.tokens.filter((row) => ids.has(row.mint));
+  if (rows.length !== ids.size) return c.json({ error: 'Some tokens are unavailable in the selected snapshot.' }, 404);
+  const card = await dexMapShare(rows, data.meta);
+  return card ? c.json(card) : c.json({ error: 'There are too few pooled tokens to share this map.' }, 404);
+});
 app.get('/api/tokens/:mint/chart', async (c) => {
   const pool = c.req.query('pool');
   return c.json(await tokenChart(mint.parse(c.req.param('mint')), mint.parse(pool)));
@@ -161,7 +174,8 @@ const shareCard = async (id: string, snapshot: number | undefined, move: string 
   const view = await readAutopsy(id, snapshot, move);
   // The pinned move is part of the key: two findings on one token at one snapshot are two cards.
   const card = await cachedCard(`${id}|${view.meta.snapshotId ?? view.meta.asOf}|${view.pin?.move?.at ?? ''}|${topic ?? ''}`, async () => {
-    const result = topic ? await tokenShare(view, topic) : await tokenShare(view);
+    const category = topic === 'category' ? await cachedDepth(id, view.meta.snapshotId) : null;
+    const result = topic ? await tokenShare(category ? { ...view, category: category.category } : view, topic) : await tokenShare(view);
     if (!result) throw new NotFound('This finding has no shareable evidence in the selected snapshot.');
     return result;
   });

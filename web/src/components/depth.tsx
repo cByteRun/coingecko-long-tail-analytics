@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router';
+import { peerSpan } from '@shared/peer-map';
 import { ArrowDownRight, ArrowRight, Layers3, Waves } from 'lucide-react';
 import { methodology } from '@shared/methodology';
 import type { CategoryMap, ExitLevel, PoolDepth, State } from '@shared/types';
@@ -154,13 +155,8 @@ function PeerScatter({ category, onPick }: { category: CategoryMap; onPick?: (mi
   const xs = points.map((point) => Math.log10(point.reserveUsd));
   const ys = points.map((point) => Math.log10(turn(point)));
   // Axes span the 2nd to 98th percentile so a few extreme pools do not squeeze the rest; points beyond sit on the edge.
-  const span = (values: number[], margin: number) => {
-    const sorted = [...values].sort((a, b) => a - b);
-    const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))))];
-    return [at(0.02) - margin, at(0.98) + margin] as const;
-  };
-  const [x0, x1] = span(xs, 0.15);
-  const [y0, y1] = span(ys, 0.2);
+  const [x0, x1] = peerSpan(xs, 0.15);
+  const [y0, y1] = peerSpan(ys, 0.2);
   const W = 560, H = 280, pad = { l: 44, r: 12, t: 10, b: 30 };
   const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
   const x = (reserve: number) => pad.l + clamp((Math.log10(reserve) - x0) / (x1 - x0), 0, 1) * (W - pad.l - pad.r);
@@ -199,9 +195,9 @@ function PeerScatter({ category, onPick }: { category: CategoryMap; onPick?: (mi
   );
 }
 
-export function CategoryMapCard({ category, mint, compact, onPick }: { category: CategoryMap; mint?: string; compact?: boolean; onPick?: (mint: string) => void }) {
+export function CategoryMapCard({ category, mint, compact, onPick, action }: { category: CategoryMap; mint?: string; compact?: boolean; onPick?: (mint: string) => void; action?: React.ReactNode }) {
   return (
-    <Shell id={compact ? undefined : 'category-map'} step={compact ? undefined : 6} compact={compact} base={mint ? `/autopsy/${mint}` : ''} icon={Layers3} title={`Where does it sit among ${category.name} tokens?`} links={[{ label: 'Lifecycle story', anchor: 'status-timeline' }, { label: 'Liquidity, depth and exit', anchor: 'liquidity-flow' }]}
+    <Shell id={compact ? undefined : 'category-map'} step={compact ? undefined : 6} compact={compact} action={action} base={mint ? `/autopsy/${mint}` : ''} icon={Layers3} title={`Where does it sit among ${category.name} tokens?`} links={[{ label: 'Lifecycle story', anchor: 'status-timeline' }, { label: 'Liquidity, depth and exit', anchor: 'liquidity-flow' }]}
       tip={`Every ${category.key === 'sector' ? `${category.name} token` : `token launched on ${category.name}`} with a pool in this snapshot (up to ${methodology.depthMap.peerTokens} by 24h volume): main pool reserve across, 24h volume ÷ reserve up, both log scale. Colour is the lifecycle state, size the 24h wallets. Dashed lines: the reserve from which a ${usd(methodology.positionProbeUsd, 0)} position reads Exit High and Medium. Below, the category by depth band with how many read Golden, Alive or Reviving. Counts in one snapshot, not a probability. Click a token to open its Autopsy.`}>
       <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
         <SegmentGlyph kind={category.key} name={category.name} />

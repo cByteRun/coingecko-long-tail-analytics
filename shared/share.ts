@@ -7,6 +7,7 @@ export const tokenShareTopics = {
   outcome: { title: '24h outcomes', anchor: 'state-outcome' },
   durability: { title: 'State Durability', anchor: 'state-hold' },
   depth: { title: 'Pool depth', anchor: 'pool-depth' },
+  category: { title: 'Depth rank in category', anchor: 'category-map' },
   golden: { title: 'Golden checks', anchor: 'golden-stage' },
 } as const;
 export type TokenShareTopic = keyof typeof tokenShareTopics;

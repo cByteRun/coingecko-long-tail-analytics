@@ -1,8 +1,8 @@
 import { ArrowDownRight, ArrowUpRight, Network } from 'lucide-react';
 import { methodology } from '@shared/methodology';
-import type { LiquidityFlow, Metrics, State } from '@shared/types';
+import type { State } from '@shared/types';
 import { InfoTip, TokenAvatar, stateColor } from '@/components/common';
-import { venue } from '@/components/depth';
+import { dexMapReading, mapJitter, type DexMapRow } from '@shared/dex-map';
 import { count, pct, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -13,25 +13,10 @@ import { cn } from '@/lib/utils';
  * the Liquidity Flow window for tokens read both times. Counts and sums of the view; no conclusion is drawn here.
  */
 
-type Row = { mint: string; symbol: string; image: string | null; state: State; dex: string; metrics: Pick<Metrics, 'reserveUsd' | 'volume'>; liquidity?: LiquidityFlow | null };
-
-const lanesShown = 7;
-const hash = (text: string) => { let value = 0; for (const char of text) value = (value * 31 + char.charCodeAt(0)) >>> 0; return (value % 1000) / 1000; };
-
-export function DexLiquidityMap({ rows, selected, onPick, onDex }: { rows: Row[]; selected?: Row; onPick: (mint: string) => void; onDex: (dex: string) => void }) {
-  const pooled = rows.filter((row) => (row.metrics.reserveUsd ?? 0) > 0);
-  if (pooled.length < 2) return null;
-  const groups = new Map<string, Row[]>();
-  for (const row of pooled) groups.set(venue(row.dex), [...(groups.get(venue(row.dex)) ?? []), row]);
-  const ranked = [...groups.entries()].map(([name, list]) => ({ name, list, reserve: list.reduce((sum, row) => sum + row.metrics.reserveUsd!, 0) }))
-    .sort((a, b) => b.reserve - a.reserve);
-  const lanes = ranked.length > lanesShown
-    ? [...ranked.slice(0, lanesShown - 1), { name: 'Other', list: ranked.slice(lanesShown - 1).flatMap((lane) => lane.list), reserve: ranked.slice(lanesShown - 1).reduce((sum, lane) => sum + lane.reserve, 0) }]
-    : ranked;
-  const total = lanes.reduce((sum, lane) => sum + lane.reserve, 0);
-  const logs = pooled.map((row) => Math.log10(row.metrics.reserveUsd!));
-  const x0 = Math.floor(Math.min(...logs) * 2) / 2;
-  const x1 = Math.ceil(Math.max(...logs) * 2) / 2;
+export function DexLiquidityMap({ rows, selected, onPick, onDex, action }: { rows: DexMapRow[]; selected?: DexMapRow; onPick: (mint: string) => void; onDex: (dex: string) => void; action?: React.ReactNode }) {
+  const reading = dexMapReading(rows);
+  if (!reading) return null;
+  const { pooled, ranked, lanes, total, min: x0, max: x1 } = reading;
   const W = 520, H = 30;
   const x = (reserve: number) => 6 + ((Math.log10(reserve) - x0) / (x1 - x0 || 1)) * (W - 12);
   const thresholds = [
@@ -39,23 +24,16 @@ export function DexLiquidityMap({ rows, selected, onPick, onDex }: { rows: Row[]
     { reserve: methodology.positionProbeUsd / methodology.exit.medium, color: '#f5c84c', label: 'Medium' },
   ].filter((line) => Math.log10(line.reserve) > x0 && Math.log10(line.reserve) < x1);
   const ticks = [1, 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8].filter((tick) => Math.log10(tick) >= x0 && Math.log10(tick) <= x1);
-  const flowOf = (list: Row[]) => {
-    const read = list.filter((row) => row.liquidity && row.liquidity.level !== 'Unknown' && row.liquidity.reserveBefore != null && row.liquidity.reserveNow != null);
-    const before = read.reduce((sum, row) => sum + row.liquidity!.reserveBefore!, 0);
-    const now = read.reduce((sum, row) => sum + row.liquidity!.reserveNow!, 0);
-    return {
-      read: read.length, net: now - before, change: before > 0 ? now / before - 1 : null,
-      inflow: read.filter((row) => row.liquidity!.level === 'Inflow').length, outflow: read.filter((row) => row.liquidity!.level === 'Outflow').length,
-      removed: read.filter((row) => row.liquidity!.lp === 'removed').length,
-    };
-  };
   const selectedLane = selected ? (lanes.find((lane) => lane.list.some((row) => row.mint === selected.mint))?.name ?? null) : null;
   return (
-    <section aria-labelledby="dex-map-title" className="rounded-xl border bg-card p-4">
+    <section id="dex-map" aria-labelledby="dex-map-title" className="scroll-mt-24 rounded-xl border bg-card p-4">
+      <header className="flex flex-wrap items-center justify-between gap-2">
       <h2 id="dex-map-title" className="flex flex-wrap items-center gap-2 text-[15px] font-semibold"><Network className="size-4 text-primary" /> Liquidity by DEX
         <span className="font-normal text-foreground/80">(Filtered Set)</span>
         <InfoTip>{`Each lane is a DEX; each dot a token of this view at its main pool reserve (log scale), coloured by lifecycle state and sized by 24h volume. Dashed lines: the reserve from which a ${usd(methodology.positionProbeUsd, 0)} position reads Exit High and Medium; dots to the right of them are deeper. Right: the lane's reserve now and its net change over ${methodology.liquidityFlow.hours}h for tokens read both times, with Inflow, Outflow and LP removed counts. Click a dot to open the token here, a DEX name to filter by it. Estimate by reserve.`}</InfoTip>
         <span className="ml-auto text-[12px] font-normal text-muted-foreground num">{count(pooled.length)} tokens · {usd(total)} in {count(ranked.length)} DEX</span></h2>
+      {action}
+      </header>
       <p className="mt-0.5 text-[12.5px] text-muted-foreground">Which DEX pools hold this view’s liquidity, how deep its tokens sit there, and where reserve entered or left in {methodology.liquidityFlow.hours}h.</p>
       <div className="mt-3 grid gap-1">
         <div className="grid grid-cols-[8.5rem_minmax(0,1fr)_10.5rem] items-end gap-3 text-[10.5px] text-muted-foreground">
@@ -66,7 +44,7 @@ export function DexLiquidityMap({ rows, selected, onPick, onDex }: { rows: Row[]
           <span className="text-right">Reserve · {methodology.liquidityFlow.hours}h net</span>
         </div>
         {lanes.map((lane) => {
-          const flow = flowOf(lane.list);
+          const { flow } = lane;
           const maxVolume = Math.max(1, ...lane.list.map((row) => row.metrics.volume.h24 ?? 0));
           const here = lane.name === selectedLane;
           return (
@@ -80,7 +58,7 @@ export function DexLiquidityMap({ rows, selected, onPick, onDex }: { rows: Row[]
                 <line x1={0} x2={W} y1={H / 2} y2={H / 2} stroke="currentColor" opacity={0.08} />
                 {thresholds.map((line) => <line key={line.label} x1={x(line.reserve)} x2={x(line.reserve)} y1={0} y2={H} stroke={line.color} strokeDasharray="3 3" opacity={0.55} />)}
                 {lane.list.filter((row) => row.mint !== selected?.mint).map((row) => (
-                  <circle key={row.mint} cx={x(row.metrics.reserveUsd!)} cy={4 + hash(row.mint) * (H - 8)} r={1.8 + Math.sqrt((row.metrics.volume.h24 ?? 0) / maxVolume) * 4.5}
+                  <circle key={row.mint} cx={x(row.metrics.reserveUsd!)} cy={4 + mapJitter(row.mint) * (H - 8)} r={1.8 + Math.sqrt((row.metrics.volume.h24 ?? 0) / maxVolume) * 4.5}
                     fill={stateColor[row.state]} fillOpacity={0.55} className="cursor-pointer" onClick={() => onPick(row.mint)}>
                     <title>{`$${row.symbol.toUpperCase()} · ${row.state} · reserve ${usd(row.metrics.reserveUsd)}${row.liquidity && row.liquidity.level !== 'Unknown' ? ` · ${row.liquidity.level} ${signedPct(row.liquidity.change)}` : ''}`}</title>
                   </circle>

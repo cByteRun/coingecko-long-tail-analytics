@@ -31,7 +31,7 @@ import { methodology } from '@shared/methodology';
 import { DurabilityChip } from '@/components/durability';
 import type { ExitLevel } from '@shared/types';
 import { LifecycleReadCard } from '@/components/read';
-import { TokenFindingShare, TokenShareDialog } from './ShareDialog';
+import { DexMapShareButton, TokenFindingShare, TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradeLegend, GradedAvatar, LensChecks, LensStandouts, StandoutTags } from '@/components/watch';
 import { GoldenLadder, GoldenMeter, GoldenStageChip } from '@/components/golden-stage';
 import { ExternalButtons, ExternalIcons } from '@/components/external';
@@ -457,7 +457,7 @@ function LiquidityCell({ row }: { row: TokenRow }) {
 }
 
 function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, outcomes, onPick }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; snapshot?: string; snapshotId?: number; outcomes?: OutcomeTable; onPick: (mint: string) => void }) {
-  const depth = useTokenDepth(row.mint, snapshot ? snapshotId : undefined);
+  const depth = useTokenDepth(row.mint, snapshotId);
   const historical = !!snapshot;
   // The row's move, pinned with its snapshot, so Autopsy opens that move rather than a later one.
   const rowMove = row.briefMove ?? row.moveCheck ?? null;
@@ -516,7 +516,10 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, out
         {depth.data ? <>
           <PoolDepthCard compact depth={depth.data.depth} mint={row.mint} action={depth.data.depth.mainReserve ? <TokenFindingShare label="Share pool depth"
             topic="depth" compact mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} /> : undefined} />
-          <CategoryMapCard compact category={depth.data.category} mint={row.mint} onPick={onPick} />
+          <CategoryMapCard compact category={depth.data.category} mint={row.mint} onPick={onPick} action={
+            depth.data.category.rank != null && depth.data.category.points.length > 1
+              ? <TokenFindingShare label="Share depth rank" topic="category" mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} />
+              : undefined} />
         </> : depth.isLoading ? <LoadingPanel compact className="min-h-[160px]" title="Reading pools…" detail="The token's DEX pools and its category in this snapshot." /> : null}
         {row.lens && <WatchCard row={row} />}
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t pt-2"><span className="text-[12px] text-muted-foreground">Price</span><span className="text-[18px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
@@ -754,7 +757,9 @@ export function Screener() {
               </div>}
             </section>}
             {segment && <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>}
-            {segment && rows.length > 1 && <DexLiquidityMap rows={rows} selected={active} onPick={inspect} onDex={(dex) => { const next = new URLSearchParams(params); next.set('dex', dex); update(next); }} />}
+            {segment && rows.length > 1 && <DexLiquidityMap rows={rows} selected={active} onPick={inspect}
+              action={data.snapshotId != null && !watching && <DexMapShareButton snapshot={data.snapshotId} mints={rows.map((row) => row.mint)} query={params.toString()} />}
+              onDex={(dex) => { const next = new URLSearchParams(params); next.set('dex', dex); update(next); }} />}
             {!segment && <section className="rounded-xl border bg-card p-3" aria-label="Research presets">
               <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Research presets <span className="font-normal text-muted-foreground">· tokens in this snapshot</span></h2>
               {/* Columns follow the section's own width, which the side panel narrows, not the window's. */}
@@ -784,7 +789,9 @@ export function Screener() {
             <FilterChips params={params} setParams={update} data={data} onSave={saveQuery} querySaved={saved.includes(key)} />
             {queryNotice && <p role="status" className="px-1 text-xs text-muted-foreground">{queryNotice}</p>}
             {!segment && <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>}
-            {!segment && rows.length > 1 && <DexLiquidityMap rows={rows} selected={active} onPick={inspect} onDex={(dex) => { const next = new URLSearchParams(params); next.set('dex', dex); update(next); }} />}
+            {!segment && rows.length > 1 && <DexLiquidityMap rows={rows} selected={active} onPick={inspect}
+              action={data.snapshotId != null && !watching && <DexMapShareButton snapshot={data.snapshotId} mints={rows.map((row) => row.mint)} query={params.toString()} />}
+              onDex={(dex) => { const next = new URLSearchParams(params); next.set('dex', dex); update(next); }} />}
             {/* The whole market, not the filter: folded so it is not read as the segment's result. */}
             <details className="group panel px-4 py-2">
               <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12.5px] text-muted-foreground hover:text-foreground"><ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Whole Solana market context, not this segment</summary>

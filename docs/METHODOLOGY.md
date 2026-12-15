@@ -452,6 +452,7 @@ The focused cards reuse the following screen reads. A topic with missing evidenc
 
 | Card | Reading used in PNG and X |
 | --- | --- |
+| Screener depth rank and DEX map | The rank uses the full set of observed sector or launchpad peers with positive reserve, while the plot uses `depthMap.peerTokens` and keeps the selected token. The DEX map uses the same filtered mints and venue aggregation as the screen. Reserve sums use all plotted rows, while net change uses only paired reserve readings. |
 | Screener snapshot finding | The stored reason and main-pool metrics of the selected Screener row. The X draft uses the full reason or its first metric clause when space is limited. |
 | Hot by liquidity | The first ranked pool, its fired heat count and lifecycle state, and qualified pools out of the backed sample. The PNG adds volume, wallets, reserve and the leading rows. |
 | Liquidity leaders | The largest positive and negative changes in main-pool USD reserve among classified tokens read twice, with the actual interval. These USD ranks can include Steady pools. The PNG charts earlier and current reserve for each leader and shows the count by flow class. |

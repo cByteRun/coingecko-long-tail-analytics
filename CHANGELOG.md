@@ -6,6 +6,7 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **Share Screener comparison charts** — export the selected token's category depth rank and reserve/turnover scatter, or the filtered Liquidity by DEX map with reserve and paired ~6h net by venue.
 - **Share individual findings** — Market Pulse exports Hot by liquidity, USD reserve leaders and the Liquidity Flow track record. Lifecycle Feed shares individual moves and lane evidence. Token Autopsy and Token Screener export evidence such as Wallet Map, reserve change, historical 24h outcomes, State Durability, pool depth and Golden checks as attributed PNGs and X drafts.
 - **Share Daily Research from the Market Pulse lead** — the edition export is visible beside the snapshot timestamp.
 - **Pool depth, category map and Liquidity by DEX in Token Screener** — the side panel adds How deep is its pool? and Where does it sit among its category? for the selected token, from the new `GET /api/tokens/:mint/depth`; clicking a token on the category map opens it in the panel. Above the table, Liquidity by DEX shows the tokens of the current view as dots on one lane per DEX by pool reserve and state, with each DEX's reserve and 6h net change; a DEX name filters the view by it.
@@ -77,6 +78,7 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Fixed
 
+- **Selected token in the category map** — the selected token stays in its comparison group when a newer category label fills the snapshot row's classification gap.
 - **Token Screener share evidence** — row and preview exports use the selected snapshot's reason and pool metrics. A historical move stays shareable from Lifecycle Feed as its own finding.
 
 - **GeckoTerminal and Solscan links that led to 404** — a token without a known main pool linked to GeckoTerminal's token page, which 404s for tokens GeckoTerminal does not index (Wallet Check holdings without a pool, Lifecycle Feed and watchlist rows). Links now come from one builder (`shared/links.ts`): GeckoTerminal opens only the main pool, Solscan only a valid mint, wallet or transaction signature, and an unavailable link shows as a dimmed button whose tooltip says to check the external link by hand. Feed and watchlist rows take the main pool from the newest snapshot.

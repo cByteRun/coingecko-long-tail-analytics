@@ -51,11 +51,13 @@ export function categoryMap({ token, rows, seed }: {
   seed: string;
 }): CategoryMap {
   const deep = (row: Pick<TokenRow, 'metrics'>) => (row.metrics.reserveUsd ?? 0) > 0;
+  // Token depth may enrich the selected row's category before the snapshot dataset is refreshed.
+  const universe = rows.map((row) => row.mint === token.mint ? { ...row, sector: token.sector, launchpad: token.launchpad } : row);
   // Sector first; a token without a sector, or a sector too thin to compare, is read against its launchpad's tokens.
-  const bySector = token.sector !== 'Unclassified' ? rows.filter((row) => row.sector === token.sector && deep(row)) : [];
+  const bySector = token.sector !== 'Unclassified' ? universe.filter((row) => row.sector === token.sector && deep(row)) : [];
   const key: CategoryMap['key'] = bySector.length >= m.confirmMin ? 'sector' : 'launchpad';
   const name = key === 'sector' ? token.sector : token.launchpad;
-  const peers = key === 'sector' ? bySector : rows.filter((row) => row.launchpad === token.launchpad && deep(row));
+  const peers = key === 'sector' ? bySector : universe.filter((row) => row.launchpad === token.launchpad && deep(row));
   const reserve = token.metrics.reserveUsd;
   const rank = reserve && reserve > 0 ? peers.filter((row) => row.mint !== token.mint && row.metrics.reserveUsd! > reserve).length + 1 : null;
   const bands = (['High', 'Medium', 'Low'] as ExitLevel[]).map((band) => {

@@ -908,6 +908,10 @@ export const templates: Template[] = [
   t('COV_TAG_EXIT', 'read_tag', 'No reserve to compare'),
 
   // Cards and X drafts.
+  t('SHARE_CATEGORY_RANK', 'x_post', '{{ticker}} (Solana) ranks {{rank}} of {{n}} {{category}} by main-pool reserve ({{reserve}}).'),
+  t('SHARE_CATEGORY_TURNOVER', 'x_post', '24h volume {{volume}}, or {{turnover}} the pool reserve. State: {{state}}.'),
+  t('SHARE_DEX_MAP', 'x_post', 'Solana DEX liquidity in this Screener view: {{reserve}} across {{n}} tokens and {{venues}} venues.'),
+  t('SHARE_DEX_NET', 'x_post', '{{venue}} ~{{hours}}h net: {{net}} ({{read}} paired pools).'),
   t('SHARE_HOT', 'x_post', '{{ticker}} led Hot by liquidity: {{fired}} of {{signals}} signals, {{state}} state. {{hot}} of {{read}} backed pools qualified.'),
   t('SHARE_LEADERS', 'x_post', 'Solana pool reserves over {{hours}}h. Biggest gain: {{gain}} +{{gain_usd}}. Biggest loss: {{loss}} {{loss_usd}}.'),
   t('SHARE_GAIN', 'x_post', 'Biggest Solana pool reserve gain over {{hours}}h: {{gain}} +{{gain_usd}}.'),
