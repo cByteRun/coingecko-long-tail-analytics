@@ -105,6 +105,8 @@ function TokenRoute({ here, data }: { here: (hash: string) => string; data?: Aut
     { hash: '#liquidity-pulse', title: 'Liquidity', hint: 'Reserve in or out, hour by hour' },
     { hash: '#state-outcome', title: 'A day later', hint: data ? `Where ${data.token.state} tokens stood ${data.outcome.hours}h on` : 'Where tokens in this state stood' },
     { hash: '#state-hold', title: 'Does it hold', hint: run ?? 'Run, last snapshots, what would change it' },
+    { hash: '#pool-depth', title: 'Pool depth', hint: data ? `${data.depth.launchpad} → ${data.depth.pools.length || 1} pool${(data.depth.pools.length || 1) === 1 ? '' : 's'}, positions vs reserve` : 'Where it launched, pools, positions vs reserve' },
+    { hash: '#category-map', title: 'Among its category', hint: data ? `${data.category.name}: depth rank ${data.category.rank ?? '—'} of ${data.category.n}` : 'Depth against tokens of the same sector' },
     { hash: '#evidence', title: 'Evidence', hint: 'Wallets, rule audit, the move, Solscan' },
   ];
   return steps.map((step, index) => <RailLink key={step.hash} step={index + 1} to={here(step.hash)} title={step.title} hint={step.hint} />);

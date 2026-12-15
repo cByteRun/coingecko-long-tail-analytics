@@ -493,6 +493,39 @@ export interface WalletCheck {
   outcomes: OutcomeTable | null;
 }
 
+/** Token Autopsy pool depth, docs/METHODOLOGY.md#depth-and-category. Shares are of the main pool reserve; estimate by reserve. */
+export interface PoolDepth {
+  launchpad: string;
+  dex: string;
+  pools: { pool: string; dex: string; main: boolean; reserveUsd: number }[];
+  mainReserve: number | null;
+  allReserve: number | null;
+  /** `depthMap.ladderUsd` positions against the main reserve with their Exit level. */
+  ladder: { usd: number; share: number | null; level: ExitLevel }[];
+  /** The largest position within Exit High and within Medium. */
+  bands: { highUsd: number; mediumUsd: number } | null;
+  /** The holder-sized position Exit Capacity reads, when holders were read. */
+  holderUsd: number | null;
+  text: string[];
+}
+
+/** Pool depth and category map of one token, `GET /api/tokens/:mint/depth`. */
+export interface TokenDepth { mint: string; asOf: string; depth: PoolDepth; category: CategoryMap }
+
+/** Token Autopsy category map: tokens of the same sector (or launchpad) by pool reserve and turnover. */
+export interface CategoryMap {
+  key: 'sector' | 'launchpad';
+  name: string;
+  /** Tokens of the category with a reserve in this snapshot; the map plots up to `depthMap.peerTokens` of them. */
+  n: number;
+  /** 1 for the deepest main pool of the category. */
+  rank: number | null;
+  points: { mint: string; symbol: string; image: string | null; state: State; reserveUsd: number; volumeUsd: number; wallets: number | null; self: boolean }[];
+  /** Tokens of the category by the depth band of their pool, with how many read Golden, Alive or Reviving. */
+  bands: { band: ExitLevel; n: number; active: number }[];
+  text: string[];
+}
+
 /** Tokens (or holdings) by the verdict of their four reads, docs/METHODOLOGY.md#four-reads. `share` of value or of tokens. */
 export interface RegimeSummary {
   groups: { verdict: RegimeVerdict; count: number; share: number; mints: string[] }[];
@@ -999,6 +1032,10 @@ export interface Autopsy {
   outcome: StateOutcome;
   /** The four reads in one verdict, as Token Screener and Wallet Check show them. */
   reads: FourReads;
+  /** How deep the pools it trades in are, and positions against the main one. */
+  depth: PoolDepth;
+  /** Where its pool sits among tokens of the same category in this snapshot. */
+  category: CategoryMap;
   /** Liquidity Flow of the main pool at this observation, docs/METHODOLOGY.md#liquidity-flow. */
   liquidityFlow: LiquidityFlow;
   /** The two answer cards at the top of the page. */

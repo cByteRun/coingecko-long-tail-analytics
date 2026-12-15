@@ -21,7 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { screenQuestion, Attribution, Empty, InfoTip, PageHeader, SolanaMark, Sparkline, StateBadge, stateColor, Marked, chartTooltipAppearance } from '@/components/common';
 import { ConfirmBars } from '@/components/checks';
-import { tokenLoadTimeoutSeconds, useTokenChart, useTokenMove, useTokens } from '@/lib/api';
+import { tokenLoadTimeoutSeconds, useTokenChart, useTokenDepth, useTokenMove, useTokens } from '@/lib/api';
 import { age, ago, count, dateTime, pct, price, signedPct, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { ParticipantBreakdown } from '@/components/participants';
@@ -41,6 +41,8 @@ import { ArrowDownRight, ArrowUpRight, Unplug, ShieldAlert, ShieldCheck as Shiel
 import { fourReads } from '@shared/regime';
 import type { FourReads, OutcomeTable } from '@shared/types';
 import { ReadDots, ReadsPanel, verdictInfo } from '@/components/reads';
+import { DexLiquidityMap } from '@/components/dexmap';
+import { CategoryMapCard, PoolDepthCard } from '@/components/depth';
 
 /** The four reads of a row, docs/METHODOLOGY.md#four-reads, computed once per row and outcome table. */
 const readCache = new WeakMap<object, FourReads>();
@@ -454,7 +456,8 @@ function LiquidityCell({ row }: { row: TokenRow }) {
   );
 }
 
-function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, outcomes }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; snapshot?: string; snapshotId?: number; outcomes?: OutcomeTable }) {
+function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, outcomes, onPick }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; snapshot?: string; snapshotId?: number; outcomes?: OutcomeTable; onPick: (mint: string) => void }) {
+  const depth = useTokenDepth(row.mint, snapshot ? snapshotId : undefined);
   const historical = !!snapshot;
   // The row's move, pinned with its snapshot, so Autopsy opens that move rather than a later one.
   const rowMove = row.briefMove ?? row.moveCheck ?? null;
@@ -507,6 +510,11 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, out
         {read ? <LifecycleReadCard compact read={read} title={`The read on $${row.symbol.toUpperCase()}`} traders={<ParticipantBreakdown metrics={row.metrics} state={row.state} />} />
           : <ParticipantBreakdown metrics={row.metrics} state={row.state} />}
         {row.liquidity && <FlowDetail flow={row.liquidity} />}
+        {/* The token's pool depth and its place in its category, as Token Autopsy answers 5 and 6. */}
+        {depth.data ? <>
+          <PoolDepthCard compact depth={depth.data.depth} mint={row.mint} />
+          <CategoryMapCard compact category={depth.data.category} mint={row.mint} onPick={onPick} />
+        </> : depth.isLoading ? <LoadingPanel compact className="min-h-[160px]" title="Reading pools…" detail="The token's DEX pools and its category in this snapshot." /> : null}
         {row.lens && <WatchCard row={row} />}
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t pt-2"><span className="text-[12px] text-muted-foreground">Price</span><span className="text-[18px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
         {!historical && <div className="rounded-lg border p-3">
@@ -647,7 +655,8 @@ export function Screener() {
   const pages = Math.max(1, Math.ceil(rows.length / perPage));
   const current = Math.min(page, pages);
   const visible = rows.slice((current - 1) * perPage, current * perPage);
-  const active = selected === false ? undefined : rows.find((row) => row.mint === selected) ?? (grid ? undefined : visible[0]);
+  // A token picked on a map may sit outside the filters: it is still read from the snapshot.
+  const active = selected === false ? undefined : rows.find((row) => row.mint === selected) ?? data?.tokens.find((row) => row.mint === selected) ?? (grid ? undefined : visible[0]);
   const inspect = (mint: string) => {
     setSelected(mint);
     if (!window.matchMedia('(min-width: 80rem)').matches) {
@@ -743,6 +752,7 @@ export function Screener() {
               </div>}
             </section>}
             {segment && <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>}
+            {segment && rows.length > 1 && <DexLiquidityMap rows={rows} selected={active} onPick={inspect} onDex={(dex) => { const next = new URLSearchParams(params); next.set('dex', dex); update(next); }} />}
             {!segment && <section className="rounded-xl border bg-card p-3" aria-label="Research presets">
               <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Research presets <span className="font-normal text-muted-foreground">· tokens in this snapshot</span></h2>
               {/* Columns follow the section's own width, which the side panel narrows, not the window's. */}
@@ -772,6 +782,7 @@ export function Screener() {
             <FilterChips params={params} setParams={update} data={data} onSave={saveQuery} querySaved={saved.includes(key)} />
             {queryNotice && <p role="status" className="px-1 text-xs text-muted-foreground">{queryNotice}</p>}
             {!segment && <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>}
+            {!segment && rows.length > 1 && <DexLiquidityMap rows={rows} selected={active} onPick={inspect} onDex={(dex) => { const next = new URLSearchParams(params); next.set('dex', dex); update(next); }} />}
             {/* The whole market, not the filter: folded so it is not read as the segment's result. */}
             <details className="group panel px-4 py-2">
               <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12.5px] text-muted-foreground hover:text-foreground"><ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Whole Solana market context, not this segment</summary>
@@ -861,7 +872,7 @@ export function Screener() {
             {share && <TokenShareDialog mint={share.mint} symbol={share.symbol} snapshotId={data.snapshotId} move={(share.briefMove ?? share.moveCheck)?.at} open onOpenChange={(open) => { if (!open) setShare(undefined); }} />}
           </div>
           {active && <div ref={panel} className="min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[calc(var(--chrome-h)+0.5rem)]">
-            <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} snapshot={snapshot} snapshotId={data?.snapshotId} outcomes={data?.outcomes} />
+            <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} snapshot={snapshot} snapshotId={data?.snapshotId} outcomes={data?.outcomes} onPick={inspect} />
           </div>}
         </div>
       )}

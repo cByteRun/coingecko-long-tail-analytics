@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { Autopsy, Candle, LifecycleFeed, LifecycleRead, LiquidityMap, PoolFlowMap, Pulse, PulseScope, ResearchNow, ResearchReport, ResearchSummary, ScreenerPage, SurvivalStudy, WalletCheck } from '@shared/types';
+import type { Autopsy, Candle, LifecycleFeed, LifecycleRead, LiquidityMap, PoolFlowMap, Pulse, PulseScope, ResearchNow, ResearchReport, ResearchSummary, ScreenerPage, SurvivalStudy, TokenDepth, WalletCheck } from '@shared/types';
 
 class ApiError extends Error {
   readonly status: number;
@@ -52,6 +52,12 @@ export const usePulse = (compare: string, scope: PulseScope = 'trending', snapsh
 export const tokenLoadTimeoutSeconds = 15;
 
 /** Optional before/after details for a move already shown in the selected snapshot. */
+/** Pool depth and category map of one token for the Token Screener side panel. docs/METHODOLOGY.md#depth-and-category. */
+export const useTokenDepth = (mint: string, snapshotId: number | undefined) => useQuery({
+  queryKey: ['token-depth', mint, snapshotId], retry: false, staleTime: 5 * 60_000,
+  queryFn: ({ signal }) => get<TokenDepth>(`/api/tokens/${mint}/depth${snapshotId != null ? `?snapshot=${snapshotId}` : ''}`, signal),
+});
+
 export const useTokenMove = (mint: string, snapshotId: number | undefined) => useQuery({
   queryKey: ['token-move', mint, snapshotId], enabled: snapshotId != null, retry: false,
   queryFn: ({ signal }) => get<{ read: LifecycleRead }>(`/api/tokens/${mint}/read?snapshot=${snapshotId}`, signal),

@@ -1,7 +1,7 @@
 import type { PulseScope } from '../../shared/types.ts';
 import { invalidateReads, readCache } from '../read-cache.ts';
 import { dataVersion } from '../store.ts';
-import { autopsy } from './autopsy.ts';
+import { autopsy, tokenDepth } from './autopsy.ts';
 import { lifecycleFeed } from './feed.ts';
 import { researchNow } from './now.ts';
 import { pulse } from './pulse.ts';
@@ -59,6 +59,11 @@ export async function cachedFeed(scope: 'trending' | 'all') {
 
 export async function cachedResearchNow() {
   return researchViews(await key(), researchNow);
+}
+
+const depthViews = readCache<Awaited<ReturnType<typeof tokenDepth>>>(64, viewTtl);
+export function cachedDepth(mint: string, snapshotId: number | undefined) {
+  return depthViews(JSON.stringify([mint, snapshotId]), () => tokenDepth(mint, snapshotId));
 }
 
 export function cachedAutopsy(mint: string, snapshotId: number | undefined, move: string | undefined) {

@@ -132,6 +132,11 @@ export const methodology = {
    * Dormant or Unknown a day on, good at or below `fadeLow`. A token is at risk with `riskMarks` risk reads, steady with
    * no risk read and `steadyMarks` good ones; fewer than `minReads` reads is not read. No state rule reads it.
    */
+  /**
+   * Token Autopsy depth and category maps, docs/METHODOLOGY.md#depth-and-category: positions drawn against the main pool
+   * reserve, and how many tokens of the same category the map plots. Text and charts only; no state reads them.
+   */
+  depthMap: { ladderUsd: [100, 1000, 10000, 100000], peerTokens: 300 },
   regime: { fadeHigh: 0.6, fadeLow: 0.35, riskMarks: 2, steadyMarks: 2, minReads: 3 },
   /**
    * Trading structure, docs/METHODOLOGY.md#trading-structure. A pool measure changed when it moved by at least `changeMin`

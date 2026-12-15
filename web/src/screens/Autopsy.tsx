@@ -23,6 +23,7 @@ import { GoldenTimeline } from '@/components/golden';
 import { PoolMigration, PoolStatus } from '@/components/migration';
 import { MoveQuestions } from '@/components/questions';
 import { DecisionStrip, WalletMap } from '@/components/strip';
+import { CategoryMapCard, PoolDepthCard } from '@/components/depth';
 import { MoveVerdict, SectionLabel, poolsMatter } from '@/components/verdict';
 import { TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
@@ -460,6 +461,12 @@ export function Autopsy() {
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
             <WalletMap data={data} />
             <LifecycleStory data={data} moveShown />
+          </div>
+          {/* Two more answers in pictures: how deep its pool is and where it came from, and where that depth sits among
+              tokens of its category. */}
+          <div className="grid gap-3 xl:grid-cols-2">
+            <PoolDepthCard depth={data.depth} />
+            <CategoryMapCard category={data.category} />
           </div>
           {/* 3. Evidence on request: each block a card above links to opens its section. */}
           <SectionLabel step="3" id="evidence" title="Evidence" hint="Wallets · rule audit · the move · trading structure · liquidity and exit · log" />

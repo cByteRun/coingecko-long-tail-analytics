@@ -2,7 +2,7 @@ import { solscanTx } from '../../shared/links.ts';
 import { stateGlossary, tokenRead } from '../copy/read.ts';
 import { eq } from 'drizzle-orm';
 import { methodology } from '../../shared/methodology.ts';
-import type { Autopsy, AutopsyPin, Transition, Candle, EvidenceItem, LiquidityEvent, Metrics, State, TokenRow, Trade } from '../../shared/types.ts';
+import type { TokenDepth, Autopsy, AutopsyPin, Transition, Candle, EvidenceItem, LiquidityEvent, Metrics, State, TokenRow, Trade } from '../../shared/types.ts';
 import { cg, num, solana, sourceMode } from '../coingecko.ts';
 import { db } from '../db/client.ts';
 import { tokens } from '../db/schema.ts';
@@ -29,6 +29,7 @@ import { tradeRow } from '../lifecycle/flow.ts';
 import { goldenStage } from '../copy/watch.ts';
 import { stateOutcome, whoTrades } from '../lifecycle/strip.ts';
 import { fourReads } from '../../shared/regime.ts';
+import { categoryMap, poolDepth } from '../lifecycle/depth.ts';
 import { latestSnapshot, latestTokenSnapshot, meta, stateOutcomes, moveChecks, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, snapshotVersion, storedEvidence, storeEvidence, tokenHistory } from '../store.ts';
 import { dexName, mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
@@ -112,14 +113,14 @@ async function candlesOf(pool: string, aggregate = 4, limit = 42): Promise<Candl
 }
 
 /** The main pool and the largest other pools that traded in 24h, each with 48 hourly candles. */
-async function poolSet(mint: string, main: string): Promise<PoolInput[]> {
+async function poolSet(mint: string, main: string, withCandles = true): Promise<PoolInput[]> {
   const list = normalizeList(await cg(`${solana}/tokens/${mint}/pools`, { include: 'base_token,dex', page: 1 }, 10 * 60000))
     .filter((pool) => pool.mint === mint && (pool.pool === main || (pool.metrics.trades.h24 ?? 0) > 0))
     .sort((a, b) => Number(b.pool === main) - Number(a.pool === main) || (b.metrics.reserveUsd ?? 0) - (a.metrics.reserveUsd ?? 0))
     .slice(0, methodology.pools.compare);
   return Promise.all(list.map(async (pool) => ({
     pool: pool.pool, dex: dexName(pool.dex), main: pool.pool === main, reserveUsd: pool.metrics.reserveUsd,
-    candles: await candlesOf(pool.pool, 1, 48).catch(() => [] as Candle[]),
+    candles: withCandles ? await candlesOf(pool.pool, 1, 48).catch(() => [] as Candle[]) : [],
   })));
 }
 
@@ -485,6 +486,8 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     outcome,
     reads: fourReads({ state: token.state, metrics: token.metrics, liquidity: flow, durability: durability.level },
       outcomePairs ? { hours: methodology.strip.outcomeHours, since: null, rows: outcomePairs } : null),
+    depth: poolDepth({ token, pools: pools.pools, holderUsd: exit.holderValueUsd, seed }),
+    category: categoryMap({ token, rows: rows.length ? rows : [token], seed }),
     answer,
     liquidityFlow: flow,
     questions,
@@ -595,5 +598,34 @@ export async function tokenChart(mint: string, pool: string) {
     candles,
     reserveHistory: history.filter((row) => (row.metrics as Metrics).reserveUsd != null && row.asOf.getTime() >= Date.now() - 48 * 3600000)
       .map((row) => ({ t: row.asOf.getTime(), reserve: (row.metrics as Metrics).reserveUsd! })),
+  };
+}
+
+/**
+ * Pool depth and category map of one token without the rest of Token Autopsy, for the Token Screener side panel:
+ * the snapshot row, CoinGecko's pools of the mint (no candles) and the snapshot's tokens of its category.
+ * docs/METHODOLOGY.md#depth-and-category.
+ */
+export async function tokenDepth(mint: string, snapshotId?: number): Promise<TokenDepth | null> {
+  let snapshot = await latestSnapshot();
+  const latest = snapshot?.id;
+  if (snapshotId !== undefined && snapshotId !== latest) [snapshot] = await snapshotHistory(snapshotId);
+  if (!snapshot) return null;
+  const rows = await rowsOf(snapshot.id, snapshot.asOf);
+  const found = rows.find((row) => row.mint === mint);
+  if (!found) return null;
+  // The sector as Token Autopsy reads it: CoinGecko categories stored with the token fill an Unclassified row.
+  const token = { ...found };
+  const [stored] = await (await db()).select().from(tokens).where(eq(tokens.mint, mint));
+  const live = (stored?.info as { categories?: string[] } | null)?.categories ? null
+    : await optionalEvidence(cg(`${solana}/tokens/${mint}/info`, {}, 6 * 3600000), null) as { data?: { attributes?: { categories?: string[] } } } | null;
+  const categories = (stored?.info as { categories?: string[] } | null)?.categories ?? live?.data?.attributes?.categories;
+  if (categories && token.sector === 'Unclassified') token.sector = sectorOf(categories, token.launchpad);
+  const seed = `${mint}|${snapshot.asOf.toISOString()}`;
+  const pools = snapshot.id === latest ? await optionalEvidence(poolSet(mint, token.pool, false), [] as PoolInput[]) : [];
+  return {
+    mint, asOf: snapshot.asOf.toISOString(),
+    depth: poolDepth({ token, pools, holderUsd: null, seed }),
+    category: categoryMap({ token, rows, seed }),
   };
 }
