@@ -11,7 +11,7 @@ Token Autopsy already holds the evidence: the move and its rule, the four questi
 | **1 · Hold** (lead) | Does the state hold, and what would change it? | A hold verdict, the run, the nearest rule to a change and how often this kind of move held | `durability`, `margins`, `revisit`, `questions.rows[next]`, `token.code`, `token.score`, `sample.score` |
 | **2 · Basis** (supporting) | What is the state made of? | A basis verdict for the trading behind the state, the one figure that decides it, and the position against the reserve | `token.signals`, `structure.sample`, `poolActivity.verdict`, `questions.rows[reserve]`, `goldenHistory`, `exit` |
 
-The page headline joins both: **`{state}` that `{hold verdict}`, on `{basis verdict}`. Changes if `{nearest rule}`.** It keeps the screen question in [Product focus](PRODUCT_FOCUS.md): why did this token move, and did the move hold. With no move, card 1 reads the state's run instead of the move.
+The page headline joins both: **`{state}` that `{hold verdict}`, on `{basis verdict}`. Changes if `{nearest rule}`.** It keeps the screen question in [Product focus](PRODUCT_FOCUS.md): why did this token move, which wallets traded around it, and did the move hold. With no move, card 1 reads the state's run instead of the move.
 
 Both cards describe readings. They give no probability, forecast or advice ([wording rules](METHODOLOGY.md#wording-rules)).
 

@@ -57,6 +57,20 @@ export function FlowMeter({ change, className }: { change: number | null; classN
   );
 }
 
+/** Compact flow strip for tiles (Lifecycle Feed, Hot by liquidity): tag, LP mark, meter and the reserve then → now. */
+export function FlowStrip({ flow, className }: { flow?: LiquidityFlow; className?: string }) {
+  if (!flow || flow.level === 'Unknown') return <span className={cn('flex items-center gap-1.5 rounded-md border border-dashed px-2 py-1 text-[11px] text-muted-foreground', className)}><Droplets className="size-3" />Liquidity not read twice yet</span>;
+  return (
+    <span title={flow.text.map(plain).join(' ')} className={cn('grid gap-1 rounded-md border bg-white/[0.02] px-2 py-1.5', className)}>
+      <span className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="flex items-center gap-1"><FlowBadge flow={flow} /><LpChip lp={flow.lp} /></span>
+        <span className="text-muted-foreground num">{usd(flow.reserveBefore)} → <b className="text-foreground">{usd(flow.reserveNow)}</b> · {Math.round(flow.hours ?? 0)}h</span>
+      </span>
+      <FlowMeter change={flow.change} />
+    </span>
+  );
+}
+
 /** Table cell: level, meter, reserve then and now, and the depth or entry marks behind it. */
 export function FlowCell({ flow }: { flow?: LiquidityFlow }) {
   if (!flow) return <span className="text-[10.5px] text-muted-foreground">—</span>;

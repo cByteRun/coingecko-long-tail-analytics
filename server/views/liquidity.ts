@@ -3,6 +3,7 @@ import type { FlowLevel, FlowRow, FlowTrack, LiquidityMap, PoolFlowMap, Screener
 import { plain } from '../../shared/marks.ts';
 import { say, slot } from '../copy/render.ts';
 import { flowsOf, flowTrack, flowWindowOk } from '../lifecycle/liquidity.ts';
+import { hotRows } from '../lifecycle/heat.ts';
 import { rowsOf, snapshotHistory, snapshotNear } from '../store.ts';
 
 const hour = 3600000;
@@ -53,7 +54,7 @@ const tally = <K extends string>(rows: TokenRow[], key: (row: TokenRow) => K) =>
 export async function liquidityMap(data: ScreenerResponse): Promise<LiquidityMap> {
   const asOf = data.meta.asOf ? new Date(data.meta.asOf) : null;
   const counts: Record<FlowLevel, number> = { Inflow: 0, Outflow: 0, Steady: 0, Unknown: 0 };
-  const empty: LiquidityMap = { meta: data.meta, snapshotId: data.snapshotId ?? null, hours: m.liquidityFlow.hours, read: 0, counts, inflow: [], outflow: [], removed: [], byDex: [], byState: [], track: null, text: [], notices: [], post: [] };
+  const empty: LiquidityMap = { meta: data.meta, snapshotId: data.snapshotId ?? null, hours: m.liquidityFlow.hours, read: 0, counts, inflow: [], outflow: [], removed: [], byDex: [], byState: [], track: null, hot: { count: 0, read: 0, rows: [], text: [] }, leaders: { added: null, lost: null }, text: [], notices: [], post: [] };
   if (!asOf) return empty;
   const seed = asOf.toISOString();
   const classified = data.tokens.filter((row) => row.state !== 'Unknown' && row.liquidity);
@@ -66,6 +67,12 @@ export async function liquidityMap(data: ScreenerResponse): Promise<LiquidityMap
   const removed = removedAll.slice(0, m.liquidityFlow.rows).map(flowRow);
   const byDex = [...tally(read, (row) => venue(row.dex))].map(([dex, group]) => ({ dex, ...group })).sort((a, b) => b.tokens - a.tokens);
   const byState = [...tally(read, (row) => row.state)].map(([state, group]) => ({ state, ...group })).sort((a, b) => b.tokens - a.tokens);
+  // USD leaders: the largest reserve gain and loss in dollars, where the lists above rank by percent.
+  const byUsd = [...read].filter((row) => row.liquidity!.reserveBefore != null && row.liquidity!.reserveNow != null)
+    .sort((a, b) => (b.liquidity!.reserveNow! - b.liquidity!.reserveBefore!) - (a.liquidity!.reserveNow! - a.liquidity!.reserveBefore!));
+  const usdOf = (row?: TokenRow) => (row ? row.liquidity!.reserveNow! - row.liquidity!.reserveBefore! : 0);
+  const leaders = { added: usdOf(byUsd[0]) > 0 ? flowRow(byUsd[0]) : null, lost: usdOf(byUsd.at(-1)) < 0 ? flowRow(byUsd.at(-1)!) : null };
+  const hot = hotRows(classified, flowRow, `${seed}|hot`);
   const hours = read[0]?.liquidity!.hours ?? null;
   const window = hours == null ? null : `${Math.round(hours)}h`;
   const params = { flow_move: slot.pct(m.liquidityFlow.move), flow_hours: slot.text(`${m.liquidityFlow.hours}h`) };
@@ -97,7 +104,7 @@ export async function liquidityMap(data: ScreenerResponse): Promise<LiquidityMap
     say('ATTRIBUTION', 'x_post', { as_of: slot.time(asOf) }, seed),
   ].filter((line): line is string => !!line).map(plain);
   return {
-    ...empty, read: read.length, post, inflow, outflow, removed, byDex, byState, track,
+    ...empty, read: read.length, post, inflow, outflow, removed, byDex, byState, track, hot, leaders,
     text: text.filter((line): line is string => !!line),
     notices: [say('NOTE_LIQUIDITY', 'notice', {}, seed),
       track ? null : say('LIQ_TRACK_NONE', 'liquidity_track', { outcome_hours: slot.count(m.liquidityFlow.outcomeHours) }, seed)].filter((line): line is string => !!line),

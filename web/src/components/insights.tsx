@@ -1,14 +1,13 @@
-import { findingPath } from '@/components/path';
 import type { ReactNode } from 'react';
 import { Link, useLocation, type Location } from 'react-router';
 import {
-  Activity, ArrowLeftRight, Bookmark, Droplet, FileSearch, Footprints, Layers, ListTree, Scale, Skull, Star,
+  Activity, ArrowDownRight, ArrowLeftRight, ArrowUpRight, Bookmark, Droplet, Flame, FileSearch, Footprints, Layers, ListTree, Scale, Skull, Star,
 } from 'lucide-react';
-import type { Autopsy } from '@shared/types';
+import type { Autopsy, FlowRow } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { useAutopsy, useLiquidity, usePulse } from '@/lib/api';
-import { Marked, stateColor } from '@/components/common';
-import { DurabilityChip, durabilityTone } from '@/components/durability';
+import { Marked, StateBadge, TokenAvatar } from '@/components/common';
+import { FlowBadge } from '@/components/liquidity';
 import { count, usd } from '@/lib/format';
 import { useSavedDrafts, useWatchlist } from '@/lib/saved';
 import { cn } from '@/lib/utils';
@@ -118,6 +117,35 @@ function TokenRoute({ here, data }: { here: (hash: string) => string; data?: Aut
   return steps.map((step, index) => <RailLink key={step.hash} step={index + 1} to={here(step.hash)} title={step.title} hint={step.hint} />);
 }
 
+const leaderKind = {
+  hot: { label: 'Hottest backed pool', icon: Flame, tone: '#ff8a3d', hash: '#hot', title: 'Most heat signals on a pool that is not losing liquidity' },
+  added: { label: 'Most USD added', icon: ArrowUpRight, tone: 'var(--inflow)', hash: '#liquidity-flow', title: 'Largest reserve gain in USD over the Liquidity Flow window' },
+  lost: { label: 'Most USD lost', icon: ArrowDownRight, tone: 'var(--outflow)', hash: '#liquidity-flow', title: 'Largest reserve loss in USD over the Liquidity Flow window' },
+} as const;
+
+/** One liquidity leader in the rail: token, state, the reserve change in USD and its flow tag. */
+function LeaderLink({ row, kind }: { row: FlowRow; kind: keyof typeof leaderKind }) {
+  const info = leaderKind[kind];
+  const Icon = info.icon;
+  const delta = row.flow.reserveNow != null && row.flow.reserveBefore != null ? row.flow.reserveNow - row.flow.reserveBefore : null;
+  return (
+    <Link to={kind === 'hot' ? `/pulse${info.hash}` : `/autopsy/${row.mint}${info.hash}`} title={info.title}
+      className="rail-item mx-1 grid gap-1 rounded-lg border px-2.5 py-2 text-[11.5px] leading-snug hover:border-primary/45"
+      style={{ borderColor: `color-mix(in srgb, ${info.tone} 40%, transparent)` }}>
+      <span className="flex items-center gap-1 text-[10px] font-semibold tracking-wide uppercase" style={{ color: info.tone }}><Icon className="size-3" />{info.label}</span>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={18} />
+        <span className="truncate font-semibold">{row.symbol.toUpperCase()}</span>
+        <StateBadge state={row.state} className="ml-auto px-1 py-0 text-[9.5px]" />
+      </span>
+      <span className="flex items-center justify-between gap-1 num">
+        <span className="text-muted-foreground">{delta == null ? '—' : `${delta >= 0 ? '+' : '−'}${usd(Math.abs(delta))}`} · {usd(row.flow.reserveNow)}</span>
+        <FlowBadge flow={row.flow} className="px-1 text-[10px]" />
+      </span>
+    </Link>
+  );
+}
+
 /**
  * Left rail: the product's key insights rather than its screens. It follows the read every screen leads with
  * (what happened, why, what it means for a position) and the lenses that answer the organizer's goal:
@@ -143,7 +171,6 @@ export function InsightRail() {
   const tokenMint = onToken ? location.pathname.split('/')[2] : undefined;
   const params = new URLSearchParams(location.search);
   const tokenView = useAutopsy(tokenMint, params.get('snapshot') || undefined, params.get('move') || undefined);
-  const latest = pulse.data?.latestMove;
   const liquidity = useLiquidity();
   const flow = liquidity.data;
   return (
@@ -159,24 +186,13 @@ export function InsightRail() {
         </div>
 
         {/* Market-wide insights belong to the overview screens; on a token the rail keeps only its route. */}
-        {latest && !onToken && (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
-            <p className={group}>Featured move</p>
-            <Link to={findingPath(latest.move.mint, pulse.data?.meta.snapshotId, latest.move.at, '#state-durability')} className="rail-item mx-1 grid gap-1 rounded-lg border px-2.5 py-2 text-[11.5px] leading-snug hover:border-primary/45"
-              style={{ borderColor: `color-mix(in srgb, ${durabilityTone[latest.durability.level]} 35%, transparent)` }}>
-              <span className="flex items-center gap-1 font-semibold">
-                <span className="truncate">{latest.move.symbol}</span>
-                <span className="size-2 shrink-0 rounded-full" style={{ background: stateColor[latest.move.from] }} />{latest.move.from}
-                <span className="text-muted-foreground">→</span>
-                <span className="size-2 shrink-0 rounded-full" style={{ background: stateColor[latest.move.to] }} />{latest.move.to}
-              </span>
-              <span className="line-clamp-2 text-muted-foreground"><Marked text={latest.move.reason} /></span>
-              <span className="flex flex-wrap items-center gap-1.5">
-                <DurabilityChip level={latest.durability.level} />
-                {latest.durability.level !== 'Unknown' && <span className="text-[10.5px] text-muted-foreground num">{count(latest.durability.snapshots)} snapshots · {latest.durability.hours ?? '—'}h</span>}
-                {latest.durability.move && latest.durability.move.check !== 'pending' && <span className="text-[10.5px] text-muted-foreground">· {{ held: 'held', reverted: 'went back', onward: 'moved on', pending: '' }[latest.durability.move.check]}</span>}
-              </span>
-            </Link>
+        {/* Liquidity leaders: the largest reserve gain and loss in USD, and the hottest backed pool. */}
+        {!onToken && flow?.leaders && flow.hot && (flow.leaders.added || flow.leaders.lost || flow.hot.rows[0]) && (
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-1 border-t pt-2.5">
+            <p className={group}>Liquidity leaders · {flow.hours}h</p>
+            {flow.hot.rows[0] && <LeaderLink row={flow.hot.rows[0]} kind="hot" />}
+            {flow.leaders.added && <LeaderLink row={flow.leaders.added} kind="added" />}
+            {flow.leaders.lost && <LeaderLink row={flow.leaders.lost} kind="lost" />}
           </div>
         )}
 

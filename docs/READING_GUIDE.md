@@ -2,30 +2,30 @@
 
 What each key figure means, where it appears, and why two figures that look alike can differ. Read this before the screens: it takes five minutes and covers what a judge needs for the [three-minute demo](../README.md#demo). The rules behind every figure are in [Methodology](METHODOLOGY.md). How well they hold is in the [validation ledger](VALIDATION.md).
 
-## The one question and four screens
+## The demo checkpoints
 
-Token Pulse answers one question: **which Solana tokens changed state, why, and did yesterday's signals hold?** Four screens answer it. The other screens are for deeper study.
+Token Pulse asks **which Solana tokens changed state, by which rule and on whose trading, and did yesterday's signals hold?** The README demo follows one finding from the market to its evidence, applies the same readings to a wallet and ends with a publishable edition.
 
 | Order | Screen | Its question | Read first |
 | --- | --- | --- | --- |
-| 1 | Market Pulse | What changed on the market, and did earlier states hold? | The two counts at the top, the featured move, **Did yesterday's calls hold?** |
-| 2 | Token Autopsy | Why did this token move, and did the move hold? | The answer cards: does the state hold and what would change it, what it is made of. Then Block 1: the move, the rule's metric (Before, At move, Now) and what the next snapshot showed |
-| 3 | Wallet Check | Which tokens I hold changed state? | Changed state and coverage |
-| 4 | Share | The finding as a PNG, an X draft and a link | The card reads the same snapshot as the page |
+| 1 | Market Pulse | What changed, and did earlier states hold? | Recent state moves, the day-later Track Record and the featured move. Each state count opens its segment in Token Screener |
+| 2 | Token Autopsy | Why did this token move, which wallets traded in the window, and did the move hold? | The pinned move, the rule's metric Before, At move and Now, and the next snapshot. Whale & Top Trader Activity shows the busiest wallets by volume in the displayed window. Share Token Card exports the finding |
+| 3 | Wallet Check | Which held or watched tokens are fading or losing liquidity, and how large are the positions against the pool? | The Risk board reports shares of checked value. Your watchlist reads the tokens saved in this browser from the latest snapshot, even without a wallet address |
+| 4 | Daily Research | What can I publish from this edition, and what evidence does it carry? | The dated headline, sample size, launchpad survival by age, Copy X thread and Copy research brief |
 
-Lifecycle Feed, Daily Research, Token Screener and Survival Study answer narrower questions: what is new since my last read, the day's edition, lists by state, and launch cohorts.
+Lifecycle Feed shows individual moves and the Liquidity map. Token Screener filters tokens by state and Liquidity Flow. Survival Study compares observed launches by age and tracks signals before fading.
 
 ## Three levels of terms
 
 | Level | Terms | Needed for |
 | --- | --- | --- |
 | **Core** | Seven states (Golden, Alive, Declining, Zombie, Dormant, Reviving, Unknown), a **move** between two classified states, its **reason** (the rule that fired), **held / went back / moved on** at the next snapshot | The whole demo |
-| **Evidence** | Zombie signals (5), Exit Capacity, State Durability, Pool Migration, Trading Structure | Why one move happened and what it means for a position |
-| **Secondary** | Golden, Revival and Clean grades (Tokens to watch), Controls, Does Golden hold Alive | Watchlist research. Market Pulse and Token Autopsy keep them in a closed **More** section |
+| **Evidence** | Zombie signals (5), Liquidity Flow, Exit Capacity, State Durability, Pool Migration, Trading Structure | Why one move happened and what it means for a position |
+| **Secondary** | Revival and Clean grades (Tokens to watch), Controls, Does Golden hold Alive | Watchlist research. Market Pulse and Token Autopsy keep them in a closed **More** section |
 
 ## Key figures
 
-The examples come from the 2026-12-14 00:14 UTC snapshot, CoinGecko trending view (94 tokens), methodology v0.11.
+Most numeric examples below are historical, from the 2026-12-14 00:14 UTC snapshot, CoinGecko trending view (94 tokens), methodology v0.11. Newer readings are defined separately from those examples.
 
 | Figure | Definition | Denominator | Horizon | Where | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -35,11 +35,14 @@ The examples come from the 2026-12-14 00:14 UTC snapshot, CoinGecko trending vie
 | **Forward Test** | Locked states graded against their outcome by rules written in advance | Locked tokens | 24h and 48h | Market Pulse → Forward Test, [validation/forward](../validation/forward/) | 727 locked, grades due 2026-12-14 and 2026-12-15 14:21 UTC |
 | **Zombie share** | Tokens classified Zombie (≥ 3 of 5 signals) | Tokens in the view | One snapshot | Market Pulse, Daily Research title | 14 of 94 (14.9%) |
 | **Day-old launches trading** | Launch-cohort tokens aged 1 to 2 days that are not Dormant | Classified launch-cohort tokens of that age | One snapshot | Market Pulse survival note, Daily Research edition | 28 of 164 at 00:14 |
-| **Active at an age** (Survival curve D1+, D7+ …) | Launch-cohort tokens **at least** that age that are Alive, Reviving or Declining | Classified launch-cohort tokens of at least that age | One snapshot | Survival Study | — |
+| **Active at an age** (Survival curve D1+, D7+ …) | Launch-cohort tokens **at least** that age that are Golden, Alive, Reviving or Declining | Classified launch-cohort tokens of at least that age | One snapshot | Survival Study and Daily Research | — |
 | **Exit Capacity, $1K reference** | A fixed $1K position against the main pool reserve: High ≤ 10%, Medium ≤ 35%, Low above | One token | One snapshot | Token Screener, Market Pulse rail | — |
 | **Kept with move** (source tag) | Trades and hourly pool volume first read after a move, kept with it | One event | The read's own time, shown on the tag | Token Autopsy on a stored snapshot | — |
 | **Exit Capacity, holder estimate** | An estimated top-holder position against the same reserve | One token | Read on open | Token Autopsy, share card | WAHA: $136 is 5.0% of a $2.7K reserve |
 | **Traders, 6h windows** (What changed in the market) | CoinGecko unique traders of the main pool in two stored 6h windows that do not overlap, one ending at the move | One token | Two 6h windows | Token Autopsy step 2, share card, X draft | MET Alive → Declining at 01:49: 71 → 40 traders (−44%), trades per trader 2.1 → 2.1 |
+| **Liquidity Flow** | Change in the same main pool's USD reserve, read against a stored snapshot about 6h earlier. Supported constant-product pools separate the price and depth components | One pool with both readings | About 6h | Liquidity map, Token Screener, Token Autopsy, Wallet Check | — |
+| **Whale & Top Trader Activity** | Wallets ranked by traded volume, with buys, sells and net USD in the displayed window | Trades returned for that window, with the coverage shown on screen | Displayed trade window | Token Autopsy | — |
+| **Golden setup → Golden** | A setup remains Alive until the next snapshot confirms the large entries held and the reserve stayed within the rule | One eligible token | Setup snapshot and next snapshot | Token Autopsy, Token Screener | — |
 | **Anomaly Score** | Count of Zombie signals that fired, 0 to 5. A count of heuristics, not proof of manipulation | One token | 24h trade data | Every screen | — |
 
 ## Why two figures differ

@@ -15,13 +15,13 @@
 
 **Organizer goal.** The Long Tail track asks for Solana market data turned into original, accurate insight that people read and share. Token Pulse is built for its **Analytics, Data & Media** side: an onchain research desk that combines two ideas from the brief, launchpad survival research and a daily market recap, and publishes each finding with its evidence. [Track brief](docs/BRIEF.md#about-this-track)
 
-**User need.** Most launches stop trading within days. CoinGecko found that **68.67%** of **18.67 million** Pump.fun tokens last traded on their creation day ([CoinGecko Research](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens)). A screener shows a token at one moment: $3M volume and +150% can be a market that empties ten minutes later, or a handful of wallets trading the same tokens back and forth. A holder, a token hunter or a market writer needs to know what changed: which tokens are fading or turning into Zombie markets, why, and whether such a call means anything a day later.
+**User need.** Most launches stop trading within days. CoinGecko found that **68.67%** of **18.67 million** Pump.fun tokens last traded on their creation day ([CoinGecko Research](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens)). Consider an illustrative market with $3M in volume and a 150% price rise. The headline figures leave open how much pool reserve remains and whether trading is spread across many wallets or concentrated among a few. A holder, a token hunter or a market writer needs to know what changed: which tokens are fading or turning into Zombie markets, why, and whether such a call means anything a day later.
 
-**Product.** Token Pulse studies a token **over time**. Every snapshot gives each observed token one of seven states, **Golden, Alive, Declining, Zombie, Dormant, Reviving** or **Unknown**, with the rule that matched. A change between snapshots becomes a recorded **move** with its reason and the metrics before and at it. The next snapshots show whether it held, and a forward test locked before its outcome checks what the states say about the next day. Every screen answers three questions:
+**Product.** Token Pulse studies a token **over time**. Every snapshot gives each observed token one of seven states, **Golden, Alive, Declining, Zombie, Dormant, Reviving** or **Unknown**, with the rule that matched. A change between snapshots becomes a recorded **move** with its reason and the metrics before and at it. The next snapshots show whether it held, and a forward test locked before its outcome checks what the states say about the next day. The research workflow answers three questions:
 
 1. **Which state, by which rule?** The lifecycle state and the rule code that recorded the move, with the metric before and at it.
 2. **Whose trading?** Evidence for the state: the 24h wallets split into Bought only, Bought and sold and Sold only (Participant Breakdown), and in Token Autopsy the busiest wallets of the trade window, what each bought and sold, and which still hold.
-3. **Did past signals hold?** Moves read again at the next snapshot (122 of 146 moves of CoinGecko trending tokens since 2026-12-13 15:07 UTC held, read at the 2026-12-14 15:07 UTC snapshot), the State Transition Matrix, controls and a forward test locked before its outcome.
+3. **Did past signals hold?** In the CoinGecko Trending view at 2026-12-14 21:35 UTC, 134 of 178 moves checked again held at the next snapshot. The State Transition Matrix, controls and forward test answer different questions about those signals.
 
 | Point-in-time tools ask | Token Pulse asks |
 | --- | --- |
@@ -31,10 +31,10 @@
 
 | Opportunity | Feature | Audience | Value |
 | --- | --- | --- | --- |
-| Check what you hold and watch | **Wallet Check** with a connected wallet, plus the watchlist | Holders | Which held or watched tokens are Zombie, Declining or Dormant, and which positions exceed what their pool can absorb, without searching each token |
+| Check what you hold and watch | **Wallet Check** with a public address and the browser watchlist | Holders | Which held or watched tokens are Zombie, Declining or Dormant, and which positions are flagged Low Exit by the reserve estimate, without searching each token |
 | Daily reason to return | **Market Pulse**, **Lifecycle Feed**, **Daily Research** | Traders, analysts | What moved since the last visit, and what became of earlier moves |
 | Evidence-led triage | **Token Autopsy**, **Token Screener** (Golden and Accumulation presets) | Token hunters | The rule, the wallets that traded and the Solscan trades behind a state, before spending time on a token |
-| Launchpad benchmarking | **Survival Study** | Researchers, launchpads | Share of launches still active at an age, by launchpad, DEX and sector |
+| Launchpad benchmarking | **Survival Study** | Researchers, launchpads | Share of observed launches active at an age, grouped by launch source, pool venue or sector |
 | Onchain research and media | **Daily Research**: Copy X thread, Copy research brief, PNG cards, unfurling links | Writers, newsletters | A dated edition written by rules, ready for X or Substack, with its source, snapshot time and CoinGecko attribution |
 
 <a id="setup"></a>
@@ -76,12 +76,11 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`, serves `web/dist`
 
 | Criterion | What Token Pulse delivers | How to verify |
 | --- | --- | --- |
-| Usefulness | What moved since the last visit, by which rule, on whose trading, and whether earlier calls held. Wallet Check applies it to a holder's own and watched tokens | Market Pulse → **Inspect transition**; Wallet Check with the sample wallet |
-| CoinGecko data at work | Eleven onchain endpoints feed snapshots, wallet evidence and cohorts | [API table](#how-coingecko-api-is-used) |
-| Execution | Snapshot → states → moves → evidence → export, end to end | [Quickstart](#setup), `pnpm test` |
-| Solana integration | Mints, pools, trader wallets ranked per trade window, Solscan transactions, a read-only wallet connection that checks holdings and the watchlist, Metaplex metadata over RPC | `/wallet` → connect Phantom or use the sample wallet; Token Autopsy → Whale & Top Trader Activity ([details](#how-solana-is-used)) |
-| Design and demo | One question per screen; secondary reads are folded under **More** | [Three-minute demo](#demo), [Reading guide](docs/READING_GUIDE.md) |
-| Original, accurate, shareable | The token over time, checked four ways, exported as a card | [Accuracy at a glance](#accuracy), **Share this finding** |
+| Usefulness | Find where trading activity changed, why a token moved, and whether the move held | **Market Pulse** → open a state count in **Token Screener** or follow **Inspect transition** |
+| CoinGecko data at work | Stored pool reserves show six-hour Liquidity Flow; trade sides, USD values and addresses explain the activity around a move | **Lifecycle Feed** → **Liquidity map**; **Token Autopsy** → **Whale & Top Trader Activity**. [Endpoint map](#how-coingecko-api-is-used) |
+| Execution | A recorded move opens on its snapshot, shows its outcome and exports a matching PNG and X draft | **Token Autopsy** → **Share Token Card**; [quickstart](#setup), `pnpm test` and [accuracy checks](#accuracy) |
+| Solana integration | Solana pool and mint links, Solscan transactions, and a public-address check of holdings and saved tokens | **Wallet Check** → connect Phantom, paste an address or try the public Pump.fun multisig. [Solana details](#how-solana-is-used) |
+| Design & demo | A market finding leads to a segment, one token's evidence and an attributed export | Follow the [three-minute demo](#demo) and use the [reading guide](docs/READING_GUIDE.md) for sample sizes and horizons |
 
 <a id="accuracy"></a>
 
@@ -101,22 +100,23 @@ Known limit: a reserve hovering near the 30% drop cutoff can flip a token betwee
 
 ## 🎬 Three-minute demo
 
-1. **0:00–0:40 · What changed.** Market Pulse on CoinGecko Trending: how many tokens changed state in 24h, how many states held a day later, and the featured move (one that held, preferably into Zombie) with the rule that fired.
-2. **0:40–1:40 · Why it moved, on whose trading.** **Inspect transition** opens Token Autopsy pinned to that snapshot: the rule's metric Before, At move and Now, the Zombie signals, Trading Structure and Whale & Top Trader Activity with Solscan links, and Exit Capacity.
-3. **1:40–2:20 · Did the calls hold?** Back on Market Pulse: Move Confirmation, the State Transition Matrix and the Forward Test locked before its outcome.
-4. **2:20–2:40 · My wallet.** Wallet Check with the sample wallet: which holdings and watched tokens are Zombie, Dormant or at Low Exit.
-5. **2:40–3:00 · Publish.** Daily Research → **Copy X thread** or **Copy research brief**; the PNG card and X draft read the same values, with the snapshot time and CoinGecko attribution.
+1. **0:00–0:35 · Start with a market finding.** Open [Market Pulse](http://localhost:5173/pulse) on CoinGecko Trending. Read the move count and the states that held about a day later. Open a state count to see its segment in **Token Screener**, then return to the featured move.
+2. **0:35–1:30 · Follow one token.** Click **Inspect transition**. In **Token Autopsy**, read Before, At move and Now for the rule's metric, then what the next snapshot showed. Open **Whale & Top Trader Activity** to see each ranked wallet's buys and sells in the displayed window and follow a Solscan link. **Liquidity Flow** compares the same pool over about six hours. On supported pools it separates the price and depth components. Click **Share Token Card** to see the same finding as a PNG and X draft, then **Add to Watchlist** for the next step.
+3. **1:30–2:10 · Check a wallet and the watchlist.** Open [Wallet Check](http://localhost:5173/wallet) and choose **Try the public Pump.fun multisig**. You can also paste a Solana address or connect Phantom read-only if it is installed. Show the **Risk board** for the checked value, open a holding to see its state and position against the pool reserve, and find the saved token under **Your watchlist**. Flags include Zombie and Low Exit Capacity. The watchlist works without a wallet connection.
+4. **2:10–3:00 · Publish the research.** Open [Daily Research](http://localhost:5173/research). Show the Zombie finding with its sample and snapshot time, and **Launchpad survival by age** for observed launches still active at each age. Use **Copy X thread** or **Copy research brief** for a newsletter or Substack. Both carry CoinGecko attribution. The **Liquidity map** gives a market-wide view of inflow, outflow and LP removal, also available in **Lifecycle Feed**.
 
-![Market Pulse at the 2026-12-13 21:24 UTC CoinGecko trending snapshot: 54 of 93 tokens changed state in 24h, 45 of 65 states held a day later, and the WOMAN Declining to Zombie move with its rule and outcome](docs/screenshots/market-pulse.jpg)
+![Market Pulse at the December 14, 21:35 UTC CoinGecko snapshot, showing recent moves, day-later Track Record and the featured Alive-to-Zombie move](docs/screenshots/market-pulse.png)
 
 <details>
-<summary>Token Autopsy, Survival Study and Daily Research</summary>
+<summary>Token Autopsy, Wallet Check and Lifecycle Feed</summary>
 
-![Token Autopsy for BEAT: the Alive to Declining move with the reserve rule (35% below its 24h high), held at the next snapshot, sources tagged At snapshot and Read on open](docs/screenshots/token-autopsy.jpg)
+![Token Autopsy opened on the recorded lifecycle move and its evidence](docs/screenshots/token-autopsy.png)
 
-![Survival Study with retention curves, launchpad outcomes and cohort flow](docs/screenshots/survival-study.jpg)
+![Wallet Check showing the public Pump.fun multisig risk board and checked holdings](docs/screenshots/wallet-check.png)
 
-![Daily Research showing candidate coverage, Golden checks and CoinGecko evidence for a dated edition](docs/screenshots/research-golden.jpg)
+![Lifecycle Feed Liquidity map at the December 14, 21:35 UTC CoinGecko snapshot, showing six-hour inflow and outflow, LP removal and follow-up states](docs/screenshots/lifecycle-feed.png)
+
+[Daily Research screenshot with publishing actions](docs/screenshots/daily-research.png)
 
 </details>
 
@@ -126,7 +126,7 @@ Known limit: a reserve hovering near the 30% drop cutoff can flip a token betwee
 | Token Autopsy | `/autopsy/{mint}` | Why did this token move, who traded around it, and did the move hold? |
 | Wallet Check | `/wallet` | Have the tokens I hold or watch slipped into Zombie or Low Exit Capacity? |
 | Lifecycle Feed | `/feed` | What moved since my last read, where is liquidity leaving, and did earlier moves hold? |
-| Daily Research | `/research` | What is today’s publishable finding, with its evidence and outcome? A fixed edition every 6h, plus a read of the newest snapshot |
+| Daily Research | `/research` | What is today’s publishable finding, with its evidence and outcome? An edition when a snapshot reaches the six-hour cadence, plus a read of the newest snapshot |
 | Token Screener | `/screener` | Which tokens sit in each state, who is trading them, and where is liquidity moving? |
 | Survival Study | `/survival` | Which launches stay active, and which signals came before a token faded? |
 
@@ -182,7 +182,7 @@ The [server client](server/coingecko.ts) uses the official TypeScript SDK with a
 
 - [Reading guide](docs/READING_GUIDE.md) · the key figures, where they appear and why two can differ
 - [Track brief](docs/BRIEF.md) · organizer goals, judging criteria, submission requirements
-- [Product concept](docs/CONCEPT.md) · audience, hypotheses, scope
+- [Product concept](docs/CONCEPT.md) · audience, hypotheses and the seven-screen MVP scope
 - [Methodology](docs/METHODOLOGY.md) · states, Zombie Detector, parameters, text generation
 - [Validation ledger](docs/VALIDATION.md) · frozen cases, controls, forward test, scoreboard
 - [Architecture](docs/ARCHITECTURE.md) · runtime, screens and components, storage, cache

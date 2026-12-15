@@ -1,11 +1,10 @@
 import { Link } from 'react-router';
-import { FileText, LayoutGrid } from 'lucide-react';
+import { Droplets, FileText, LayoutGrid } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { screenQuestion, Attribution, PageHeader } from '@/components/common';
 import { LifecycleFeed } from '@/components/feed';
-import { useFeed, useLiquidity } from '@/lib/api';
+import { useFeed } from '@/lib/api';
 import { FeedLanes } from '@/components/lanes';
-import { LiquidityMapPanel } from '@/components/liquidity';
 
 /**
  * Lifecycle Feed as its own screen: every move between classified states in the last day, newest first, with the
@@ -13,17 +12,16 @@ import { LiquidityMapPanel } from '@/components/liquidity';
  */
 export function Feed() {
   const { data } = useFeed('trending');
-  const liquidity = useLiquidity();
   return (
     <div className="flex flex-col gap-3">
       <PageHeader question={screenQuestion.feed} art={{ from: 'Snapshots', to: 'Moves' }} title="Lifecycle Feed" description="Every move between lifecycle states in the last day: the reason it was recorded and whether the next snapshot held it."
         jump={{ to: '#lifecycle-feed', label: 'See the moves' }}>
         <Button variant="outline" asChild><Link to="/pulse#transition-matrix"><LayoutGrid /> State Transition Matrix</Link></Button>
+        <Button variant="outline" asChild><Link to="/pulse#liquidity-map"><Droplets /> Liquidity map</Link></Button>
         <Button variant="outline" asChild><Link to="/research"><FileText /> Daily Research</Link></Button>
       </PageHeader>
       <FeedLanes />
       <LifecycleFeed />
-      {liquidity.data?.meta.asOf && <LiquidityMapPanel id="liquidity-map" data={liquidity.data} />}
       {data?.meta.asOf && <Attribution asOf={data.meta.asOf} />}
     </div>
   );

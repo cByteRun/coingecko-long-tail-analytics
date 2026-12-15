@@ -70,6 +70,14 @@ export const methodology = {
    * state now. A read for the reader: no state rule reads it. Uncalibrated.
    */
   liquidityFlow: { hours: 6, toleranceHours: 1, move: 0.1, lpMove: 0.05, outcomeHours: 12, rows: 6 },
+  /**
+   * Hot by liquidity, docs/METHODOLOGY.md#hot-by-liquidity: five heat signals counted on the snapshot row of a classified
+   * token whose pool is backed (flow read, not Outflow, no LP removal, reserve at least `minReserve`). Price: 24h change
+   * of at least `price`. Pace: last-hour volume × 24 at least `pace` times the 24h volume. Buyers: 24h buyers at least
+   * `buyers` times sellers. Wallets: at least `wallets` unique wallets in 24h. Inflow: Liquidity Flow Inflow or LP added.
+   * Hot at `minSignals` or more; Market Pulse shows at most `rows`. A read for the reader: no state rule reads it. Uncalibrated.
+   */
+  heat: { signals: 5, price: 0.5, pace: 1, buyers: 1.2, wallets: 300, minReserve: 20000, minSignals: 3, rows: 6 },
   /** CoinGecko DEX ids of constant-product pools, where the reserve splits into a price part and a depth part. */
   liquidityPools: ['pumpswap', 'raydium', 'raydium-cp'],
   /** Smallest sample for a survival point, D1 survival and a sector rate. */

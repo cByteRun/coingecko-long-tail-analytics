@@ -147,15 +147,31 @@ Where USD entered or left a token's main pool, read from two stored snapshots ([
 | LP added or removed | Depth beyond ±`liquidityFlow.lpMove`: liquidity was added to or removed from the pool (`LIQ_LP_ADDED`, `LIQ_LP_REMOVED`) | A withdrawal and a deposit in the same window cancel out |
 | Whose trading | The 24h buyer and seller counts (`LIQ_SIDES`) and, for a Golden read, how many large entries still hold (`LIQ_ENTRIES`). Counts of observed sides, never roles | Counts wallets, not USD; one wallet can be both |
 
-**Liquidity map** (Market Pulse, Lifecycle Feed, Daily Research, `GET /api/liquidity`). Classified tokens with a reading in both snapshots: how many are Inflow, Steady and Outflow (`LIQ_MAP`), the largest moves each way (at most `liquidityFlow.rows`), the reserve by DEX then and now (`LIQ_MAP_DEX*`), the state whose tokens lost liquidity most often among states with at least `segments.minTokens` tokens (`LIQ_MAP_STATE`) and the pools where liquidity was removed (`LIQ_MAP_REMOVED`). Its X draft (`POST_LIQ_*`) carries the CoinGecko attribution and the snapshot time.
+**Liquidity map** (Market Pulse and Daily Research, `GET /api/liquidity`). Classified tokens with a reading in both snapshots: how many are Inflow, Steady and Outflow (`LIQ_MAP`), the largest moves each way (at most `liquidityFlow.rows`), the reserve by DEX then and now (`LIQ_MAP_DEX*`), the state whose tokens lost liquidity most often among states with at least `segments.minTokens` tokens (`LIQ_MAP_STATE`) and the pools where liquidity was removed (`LIQ_MAP_REMOVED`). Its X draft (`POST_LIQ_*`) carries the CoinGecko attribution and the snapshot time.
 
 **Liquidity between pools** (Survival Study, `GET /api/liquidity/pools`). The same classified pools read twice, summed by venue (DEX) and by launchpad: reserve then and now and the net change, with Inflow, Steady and Outflow counts (`LIQ_POOLS`, the venue that gained most `LIQ_POOLS_GAIN` and lost most `LIQ_POOLS_LOSS`, the launchpad whose pools lost liquidity most often among launchpads with at least `segments.minTokens` pools, `LIQ_POOLS_LAUNCHPAD`). Tokens whose stored earlier pool (`metrics.pool`) differs from the pool read now changed their main pool: their Liquidity Flow is Unknown, so they are listed apart with the old pool's reserve, the new pool's reserve and the new pool's venue (`LIQ_POOLS_SWITCH`, `LIQ_POOLS_NO_SWITCH`). A switch says where trading moved, not that USD moved from one pool to the other.
 
 **Liquidity risk to your holdings** (Wallet Check, `liquidity` of `POST /api/wallet`). Each holding with a Liquidity Flow reading, read as what it did to this position: the same position value against the pool reserve then and now, and the Exit Capacity level of each share by the `exit` limits. Holdings are ordered LP removed, Exit Capacity level fell, Outflow, Inflow, Steady; the text sums the checked value in Outflow pools (`WALLET_LIQ_OUT`, or `WALLET_LIQ_NO_OUT`), with LP removed (`WALLET_LIQ_LP`), whose Exit level fell (`WALLET_LIQ_NARROWED`) and in Inflow pools (`WALLET_LIQ_IN`), and counts holdings without a reading (`WALLET_LIQ_UNREAD`, `WALLET_LIQ_NONE`). Each row states its position then and now (`WALLET_LIQ_ROW`). The position value is today's, so the earlier share is today's position against the earlier reserve, an estimate by reserve.
 
+### Hot by liquidity
+
+**Hot by liquidity** (Market Pulse panel and the left rail's Liquidity leaders, `GET /api/liquidity` `hot`, [heat.ts](../server/lifecycle/heat.ts)). Where trading heats up on a pool that keeps its liquidity. Only **backed** pools are read: a classified token whose Liquidity Flow was read, is not Outflow, shows no LP removal and holds a reserve of at least `heat.minReserve`. On each, five heat signals are counted from the snapshot row:
+
+| Heat signal | Fires when | Blind spot |
+| --- | --- | --- |
+| Price | 24h price change at least +`heat.price` | A thin pool moves price on little USD |
+| Pace | Last-hour volume × 24 at least `heat.pace` times the 24h volume: the last hour trades at or above the day's average | One large trade lifts the hour |
+| Buyers | 24h buyers at least `heat.buyers` times sellers | Counts wallets, not USD |
+| Wallets | At least `heat.wallets` unique wallets in 24h | Many small wallets can be one operator; that is not inferred |
+| Inflow | Liquidity Flow Inflow, or LP added | A price rise of the token raises the reserve too; the price and depth split says which |
+
+A token is **Hot** at `heat.minSignals` or more of the `heat.signals` signals; the panel lists at most `heat.rows`, most signals first, then the larger reserve change, then the larger 24h volume. Each tile says which signals fired with the price, wallets and reserve then and now (`HOT_SIGNALS`), then the lifecycle state beside it: for Zombie, Declining or Dormant that heat counts trading, not the state, with the Zombie score and the volume-to-reserve turnover (`HOT_STATE_WARN`); otherwise the state and its score (`HOT_STATE_OK`). The headline counts hot tokens among backed pools (`HOT_MAP`, `HOT_MAP_NONE`, `HOT_MAP_UNREAD`). It is a count of signals, not a forecast, and no state rule reads it: a Zombie token can be hot.
+
+**Liquidity leaders** (left rail, `leaders`): the token with the largest reserve gain and the one with the largest reserve loss in USD over the same window, beside the hottest backed pool. The Liquidity map lists rank by percent; the leaders rank by dollars.
+
 **Track record: signals before fading** (Survival Study, Market Pulse, `markers` and `track`). Every classified token (not Unknown or Dormant) of the snapshot nearest `liquidityFlow.outcomeHours` earlier, grouped by what it showed then: its Liquidity Flow, LP removed, Golden or a Golden setup, and the Exit Capacity level of the `positionProbeUsd` reference position. Each group counts how many are **active** now (Golden, Alive, Reviving), **faded** now (Declining, Zombie, Dormant) or **unread** (missing or Unknown now). The text names the flow levels (`LIQ_TRACK`, against Steady with `LIQ_TRACK_BASE`) and the markers with the highest and lowest fade share among markers with at least `segments.minRead` tokens read again (`LIQ_MARKER_HIGH`, `LIQ_MARKER_LOW`). It is one snapshot pair of counts, not a calibrated rate, and a token can carry several markers.
 
-**On screens.** Token Screener: the Liquidity flow column, the Where is liquidity moving? presets, the Liquidity Flow filter and sorts, and the side panel's Liquidity Flow card. Token Autopsy: the token strip and the Liquidity Flow card under Supporting context; its X draft adds `POST_LIQUIDITY` or `POST_LIQUIDITY_LP` when it fits. Wallet Check: a column for every holding and the watchlist, the block Liquidity risk to your holdings (above), and an Outflow or LP removed holding is flagged; it does not repeat the market-wide Liquidity map. A holding without a snapshot flow (a live read, or no reading 6h before the snapshot) is read against its own stored observation nearest `liquidityFlow.hours` before the read, within `liquidityFlow.toleranceHours`, by the same rule; with none it stays Unknown. Lifecycle Feed: a badge on each move, the lane Active tokens losing liquidity and the Liquidity map. Survival Study: Liquidity between pools (above) beside the marker track record. Shell: Inflow, Outflow and LP removed counts in the snapshot memory bar, and the watchlist, entering and leaving groups of the footer ticker, each with its wallets traded in 24h.
+**On screens.** Token Screener: the Liquidity flow column, the Where is liquidity moving? presets, the Liquidity Flow filter and sorts, and the side panel's Liquidity Flow card. Token Autopsy: the token strip, the third answer card (Does liquidity back it?) and the Liquidity Flow card beside Volume vs. Liquidity under the move; its X draft adds `POST_LIQUIDITY` or `POST_LIQUIDITY_LP` when it fits. Wallet Check: a column for every holding and the watchlist, the block Liquidity risk to your holdings (above), and an Outflow or LP removed holding is flagged; it does not repeat the market-wide Liquidity map. A holding without a snapshot flow (a live read, or no reading 6h before the snapshot) is read against its own stored observation nearest `liquidityFlow.hours` before the read, within `liquidityFlow.toleranceHours`, by the same rule; with none it stays Unknown. Lifecycle Feed: a flow strip on each move tile (level, LP mark, reserve then → now) and the lane Active tokens losing liquidity; the Liquidity map stays on Market Pulse. Survival Study: Liquidity between pools (above) beside the marker track record. Shell: Inflow, Outflow and LP removed counts in the snapshot memory bar, and the watchlist, entering and leaving groups of the footer ticker, each with its wallets traded in 24h.
 
 ## Wallet Check
 
@@ -336,7 +352,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION`, `SNAPSHOT` | Study limits, required notices, card lines, data credit and snapshot time | `NOTE_ZOMBIE` |
 | `POST_` | X draft lines: the move or state, why (the rule recorded with the move), how the move held, what changed in the market, the position against the reserve, tokens to watch | `POST_WHY`, `POST_RULE`, `POST_RUN_HELD`, `POST_MARKET`, `POST_EXIT_PROBE` |
 | `PLAIN_`, `READ_` | States in plain words; the three steps of the lifecycle read | `PLAIN_ZOMBIE`, `READ_MKT_POSITION` |
-| `ANSWER_`, `HOLD_`, `CHANGE_`, `OFTEN_`, `BASIS_`, `POSITION_` | Token Autopsy answer cards: the headline, the Hold verdict, what would change it, the move type's base rate, the Basis verdict and the position line | `HOLD_EDGE_RULE`, `BASIS_NARROW` |
+| `ANSWER_`, `HOLD_`, `CHANGE_`, `OFTEN_`, `BASIS_`, `POSITION_`, `BACK_` | Token Autopsy answer cards: the headline, the Hold verdict, what would change it, the move type's base rate, the Basis verdict, the position line and the Liquidity verdict with the busiest wallets' sides | `HOLD_EDGE_RULE`, `BASIS_NARROW`, `BACK_OUTFLOW` |
+| `HOT_` | [Hot by liquidity](#hot-by-liquidity): heat signals on a backed pool and the state beside them | `HOT_SIGNALS`, `HOT_STATE_WARN` |
 
 ### Where each text appears
 
@@ -351,7 +368,8 @@ Daily Research counts the Zombie classification within the observed trending sam
 | `autopsy_evidence` | Token Autopsy Evidence Log liquidity rows. `Liquidity Add` and `Liquidity Remove` (`EVID_LIQ_*`) only for an event CoinGecko returned, with its Solscan transaction. Otherwise a change of at least `liquidityEvent` in the USD reserve between two snapshots is a `Reserve Change` (`EVID_RESERVE_*`) that says no removal is linked | `evidence[].detail`, `evidence[].kind` |
 | `state_short` | Screener "Why" column | `reason` |
 | `liquidity_flow`, `liquidity_tag` | Token Screener Liquidity flow column and side panel, Token Autopsy token strip and Liquidity Flow card, Wallet Check, Lifecycle Feed badges, Tokens to watch | `tokens[].liquidity.text`, `tokens[].liquidity.tag`, `liquidityFlow`, `holdings[].liquidity` |
-| `liquidity_map` | Liquidity map on Market Pulse, Lifecycle Feed and Daily Research; the left rail's Liquidity group | `GET /api/liquidity` `text` |
+| `liquidity_map` | Liquidity map on Market Pulse and Daily Research; the left rail's Liquidity group | `GET /api/liquidity` `text` |
+| `liquidity_hot` | Hot by liquidity on Market Pulse: the headline and each tile | `GET /api/liquidity` `hot.text`, `hot.rows[].text` |
 | `liquidity_pools` | Survival Study: Liquidity between pools (reserve by venue and launchpad, main-pool switches) | `GET /api/liquidity/pools` `text` |
 | `liquidity_track` | Liquidity map, Did earlier flows hold?; Survival Study, Which signals came before a token faded? (`LIQ_TRACK_NONE` while the history is short) | `track.text`, `markers.text`, `notices` |
 | `autopsy_why` | "Why is $TOKEN …?" | `narrative.why` |
@@ -677,7 +695,7 @@ Each step also carries a short label from `read_tag` (`READ_TAG_MOVE`, `READ_TAG
 
 ## Answer cards
 
-Token Autopsy opens with two answers that every token gets, whatever its state ([answer.ts](../server/lifecycle/answer.ts), API `answer`, drawn by [answer.tsx](../web/src/components/answer.tsx)). They join blocks the page already shows by fixed rules and add no new measure of the market. The classifier does not read them. A headline joins both (`ANSWER_HEADLINE`): the state, the Hold verdict and the Basis verdict, then the reading that would change it. Each card ends with links to the blocks that prove it. The case study behind the two questions is in [Token Autopsy answer cards](AUTOPSY_ANSWER.md).
+Token Autopsy opens with three answers that every token gets, whatever its state ([answer.ts](../server/lifecycle/answer.ts), API `answer`, drawn by [answer.tsx](../web/src/components/answer.tsx)). They join blocks the page already shows by fixed rules and add no new measure of the market. The classifier does not read them. A headline joins both (`ANSWER_HEADLINE`): the state, the Hold verdict and the Basis verdict, then the reading that would change it. Each card ends with links to the blocks that prove it. The case study behind the two questions is in [Token Autopsy answer cards](AUTOPSY_ANSWER.md).
 
 **Hold: does the state hold, and what would change it?** The first rule that applies, in order:
 
@@ -709,7 +727,21 @@ Token Autopsy opens with two answers that every token gets, whatever its state (
 
 **Position** (`POSITION_LINE`) follows the Basis verdict: the `positionProbeUsd` reference against the main pool reserve, the top holder's level and share when CoinGecko returned holders, and the holder level before the move when it differs, with "estimate by reserve". In the sample behind this design the top holder read Exit Low for 8 of 10 tokens, so the position is a line, not a verdict.
 
-**Tone** colours the verdict on one scale for both cards: firm, neutral, watch, weak, none. It says how far to rely on the reading, not whether the token is good. The server sets it; the page draws the run toward Settled, the nearest rule against its cutoff (Zombie: the five signals), and the top-5 and two-sided shares of the trade sample against the concentration cutoff.
+**Liquidity: does liquidity back it?** ([backing.ts](../server/lifecycle/backing.ts), API `answer.liquidity`). The first rule that applies, in order:
+
+| Verdict | Code | Condition | Deciding figure | Tone |
+| --- | --- | --- | --- | --- |
+| LP removed | `BACK_LP_REMOVED` | CoinGecko returned a liquidity removal (`ASK_RES_REMOVED`), or Liquidity Flow reads LP removed | Depth part and the reserve then and now | weak |
+| Draining | `BACK_OUTFLOW`, `BACK_OUTFLOW_PRICE` | Liquidity Flow Outflow; `_PRICE` when the pool is split and depth moved less than `liquidityFlow.lpMove`: the price move, not a withdrawal | Reserve change over the window, price and depth parts | weak |
+| Thin for its volume | `BACK_THIN` | 24h volume at least `signals.turnover` times the reserve | Turnover against the signal cutoff | watch |
+| Not read | `BACK_UNREAD` | Liquidity Flow Unknown | Reserve now | none |
+| Filling | `BACK_INFLOW` | LP added, or Liquidity Flow Inflow with depth beyond `liquidityFlow.lpMove` or no split | Reserve change and turnover | firm |
+| Price-led | `BACK_INFLOW_PRICE` | Liquidity Flow Inflow on a split pool whose depth moved less than `liquidityFlow.lpMove`: the price move raised the reserve | Reserve change, price and depth parts | neutral |
+| Steady | `BACK_STEADY` | Anything else | Reserve change and turnover | neutral |
+
+Below the verdict, the five busiest wallets of the trade window: net buyers against net sellers, their net USD and share of the window's volume, and how many kept a large entry (`BACK_WALLETS_NET_BUY`, `BACK_WALLETS_NET_SELL`, `BACK_WALLETS_NONE`); then the `positionProbeUsd` reference position against the reserve, estimate by reserve (`BACK_POSITION`), which replaces the Basis card's position line. Observed sides, never roles or intent. The card adds no input to the state and does not change the headline.
+
+**Tone** colours the verdict on one scale for every card: firm, neutral, watch, weak, none. It says how far to rely on the reading, not whether the token is good. The server sets it; the page draws the run toward Settled, the nearest rule against its cutoff (Zombie: the five signals), and the top-5 and two-sided shares of the trade sample against the concentration cutoff.
 
 ## Participant Breakdown
 
@@ -760,6 +792,14 @@ Keys of `methodology` in [shared/methodology.ts](../shared/methodology.ts). Chan
 | Liquidity Flow | `liquidityFlow.lpMove` | 5% | Price-adjusted depth of 90% of classified constant-product and other pools moved less than 5% either way over 6h on 2026-12-14 (84 pools read twice) | No |
 | Liquidity Flow | `liquidityFlow.outcomeHours` | 12 | Half a day: inside the stored history and long enough for a state to change | No |
 | Liquidity Flow | `liquidityFlow.rows` | 6 | Tokens listed each way on the Liquidity map | No |
+| Hot by liquidity | `heat.signals` | 5 | Price, pace, buyers, wallets and inflow | No |
+| Hot by liquidity | `heat.price` | +50% | A move large enough to show on a trending list; SKYNET read +229% on 2026-12-14 | No |
+| Hot by liquidity | `heat.pace` | 1× | The last hour trades at least at the day's average hourly pace | No |
+| Hot by liquidity | `heat.buyers` | 1.2× | Buyers clearly outnumber sellers; most trending pools sit between 0.8× and 1.2× | No |
+| Hot by liquidity | `heat.wallets` | 300 | Breadth beyond a handful of wallets; at `minWallets24h` scale a few wallets decide | No |
+| Hot by liquidity | `heat.minReserve` | $20,000 | Twenty times the `positionProbeUsd` reference, so the pool can take a position | No |
+| Hot by liquidity | `heat.minSignals` | 3 | A majority of the five signals; on 2026-12-14 21:05 UTC 9 of 56 backed pools reached it | No |
+| Hot by liquidity | `heat.rows` | 6 | Tiles on Market Pulse | No |
 | Liquidity Flow | `liquidityPools` | PumpSwap, Raydium AMM, Raydium CP | CoinGecko DEX ids of constant-product pools, where the reserve splits into price and depth | No |
 | Samples | `curveMin`, `d1Min` | 3, 3 tokens | Smallest publishable rate | No |
 | Samples | `cohortAges.days`, `cohortAges.min` | 1, 7, 30 days; 10 tokens | A day, a week and a month after launch; ten launches is the least that makes a share worth comparing between platforms | No |

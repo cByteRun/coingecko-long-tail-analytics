@@ -26,6 +26,7 @@ import { GradeChip, GradeDefinition, GradedAvatar } from '@/components/watch';
 import { ShareDialog } from './ShareDialog';
 import { ControlsCard, MoveConfirmCard } from '@/components/checks';
 import { MemoryStrip } from '@/components/memory';
+import { HotPanel } from '@/components/hot';
 
 
 export function DateChip({ asOf }: { asOf: string | null }) {
@@ -609,6 +610,7 @@ export function MarketPulse() {
       {data?.meta.asOf && (
         <>
           <MemoryStrip data={data} />
+          {data.scope !== 'watch' && liquidity.data?.hot && <HotPanel id="hot" data={liquidity.data} />}
           {data.read && <LifecycleReadCard id="the-read" read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
           <section id="outcomes" aria-labelledby="outcomes-title" className="scroll-mt-20">
             <h2 id="outcomes-title" className="mb-0.5 flex items-center gap-2 px-1 text-[15px] font-semibold">Did yesterday’s calls hold?

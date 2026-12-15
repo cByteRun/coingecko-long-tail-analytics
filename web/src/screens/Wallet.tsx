@@ -26,10 +26,10 @@ import { DurabilityChip } from '@/components/durability';
 import { methodology } from '@shared/methodology';
 
 /**
- * A public organization wallet, so the check can be tried without sharing a personal address: the Pump.fun Squads
- * multisig as labeled on the PUMP buybacks dashboard (dune.com/asxn_research/pump-buybacks). It holds many launchpad tokens.
+ * A public trader wallet, so the check can be tried without sharing a personal address: one of the busiest wallets of
+ * the ORDILINK trade window read from CoinGecko on 2026-12-14. It holds Alive, Declining and Zombie tokens, several in Outflow.
  */
-const sampleWallet = 'G8CcfRffqZWHSAQJXLDfwbAkGE95SddUqVXnTrL4kqjm';
+const sampleWallet = 'kEFiAX3jo5NmemysQov342TZ9mGh6yp92GDRjhA8XDf';
 
 /** The base58 part of a pasted address or explorer link, for the summary label only. */
 const addressLabel = (input: string) => shortAddress(input.split(/[^1-9A-HJ-NP-Za-km-z]+/).find((part) => part.length >= 32 && part.length <= 44) ?? input);

@@ -22,6 +22,7 @@ import { tally } from '../lifecycle/confirm.ts';
 import { classify, reserveBaseOf } from '../lifecycle/classify.ts';
 import { tokenLens, withSample } from '../copy/watch.ts';
 import { answerCards } from '../lifecycle/answer.ts';
+import { liquidityAnswer } from '../lifecycle/backing.ts';
 import { topTraders } from '../lifecycle/traders.ts';
 import { holdersSeries } from '../lifecycle/holders.ts';
 import { tradeRow } from '../lifecycle/flow.ts';
@@ -459,6 +460,13 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const flow = liquidityFlow(token, flowThen && snapshot && flowWindowOk(until, flowThen.asOf)
     ? { pool: token.pool, dex: token.dex, metrics: flowThen.metrics as Metrics, asOf: flowThen.asOf } : null, until, `${mint}|${until.toISOString()}|liquidity`);
 
+  const traderRead = topTraders({ trades, holders: topHolders ? topHolders.data?.attributes?.holders ?? [] : null, read: window, seed, reserveUsd: reserve });
+  answer.liquidity = liquidityAnswer({
+    ticker: token.symbol || token.mint.slice(0, 6), flow, metrics: token.metrics,
+    removedEvent: questions?.rows.find((row) => row.key === 'reserve')?.code === 'ASK_RES_REMOVED',
+    probe: probeExit(token.metrics.reserveUsd).level, traders: traderRead, seed,
+  });
+
   return {
     meta: info,
     answer,
@@ -503,7 +511,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
       window: window?.source === 'window' ? (window.complete ? 'every listed trade of the window' : 'trade window, page limit reached') : 'latest trades sample',
       count: trades.length, sample: trades.slice(0, 50),
     },
-    traders: topTraders({ trades, holders: topHolders ? topHolders.data?.attributes?.holders ?? [] : null, read: window, seed, reserveUsd: reserve }),
+    traders: traderRead,
     repeating: repeat,
     wallets: { top: wallets.top.slice(0, 5).map(({ wallet, volume, share, trades: count }) => ({ wallet, volume, share, trades: count })), top5Share: wallets.top5Share, top5Volume: wallets.top5Volume },
     liquidity,

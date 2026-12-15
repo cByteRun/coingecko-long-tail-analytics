@@ -7,7 +7,7 @@ export type Context =
   | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'autopsy_structure' | 'autopsy_traders' | 'autopsy_golden' | 'golden_fail' | 'golden_stage' | 'autopsy_pools' | 'golden_hold' | 'autopsy_margins' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_confirm' | 'pulse_controls' | 'screener_headline' | 'pulse_forward' | 'pulse_flow'
-  | 'liquidity_flow' | 'liquidity_tag' | 'liquidity_map' | 'liquidity_track' | 'liquidity_pools'
+  | 'liquidity_flow' | 'liquidity_tag' | 'liquidity_map' | 'liquidity_hot' | 'liquidity_track' | 'liquidity_pools'
   | 'survival_headline' | 'survival_body' | 'survival_takeaway' | 'survival_week' | 'survival_limit'
   | 'wallet_headline' | 'wallet_body' | 'wallet_point' | 'wallet_reason' | 'wallet_exit' | 'wallet_note' | 'wallet_flag' | 'wallet_grade' | 'wallet_liquidity'
   | 'watch_coverage' | 'watch_reason' | 'watch_check' | 'watch_interest' | 'watch_standout' | 'watch_tag' | 'watch_meaning' | 'watch_condition'
@@ -341,6 +341,32 @@ export const templates: Template[] = [
   t('COV_MARGIN_STATE', 'autopsy_margins', '{{state}} has no single cutoff to measure a margin against.'),
   t('COV_MARGIN_NO_DATA', 'autopsy_margins', 'The inputs to measure how far {{state}} sits from its cutoffs are missing.'),
   // Answer cards, docs/METHODOLOGY.md#answer-cards. Two answers joined from the page's findings by fixed rules.
+  // Answer cards, third question: does liquidity back the state? Where USD entered or left the pool, never why.
+  t('BACK_LP_REMOVED', 'autopsy_answer',
+    'Liquidity was removed: pool depth fell {{depth}} beyond the price move over {{window}}, reserve {{before}} → {{after}}.',
+    'Liquidity was removed: CoinGecko returned a liquidity removal for this pool, reserve now {{after}}.'),
+  t('BACK_OUTFLOW', 'autopsy_answer', 'USD is leaving the pool: the reserve fell {{change}} over {{window}}, {{before}} → {{after}}.'),
+  t('BACK_OUTFLOW_PRICE', 'autopsy_answer', 'The reserve fell {{change}} over {{window}}, {{before}} → {{after}}, and the price move accounts for {{price}} of it: depth moved {{depth}}, so liquidity was not taken out.'),
+  t('BACK_INFLOW_PRICE', 'autopsy_answer', 'The reserve rose {{change}} over {{window}}, {{before}} → {{after}}, but the price move accounts for {{price}} of it: depth moved {{depth}}, so little USD was added. 24h volume is {{turnover}} the reserve.',
+    'The reserve rose {{change}} over {{window}}, {{before}} → {{after}}, but the price move accounts for {{price}} of it: depth moved {{depth}}, so little USD was added.'),
+  t('BACK_THIN', 'autopsy_answer',
+    'The reserve is thin for its trading: 24h volume of {{volume}} is {{turnover}} the {{after}} reserve, past the {{cutoff}} turnover signal.',
+    '24h volume is {{turnover}} the reserve, past the {{cutoff}} turnover signal.'),
+  t('BACK_UNREAD', 'autopsy_answer', 'The pool has no reading about {{window}} earlier yet, so the flow is not read; the reserve now is {{after}}.',
+    'The pool has no earlier reading yet, so the flow is not read.'),
+  t('BACK_INFLOW', 'autopsy_answer', 'USD is entering the pool: the reserve rose {{change}} over {{window}}, {{before}} → {{after}}, and 24h volume is {{turnover}} the reserve.',
+    'USD is entering the pool: the reserve rose {{change}} over {{window}}, {{before}} → {{after}}.'),
+  t('BACK_STEADY', 'autopsy_answer', 'The reserve held: {{change}} over {{window}}, {{before}} → {{after}}, and 24h volume is {{turnover}} the reserve.',
+    'The reserve held: {{change}} over {{window}}, {{before}} → {{after}}.'),
+  t('BACK_WALLETS_NET_BUY', 'autopsy_answer',
+    'The {{n}} busiest wallets of the trade window carry {{share}} of its volume: {{buyers}} net buyers, {{sellers}} net sellers, {{net}} net bought; {{entries}} kept a large entry.',
+    'The {{n}} busiest wallets of the trade window carry {{share}} of its volume: {{buyers}} net buyers, {{sellers}} net sellers, {{net}} net bought.',
+    'The {{n}} busiest wallets of the trade window: {{buyers}} net buyers, {{sellers}} net sellers, {{net}} net bought.'),
+  t('BACK_WALLETS_NET_SELL', 'autopsy_answer',
+    'The {{n}} busiest wallets of the trade window carry {{share}} of its volume: {{buyers}} net buyers, {{sellers}} net sellers, {{net}} net sold.',
+    'The {{n}} busiest wallets of the trade window: {{buyers}} net buyers, {{sellers}} net sellers, {{net}} net sold.'),
+  t('BACK_WALLETS_NONE', 'autopsy_answer', 'No trade window was read, so the busiest wallets are not ranked.'),
+  t('BACK_POSITION', 'autopsy_answer', 'A {{probe_usd}} position reads Exit Capacity {{probe}} against the {{reserve}} reserve, estimate by reserve.'),
   t('ANSWER_HEADLINE', 'autopsy_answer', '{{ticker}} reads {{state}}: {{hold}}, on {{basis}}.'),
   t('HOLD_UNREADABLE', 'autopsy_answer', 'Not classified at this snapshot. {{reason}}'),
   t('HOLD_NO_HISTORY', 'autopsy_answer', '{{state}} is read live, without stored history, so no run or outcome is counted yet.'),
@@ -643,6 +669,21 @@ export const templates: Template[] = [
   t('LIQ_MAP_DEX_GAIN', 'liquidity_map', 'By DEX, {{gain}} added the most reserve ({{gain_usd}}).'),
   t('LIQ_MAP_DEX_LOSS', 'liquidity_map', 'By DEX, {{loss}} lost the most reserve ({{loss_usd}}).'),
   t('LIQ_MAP_STATE', 'liquidity_map', 'Among {{state}} tokens, {{outflow}} of {{tokens}} lost liquidity.'),
+  // Hot by liquidity, docs/METHODOLOGY.md#hot-by-liquidity: heat signals counted on a backed pool. Counts trading, never a
+  // forecast; the state line keeps the lifecycle read beside the heat.
+  t('HOT_SIGNALS', 'liquidity_hot',
+    '{{fired}} of {{of}} heat signals fired ({{named}}): price {{price}} in 24h, {{wallets}} wallets, reserve {{before}} → {{after}} ({{flow_change}}).',
+    '{{fired}} of {{of}} heat signals fired ({{named}}): {{wallets}} wallets in 24h, reserve {{before}} → {{after}} ({{flow_change}}).',
+    '{{fired}} of {{of}} heat signals fired ({{named}}).'),
+  t('HOT_STATE_WARN', 'liquidity_hot',
+    'Heat counts trading, not the state: Zombie Detector still reads {{state}} on {{score}} of {{of}} signals, and 24h volume is {{turnover}} the reserve.',
+    'Heat counts trading, not the state: Zombie Detector still reads {{state}} on {{score}} of {{of}} signals.'),
+  t('HOT_STATE_OK', 'liquidity_hot',
+    'The lifecycle state reads {{state}} with {{score}} of {{of}} Zombie signals; 24h volume is {{turnover}} the reserve.',
+    'The lifecycle state reads {{state}} with {{score}} of {{of}} Zombie signals.'),
+  t('HOT_MAP', 'liquidity_hot', '{{hot}} of {{read}} tokens on a backed pool fired at least {{min}} of {{of}} heat signals.'),
+  t('HOT_MAP_NONE', 'liquidity_hot', 'None of {{read}} tokens on a backed pool fired {{min}} of {{of}} heat signals.'),
+  t('HOT_MAP_UNREAD', 'liquidity_hot', 'No pool has two reserve readings yet, so heat is not read.'),
   t('LIQ_MAP_REMOVED', 'liquidity_map', 'In {{pools}} constant-product pools the depth fell beyond the price move: liquidity was removed.'),
   // Survival Study, Liquidity between pools: reserve by venue and launchpad, and main-pool switches.
   t('LIQ_POOLS', 'liquidity_pools', 'The {{read}} classified pools read twice across {{venues}} venues held {{before}} about {{window}} earlier and {{now}} now.'),

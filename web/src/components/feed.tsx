@@ -11,7 +11,7 @@ import { readFeedRead, useWatchlist, writeFeedRead } from '@/lib/saved';
 import { ago, count, dateTime, time } from '@/lib/format';
 import type { MoveEvent, MoveOutcome, MoveTally } from '@shared/types';
 import { cn } from '@/lib/utils';
-import { FlowBadge, LpChip, useFlowMap } from '@/components/liquidity';
+import { FlowStrip, useFlowMap } from '@/components/liquidity';
 import type { LiquidityFlow } from '@shared/types';
 
 /** Outcome of a move at its first later read; the same chip on Lifecycle Feed and on Daily Research. */
@@ -22,9 +22,9 @@ export const outcome = {
   pending: { label: 'Not read again yet', tone: 'bg-muted text-muted-foreground', color: '#3a4152' },
 } as const;
 
-export function OutcomeChip({ check, at }: { check: MoveOutcome; at?: string | null }) {
+export function OutcomeChip({ check, at, inline }: { check: MoveOutcome; at?: string | null; inline?: boolean }) {
   return (
-    <span className="inline-flex flex-col items-end gap-0.5">
+    <span className={cn('inline-flex gap-0.5', inline ? 'items-center gap-1.5' : 'flex-col items-end')}>
       <span className={cn('rounded px-1.5 py-0.5 text-[11px] font-medium', outcome[check].tone)}>{outcome[check].label}</span>
       {at && <span className="text-[10.5px] text-muted-foreground num">read again {time(at)} UTC</span>}
     </span>
@@ -50,40 +50,46 @@ export function OutcomeBar({ tally }: { tally: MoveTally }) {
 
 type Filter = 'trending' | 'all' | 'watch';
 
-/** One move in the feed: token and move, reason with its metrics, and the outcome; what is new since the last read is marked. */
+/**
+ * One move in the feed as a tile: the token and its move on top, the recorded reason with the metrics that changed,
+ * then a tag row (outcome, state now, liquidity) and the routes to the evidence. What is new since the last read is marked.
+ */
 function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?: number; now: number; flow?: LiquidityFlow }) {
   const poolOf = usePoolOf();
+  const changes = (item.changes ?? []).filter((pair) => pair.before !== pair.after).slice(0, 3);
   return (
-    <li style={{ borderLeft: `3px solid ${stateColor[item.to]}` }} className={cn('grid gap-1.5 rounded-lg border bg-background/50 px-3 py-2.5 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto] sm:items-start sm:gap-3',
-      item.sinceRead === 'move' && 'border-primary/45', item.sinceRead === 'outcome' && 'border-[#a78bfa]/45')}>
-      <Link to={findingPath(item.mint, snapshotId, item.at, '#state-durability')} className="flex min-w-0 items-center gap-2 hover:text-primary">
-        <TokenAvatar image={item.image} mint={item.mint} symbol={item.symbol} size={26} />
-        <span className="min-w-0">
-          <span className="block truncate font-semibold">{item.symbol}</span>
-          <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground">
-            <span className="size-2 rounded-full" style={{ background: stateColor[item.from] }} />{item.from} → <span className="size-2 rounded-full" style={{ background: stateColor[item.to] }} />{item.to}
+    <li className={cn('flex min-w-0 flex-col gap-2 rounded-xl border bg-background/55 p-3 transition-colors hover:border-primary/40',
+      item.sinceRead === 'move' && 'border-primary/50', item.sinceRead === 'outcome' && 'border-[#a78bfa]/50')}
+      style={{ boxShadow: `inset 3px 0 0 ${stateColor[item.to]}` }}>
+      <div className="flex items-start justify-between gap-2">
+        <Link to={findingPath(item.mint, snapshotId, item.at, '#state-durability')} className="flex min-w-0 items-center gap-2.5 hover:text-primary">
+          <TokenAvatar image={item.image} mint={item.mint} symbol={item.symbol} size={32} />
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-[15px] font-bold">{item.symbol}</span>
+            <span className="mt-0.5 flex items-center gap-1"><StateBadge state={item.from} className="px-1.5 py-0 text-[10.5px] opacity-75" /><span className="text-muted-foreground">→</span><StateBadge state={item.to} className="px-1.5 py-0 text-[10.5px]" /></span>
           </span>
-        </span>
-      </Link>
-      <span className="flex flex-wrap items-center gap-2 sm:col-start-1 sm:row-start-2"><EvidencePath mint={item.mint} snapshot={snapshotId} move={item.at} /><ExternalIcons mint={item.mint} pool={poolOf.get(item.mint)} /></span>
-      <div className="min-w-0 text-[12.5px] leading-snug text-foreground/85">
-        <Marked text={item.reason} />
-        {item.changes && item.changes.length > 0 && (
-          <p className="mt-1 flex flex-wrap gap-x-3 text-[11.5px] text-muted-foreground num">
-            {item.changes.filter((pair) => pair.before !== pair.after).slice(0, 3).map((pair) => <span key={pair.label}>{pair.label}: {pair.before} → {pair.after}</span>)}
-          </p>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-end">
-        <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        </Link>
+        <span className="flex shrink-0 flex-col items-end gap-1 text-[11px] text-muted-foreground">
+          <span className="num">{ago(item.at, now)}</span>
           {item.sinceRead === 'move' && <span className="rounded border border-primary/50 px-1 text-[10px] font-semibold text-primary">New move</span>}
           {item.sinceRead === 'outcome' && <span className="rounded border border-[#a78bfa]/60 px-1 text-[10px] font-semibold text-[#c4b5fd]">New outcome</span>}
           {!item.sinceRead && item.isNew && <span className="rounded border border-primary/50 px-1 text-[10px] font-semibold text-primary">New in this snapshot</span>}
-          {ago(item.at, now)}
         </span>
-        <span className={cn(item.sinceRead === 'outcome' && 'rounded-md ring-1 ring-[#a78bfa]/70 ring-offset-2 ring-offset-background')}><OutcomeChip check={item.check} at={item.checkedAt} /></span>
-        {flow && flow.level !== 'Unknown' && <span className="flex items-center gap-1"><FlowBadge flow={flow} /><LpChip lp={flow.lp} /></span>}
-        {item.stateNow && item.stateNow !== item.to && <span className="flex items-center gap-1 text-[11px] text-muted-foreground">now <StateBadge state={item.stateNow} /></span>}
+      </div>
+      <p className="line-clamp-3 text-[12.5px] leading-snug text-foreground/85"><Marked text={item.reason} /></p>
+      {changes.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5 text-[11px] num">
+          {changes.map((pair) => <li key={pair.label} className="rounded-md border bg-white/[0.02] px-1.5 py-0.5"><span className="text-muted-foreground">{pair.label}</span> {pair.before} → <b>{pair.after}</b></li>)}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className={cn(item.sinceRead === 'outcome' && 'rounded-md ring-1 ring-[#a78bfa]/70 ring-offset-2 ring-offset-background')}><OutcomeChip check={item.check} at={item.checkedAt} inline /></span>
+        {item.stateNow && item.stateNow !== item.to && <span className="flex items-center gap-1 text-[11px] text-muted-foreground">now <StateBadge state={item.stateNow} className="px-1.5 py-0 text-[10.5px]" /></span>}
+      </div>
+      <FlowStrip flow={flow} />
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+        <EvidencePath mint={item.mint} snapshot={snapshotId} move={item.at} className="text-[11.5px]" />
+        <ExternalIcons mint={item.mint} pool={poolOf.get(item.mint)} />
       </div>
     </li>
   );
@@ -138,7 +144,7 @@ export function LifecycleFeed() {
             </div>
             {fresh.text && <Findings lines={[fresh.text]} kinds={['change']} />}
             {fresh.outcomes.held + fresh.outcomes.reverted + fresh.outcomes.onward > 0 && <OutcomeBar tally={fresh.outcomes} />}
-            {fresh.items.length > 0 && <ol className="grid gap-2">{fresh.items.map((item) => <FeedRow key={`${item.mint}|${item.at}`} item={item} snapshotId={data?.meta.snapshotId} now={now} flow={flows.get(item.mint)} />)}</ol>}
+            {fresh.items.length > 0 && <ol className="grid gap-2.5 md:grid-cols-2 min-[1500px]:grid-cols-3">{fresh.items.map((item) => <FeedRow key={`${item.mint}|${item.at}`} item={item} snapshotId={data?.meta.snapshotId} now={now} flow={flows.get(item.mint)} />)}</ol>}
           </section>
         )}
 
@@ -158,7 +164,7 @@ export function LifecycleFeed() {
           </div>
         )}
         {data && !items.length && <Empty className="h-[120px]">{filter === 'watch' ? 'No token on your Watchlist moved in this window.' : 'No move in this window.'}</Empty>}
-        <ol className="grid gap-2">
+        <ol className="grid gap-2.5 md:grid-cols-2 min-[1500px]:grid-cols-3">
           {items.map((item) => <FeedRow key={`${item.mint}|${item.at}`} item={item} snapshotId={data?.meta.snapshotId} now={now} flow={flows.get(item.mint)} />)}
         </ol>
       </CardContent>

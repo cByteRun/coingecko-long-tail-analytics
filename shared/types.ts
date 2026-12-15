@@ -149,6 +149,27 @@ export interface FlowRow {
   durability: DurabilityLevel | null;
 }
 
+/** Heat signals of Hot by liquidity, docs/METHODOLOGY.md#hot-by-liquidity. */
+export type HeatKey = 'price' | 'pace' | 'buyers' | 'wallets' | 'inflow';
+
+/** A token read Hot by liquidity: heat signals that fired on a backed pool, with the figures behind them. */
+export interface HotRow extends FlowRow {
+  signals: { key: HeatKey; hit: boolean; value: number | null; cutoff: number }[];
+  fired: number;
+  /** 24h price change as a fraction (CoinGecko gives percent). */
+  priceChange24h: number | null;
+  volume24h: number | null;
+  reserveUsd: number | null;
+  /** 24h volume ÷ reserve. */
+  turnover: number | null;
+  buyers: number | null;
+  sellers: number | null;
+  /** Zombie Detector score stored with the state. */
+  score: number;
+  /** Generated: what fired, then how the lifecycle state reads beside it. */
+  text: string[];
+}
+
 /** A marker read on a token at the earlier snapshot of a track record. */
 export type MarkerKey = 'golden' | 'setup' | 'inflow' | 'steady' | 'outflow' | 'lpRemoved' | 'exitHigh' | 'exitMedium' | 'exitLow';
 
@@ -176,6 +197,10 @@ export interface LiquidityMap {
   byDex: { dex: string; tokens: number; inflow: number; outflow: number; before: number; now: number }[];
   byState: { state: State; tokens: number; inflow: number; outflow: number; before: number; now: number }[];
   track: FlowTrack | null;
+  /** Hot by liquidity: backed tokens with at least `heat.minSignals` heat signals, most signals first. */
+  hot: { count: number; read: number; rows: HotRow[]; text: string[] };
+  /** The largest reserve gain and loss in USD (the lists above rank by percent). */
+  leaders: { added: FlowRow | null; lost: FlowRow | null };
   /** Generated: the headline, then where the USD went by DEX and state. */
   text: string[];
   notices: string[];
@@ -870,6 +895,27 @@ export interface AutopsyAnswer {
     volume: { trades: number; top5Share: number | null; twoSidedShare: number | null } | null;
     proof: AnswerProof[];
   };
+  /** Does liquidity back the state? Joined after the trade window is read. */
+  liquidity?: LiquidityAnswer;
+}
+
+/** Answer cards, third question: does liquidity back the state? docs/METHODOLOGY.md#answer-cards. */
+export type LiquidityVerdict = 'Not read' | 'LP removed' | 'Draining' | 'Thin for its volume' | 'Filling' | 'Price-led' | 'Steady';
+export interface LiquidityAnswer {
+  verdict: LiquidityVerdict; code: string; tone: AnswerTone;
+  /** The verdict's reading: the flow with its window, or the reserve against 24h volume. */
+  text: string;
+  /** The five busiest wallets of the trade window: net buyers against net sellers. Observed sides, not roles. */
+  wallets: string | null;
+  /** The `positionProbeUsd` reference position against the reserve, estimate by reserve. */
+  position: string | null;
+  figures: {
+    reserveBefore: number | null; reserveNow: number | null; change: number | null; hours: number | null;
+    price: number | null; depth: number | null; lp: 'added' | 'removed' | null; turnover: number | null; volume24h: number | null;
+    buyers: number | null; sellers: number | null;
+    top: { wallets: number; buyers: number; sellers: number; netUsd: number | null; share: number | null };
+  };
+  proof: AnswerProof[];
 }
 
 export interface Autopsy {

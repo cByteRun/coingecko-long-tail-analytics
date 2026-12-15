@@ -1,8 +1,9 @@
-import { ArrowDownRight, Layers, ShieldCheck } from 'lucide-react';
+import { ArrowDownRight, Droplets, Layers, ShieldCheck } from 'lucide-react';
 import { methodology } from '@shared/methodology';
-import type { AnswerProof, AnswerTone, Autopsy as AutopsyData } from '@shared/types';
+import type { AnswerProof, AnswerTone, Autopsy as AutopsyData, LiquidityAnswer } from '@shared/types';
 import { InfoTip, Marked } from '@/components/common';
-import { count, pct } from '@/lib/format';
+import { count, pct, usd } from '@/lib/format';
+import { FlowMeter } from '@/components/liquidity';
 import { cn } from '@/lib/utils';
 
 /** Tone of a verdict: how far to rely on the reading, never whether the token is good. Set by the server. */
@@ -37,8 +38,46 @@ function Bar({ value, tick, color }: { value: number; tick?: number; color: stri
   );
 }
 
+/** Third card: does liquidity back the state? Flow, the reserve against 24h volume and the busiest wallets' sides. */
+function LiquidityCard({ answer }: { answer: LiquidityAnswer }) {
+  const f = answer.figures;
+  const max = Math.max(f.reserveBefore ?? 0, f.reserveNow ?? 0, 1);
+  const turnoverCut = methodology.signals.turnover;
+  const sides = f.buyers != null && f.sellers != null && f.buyers + f.sellers > 0 ? f.buyers / (f.buyers + f.sellers) : null;
+  return (
+    <div id="liquidity-answer" className="flex scroll-mt-16 flex-col gap-2.5 rounded-xl border px-4 py-3">
+      <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground"><Droplets className="size-4" />Does liquidity back it?
+        <InfoTip>From Liquidity Flow (the main-pool reserve against its reading {methodology.liquidityFlow.hours}h earlier), the reserve against 24h volume, and the busiest wallets of the trade window. Where USD entered or left, not why; no state rule reads it.</InfoTip></p>
+      <div><Pill tone={answer.tone}>{answer.verdict}</Pill></div>
+      {answer.text && <p className="text-[13.5px] leading-relaxed"><Marked text={answer.text} /></p>}
+      {f.reserveNow != null && (
+        <div className="grid grid-cols-[2.6rem_1fr_auto] items-center gap-x-2 gap-y-1 text-[11px] num">
+          <span className="text-muted-foreground">Then</span><span className="h-1.5 rounded-full bg-white/20" style={{ width: `${Math.max(3, ((f.reserveBefore ?? 0) / max) * 100)}%` }} /><span>{usd(f.reserveBefore)}</span>
+          <span className="text-muted-foreground">Now</span><span className="h-1.5 rounded-full" style={{ width: `${Math.max(3, (f.reserveNow / max) * 100)}%`, background: toneColor[answer.tone] }} /><span>{usd(f.reserveNow)}</span>
+        </div>
+      )}
+      {f.change != null && <FlowMeter change={f.change} />}
+      {f.turnover != null && (
+        <div className="grid gap-1">
+          <div className="flex justify-between text-[11px] text-muted-foreground"><span>24h volume ÷ reserve</span><span className="num"><span className="text-foreground">{f.turnover.toFixed(1)}×</span> / signal at {turnoverCut}×</span></div>
+          <Bar value={Math.min(1, f.turnover / (turnoverCut * 2))} tick={0.5} color={f.turnover >= turnoverCut ? '#ff5c7a' : '#4fb8ff'} />
+        </div>
+      )}
+      {sides != null && (
+        <div className="grid gap-1">
+          <div className="flex justify-between text-[11px] text-muted-foreground num"><span>{count(f.buyers)} buyers</span><span>{count(f.sellers)} sellers · 24h</span></div>
+          <span className="flex h-1.5 overflow-hidden rounded-full bg-outflow/60"><span className="bg-inflow" style={{ width: `${sides * 100}%` }} /></span>
+        </div>
+      )}
+      {answer.wallets && <p className="text-[12px] text-muted-foreground"><Marked text={answer.wallets} /></p>}
+      {answer.position && <p className="text-[12px] text-muted-foreground"><Marked text={answer.position} /></p>}
+      <Proof proof={answer.proof} />
+    </div>
+  );
+}
+
 /**
- * The two answer cards at the top of Token Autopsy: does the state hold, and what is it made of. Every verdict and
+ * The answer cards at the top of Token Autopsy: does the state hold, what is it made of, and does liquidity back it. Every verdict and
  * sentence comes from the API (`answer`); the bars only place API figures on their scales.
  */
 export function AnswerCards({ data }: { data: AutopsyData }) {
@@ -56,7 +95,7 @@ export function AnswerCards({ data }: { data: AutopsyData }) {
         <h2 id="answer-title" className="text-[17px] font-semibold leading-snug"><Marked text={answer.headline} /></h2>
         {hold.change && <p className="text-[13.5px] text-foreground/80"><Marked text={hold.change} /></p>}
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className={cn('grid gap-3 lg:grid-cols-2', answer.liquidity && 'xl:grid-cols-3')}>
         <div className="flex flex-col gap-2.5 rounded-xl border px-4 py-3">
           <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground"><ShieldCheck className="size-4" />Does the state hold?
             <InfoTip>From State Durability and the distance to the nearest rule. Counts of snapshots and moves, not a probability.</InfoTip></p>
@@ -100,9 +139,10 @@ export function AnswerCards({ data }: { data: AutopsyData }) {
               <Bar value={basis.volume.twoSidedShare ?? 0} color="#4fb8ff" />
             </div>
           )}
-          {basis.position && <p className="text-[12px] text-muted-foreground"><Marked text={basis.position} /></p>}
+          {basis.position && !answer.liquidity?.position && <p className="text-[12px] text-muted-foreground"><Marked text={basis.position} /></p>}
           <Proof proof={basis.proof} />
         </div>
+        {answer.liquidity && <LiquidityCard answer={answer.liquidity} />}
       </div>
     </section>
   );

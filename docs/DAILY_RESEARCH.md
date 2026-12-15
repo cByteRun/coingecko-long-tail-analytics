@@ -1,6 +1,6 @@
 # Daily Research
 
-Daily Research answers one question: **what changed on the market, and what became of the earlier moves?** It has two parts with different lifetimes:
+Daily Research answers one question: **what changed on the market, and what became of the earlier moves?** It is the publishing workflow for the [Analytics, Data & Media scope](CONCEPT.md#workflows-and-mvp-scope). It has two parts with different lifetimes:
 
 | Part | Changes when | Stored | Code |
 | --- | --- | --- | --- |
@@ -40,7 +40,9 @@ The most common move type is the pair of states with the most moves in the windo
 
 **What is kept.** The whole payload: title, highlight, evidence lines, watch rows, Tokens to watch lenses, the series and the post text, with the snapshot time and methodology version. The snapshot id is resolved from the stored snapshot when read. An edition is never rewritten. Wording corrections are applied on read (`correctArchivedCopy`) without changing values.
 
-**Exports.** The PNG card (`/api/research/{id}/card.png`), the X draft and the unfurling share link (`/api/share/research/{id}`) are built from the same stored edition. A link posted a day later opens that edition and its evidence, not the current read.
+**Launchpad survival by age.** The screen compares the number of observed launches aged at least 1, 7 or 30 days that read Active at the latest snapshot, with a denominator for each launchpad and age. This panel uses Survival Study data. Launchpad is the launch source, and DEX is the observed pool venue.
+
+**Exports.** Copy X thread and Copy research brief turn the edition into a numbered X thread and a Markdown draft for a newsletter or Substack, with CoinGecko attribution and snapshot time. The PNG card (`/api/research/{id}/card.png`), the X draft and the unfurling share link (`/api/share/research/{id}`) are built from the same stored edition. A link posted a day later opens that edition and its evidence, not the current read.
 
 **Since publication.** Under the edition, `UPD_` lines compare its snapshot with the newest one: the Zombie count then and now, tokens that reached or left Zombie, and the state now of each token to watch. A line under the title says whether the edition is the latest snapshot's or a published one with newer snapshots after it, and when the next edition is written.
 

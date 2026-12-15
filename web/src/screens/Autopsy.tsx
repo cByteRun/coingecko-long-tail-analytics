@@ -5,7 +5,7 @@ import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { Pin, Activity, ArrowUpRight, BarChart3, Copy, Crown, Droplet, Repeat, Sparkles, Star, Users } from 'lucide-react';
-import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { Autopsy as AutopsyData, Signal } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { Button } from '@/components/ui/button';
@@ -241,35 +241,6 @@ function VolumeLiquidity({ data }: { data: AutopsyData }) {
   );
 }
 
-function Wallets({ data }: { data: AutopsyData }) {
-  const { top, top5Share, top5Volume } = data.wallets;
-  const ring = [{ value: top5Share ?? 0 }, { value: 1 - (top5Share ?? 0) }];
-  return (
-    <Card className="h-full">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Wallet Concentration <EvidenceTag sources={data.sources} of="trades" /> <InfoTip>Share of USD volume by sender wallet in the {data.trades.count} trades of the main pool read from CoinGecko trades/range.</InfoTip></CardTitle><CardDescription>Trading volume by wallet ({data.trades.window}).</CardDescription></CardHeader>
-      <CardContent className="mt-1 grid items-center gap-3 min-[480px]:grid-cols-[130px_minmax(0,1fr)]">
-        {top.length === 0 ? <Empty className="col-span-2 h-[150px]">No trades returned for this pool.</Empty> : (
-          <>
-            <div className="relative h-[130px] w-[130px]">
-              <ResponsiveContainer><PieChart><Pie isAnimationActive={false} data={ring} dataKey="value" innerRadius={48} outerRadius={62} stroke="none" startAngle={90} endAngle={-270}><Cell fill="#27e38a" /><Cell fill="#16301f" /></Pie></PieChart></ResponsiveContainer>
-              <div className="absolute inset-0 grid place-items-center text-center"><div><p className="text-[22px] font-bold num">{pct(top5Share)}</p><p className="text-[11px] leading-tight">of volume<br />(Top 5)</p></div></div>
-            </div>
-            <table className="text-[12.5px]">
-              <thead><tr className="text-[11.5px] text-foreground/80"><th className="text-left font-normal">Wallet (Top 5)</th><th className="text-right font-normal">Volume</th><th className="text-right font-normal">Share</th></tr></thead>
-              <tbody>
-                {top.map((row) => (
-                  <tr key={row.wallet}><td className="py-[3px]"><SolscanText href={solscanAccount(row.wallet)} className="font-mono text-[12px] hover:text-primary">{shortAddress(row.wallet)}</SolscanText></td><td className="text-right num">{usd(row.volume)}</td><td className="text-right num">{pct(row.share)}</td></tr>
-                ))}
-                <tr className="bg-primary/12 font-semibold"><td className="rounded-l px-1 py-1">Top 5 Total</td><td className="text-right num">{usd(top5Volume)}</td><td className="rounded-r pr-1 text-right num">{pct(top5Share)}</td></tr>
-              </tbody>
-            </table>
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
 /** Top traders in the window: who made the volume, what each bought and sold, and who still holds. Sentences come from the API. */
 function TopTradersCard({ data }: { data: AutopsyData }) {
   const { traders } = data;
@@ -460,6 +431,11 @@ export function Autopsy() {
           <SectionLabel step="1" title={data.lastMove ? 'The move and what came after it' : 'The state and how long it has held'} />
           <MoveVerdict data={data} onShare={() => setTokenShareMint(mint)} />
           <SourcesBar data={data} />
+          {/* Liquidity and pool depth: the flow behind the third answer and the reserve against volume over time. */}
+          <div id="liquidity-flow" className="grid scroll-mt-16 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+            <FlowDetail flow={data.liquidityFlow} className="panel border-0 p-4" />
+            <VolumeLiquidity data={data} />
+          </div>
           {/* 2. Evidence under the finding. Pool Migration opens as a card only when it changes how to read the move. */}
           {data.questions && <>
             <SectionLabel step="2" id="market-change" title="What changed in the market" hint="Faded or moved · fewer traders or slower · reserve and removals · next check" />
@@ -479,13 +455,11 @@ export function Autopsy() {
           {/* 4. Supporting context: Exit Capacity stays in view; the rest opens on request. */}
           <SectionLabel step={data.questions ? '5' : '4'} id="supporting-context" title="Supporting context" hint={data.lastMove ? 'Distance to the next state · Exit Capacity · more evidence on request' : 'Distance to the next state · Exit Capacity · more evidence on request'} />
           <div className="grid gap-3 xl:grid-cols-2"><MarginsCard margins={data.margins} /><div id="exit-capacity" className="scroll-mt-16"><ExitGauge data={data} /></div></div>
-          <div id="liquidity-flow" className="scroll-mt-16"><FlowDetail flow={data.liquidityFlow} className="panel border-0 p-4" /></div>
           {data.holdersHistory.length > 1 && <div id="holders" className="scroll-mt-16"><HoldersCard data={data} /></div>}
-          <MoreSection title="More evidence" hint="Watch grade and Golden checks · wallets · repeated trades · volume against liquidity · evidence log"
+          <MoreSection title="More evidence" hint="Watch grade and Golden checks · repeated trades · evidence log"
             anchors={['#watch-grade']}>
             <WatchPanel data={data} />
-            <div className="grid gap-3 xl:grid-cols-2"><Wallets data={data} /><Repeating data={data} /></div>
-            <VolumeLiquidity data={data} />
+            <Repeating data={data} />
             <EvidenceLog data={data} />
           </MoreSection>
           <Attribution asOf={data.meta.asOf} />
