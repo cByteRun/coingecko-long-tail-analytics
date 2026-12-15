@@ -22,9 +22,9 @@ import { TradingStructure } from '@/components/structure';
 import { GoldenTimeline } from '@/components/golden';
 import { PoolMigration, PoolStatus } from '@/components/migration';
 import { MoveQuestions } from '@/components/questions';
-import { DecisionStrip, WalletMap } from '@/components/strip';
+import { LiquidityPulse, ParticipationHistory, WalletMap } from '@/components/strip';
 import { CategoryMapCard, PoolDepthCard } from '@/components/depth';
-import { MoveVerdict, SectionLabel, poolsMatter } from '@/components/verdict';
+import { MoveVerdict, poolsMatter } from '@/components/verdict';
 import { TokenFindingShare, TokenShareDialog } from './ShareDialog';
 import { GradeChip, GradedAvatar, LensChecks, LensStandouts, grades } from '@/components/watch';
 import { GoldenLadder, GoldenStageChip } from '@/components/golden-stage';
@@ -275,7 +275,6 @@ function TopTradersCard({ data }: { data: AutopsyData }) {
         <CardDescription>{window ? `${count(window.trades)} trades by ${count(window.wallets)} wallets, ${dateTime(window.from)} – ${time(window.to)} UTC · ${window.complete ? 'whole window' : 'sample'}` : 'No trades read for the main pool.'}</CardDescription>
       </CardHeader>
       <CardContent className="mt-2 grid gap-3">
-        {traders.text.some((_, i) => traders.kinds[i] === 'finding') && <Finding kind="finding" size="sm">{traders.text.filter((_, i) => traders.kinds[i] === 'finding').map((line, i) => <span key={i}>{i > 0 && ' '}<Marked text={line} /></span>)}</Finding>}
         {traders.text.filter((_, i) => traders.kinds[i] === 'caveat').map((line) => <Finding key={line} kind="caveat" size="sm"><Marked text={line} /></Finding>)}
         {traders.rows.length > 0 && (
           <div className="overflow-x-auto">
@@ -450,24 +449,19 @@ export function Autopsy() {
       {isLoading && <LoadingPanel key={mint} className="min-h-[400px]" title="Loading Token Autopsy…" detail="Reading pool trades, candles and holder data for the evidence and Exit Capacity." />}
       {data && (
         <>
-          {/* With a move the page opens on the event: which move, why the rule fired, what later readings showed.
-              Price, market cap and the token profile move to Supporting context; without a move they lead. */}
           <TokenStrip data={data} onShare={() => setTokenShareMint(mint)} watching={watching} onWatch={() => setWatchError(!toggleWatch(mint))} />
           {data.pin && <PinBar pin={data.pin} mint={data.token.mint} />}
-          {/* 1. Four answers of the same shape for every token: who trades it, liquidity in or out, what came of this
-              state a day on, and whether it holds. Verdicts and sentences come from the API. */}
-          <DecisionStrip data={data} />
-          {/* 2. The two pictures behind them: the wallets of the trade window, and the token over time. */}
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+          {data.lastMove && <MoveVerdict data={data} onShare={() => setTokenShareMint(mint)} />}
+          <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <LiquidityPulse data={data} />
+            <PoolDepthCard depth={data.depth} action={data.depth.mainReserve ? <TokenFindingShare label="Share pool depth" topic="depth"
+              mint={mint} symbol={data.token.symbol} snapshotId={data.meta.snapshotId} move={data.pin?.move?.at} /> : undefined} />
             <WalletMap data={data} />
-            <LifecycleStory data={data} moveShown />
+            <LifecycleStory data={data} />
           </div>
-          <PoolDepthCard depth={data.depth} action={data.depth.mainReserve ? <TokenFindingShare label="Share pool depth" topic="depth"
-            mint={mint} symbol={data.token.symbol} snapshotId={data.meta.snapshotId} move={data.pin?.move?.at} /> : undefined} />
-          {/* 3. Evidence on request: each block a card above links to opens its section. */}
-          <SectionLabel step="3" id="evidence" title="Evidence" hint="Wallets · rule audit · the move · trading structure · liquidity and exit · log" />
-          <MoreSection title="Wallets of the trade window" hint="Bought, sold, net and holder rank of the busiest wallets" anchors={['#top-traders']} defaultOpen>
-            <TopTradersCard data={data} />
+          <TopTradersCard key={mint} data={data} />
+          <MoreSection title="Participation and state outcomes" hint="Wallet sides · outcomes a day later · recent snapshots" anchors={['#who-trades', '#state-outcome', '#state-hold']}>
+            <ParticipationHistory data={data} />
           </MoreSection>
           <MoreSection title={`Rule audit: why ${data.token.state}`} hint="Signals against cutoffs · distance to the next state · Golden checks" anchors={['#token-evidence', '#margins', '#state-margins', '#golden-stage', '#golden-over-time', '#watch-grade']} defaultOpen>
             <RuleAudit key={mint} data={data} />
@@ -479,8 +473,8 @@ export function Autopsy() {
             </div>}
             <WatchPanel data={data} />
           </MoreSection>
-          <MoreSection title={data.lastMove ? 'The move and the market around it' : 'The state and its sources'} hint={data.lastMove ? 'The rule that fired · before, at and after · what changed in the market' : 'Sources of this reading'} anchors={['#move-verdict', '#move-questions', '#market-change']}>
-            <MoveVerdict data={data} onShare={() => setTokenShareMint(mint)} />
+          <MoreSection title={data.lastMove ? 'The move and the market around it' : 'The state and its sources'} hint={data.lastMove ? 'The rule that fired · before, at and after · what changed in the market' : 'Sources of this reading'} anchors={data.lastMove ? ['#move-questions', '#market-change'] : ['#move-verdict', '#move-questions', '#market-change']}>
+            {!data.lastMove && <MoveVerdict data={data} onShare={() => setTokenShareMint(mint)} />}
             <SourcesBar data={data} />
             {data.questions && <MoveQuestions data={data} />}
           </MoreSection>
@@ -496,7 +490,7 @@ export function Autopsy() {
               <FlowDetail flow={data.liquidityFlow} className="panel border-0 p-4" />
               <VolumeLiquidity data={data} />
             </div>
-            <div id="exit-capacity" className="scroll-mt-16"><ExitGauge data={data} /></div>
+            <ExitGauge data={data} />
             {data.holdersHistory.length > 1 && <div id="holders" className="scroll-mt-16"><HoldersCard data={data} /></div>}
           </MoreSection>
           <MoreSection title="Category map" hint="Pool reserve against tokens in the same category" anchors={['#category-map']}>

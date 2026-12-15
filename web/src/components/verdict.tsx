@@ -8,17 +8,6 @@ import { Button } from '@/components/ui/button';
 import { dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-/** A numbered section heading: the page reads move → evidence → state now → context. */
-export function SectionLabel({ step, title, hint, id }: { step: string; title: string; hint?: string; id?: string }) {
-  return (
-    <div id={id} className="flex scroll-mt-16 items-baseline gap-2.5 px-1 pt-2">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-primary/50 bg-primary/10 text-[12px] font-bold text-primary">{step}</span>
-      <h2 className="text-[15px] font-semibold">{title}</h2>
-      {hint && <span className="text-[12px] text-muted-foreground">{hint}</span>}
-    </div>
-  );
-}
-
 export const outcomeLabel = { held: 'Held at the next snapshot', reverted: 'Went back at the next snapshot', onward: 'Moved on at the next snapshot', pending: 'Waiting for the next snapshot' } as const;
 /** A pool comparison changes how to read the move only when a share shifted or every pool faded. */
 export const poolsMatter = (activity: PoolActivity) => ['moved_out', 'moved_in', 'faded'].includes(activity.verdict);

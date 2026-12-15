@@ -18,8 +18,8 @@ export const venue = (id: string) => ({ 'pump-fun': 'Pump.fun', pumpswap: 'PumpS
 const poolColors = ['#4fb8ff', '#9b7bf0', '#f5c84c', '#27e38a', '#f08a4b', '#8b93a7'];
 const bandColor: Record<ExitLevel, string> = { High: 'var(--alive)', Medium: '#f5c84c', Low: 'var(--zombie)', Unknown: '#8b93a7' };
 
-function Shell({ id, step, icon: Icon, title, tip, children, links, base = '', compact, action }: {
-  id?: string; step?: number; icon: typeof Waves; title: string; tip: string; children: React.ReactNode; links: { label: string; anchor: string }[];
+function Shell({ id, icon: Icon, title, tip, children, links, base = '', compact, action }: {
+  id?: string; icon: typeof Waves; title: string; tip: string; children: React.ReactNode; links: { label: string; anchor: string }[];
   /** Path the evidence links start from: empty on Token Autopsy, `/autopsy/<mint>` elsewhere. */
   base?: string; compact?: boolean; action?: React.ReactNode;
 }) {
@@ -27,7 +27,7 @@ function Shell({ id, step, icon: Icon, title, tip, children, links, base = '', c
     <section id={id} aria-label={title} className={cn('flex h-full min-w-0 scroll-mt-16 flex-col gap-3', compact ? 'rounded-lg border p-3' : 'panel px-4 py-3.5')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground">
-          {step != null && <span className="grid size-5 place-items-center rounded-full border text-[11px] num">{step}</span>}<Icon className="size-4 text-primary" /><span className={cn(compact && 'text-[13.5px] font-semibold text-foreground')}>{title}</span><InfoTip>{tip}</InfoTip>
+          <Icon className="size-4 text-primary" /><span className={cn(compact && 'text-[13.5px] font-semibold text-foreground')}>{title}</span><InfoTip>{tip}</InfoTip>
         </p>
         {action}
       </div>
@@ -111,7 +111,7 @@ function LadderRows({ depth }: { depth: PoolDepth }) {
 export function PoolDepthCard({ depth, mint, compact, action }: { depth: PoolDepth; mint?: string; compact?: boolean; action?: React.ReactNode }) {
   const total = depth.allReserve ?? 0;
   return (
-    <Shell id={compact ? undefined : 'pool-depth'} step={compact ? undefined : 5} compact={compact} action={action} base={mint ? `/autopsy/${mint}` : ''} icon={Waves} title="How deep is its pool?" links={[{ label: 'Exit Capacity', anchor: 'exit-capacity' }, { label: 'Pool migration', anchor: 'pool-migration' }]}
+    <Shell id={compact ? undefined : 'pool-depth'} compact={compact} action={action} base={mint ? `/autopsy/${mint}` : ''} icon={Waves} title="How deep is its pool?" links={[{ label: 'Exit Capacity', anchor: 'exit-capacity' }, { label: 'Pool migration', anchor: 'pool-migration' }]}
       tip={`Where the token launched and the pools it trades in now, by USD reserve as CoinGecko reads them. Below: positions of ${methodology.depthMap.ladderUsd.map((value) => usd(value, 0)).join(', ')} as a share of the main pool reserve, on a log scale. Within ${pct(methodology.exit.high, 0)} of the reserve reads Exit High, within ${pct(methodology.exit.medium, 0)} Medium, above that Low. The diamond is the holder-sized position Exit Capacity reads. Estimate by reserve, not an execution simulation.`}>
       <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
         <span className="flex items-center gap-1.5"><SegmentGlyph kind="launchpad" name={depth.launchpad} /><span><span className="block text-[10.5px] text-muted-foreground">Launched on</span><span className="font-semibold">{depth.launchpad}</span></span></span>
@@ -136,7 +136,12 @@ export function PoolDepthCard({ depth, mint, compact, action }: { depth: PoolDep
         </div>
       )}
       {compact ? <LadderRows depth={depth} /> : <PositionLadder depth={depth} />}
-      <div className="grid gap-1">{depth.text.map((line) => <p key={line} className="text-[12.5px] leading-snug text-foreground/90"><Marked text={line} /></p>)}</div>
+      {depth.bands ? (
+        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">
+          <div><dt>Exit High limit</dt><dd className="num font-semibold text-foreground">{usd(depth.bands.highUsd)}</dd></div>
+          <div><dt>Exit Medium limit</dt><dd className="num font-semibold text-foreground">{usd(depth.bands.mediumUsd)}</dd></div>
+        </dl>
+      ) : <p className="text-[12px] text-muted-foreground">Main pool reserve unavailable.</p>}
     </Shell>
   );
 }
@@ -197,7 +202,7 @@ function PeerScatter({ category, onPick }: { category: CategoryMap; onPick?: (mi
 
 export function CategoryMapCard({ category, mint, compact, onPick, action }: { category: CategoryMap; mint?: string; compact?: boolean; onPick?: (mint: string) => void; action?: React.ReactNode }) {
   return (
-    <Shell id={compact ? undefined : 'category-map'} step={compact ? undefined : 6} compact={compact} action={action} base={mint ? `/autopsy/${mint}` : ''} icon={Layers3} title={`Where does it sit among ${category.name} tokens?`} links={[{ label: 'Lifecycle story', anchor: 'status-timeline' }, { label: 'Liquidity, depth and exit', anchor: 'liquidity-flow' }]}
+    <Shell id={compact ? undefined : 'category-map'} compact={compact} action={action} base={mint ? `/autopsy/${mint}` : ''} icon={Layers3} title={`Where does it sit among ${category.name} tokens?`} links={[{ label: 'Lifecycle story', anchor: 'status-timeline' }, { label: 'Liquidity, depth and exit', anchor: 'liquidity-flow' }]}
       tip={`Every ${category.key === 'sector' ? `${category.name} token` : `token launched on ${category.name}`} with a pool in this snapshot (up to ${methodology.depthMap.peerTokens} by 24h volume): main pool reserve across, 24h volume ÷ reserve up, both log scale. Colour is the lifecycle state, size the 24h wallets. Dashed lines: the reserve from which a ${usd(methodology.positionProbeUsd, 0)} position reads Exit High and Medium. Below, the category by depth band with how many read Golden, Alive or Reviving. Counts in one snapshot, not a probability. Click a token to open its Autopsy.`}>
       <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
         <SegmentGlyph kind={category.key} name={category.name} />

@@ -68,10 +68,6 @@ export function volumeDecay(metrics: Metrics, limit: number = m.declineRate) {
 export const strongestHits = (signals: Signal[]) => signals.filter((signal) => signal.hit && signal.value != null)
   .sort((a, b) => b.value! / b.threshold - a.value! / a.threshold);
 
-/** The signal with a value closest to (or furthest past) its threshold. */
-export const nearest = (signals: Signal[]) => signals.filter((signal) => signal.value != null && signal.threshold > 0)
-  .sort((a, b) => b.value! / b.threshold - a.value! / a.threshold)[0] ?? null;
-
 /** A clean-flow edge for text: a change, or "buys only" when no one-way wallet sold. */
 const edgeSlot = (edge: number | null) => edge === Infinity ? slot.text('buys only') : slot.change(edge);
 

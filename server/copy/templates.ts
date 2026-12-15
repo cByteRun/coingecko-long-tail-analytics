@@ -4,7 +4,7 @@
  */
 export type Context =
   | 'signal' | 'state_reason' | 'state_short' | 'transition'
-  | 'autopsy_why' | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'autopsy_structure' | 'autopsy_traders' | 'autopsy_golden' | 'golden_fail' | 'golden_stage' | 'autopsy_pools' | 'golden_hold' | 'autopsy_margins' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis' | 'autopsy_watch'
+  | 'autopsy_exit' | 'autopsy_story' | 'autopsy_durability' | 'autopsy_structure' | 'autopsy_traders' | 'autopsy_golden' | 'golden_fail' | 'golden_stage' | 'autopsy_pools' | 'golden_hold' | 'autopsy_margins' | 'exit_trend' | 'exit_comparison' | 'exit_headline' | 'exit_basis'
   | 'report_highlight' | 'report_title' | 'report_dek' | 'report_body' | 'report_why' | 'report_evidence' | 'report_bottom_line' | 'report_watch'
   | 'pulse_headline' | 'pulse_body' | 'pulse_point' | 'pulse_matters' | 'pulse_brief' | 'pulse_survival' | 'pulse_segment' | 'pulse_track' | 'pulse_confirm' | 'pulse_controls' | 'screener_headline' | 'pulse_forward' | 'pulse_flow'
   | 'liquidity_flow' | 'liquidity_tag' | 'liquidity_map' | 'liquidity_hot' | 'liquidity_track' | 'liquidity_pools'
@@ -125,14 +125,6 @@ export const templates: Template[] = [
   t('STATE_ALIVE', 'state_short', '{{trades_24h}} trades from {{wallets_24h}} wallets in 24h', '{{trades_24h}} trades in 24h'),
 
   // Token Autopsy.
-  t('AUTOPSY_STATE', 'autopsy_why', '{{ticker}} is {{state}} at the {{as_of}} snapshot.', '{{ticker}} reads {{state}} in the {{as_of}} snapshot.'),
-  t('AUTOPSY_SAMPLE', 'autopsy_why',
-    'With the {{sample_n}}-trade sample, {{score}} of {{signals_total}} Zombie signals fire.',
-    'The {{sample_n}}-trade sample brings the count to {{score}} of {{signals_total}} Zombie signals.'),
-  t('COV_NO_TRADE_SAMPLE', 'autopsy_why', 'CoinGecko returned no trade sample, so wallet concentration is not scored.'),
-  t('AUTOPSY_REPEATING', 'autopsy_why', '{{repeat_share}} of sampled trades repeat a size near {{repeat_size}}.'),
-  t('NOTE_ZOMBIE', 'autopsy_why', 'The trade sample and snapshot are counted separately.'),
-
   t('EXIT_BASIS_TOP', 'exit_basis', 'Top holder with {{supply_share}} of supply'),
   t('EXIT_BASIS_TOP10', 'exit_basis', 'Average top-10 holder (top-10 hold {{supply_share}})'),
   t('EXIT_BASIS_NONE', 'exit_basis', 'Holder data unavailable'),
@@ -500,26 +492,6 @@ export const templates: Template[] = [
   t('EXIT_COMPARE_REFERENCE_ONLY', 'autopsy_exit',
     'Only the {{probe_usd}} reference can be sized against this reserve ({{probe_level}}). Holder inputs are unavailable for a position comparison. Estimate by reserve, not an execution simulation.'),
   t('EXIT_UNKNOWN', 'autopsy_exit', 'The main pool reserve is unavailable for a position comparison. An estimate by reserve needs a positive reserve.'),
-
-  t('STATE_ZOMBIE', 'autopsy_watch',
-    'Leaves Zombie when fewer than {{zombie_score}} signals fire. The strongest is {{signal}} at {{signal_ratio}} its threshold.'),
-  t('STATE_ALIVE', 'autopsy_watch',
-    'Closest Zombie signal: {{signal}} at {{signal_ratio}} its threshold. Zombie needs {{zombie_score}} of {{signals_total}}.',
-    'No Zombie signal is close: the nearest, {{signal}}, sits at {{signal_ratio}} its threshold.'),
-  t('STATE_GOLDEN', 'autopsy_watch',
-    'Stays Golden while {{min_entries}} large entries of the setup keep {{hold_conviction}} of their buys, the reserve moves less than {{golden_reserve_drop}} between snapshots and no Zombie signal fires. The first failure reads Alive.'),
-  t('STATE_ALIVE_CLEAR', 'autopsy_watch', 'No Zombie signal has a value to compare yet. Watch the next snapshots.'),
-  t('STATE_DECLINING', 'autopsy_watch',
-    'Reviving needs the 6h volume rate at {{revival_rate}} the earlier 18h. It is {{rate_ratio}} now.',
-    'Turns Reviving when the 6h volume rate reaches {{revival_rate}} the earlier 18h, against {{rate_ratio}} now.'),
-  t('STATE_DORMANT', 'autopsy_watch', 'Leaves Dormant on the next trade. Classification needs {{min_trades}} trades in 24h.'),
-  t('STATE_REVIVING', 'autopsy_watch', 'Stays Reviving while the 6h volume rate holds {{revival_rate}} the earlier 18h. It is {{rate_ratio}} now.',
-    'Stays Reviving while the 6h volume rate holds {{revival_rate}} the earlier 18h. The earlier 18h had no volume; {{volume_6h_quiet}} traded in the last 6h.'),
-  t('STATE_UNKNOWN', 'autopsy_watch',
-    'Classified once the pool reports reserve and {{min_trades}} trades in 24h. It has {{trades_24h}}.',
-    'Classified once the pool reports reserve and {{min_trades}} trades in 24h.'),
-  t('STATE_UNKNOWN_THIN_RESERVE', 'autopsy_watch',
-    'With trades in the 24h window, classification requires at least {{min_lifecycle_reserve}} in reported reserve and {{min_trades}} trades.'),
 
   // Daily Research.
   t('MKT_HIGHLIGHT', 'report_highlight', '{{share}} of Trending Pools'),

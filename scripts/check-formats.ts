@@ -39,7 +39,7 @@ const holderShare = slot.pct(autopsy.exit.shareOfReserve);
 const checks: [string, boolean, string][] = [
   ['Same snapshot on every screen', list.meta.asOf === autopsy.meta.asOf && pulse.meta.asOf === autopsy.meta.asOf, `${autopsy.meta.asOf}`],
   ['Same state in Screener, Autopsy and post', row.state === autopsy.token.state && post.includes(`: ${row.state}`), row.state],
-  ['Screener reason is the stored state reason', autopsy.narrative.why.includes(row.why), row.why],
+  ['Screener reason is the stored state reason', autopsy.token.why === row.why, row.why],
   ['Card uses the signal count that decided the state', autopsy.snapshotScore === row.score && (row.state !== 'Zombie' || post.includes(`${row.score} of 5`)), `snapshot ${row.score}, trade sample ${autopsy.token.score}`],
   ['Post carries the Autopsy watch grade', !grade || post.includes(`· ${grade}.`), grade ?? 'No watch grade'],
   ['Post explains the shared finding', golden
@@ -52,7 +52,7 @@ const checks: [string, boolean, string][] = [
     || (!!grade && (holderShare ? post.includes(format(holderShare)) : autopsy.exit.level === 'Unknown')), reserve],
   ['Same Exit level in Autopsy and post', post.includes(`Exit Capacity ${autopsy.exit.level}`) || (!!grade && post.includes(`Holder ${autopsy.exit.level}`)), autopsy.exit.level],
   ['Exit text is an estimate by reserve', autopsy.exit.level === 'Unknown' || (/estimate by reserve/i.test(autopsy.exit.text) && /estimate by reserve/i.test(post)), ''],
-  ['Zombie evidence and heuristic count', row.state !== 'Zombie' || (/heuristic signals/i.test(post) && /signals/i.test(autopsy.narrative.why)), ''],
+  ['Zombie evidence and heuristic count', row.state !== 'Zombie' || (/heuristic signals/i.test(post) && autopsy.token.signals.filter((signal) => signal.hit).length === autopsy.snapshotScore), ''],
   ['X draft keeps every server line', share.post.every((line) => draft.includes(line)), ''],
   ['X draft credits CoinGecko with the snapshot time', draft.includes('Powered by CoinGecko API') && draft.includes(`Snapshot ${asOf}`), asOf],
   ['X draft fits one post with the page link', xLength(draft) <= xLimit && draft.includes('https://tokenpulse.example'), `${xLength(draft)} of ${xLimit}`],

@@ -107,67 +107,63 @@ function WhoCard({ data }: { data: Autopsy }) {
 }
 
 /**
- * The main-pool reserve over the Liquidity Flow window as a waterfall: where it started, each hour's change, where it is
+ * The main-pool reserve over the Liquidity Flow window as a waterfall: where it started, each observed change, where it is
  * now. CoinGecko liquidity events in the window are marked above. Drawn from stored snapshot readings.
  */
 function ReserveWaterfall({ data }: { data: Autopsy }) {
   const flow = data.liquidityFlow;
-  const hours = methodology.liquidityFlow.hours;
-  const points = data.story.points.filter((point) => point.reserve != null);
-  const last = points.at(-1);
-  if (!last || points.length < 2) return null;
-  const end = last.t;
-  const start = flow.from ? Date.parse(flow.from) : end - hours * 3600000;
-  const at = (t: number) => [...points].reverse().find((point) => point.t <= t)?.reserve ?? points.find((point) => point.t >= t)?.reserve ?? null;
-  const steps = Math.max(1, Math.round((end - start) / 3600000));
-  const span = (end - start) / steps;
-  const levels = Array.from({ length: steps + 1 }, (_, index) => at(start + index * span));
-  if (levels.some((level) => level == null)) return null;
-  const values = levels as number[];
+  if (!flow.from || flow.change == null || !data.meta.asOf) return null;
+  const start = Date.parse(flow.from);
+  const end = Date.parse(data.meta.asOf);
+  const points = data.reserveHistory.filter(({ t }) => t >= start && t <= end);
+  if (points.length < 2) return null;
+  const values = points.map(({ reserve }) => reserve);
   const lo = Math.min(...values) * 0.97;
   const hi = Math.max(...values) * 1.01;
   const W = 300; const H = 96; const top = 14; const bottom = 18; const left = 30; const right = 30;
   const y = (value: number) => top + (1 - (value - lo) / Math.max(1e-9, hi - lo)) * (H - top - bottom);
-  const slot = (W - left - right) / steps;
   const events = data.liquiditySource === 'coingecko' ? data.liquidity.filter((event) => Date.parse(event.at) >= start && Date.parse(event.at) <= end) : [];
   const x = (t: number) => left + ((t - start) / Math.max(1, end - start)) * (W - left - right);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Reserve ${usd(values[0])} ${hours}h ago to ${usd(values.at(-1))} now, by hour`}>
-      <line x1={left - 4} x2={left + slot * 0.2} y1={y(values[0])} y2={y(values[0])} stroke="currentColor" strokeOpacity={0.6} strokeWidth={2} />
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Reserve ${usd(values[0])} ${dateTime(start)} UTC to ${usd(values.at(-1))} at ${dateTime(end)} UTC`}>
+      <line x1={left - 4} x2={left + 4} y1={y(values[0])} y2={y(values[0])} stroke="currentColor" strokeOpacity={0.6} strokeWidth={2} />
       <text x={left - 6} y={y(values[0]) + 3} textAnchor="end" className="fill-muted-foreground text-[8px] num">{usd(values[0], 0)}</text>
       {values.slice(1).map((value, index) => {
         const before = values[index];
         const up = value >= before;
+        const from = points[index].t;
+        const to = points[index + 1].t;
+        const width = x(to) - x(from);
         const yTop = y(Math.max(value, before));
         const height = Math.max(1.5, Math.abs(y(value) - y(before)));
         return (
           <g key={index}>
-            <rect x={left + slot * index + slot * 0.18} width={slot * 0.64} y={yTop} height={height} rx={1.5} fill={up ? 'var(--inflow)' : 'var(--outflow)'}>
-              <title>{`${dateTime(start + index * span)} – ${time(start + (index + 1) * span)} UTC: ${usd(before)} → ${usd(value)} (${signedPct(before ? value / before - 1 : null)})`}</title>
+            <rect x={x(from) + width * 0.18} width={width * 0.64} y={yTop} height={height} rx={1.5} fill={up ? 'var(--inflow)' : 'var(--outflow)'}>
+              <title>{`${dateTime(from)} – ${dateTime(to)} UTC: ${usd(before)} → ${usd(value)} (${signedPct(before ? value / before - 1 : null)})`}</title>
             </rect>
-            {index < steps - 1 && <line x1={left + slot * (index + 0.82)} x2={left + slot * (index + 1.18)} y1={y(value)} y2={y(value)} stroke="currentColor" strokeOpacity={0.35} strokeDasharray="2 2" />}
           </g>
         );
       })}
-      <line x1={W - right - slot * 0.2} x2={W - right + 4} y1={y(values.at(-1)!)} y2={y(values.at(-1)!)} stroke="currentColor" strokeWidth={2} />
+      <line x1={W - right - 4} x2={W - right + 4} y1={y(values.at(-1)!)} y2={y(values.at(-1)!)} stroke="currentColor" strokeWidth={2} />
       <text x={W - right + 6} y={y(values.at(-1)!) + 3} className="fill-foreground text-[8px] font-semibold num">{usd(values.at(-1), 0)}</text>
       {events.map((event) => (
         <path key={`${event.at}${event.tx}`} d={event.kind === 'add' ? `M${x(Date.parse(event.at))} 3 l3.5 6 h-7 z` : `M${x(Date.parse(event.at))} 9 l3.5 -6 h-7 z`}
           fill={event.kind === 'add' ? 'var(--inflow)' : 'var(--outflow)'}><title>{`${dateTime(event.at)} UTC · LP ${event.kind === 'add' ? 'add' : 'remove'} ${usd(Math.abs(event.usd))}`}</title></path>
       ))}
-      <text x={left} y={H - 4} className="fill-muted-foreground text-[8px]">{hours}h ago</text>
-      <text x={W - right} y={H - 4} textAnchor="end" className="fill-muted-foreground text-[8px]">now</text>
+      <text x={left} y={H - 4} className="fill-muted-foreground text-[8px]">{dateTime(start)} UTC</text>
+      <text x={W - right} y={H - 4} textAnchor="end" className="fill-muted-foreground text-[8px]">{dateTime(end)} UTC</text>
     </svg>
   );
 }
 
-/** 2 · Is liquidity entering or leaving: the Liquidity answer, the reserve's path by hour and the price and depth parts. */
-function LiquidityPulse({ data }: { data: Autopsy }) {
+/** 2 · Is liquidity entering or leaving: the Liquidity answer, the reserve at stored snapshots and the price and depth parts. */
+export function LiquidityPulse({ data }: { data: Autopsy }) {
   const answer = data.answer.liquidity;
   const flow = data.liquidityFlow;
+  const turnover = answer?.figures.turnover;
   const lp = data.liquiditySource === 'coingecko' ? data.liquidity : [];
   return (
-    <CardShell id="liquidity-pulse" icon={Droplets} title={`Liquidity in or out (${methodology.liquidityFlow.hours}h)`} share={data.liquidityFlow.level !== 'Unknown' && <StripShare data={data} topic="liquidity" />} tip={`The main-pool reserve against its reading ${methodology.liquidityFlow.hours}h earlier (Liquidity Flow), hour by hour from stored snapshots. On a constant-product pool the change splits into a price part and a depth part: depth is liquidity added or removed. Triangles mark CoinGecko liquidity events. Where USD entered or left, not why; no state rule reads it.`}>
+    <CardShell id="liquidity-pulse" icon={Droplets} title={`Liquidity in or out (${methodology.liquidityFlow.hours}h)`} share={data.liquidityFlow.level !== 'Unknown' && <StripShare data={data} topic="liquidity" />} tip={`The main-pool reserve against its reading ${methodology.liquidityFlow.hours}h earlier (Liquidity Flow), at stored snapshots. On a constant-product pool the change splits into a price part and a depth part: depth is liquidity added or removed. Triangles mark CoinGecko liquidity events. Where USD entered or left, not why; no state rule reads it.`}>
       <div className="flex flex-wrap items-center gap-2">
         {answer && <Pill tone={answer.tone}>{answer.verdict}</Pill>}
         <span className={cn('text-[20px] font-bold num', flow.change == null ? 'text-muted-foreground' : flow.change >= 0 ? 'text-inflow' : 'text-outflow')}>{signedPct(flow.change)}</span>
@@ -181,7 +177,12 @@ function LiquidityPulse({ data }: { data: Autopsy }) {
           {lp.length > 0 && <span className="rounded border px-1.5 py-px">LP events <strong>{count(lp.filter((event) => event.kind === 'add').length)}</strong> add · <strong>{count(lp.filter((event) => event.kind === 'remove').length)}</strong> remove</span>}
         </div>
       )}
-      {answer?.text && <p className="text-[12.5px] leading-snug text-foreground/85"><Marked text={answer.text} /></p>}
+      <dl className="flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
+        <div><dt className="text-muted-foreground">24h volume / reserve</dt><dd className="num font-semibold">{turnover == null ? '—' : `${turnover.toFixed(2)}×`}</dd></div>
+        <div><dt className="text-muted-foreground">Turnover cutoff</dt><dd className="num font-semibold">{methodology.signals.turnover}×</dd></div>
+        {answer?.code === 'BACK_OUTFLOW_PRICE' && <div><dt className="text-muted-foreground">Reserve change</dt><dd>Price-led</dd></div>}
+      </dl>
+      {flow.change == null && <p className="text-[11.5px] text-muted-foreground">Same-pool reserve comparison unavailable.</p>}
       <ProofLinks links={[{ label: 'Liquidity Flow', anchor: 'liquidity-flow' }, { label: 'Exit Capacity', anchor: 'exit-capacity' }]} />
     </CardShell>
   );
@@ -242,16 +243,10 @@ function HoldCard({ data }: { data: Autopsy }) {
   );
 }
 
-/**
- * Decision strip at the top of Token Autopsy, docs/METHODOLOGY.md#decision-strip: four answers of the same shape for every
- * token. Who trades it, is liquidity entering or leaving, what came of this state a day on, and does it hold. Verdicts and
- * sentences come from the API; React draws their figures.
- */
-export function DecisionStrip({ data }: { data: Autopsy }) {
+export function ParticipationHistory({ data }: { data: Autopsy }) {
   return (
-    <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
+    <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
       <WhoCard data={data} />
-      <LiquidityPulse data={data} />
       <OutcomeCard data={data} />
       <HoldCard data={data} />
     </div>
@@ -273,14 +268,14 @@ export function WalletMap({ data }: { data: Autopsy }) {
   });
   const yLabel = reserve ? (value: number) => pct(value, value < 0.01 ? 2 : 1) : (value: number) => usd(value, 0);
   return (
-    <Card id="wallet-map" className="h-full scroll-mt-16">
+    <Card id="wallet-map" className="h-full min-w-0 scroll-mt-16">
       <CardHeader className="flex-col items-start gap-0">
         <div className="flex w-full items-center justify-between gap-2">
         <CardTitle className="flex items-center gap-2"><Users className="size-4 text-primary" /> Wallet map
           <InfoTip>{`The ${methodology.strip.mapWallets} busiest wallets of the trade window. Across: net side, (bought − sold) ÷ the wallet's window volume, from sold only on the left to bought only on the right; the shaded band is about even, within ${pct(methodology.traders.evenShare, 0)}; wallets at either edge are spread slightly so they stay visible. Up: the wallet's window volume ${reserve ? 'as a share of the pool reserve' : 'in USD'}, log scale. Point size: window volume. Colour: the wallet's group. Observed trading in one window; a wallet address is a route, not a person.`}</InfoTip></CardTitle>
         {rows.length >= 2 && <StripShare data={data} topic="wallets" />}
         </div>
-        <CardDescription>{who.window ? `${count(rows.length)} of ${count(who.window.wallets)} wallets · ${usd(who.window.volumeUsd)} in ${count(who.window.trades)} trades · ${dateTime(who.window.from)} – ${time(who.window.to)} UTC` : 'No trade window was read for the main pool.'}</CardDescription>
+        <CardDescription>{who.window ? `${count(rows.length)} of ${count(who.window.wallets)} wallets · ${usd(who.window.volumeUsd)} in ${count(who.window.trades)} trades · ${dateTime(who.window.from)} – ${dateTime(who.window.to)} UTC · ${who.window.complete ? 'whole window' : 'sample'}` : 'No trade window was read for the main pool.'}</CardDescription>
       </CardHeader>
       <CardContent className="mt-1">
         {rows.length < 2 ? <p className="py-10 text-center text-[13px] text-muted-foreground">Too few wallets to map.</p> : <>

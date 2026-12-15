@@ -1098,6 +1098,7 @@ export interface Autopsy {
   holdersHistory: { t: number; holders: number }[];
   timeline: { state: State | 'Launch'; at: string }[];
   candles: Candle[];
+  /** Stored USD reserves for the selected main pool, up to this observation. */
   reserveHistory: { t: number; reserve: number }[];
   trades: { window: string; count: number; sample: Trade[] };
   /** Wallets with the most volume in the trades read, matched to the largest holders. */
@@ -1130,10 +1131,7 @@ export interface Autopsy {
       text: string;
     } | null;
   };
-  /** Generated paragraph for "Why is $TOKEN …?". */
-  narrative: { why: string };
   evidence: EvidenceItem[];
-  summary: { title: string; text: string }[];
 }
 
 export interface ResearchSummary {

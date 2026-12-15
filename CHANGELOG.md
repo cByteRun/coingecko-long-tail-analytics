@@ -11,7 +11,7 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
-- **Token Autopsy evidence** — pool depth stays in the main view and the Category map opens on demand. **Top wallets by volume** names the ranking shown for the trade window.
+- **Token Autopsy evidence** — the recorded move, reserve waterfall, pool depth, Wallet map and **Top wallets by volume** lead the page. The waterfall plots stored readings of the same pool. Category map and historical outcomes open on demand.
 
 - **Wallet Check leads with Holdings risk** — holdings show their grade reasons, last lifecycle move, reserve change, position share then and now, fired Zombie signals and large entries where the trade read is complete. The watchlist shows the same trading evidence beside its reference Exit Capacity.
 
@@ -22,6 +22,10 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 ### Fixed
 
 - **Daily Research card on Market Pulse** — the bookmark only stored the edition id and gave no feedback. **Save X draft** now saves the edition's X draft with its PNG to Saved drafts and turns into **Saved**, a link to them. The download icon, which printed Market Pulse, now downloads the research PNG.
+
+### Removed
+
+- **Breaking:** `GET /api/tokens/:mint` dropped the Autopsy `narrative` and `summary` fields. The recorded reason is available as `token.why`, the move reason as `lastMove.reason` and rule distances as `margins`.
 
 ## 2026-12-15
 

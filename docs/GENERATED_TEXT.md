@@ -27,11 +27,12 @@ The registry defines every code and context. The lifecycle path uses `STATE_`, `
 | Evidence | Context and API field | Reader-facing use |
 | --- | --- | --- |
 | [STATE-01](MATH_SPEC.md#state-01), [STATE-02](MATH_SPEC.md#state-02), [HIST-01](MATH_SPEC.md#hist-01) | `signal` → `signals[].evidence`; `state_reason` → `why` and transition `reason`; `transition` → details and metric pairs | Rule audit, Feed move reason and pinned Token Autopsy. Keep the recorded reason and comparison window with the move |
-| [LIQ-01](MATH_SPEC.md#liq-01)–[LIQ-03](MATH_SPEC.md#liq-03) | `liquidity_flow`, `liquidity_hot`, `autopsy_strip` → flow text, `hot.rows[].text`, `answer.liquidity` | Explain why a pool surfaced and qualify the reserve waterfall. Attribute recorded LP events separately |
-| [TRADE-02](MATH_SPEC.md#trade-02), [TRADE-03](MATH_SPEC.md#trade-03) | `autopsy_strip`, `autopsy_traders` → `who.text`, `traders.text`; Golden checks in `golden` | Wallet map and Top wallets by volume. Label a partial window and describe measured activity |
+| [LIQ-01](MATH_SPEC.md#liq-01)–[LIQ-04](MATH_SPEC.md#liq-04) | `liquidity_flow`, `liquidity_hot`, `autopsy_answer` → flow text, `hot.rows[].text`, `answer.liquidity` | Liquidity Flow detail and Hot by liquidity. Autopsy’s waterfall uses reserve history and shows the backing verdict, turnover and cutoff as fields. Recorded LP events have their own markers |
+| [TRADE-02](MATH_SPEC.md#trade-02), [TRADE-03](MATH_SPEC.md#trade-03) | `autopsy_strip`, `autopsy_traders` → `who.text`, `traders.text`; Golden checks in `golden` | Who trades it shows group interpretation. Top wallets by volume uses caveats from `traders.text` and displays USD amounts in the table. Wallet map labels its coverage from `who.window` |
 | [HIST-01](MATH_SPEC.md#hist-01), [HIST-02](MATH_SPEC.md#hist-02) | `feed_summary` → `text`; `autopsy_strip` → `outcome.text` | Explain when a move was read again and state the population and horizon of a historical comparison |
 | [WALLET-01](MATH_SPEC.md#wallet-01), [EXIT-01](MATH_SPEC.md#exit-01) | `wallet_flag`, `wallet_liquidity` → `holdings[].flags[].text`, `liquidity.rows[].text` | Grade reasons and position share before and now, with coverage and estimate labels |
 | [COHORT-01](MATH_SPEC.md#cohort-01), [COHORT-02](MATH_SPEC.md#cohort-02) | `research_now`, `report_*`, `report_update` → `now.text`, edition fields, `update.text` | Daily Research finding, evidence since publication, X thread and Markdown brief |
+| [POOL-03](MATH_SPEC.md#pool-03), [EXIT-01](MATH_SPEC.md#exit-01) | `autopsy_strip` → `depth.text` and `category.text` | The depth card shows reserve shares and USD Exit limits from fields. The pool-depth share can use the generated band caption. Category map keeps its coverage and peer comparisons. |
 | [Share catalog](SHARING.md#export-catalog) | `card_dek`, `x_post`, `notice` → `headline`, `dek`, `post`, `png` | Carry the selected observation or pinned move, coverage, UTC time and CoinGecko attribution into PNGs and X drafts |
 
 ### Context index
@@ -40,10 +41,10 @@ The registry defines every code and context. The lifecycle path uses `STATE_`, `
 | --- |
 | `signal`, `state_reason`, `transition`, `autopsy_event`, `autopsy_questions`, `autopsy_revisit` |
 | `autopsy_evidence`, `state_short`, `liquidity_flow`, `liquidity_tag`, `liquidity_map`, `liquidity_hot` |
-| `liquidity_pools`, `liquidity_track`, `autopsy_why`, `exit_basis`, `exit_headline`, `exit_comparison` |
+| `liquidity_pools`, `liquidity_track`, `exit_basis`, `exit_headline`, `exit_comparison` |
 | `autopsy_exit`, `feed_summary`, `research_now`, `autopsy_margins`, `autopsy_answer`, `autopsy_strip` |
 | `regime`, `golden_hold`, `autopsy_pools`, `autopsy_golden`, `golden_fail`, `golden_stage` |
-| `autopsy_traders`, `autopsy_structure`, `autopsy_durability`, `autopsy_story`, `exit_trend`, `autopsy_watch` |
+| `autopsy_traders`, `autopsy_structure`, `autopsy_durability`, `autopsy_story`, `exit_trend` |
 | `autopsy_pin`, `autopsy_source`, `pulse_headline`, `pulse_body`, `pulse_point`, `pulse_matters` |
 | `pulse_brief`, `pulse_track`, `pulse_confirm`, `pulse_controls`, `screener_headline`, `pulse_forward` |
 | `watch_coverage`, `watch_reason`, `pulse_flow`, `pulse_survival`, `pulse_segment`, `report_*` |

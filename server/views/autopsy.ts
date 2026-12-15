@@ -7,8 +7,8 @@ import { cg, num, solana, sourceMode } from '../coingecko.ts';
 import { db } from '../db/client.ts';
 import { tokens } from '../db/schema.ts';
 import { poolAge, scoreOf, walletConcentration, zombieSignals } from '../detectors/zombie.ts';
-import { constants, nearest, rates, stateShort } from '../copy/narratives.ts';
-import { join, say, slot, type Slots } from '../copy/render.ts';
+import { stateShort } from '../copy/narratives.ts';
+import { say, slot } from '../copy/render.ts';
 import { exitEstimate, exitTrend, probeExit, type HolderInput } from '../exit.ts';
 import { lifecycleStory } from './story.ts';
 import { stateDurability } from '../lifecycle/durability.ts';
@@ -167,22 +167,6 @@ function repeating(trades: Trade[]) {
 
 export { holdersSeries };
 
-/** Outlook: which threshold moves the state next, with the current value. */
-function watch({ state, metrics, code: rule }: TokenRow, signals: Autopsy['token']['signals'], seed: string) {
-  const close = nearest(signals);
-  const slots: Slots = {
-    ...constants,
-    signal: slot.text(close?.label.toLowerCase()),
-    signal_ratio: slot.x(close ? close.value! / close.threshold : null),
-    rate_ratio: slot.x(rates(metrics).rateRatio),
-    volume_6h_quiet: slot.usd(rates(metrics).quietEarlier ? metrics.volume.h6 : null),
-    trades_24h: slot.count(metrics.trades.h24),
-  };
-  const code = rule === 'STATE_UNKNOWN_THIN_RESERVE' ? rule
-    : state === 'Alive' && !close ? 'STATE_ALIVE_CLEAR' : `STATE_${state.toUpperCase()}`;
-  return say(code, 'autopsy_watch', slots, seed) ?? '';
-}
-
 /**
  * A finding pinned to its snapshot and move, docs/METHODOLOGY.md#pinned-findings. Links from Daily Research, the
  * Lifecycle Feed and Market Pulse carry the snapshot the finding was read at and the move it names, so the page opens
@@ -317,7 +301,6 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   if (topHolders) holders.top = (topHolders.data?.attributes?.holders ?? [])
     .map((holder: any) => ({ value: num(holder.value), percentage: num(holder.percentage), label: holder.label ?? null }));
   const exit = exitEstimate(holders, reserve, seed);
-  const { level } = exit;
   // Exit over time: the observation before the move in focus, or the first one recorded, against the reserve now.
   const lastAt = focus ? Date.parse(focus.at) : null;
   const earlier = (lastAt != null ? [...history].reverse().find((row) => row.asOf.getTime() < lastAt) : history[0]) ?? null;
@@ -364,18 +347,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const priceChange7d = first && last && first.o > 0 ? last.c / first.o - 1 : null;
   const volume = volumeChange24h(candles, Date.now());
   const firstReserve = history.find((row) => (row.metrics as Metrics).reserveUsd)?.metrics as Metrics | undefined;
-  const hits = storedSignals.filter((signal) => signal.hit);
   const repeat = repeating(trades);
-  const why = join([
-    say('AUTOPSY_STATE', 'autopsy_why', { ticker: slot.ticker(token.symbol || token.mint.slice(0, 6)), state: slot.text(token.state), as_of: slot.time(info.asOf) }, seed),
-    token.why,
-    trades.length
-      ? say('AUTOPSY_SAMPLE', 'autopsy_why', { ...constants, sample_n: slot.count(trades.length), score: slot.count(score) }, seed)
-      : say('COV_NO_TRADE_SAMPLE', 'autopsy_why', {}, seed),
-    repeat.share ? say('AUTOPSY_REPEATING', 'autopsy_why', { repeat_share: slot.pct(repeat.share), repeat_size: slot.usd(repeat.size) }, seed) : null,
-    score >= methodology.zombieScore && token.state !== 'Zombie' ? say('NOTE_ZOMBIE', 'autopsy_why', {}, seed) : null,
-  ]);
-
   const story = lifecycleStory(history.map((row) => ({ asOf: row.asOf, state: row.state as State, metrics: row.metrics as Metrics, score: row.score, code: row.code })),
     moves, { metrics: token.metrics, score: token.score, state: token.state, asOf: info.asOf }, exit.holderValueUsd, seed, focus);
 
@@ -524,7 +496,10 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     read: tokenRead({ token, exit, lastMove: focus, pinned: !!pinned, asOf: info.asOf }),
     glossary: stateGlossary(seed),
     candles,
-    reserveHistory: history.filter((row) => (row.metrics as Metrics).reserveUsd != null)
+    reserveHistory: history.filter((row) => {
+      const metrics = row.metrics as Metrics;
+      return (metrics.pool ?? token.pool) === token.pool && metrics.reserveUsd != null;
+    })
       .map((row) => ({ t: row.asOf.getTime(), reserve: (row.metrics as Metrics).reserveUsd! })),
     trades: {
       window: window?.source === 'window' ? (window.complete ? 'every listed trade of the window' : 'trade window, page limit reached') : 'latest trades sample',
@@ -536,18 +511,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     liquidity,
     liquiditySource: liquidityRead ? 'coingecko' : 'snapshots',
     exit,
-    narrative: { why },
     evidence,
-    summary: [
-      { title: `Why it's ${token.state}:`, text: join([token.why, hits.length && score !== token.score
-        ? say('AUTOPSY_SAMPLE', 'autopsy_why', { ...constants, sample_n: slot.count(trades.length), score: slot.count(score) }, `${seed}|summary`) : null]) },
-      { title: `Risk: ${{ Unknown: 'Unknown', Low: 'High', Medium: 'Medium', High: 'Low' }[level]}.`, text: join([exit.headline, exit.text]) },
-      { title: 'Outlook:', text: watch(token, storedSignals, seed) },
-      ...(watchLens ? [
-        { title: watchLens.grade ? `Watch grade: ${watchLens.grade}.` : 'Watchlist:', text: watchLens.reason },
-        { title: 'What stands out:', text: watchLens.interest },
-      ] : []),
-    ],
   };
 }
 
