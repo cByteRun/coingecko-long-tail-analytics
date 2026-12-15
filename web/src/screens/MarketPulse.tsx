@@ -507,7 +507,7 @@ export function MarketPulse() {
   const compare = ['1', '7', '30', '90'].includes(requestedCompare) ? requestedCompare : '7';
   const snapshot = params.get('snapshot') || undefined;
   const [share, setShare] = useState(false);
-  const liquidity = useLiquidity(snapshot);
+  const liquidity = useLiquidity(snapshot, !snapshot);
   const requestedScope = params.get('scope');
   const scope: PulseScope = requestedScope === 'all' || requestedScope === 'watch' ? requestedScope : 'trending';
   const [lastVisit] = useState(readLastVisit);
@@ -560,8 +560,19 @@ export function MarketPulse() {
       {data?.meta.asOf && (
         <>
           <MemoryStrip data={data} />
-          {data.scope !== 'watch' && liquidity.data?.hot && <HotPanel id="hot" data={liquidity.data} />}
-          {data.scope !== 'watch' && liquidity.data?.meta.asOf && <LiquidityMapPanel id="liquidity-map" data={liquidity.data} />}
+          {data.scope !== 'watch' && liquidity.data?.meta.asOf && (
+            <div className="flex flex-col gap-3.5">
+              {liquidity.data.snapshotId !== data.meta.snapshotId && (
+                <p className="rounded-lg border bg-card px-4 py-2 text-sm" role="status">
+                  Liquidity evidence from <Link to={`/pulse?snapshot=${liquidity.data.snapshotId}#hot`} className="font-semibold text-primary hover:underline">
+                    {dateTime(liquidity.data.meta.asOf)} UTC
+                  </Link>
+                </p>
+              )}
+              <HotPanel id="hot" data={liquidity.data} />
+              <LiquidityMapPanel id="liquidity-map" data={liquidity.data} />
+            </div>
+          )}
           {data.read && <LifecycleReadCard id="the-read" read={data.read} title="The read on this snapshot" question="Which Solana tokens changed state, why, and what it means for a position." />}
           {data.outcomes && <DayLaterPanel id="day-later" table={data.outcomes} title="Which tokens hold steady, and what came a day later?" lead={data.regime ? <>
             <RegimeBar regime={data.regime} onPick={(verdict) => navigate(`/screener?regime=${verdict}&sort=regime${data.scope === 'trending' ? '&trending=1' : ''}`)} />

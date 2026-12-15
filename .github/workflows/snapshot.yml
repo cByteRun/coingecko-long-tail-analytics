@@ -7,45 +7,73 @@ name: Hourly snapshot
 on:
   schedule:
     - cron: '7 * * * *'
+    - cron: '47 * * * *' # Recovery slot for a missed or failed run.
   workflow_dispatch:
   deployment_status:
 
 concurrency:
-  group: snapshot-${{ github.event_name }}
+  group: snapshot-${{ github.event_name == 'deployment_status' && 'deployment' || 'collection' }}
   cancel-in-progress: false
 
 jobs:
   snapshot:
     if: github.event_name != 'deployment_status'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 13
+    outputs:
+      collected: ${{ steps.collect.outputs.collected }}
+      snapshot_id: ${{ steps.collect.outputs.snapshot_id }}
     steps:
       - name: Take a snapshot
+        id: collect
         env:
           URL: ${{ secrets.TOKEN_PULSE_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          status=$(curl -sS -o response.json -w '%{http_code}' --max-time 330 \
-            -H "Authorization: Bearer $CRON_SECRET" "$URL/api/cron/snapshot")
+          path=/api/cron/snapshot
+          retry=()
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            path+='?scheduled=1'
+            retry=(--retry 1 --retry-delay 10)
+          fi
+          status=$(curl -sS -o response.json -w '%{http_code}' --max-time 330 "${retry[@]}" \
+            -H "Authorization: Bearer $CRON_SECRET" "$URL$path")
           head -c 600 response.json; echo
           test "$status" = 200
+          jq -e '.id | numbers' response.json >/dev/null
+          echo "snapshot_id=$(jq -r '.id' response.json)" >> "$GITHUB_OUTPUT"
+          echo "collected=$(jq '.skipped != true' response.json)" >> "$GITHUB_OUTPUT"
 
   warm:
     needs: snapshot
     # After a snapshot, or after a successful production deployment of this repository.
     if: >-
-      always() && (needs.snapshot.result == 'success' || (github.event_name == 'deployment_status'
+      always() && (needs.snapshot.outputs.collected == 'true' || (github.event_name == 'deployment_status'
       && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'))
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
+      - name: Check Liquidity Flow coverage for the collected snapshot
+        if: needs.snapshot.outputs.collected == 'true'
+        env:
+          URL: ${{ secrets.TOKEN_PULSE_URL }}
+          SNAPSHOT_ID: ${{ needs.snapshot.outputs.snapshot_id }}
+        run: |
+          if ! curl -fsS --max-time 60 "$URL/api/liquidity?snapshot=$SNAPSHOT_ID" -o liquidity.json; then
+            echo "::warning::Could not check Liquidity Flow coverage for snapshot $SNAPSHOT_ID."
+            exit 0
+          fi
+          jq '{snapshotId, asOf: .meta.asOf, read, counts, hot: .hot.count}' liquidity.json
+          if ! jq -e --arg id "$SNAPSHOT_ID" '.snapshotId == ($id | tonumber) and (.read > 0)' liquidity.json >/dev/null; then
+            echo "::warning::Snapshot $SNAPSHOT_ID has no verified Liquidity Flow coverage. Check the stored reserve observations 5–7 hours earlier."
+          fi
       - name: Warm the edge cache
         env:
           URL: ${{ secrets.TOKEN_PULSE_URL }}
         # The first round computes each shared read (or starts the edge revalidation), the second picks up the new copy.
         run: |
           for round in 1 2; do
-            for path in '/api/pulse?compare=7&scope=trending' '/api/liquidity' '/api/tokens?view=lite' '/api/tokens' \
+            for path in '/api/pulse?compare=7&scope=trending' '/api/liquidity?fallback=1' '/api/tokens?view=lite' '/api/tokens' \
               '/api/feed?scope=trending' '/api/research' '/api/survival?days=90' '/api/liquidity/pools'; do
               curl -sS -o /dev/null --max-time 90 -w "%{http_code} %{time_total}s $path\n" "$URL$path" || true
             done

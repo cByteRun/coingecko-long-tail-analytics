@@ -80,9 +80,39 @@ export async function snapshotNear(target: Date, reference: Date, minAgeMs = 360
   const result = await database.execute<{ id: number; as_of: string; source: string }>(sql`
     select id, as_of, source from snapshots where as_of <= ${new Date(reference.getTime() - minAgeMs)}
       and exists (select 1 from token_states s where s.snapshot_id = snapshots.id)
-    order by abs(extract(epoch from (as_of - ${target}::timestamptz))) limit 1`);
+    order by abs(extract(epoch from (as_of - ${target}::timestamptz))), as_of, id limit 1`);
   const row = result.rows[0];
   return row ? { id: row.id, asOf: new Date(row.as_of), source: row.source } : null;
+}
+
+/** Most recent earlier snapshot with a classified token whose pool reserve is readable against its nearest baseline. */
+export async function previousLiquiditySnapshot(asOf: Date): Promise<number | undefined> {
+  const database = await db();
+  const { hours, toleranceHours } = methodology.liquidityFlow;
+  const { rows: [row] } = await database.execute<{ id: number }>(sql`
+    with recent as (
+      select id, as_of from snapshots where as_of < ${asOf}
+        and exists (select 1 from token_states where snapshot_id = snapshots.id)
+      order by as_of desc, id desc limit 96
+    )
+    select recent.id from recent
+    join lateral (
+      select id from snapshots
+      where as_of between recent.as_of - (${hours + toleranceHours} * interval '1 hour')
+        and recent.as_of - (${hours - toleranceHours} * interval '1 hour')
+        and exists (select 1 from token_states where snapshot_id = snapshots.id)
+      order by abs(extract(epoch from (as_of - (recent.as_of - ${hours} * interval '1 hour')))), as_of, id limit 1
+    ) baseline on true
+    where exists (
+      select 1 from token_states current_read
+      join token_states earlier_read on earlier_read.snapshot_id = baseline.id and earlier_read.mint = current_read.mint
+      join tokens on tokens.mint = current_read.mint
+      where current_read.snapshot_id = recent.id and current_read.state <> 'Unknown'
+        and current_read.metrics->>'reserveUsd' is not null and (earlier_read.metrics->>'reserveUsd')::float8 > 0
+        and coalesce(current_read.metrics->>'pool', tokens.pool) = coalesce(earlier_read.metrics->>'pool', tokens.pool)
+    )
+    order by recent.as_of desc, recent.id desc limit 1`);
+  return row?.id;
 }
 
 /** The snapshot taken at an exact time, and how many snapshots were stored after it. */

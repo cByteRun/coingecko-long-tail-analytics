@@ -102,7 +102,7 @@ export function HotPanel({ data, id }: { data: LiquidityMap; id?: string }) {
     <section id={id} aria-labelledby="hot-title" className="panel scroll-mt-20 p-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-[12px] font-semibold text-[#ffb37a]"><Flame className="size-4" /> Hot by liquidity · {count(hot.count)} of {count(hot.read)} backed pools
+          <p className="flex items-center gap-2 text-[12px] font-semibold text-[#ffb37a]"><Flame className="size-4" /> Hot by liquidity{data.read > 0 && ` · ${count(hot.count)} of ${count(hot.read)} backed pools`}
             <InfoTip>Five heat signals counted on each token of the snapshot: price, trading pace, buyers over sellers, wallet breadth and liquidity inflow. Only pools that are backed are read: the reserve was read twice, it is not an Outflow, no LP was removed and it holds at least {usd(h.minReserve)}. Hot at {h.minSignals} or more signals. A count of signals, not a forecast; no lifecycle state reads it, so a Zombie token can be hot.</InfoTip></p>
           <h2 id="hot-title" className="mt-1 text-[18px] leading-tight font-semibold">Where is trading heating up on a pool that keeps its liquidity?</h2>
         </div>

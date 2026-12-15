@@ -82,7 +82,7 @@ Moves start with the second snapshot (every `SNAPSHOT_INTERVAL_MINUTES`, default
 | `pnpm forward:lock`, `pnpm forward:grade` | Lock states before their outcome, grade them after 24h and 48h ([Forward test](docs/VALIDATION.md#forward-test)) |
 | `pnpm validate:snapshot`, `validate:moves`, `validate:controls`, `validate:links`, `validate:formats <mint>` | Audits of a stored snapshot, move confirmation, control markets, external links of every token and one token across formats ([Validation ledger](docs/VALIDATION.md)) |
 
-Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`, serves `web/dist`, routes `/api` to Hono and runs a daily fallback cron ([vercel.json](vercel.json)); the hourly snapshot comes from [a GitHub Actions schedule](.github/workflows/snapshot.yml), because Vercel Hobby allows a cron at most once a day. Set the repository secrets `TOKEN_PULSE_URL` and `CRON_SECRET`.
+Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`, serves `web/dist`, routes `/api` to Hono and runs a daily fallback cron ([vercel.json](vercel.json)); the hourly snapshot comes from [GitHub Actions](.github/workflows/snapshot.yml), with a second slot at minute 47 to recover a missed run. Scheduled requests skip collection when the newest snapshot is less than 50 minutes old. Set the repository secrets `TOKEN_PULSE_URL` and `CRON_SECRET`.
 
 <a id="judges"></a>
 
@@ -115,7 +115,7 @@ Known limit: a reserve hovering near the 30% drop cutoff can flip a token betwee
 
 The demo runs on the [live app](https://token-pulse-blue.vercel.app/pulse). It follows the featured move of the newest snapshot, so the token changes with the market; at 2026-12-15 09:45 UTC it was $BASILISK, Alive → Zombie on 3 of 5 Zombie signals, held at the next snapshot. Open Wallet Check once before recording: the first read of a wallet fetches its holdings live.
 
-1. **0:00–0:40 · Where is liquidity moving?** Open [Market Pulse](https://token-pulse-blue.vercel.app/pulse) on CoinGecko Trending. **Hot by liquidity** lists pools where trading heats up on a reserve that holds, with **Share hot pools** above the tiles. The rail's **Liquidity leaders** show the largest USD gain and loss over 6h. Read the two lead counts for state changes and persistence over the displayed interval. Open **Why trust Token Pulse?** in the left rail. In **Forward Test**, select the 24h F1 grade and the pool-age breakdown. At 24.5h, 6 of 13 Zombie and 181 of 273 Alive pools faded, and neither registered hypothesis was supported. The age split was exploratory. [Validation ledger](docs/VALIDATION.md#locks-and-grades)
+1. **0:00–0:40 · Where is liquidity moving?** Open [Market Pulse](https://token-pulse-blue.vercel.app/pulse) on CoinGecko Trending. **Hot by liquidity** lists pools where trading heats up on a reserve that holds, with **Share hot pools** above the tiles. The rail's **Liquidity leaders** show the largest USD gain and loss over 6h. **Liquidity Flow** opens the map and **Liquidity between pools** opens the venue and launchpad breakdown. If a collection gap leaves the latest snapshot without comparable reserves, Market Pulse shows the most recent comparable liquidity map and ranks with their UTC timestamp. Links to the token evidence carry that snapshot. Read the two lead counts for state changes and persistence over the displayed interval. Open **Why trust Token Pulse?** in the left rail. In **Forward Test**, select the 24h F1 grade and the pool-age breakdown. At 24.5h, 6 of 13 Zombie and 181 of 273 Alive pools faded, and neither registered hypothesis was supported. The age split was exploratory. [Validation ledger](docs/VALIDATION.md#locks-and-grades)
 2. **0:40–1:00 · What moved and where liquidity leaves.** Open [Lifecycle Feed](https://token-pulse-blue.vercel.app/feed). The lanes show **Where large entries hold**, **Active states that held longest** and **Active tokens losing liquidity**. The share icon on a move exports its reason and next-snapshot outcome. The lane share icons export the evidence specific to each lane.
 3. **1:00–1:50 · Follow one token.** Select a move in Lifecycle Feed and open its pinned **Token Autopsy**. In **Token Autopsy**, point to the reserve waterfall and **Wallet map**, then open **The move and the market around it** under **Evidence** to show the rule’s metric Before, At move and Now. In **Top wallets by volume**, point to the trade window to show buys, sells and net USD in the displayed window, with holder matches where available and a Solscan transaction. Click **Share Token Card**, then **Add to Watchlist**.
 4. **1:50–2:30 · Is my wallet exposed?** Open [Wallet Check](https://token-pulse-blue.vercel.app/wallet) and choose **Try the public Pump.fun multisig**, paste a Solana address or connect Phantom read-only. **Holdings risk** opens first with grade reasons, fired Zombie signals and observed large entries for covered trade windows. The **Risk board** splits the checked value by grade; **Liquidity risk to your holdings** shows positions in Outflow pools against the reserve then and now. Open **My Watchlist** to check the saved token for Zombie and Low Exit without a wallet. **Watchlist moves** opens the filtered Lifecycle Feed.
@@ -123,18 +123,22 @@ The demo runs on the [live app](https://token-pulse-blue.vercel.app/pulse). It f
 
 The focused PNGs give an analyst a finding to send for review and give a writer a chart with its source, window and sample. A public X draft links to the underlying evidence. Share a holding’s public pool-reserve change from Wallet Check, the publication’s trending Zombie share from Daily Research, or the selected age comparison from Survival Study. **Export PNG** downloads the image for attachment. [Shareable findings by screen and PNG examples](docs/SHARING.md)
 
-These 1920 × 1080 desktop screenshots show the live app with CoinGecko data on December 15, 2026. Click any image to open the full-size PNG.
+These 1920 × 1080 desktop screenshots use stored CoinGecko data. The Market Pulse, Token Screener and Lifecycle Feed captures use the December 15, 2026, 16:49 UTC snapshot. **Hot by liquidity** shows 10 of 64 backed pools. Over 6h, 10 of 88 tokens with comparable reserves had Inflow and 13 had Outflow. Click any image to open the full-size PNG.
 
-| Market Pulse | Token Autopsy |
+| Market Pulse · Hot by liquidity | Market Pulse · Liquidity map |
 | --- | --- |
-| [![Market Pulse showing a lifecycle move, its next-snapshot outcome and Hot by liquidity](docs/screenshots/desktop-1920/market-pulse.png)](docs/screenshots/desktop-1920/market-pulse.png) | [![Token Autopsy showing a pinned lifecycle transition and its supporting evidence](docs/screenshots/desktop-1920/token-autopsy.png)](docs/screenshots/desktop-1920/token-autopsy.png) |
+| [![Market Pulse showing 10 hot pools out of 64 backed pools, with reserve changes for LAST and PIKKU](docs/screenshots/desktop-1920/market-pulse.png)](docs/screenshots/desktop-1920/market-pulse.png) | [![Liquidity map showing six-hour reserve changes by token, including FUNNY at +57% and VIBED at −43%](docs/screenshots/desktop-1920/liquidity-map.png)](docs/screenshots/desktop-1920/liquidity-map.png) |
 
-| Token Screener | Lifecycle Feed |
+| Token Screener · Liquidity inflow | Lifecycle Feed |
 | --- | --- |
-| [![Token Screener showing token filters and comparable lifecycle and liquidity readings](docs/screenshots/desktop-1920/token-screener.png)](docs/screenshots/desktop-1920/token-screener.png) | [![Lifecycle Feed showing trade and liquidity lanes and recorded transitions](docs/screenshots/desktop-1920/lifecycle-feed.png)](docs/screenshots/desktop-1920/lifecycle-feed.png) |
+| [![Token Screener sorted by liquidity inflow, with reserve changes per token and FUNNY selected](docs/screenshots/desktop-1920/token-screener.png)](docs/screenshots/desktop-1920/token-screener.png) | [![Lifecycle Feed showing recorded state transitions and an active-token outflow lane led by BDOG at −40%](docs/screenshots/desktop-1920/lifecycle-feed.png)](docs/screenshots/desktop-1920/lifecycle-feed.png) |
+
+[Token Screener · Liquidity outflow with VIBED selected](docs/screenshots/desktop-1920/token-screener-outflow.png)
 
 <details>
-<summary>Wallet Check, Survival Study, Daily Research, Guide and Proof &amp; Trust</summary>
+<summary>Token Autopsy, Wallet Check, Survival Study, Daily Research, Guide and Proof &amp; Trust</summary>
+
+[![Token Autopsy showing a pinned lifecycle transition and its supporting evidence](docs/screenshots/desktop-1920/token-autopsy.png)](docs/screenshots/desktop-1920/token-autopsy.png)
 
 | Wallet Check | Survival Study |
 | --- | --- |

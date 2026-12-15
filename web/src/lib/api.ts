@@ -153,7 +153,8 @@ export const usePoolFlows = (snapshot?: string) => useQuery({
 });
 
 /** Liquidity map of the newest snapshot, or of a pinned one. docs/METHODOLOGY.md#liquidity-flow. */
-export const useLiquidity = (snapshot?: string | number) => useQuery({
-  queryKey: ['liquidity', snapshot == null ? undefined : String(snapshot)], ...live, refetchInterval: snapshot == null ? live.refetchInterval : false,
-  queryFn: ({ signal }) => get<LiquidityMap>(`/api/liquidity${snapshot != null ? `?snapshot=${snapshot}` : ''}`, signal),
+export const useLiquidity = (snapshot?: string | number, fallback = false) => useQuery({
+  queryKey: snapshot == null && fallback ? ['liquidity', 'fallback'] : ['liquidity', snapshot == null ? undefined : String(snapshot)], ...live,
+  placeholderData: undefined, refetchInterval: snapshot == null ? live.refetchInterval : false,
+  queryFn: ({ signal }) => get<LiquidityMap>(`/api/liquidity${snapshot != null ? `?snapshot=${snapshot}` : fallback ? '?fallback=1' : ''}`, signal),
 });

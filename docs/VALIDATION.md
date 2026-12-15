@@ -249,6 +249,8 @@ Two cases show the validation process itself. Version v0 called a 50-minute-old 
 
 ## Snapshot audit
 
+On 2026-12-15 an agent checked all 252 snapshots in a stopped copy of local PGlite using the stored pool reserves and the [Liquidity Flow and Hot by liquidity rules](MATH_SPEC.md#liq-01). All 252 had stored states and reserve readings. All 215 snapshots with an observation in the 5–7 hour lookback contained qualifying hot pools and had both Inflow and Outflow. The other 37 lacked an observation in that window. The four available local backups supplied no additional dates. Snapshot 2259 at 16:49 UTC had 10 Inflow, 13 Outflow, 65 Steady and 10 qualifying hot pools among 64 backed pools. This audit used stored CoinGecko data and added no hand labels.
+
 `pnpm validate:snapshot` asks of one stored snapshot whether the dashboard says what the data says. Run it against a copy of the database: `PGLITE_DIR=<copy of data/pglite> pnpm validate:snapshot [--snapshot <id>] [--live]`. It exits with 1 when a check fails.
 
 | Check | Passes when |

@@ -8,7 +8,7 @@ import { methodology } from '@shared/methodology';
 import { useAutopsy, useLiquidity, usePulse } from '@/lib/api';
 import { Marked, StateBadge, TokenAvatar } from '@/components/common';
 import { FlowBadge } from '@/components/liquidity';
-import { count, usd } from '@/lib/format';
+import { count, dateTime, usd } from '@/lib/format';
 import { useSavedDrafts, useWatchlist } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 
@@ -167,9 +167,10 @@ export function InsightRail() {
   const tokenMint = onToken ? location.pathname.split('/')[2] : undefined;
   const params = new URLSearchParams(location.search);
   const tokenView = useAutopsy(tokenMint, params.get('snapshot') || undefined, params.get('move') || undefined);
-  const liquidity = useLiquidity(snapshot);
+  const liquidity = useLiquidity(snapshot, !snapshot);
   const flow = liquidity.data;
   const flowQuery = flow?.snapshotId == null ? '' : `snapshot=${flow.snapshotId}`;
+  const flowDate = flow?.meta.asOf && flow.snapshotId !== pulse.data?.meta.snapshotId ? ` · ${dateTime(flow.meta.asOf)} UTC` : '';
   return (
     <aside className="insight-rail sticky top-[60px] hidden h-[calc(100vh-60px-var(--ticker-h))] w-[232px] shrink-0 flex-col overflow-y-auto border-r bg-background/90 px-2 py-3 scrollbar-thin lg:flex">
       <nav aria-label="Key insights" className="flex flex-col gap-3 pb-3">
@@ -192,7 +193,7 @@ export function InsightRail() {
         {/* Liquidity leaders: the largest reserve gain and loss in USD, and the hottest backed pool. */}
         {!onToken && flow?.leaders && flow.hot && (flow.leaders.added || flow.leaders.lost || flow.hot.rows[0]) && (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-1 border-t pt-2.5">
-            <p className={group}>Liquidity leaders · {flow.hours}h</p>
+            <p className={group}>Liquidity leaders · {flow.hours}h{flowDate}</p>
             {flow.hot.rows[0] && <LeaderLink row={flow.hot.rows[0]} kind="hot" snapshotId={flow.snapshotId} />}
             {flow.leaders.added && <LeaderLink row={flow.leaders.added} kind="added" snapshotId={flow.snapshotId} />}
             {flow.leaders.lost && <LeaderLink row={flow.leaders.lost} kind="lost" snapshotId={flow.snapshotId} />}
@@ -214,16 +215,17 @@ export function InsightRail() {
           </RailLink>
         </div>}
 
-        {!onToken && flow && flow.read > 0 && <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
-          <p className={group}>Liquidity · last {flow.hours}h</p>
-          <RailLink to={`/pulse${flowQuery ? `?${flowQuery}` : ''}#liquidity-map`} icon={Droplet} title="Where liquidity moved" hint={<Marked text={flow.text[0] ?? 'Reserve now against the same pool earlier'} />}>
-            {(['Inflow', 'Outflow'] as const).map((level) => (
+        {!onToken && <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
+          <p className={group}>Liquidity · {methodology.liquidityFlow.hours}h{flowDate}</p>
+          <RailLink to={`/pulse${flowQuery ? `?${flowQuery}` : ''}#liquidity-map`} icon={Droplet} title="Liquidity Flow" hint={<Marked text={flow?.text[0] ?? 'Reserve now against the same pool earlier'} />}>
+            {flow && flow.read > 0 && (['Inflow', 'Outflow'] as const).map((level) => (
               <MiniChip key={level} to={`/screener?flow=${level}&sort=${level === 'Inflow' ? 'flow' : 'outflow'}${flowQuery ? `&${flowQuery}` : ''}`} label={level} value={flow.counts[level]}
                 tone={level === 'Inflow' ? 'border-inflow/45 text-inflow' : 'border-outflow/45 text-outflow'} title={`Classified tokens with liquidity ${level} over ${flow.hours}h`} />
             ))}
-            {flow.removed.length > 0 && <MiniChip to={`/screener?lp=removed&sort=outflow${flowQuery ? `&${flowQuery}` : ''}`} label="LP removed" value={flow.removed.length} tone="border-zombie/45 text-zombie" title="Constant-product pools where depth fell beyond the price move" />}
+            {flow && flow.removed.length > 0 && <MiniChip to={`/screener?lp=removed&sort=outflow${flowQuery ? `&${flowQuery}` : ''}`} label="LP removed" value={flow.removed.length} tone="border-zombie/45 text-zombie" title="Constant-product pools where depth fell beyond the price move" />}
           </RailLink>
-          <RailLink to="/survival#markers" icon={Skull} title="Signals before fading" hint={flow.track ? <Marked text={flow.track.text.at(-1) ?? flow.track.text[0] ?? ''} /> : 'Flows, Golden and exit, read again later'} />
+          <RailLink to={`/survival${flowQuery ? `?${flowQuery}` : ''}#liquidity-pools`} icon={Layers} title="Liquidity between pools" />
+          <RailLink to="/survival#markers" icon={Skull} title="Signals before fading" hint={flow?.track ? <Marked text={flow.track.text.at(-1) ?? flow.track.text[0] ?? ''} /> : 'Flows, Golden and exit, read again later'} />
         </div>}
 
         {anchors.length > 0 && (

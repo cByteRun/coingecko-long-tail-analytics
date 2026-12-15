@@ -8,7 +8,7 @@ import { CoinGeckoError } from './coingecko.ts';
 import { dexMapShare, editionFindingShare, marketShare, moveConfirmationShare, researchCard, researchPost, researchThread, survivalAgeShare, survivalShare, tokenShare } from './media/card.ts';
 import { marketShareTopics, researchPng, researchShareTopics, tokenShareTopics, type MarketShareTopic, type ResearchShareTopic, type TokenShareTopic } from '../shared/share.ts';
 import { createReport, editionLaunchpads, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
-import { rowsOf } from './store.ts';
+import { latestSnapshot, rowsOf } from './store.ts';
 import { takeSnapshot } from './snapshot.ts';
 import { NotFound, tokenChart } from './views/autopsy.ts';
 import { readFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ import { lifecycleFeed } from './views/feed.ts';
 import { screener, rowRead } from './views/screener.ts';
 import { survival } from './views/survival.ts';
 import { cachedCard, unfurlHtml } from './media/unfurl.ts';
-import { cachedDepth, cachedAutopsy, cachedFeed, cachedLiquidity, cachedPoolFlows, cachedPulse, cachedResearchNow, cachedScreener, syncReads, warmReads } from './views/cached.ts';
+import { cachedDepth, cachedAutopsy, cachedFeed, cachedLiquidity, cachedLiveLiquidity, cachedPoolFlows, cachedPulse, cachedResearchNow, cachedScreener, syncReads, warmReads } from './views/cached.ts';
 import { walletAddress, walletCheck, WalletUnavailable } from './wallet.ts';
 import { iconFor, monogram, storedSymbol } from './icons.ts';
 import { clientKey, limiters, limits, sameOrigin, securityHeaders } from './security.ts';
@@ -143,7 +143,8 @@ app.get('/api/tokens', async (c) => {
 app.get('/api/liquidity', async (c) => {
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
   if (!selected.success) return c.json({ error: 'Invalid snapshot ID.' }, 400);
-  return c.json(await cachedLiquidity(selected.data));
+  return c.json(selected.data === undefined && c.req.query('fallback') === '1'
+    ? await cachedLiveLiquidity() : await cachedLiquidity(selected.data));
 });
 app.get('/api/liquidity/pools', async (c) => {
   const selected = snapshotId.safeParse(c.req.query('snapshot'));
@@ -428,6 +429,13 @@ app.get('/api/cron/snapshot', async (c) => {
   const secret = process.env.CRON_SECRET;
   if (!secret && process.env.VERCEL) return c.json({ error: 'Set CRON_SECRET to enable the hosted schedule.' }, 503);
   if (secret && c.req.header('authorization') !== `Bearer ${secret}`) return c.json({ error: 'Unauthorized.' }, 401);
+  // The second scheduled attempt only collects if the first did not leave a recent observation.
+  if (c.req.query('scheduled') === '1') {
+    const latest = await latestSnapshot();
+    if (latest && Date.now() - latest.asOf.getTime() < 50 * 60000) {
+      return c.json({ skipped: true, id: latest.id, asOf: latest.asOf.toISOString() });
+    }
+  }
   return c.json(await takeSnapshot());
 });
 

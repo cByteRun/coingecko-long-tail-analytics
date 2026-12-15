@@ -31,6 +31,9 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Fixed
 
+- **Liquidity navigation** — Liquidity Flow and Liquidity between pools stay visible in the sidebar. When the latest snapshot lacks comparable reserves, Market Pulse and the sidebar show the last readable Liquidity map, Liquidity leaders and Hot by liquidity with their source timestamp and pinned token links.
+- **Hourly snapshot recovery** — GitHub Actions has a second scheduled slot and retries transient HTTP failures. Scheduled calls skip collection if a snapshot was taken less than 50 minutes earlier. After collection, the workflow logs the snapshot's Liquidity Flow coverage and warns if no reserve pairs could be verified.
+
 - **Share card preview** — Token Autopsy and Daily Research can display the downloaded PNG in the share dialog.
 
 - **First snapshot load** — Market Pulse renders the shared snapshot while loading the since-last-visit view. Market Pulse and Token Screener allow 30 seconds per attempt, with automatic retries for transient failures.

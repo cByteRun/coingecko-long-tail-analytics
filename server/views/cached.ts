@@ -1,6 +1,6 @@
 import type { PulseScope } from '../../shared/types.ts';
 import { invalidateReads, readCache } from '../read-cache.ts';
-import { dataVersion } from '../store.ts';
+import { dataVersion, previousLiquiditySnapshot } from '../store.ts';
 import { autopsy, tokenDepth } from './autopsy.ts';
 import { lifecycleFeed } from './feed.ts';
 import { researchNow } from './now.ts';
@@ -46,6 +46,18 @@ export async function cachedScreener(snapshotId?: number, then?: Parameters<type
 /** Liquidity map of a snapshot, from its Token Screener rows. */
 export async function cachedLiquidity(snapshotId?: number) {
   return liquidityViews(await key('liquidity', snapshotId), async () => liquidityMap(await cachedScreener(snapshotId)));
+}
+
+/** The live dashboard can show a dated map when the newest snapshot cannot be compared. */
+export async function cachedLiveLiquidity() {
+  return liquidityViews(await key('liquidity-live'), async () => {
+    const current = await cachedLiquidity();
+    if (current.read || !current.meta.asOf) return current;
+    const earlier = await previousLiquiditySnapshot(new Date(current.meta.asOf));
+    if (earlier === undefined) return current;
+    const previous = await cachedLiquidity(earlier);
+    return previous.read ? previous : current;
+  });
 }
 
 /** Liquidity between pools of a snapshot, for Survival Study. */

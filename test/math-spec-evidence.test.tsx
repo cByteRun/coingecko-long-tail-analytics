@@ -193,6 +193,11 @@ describe('MATH_SPEC evidence from CoinGecko fields to the historical screen', ()
     expect(rail).toContain(`href="/autopsy/${mint(4)}?snapshot=42#liquidity-pulse"`);
     expect(rail).toContain('href="/pulse?snapshot=42#hot"');
     expect(rail).toContain('href="/screener?flow=Outflow&amp;sort=outflow&amp;snapshot=42"');
+    client.setQueryData(['liquidity', 'fallback'], map);
+    const liveRail = render(<InsightRail />, client, '/pulse');
+    expect(liveRail).toContain('12:00 UTC');
+    expect(liveRail).toContain('href="/screener?flow=Outflow&amp;sort=outflow&amp;snapshot=42"');
+    expect(liveRail).toContain('href="/survival?snapshot=42#liquidity-pools"');
     client.setQueryData(['tokens', undefined, undefined, undefined], await fullResponse.json());
     saved.mints = [mint(2), mint(1), mint(9)];
     const watchlist = render(<Watchlist />, client);
