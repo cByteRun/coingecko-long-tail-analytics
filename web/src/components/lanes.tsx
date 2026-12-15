@@ -1,18 +1,18 @@
 import { Link } from 'react-router';
 import { ArrowRight, CalendarCheck, TrendingDown, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { ScreenerPage } from '@shared/types';
+import type { TokenIndexRow } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { StateBadge, TokenAvatar, stateColor } from '@/components/common';
 import { ExternalIcons } from '@/components/external';
 import { FlowBadge, LpChip } from '@/components/liquidity';
-import { useTokens } from '@/lib/api';
+import { useTokenIndex } from '@/lib/api';
 import { count } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { TokenFindingShare } from '@/screens/ShareDialog';
 import type { TokenShareTopic } from '@shared/share';
 
-type Row = ScreenerPage['tokens'][number];
+type Row = TokenIndexRow;
 
 /**
  * Three lanes over the newest snapshot, each a filter of server-labeled rows with its rule in the title: where large
@@ -46,7 +46,7 @@ function Lane({ title, rule, icon: Icon, tone, rows, empty, more, render, snapsh
 }
 
 export function FeedLanes({ className }: { className?: string }) {
-  const { data } = useTokens();
+  const { data } = useTokenIndex();
   if (!data?.meta.asOf) return null;
   const rows = data.tokens;
   const limit = 5;

@@ -4,6 +4,9 @@ import { Link } from 'react-router';
 import type { ExitLevel, LifecycleRead, ReadVisual, Signal, State } from '@shared/types';
 import { Finding, Marked, StateBadge, TokenAvatar, stateColor, stateIcon } from '@/components/common';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+
+const percentFormat = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
+const dollarFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 import { cn } from '@/lib/utils';
 
 /** Icon per Zombie signal, the same set as Token Autopsy. */
@@ -119,8 +122,8 @@ export function ExitPositionScale({ exit, reserve, holderUsd, bands }: {
   ];
   const max = Math.max(exit.medium * 1.5, ...rows.map((row) => (row.share ?? 0) * 1.08));
   const axis = (ratio: number) => ratio / max * 100;
-  const percent = (ratio: number) => new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 }).format(ratio);
-  const dollars = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
+  const percent = (ratio: number) => percentFormat.format(ratio);
+  const dollars = (value: number) => dollarFormat.format(value);
 
   return (
     <div className="read-visual space-y-3" role="group" aria-label="Exit Capacity by position size">

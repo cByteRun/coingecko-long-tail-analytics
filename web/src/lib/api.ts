@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { Autopsy, Candle, LifecycleFeed, LifecycleRead, LiquidityMap, PoolFlowMap, Pulse, PulseScope, ResearchNow, ResearchReport, ResearchSummary, ScreenerPage, SurvivalStudy, TokenDepth, WalletCheck } from '@shared/types';
+import type { Autopsy, Candle, LifecycleFeed, LifecycleRead, LiquidityMap, PoolFlowMap, Pulse, PulseScope, ResearchNow, ResearchReport, ResearchSummary, ScreenerPage, SurvivalStudy, TokenDepth, TokenIndex, WalletCheck } from '@shared/types';
 
 class ApiError extends Error {
   readonly status: number;
@@ -86,6 +86,15 @@ export const useTokens = (snapshot?: string, movedSince?: string, then?: string,
       throw error;
     }
   },
+});
+/**
+ * The newest snapshot's tokens without their generated texts (`/api/tokens?view=lite`, about a third of the full
+ * list). The shell, memory bar, ticker, Feed lanes and flow badges read it on every screen; Token Screener keeps the
+ * full list, which carries each row's read.
+ */
+export const useTokenIndex = (enabled = true) => useQuery({
+  queryKey: ['tokens-index'], ...live, placeholderData: undefined, retry: 1, networkMode: 'always', enabled,
+  queryFn: ({ signal }) => get<TokenIndex>('/api/tokens?view=lite', signal),
 });
 export const useAutopsy = (mint: string | undefined, snapshot?: string, move?: string) => useQuery({
   queryKey: ['autopsy', mint, snapshot, move], enabled: !!mint, refetchInterval: snapshot ? false : 120000,

@@ -656,6 +656,8 @@ export function Screener() {
   const grid = params.get('layout') === 'grid';
   const columns = params.get('columns') === '8' ? 8 : 4;
   const rows = useFiltered(data, params, watch);
+  // Each preset filters the whole snapshot; count them once per data and watchlist, not on every render of the table.
+  const presetCounts = useMemo(() => new Map(data ? presetGroups.flatMap(({ presets }) => presets.map(({ label, apply }) => [label, presetCount(data, apply, watch)] as const)) : []), [data, watch]);
   const perPage = grid ? 16 : 10;
   const pages = Math.max(1, Math.ceil(rows.length / perPage));
   const current = Math.min(page, pages);
@@ -772,7 +774,7 @@ export function Screener() {
                         const filterKeys = [...params.keys()].filter((key) => !['snapshot', 'layout', 'columns', 'watch'].includes(key));
                         const current = filterKeys.length === Object.keys(apply).length
                           && Object.entries(apply).every(([key, value]) => params.get(key) === value);
-                        const n = presetCount(data, apply, watch);
+                        const n = presetCounts.get(label) ?? 0;
                         return <button key={label} type="button" aria-pressed={current} onClick={() => applyPreset(apply)}
                           className={cn('flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border bg-background/55 px-2.5 py-2 text-left hover:border-primary/55', current && 'border-primary/55 bg-primary/10', !n && 'opacity-60')}>
                           <Icon className={cn('size-4 shrink-0', apply.golden ? 'text-golden' : apply.flow === 'Inflow' ? 'text-inflow' : apply.flow || apply.lp ? 'text-outflow' : 'text-primary')} />

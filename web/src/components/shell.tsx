@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
-import { usePulse, useTokens } from '@/lib/api';
+import { usePulse, useTokenIndex } from '@/lib/api';
 import { ago, time } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
@@ -132,7 +132,7 @@ function Ecosystem() {
 function TopBar({ onSearch }: { onSearch: () => void }) {
   const pulse = usePulse('7');
   const moves = pulse.data?.transitions ?? [];
-  const tokens = useTokens();
+  const tokens = useTokenIndex();
   const watchlist = useWatchlist();
   // Watched tokens that read Zombie, Declining or Dormant or lost liquidity: the count Wallet Check opens with.
   const flagged = (tokens.data?.tokens ?? []).filter((row) => watchlist.includes(row.mint)
@@ -238,7 +238,7 @@ function ScreenTab({ to, icon: Icon, label, badge }: { to: string; icon: typeof 
 function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
-  const tokens = useTokens(undefined, undefined, undefined, open);
+  const tokens = useTokenIndex(open);
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = tokens.data?.tokens ?? [];

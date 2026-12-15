@@ -315,8 +315,9 @@ export function Findings({ lines, kinds, className, size = 'sm' }: { lines: stri
  * Where a block's data comes from on a page that mixes two sources: `snapshot` is stored at the snapshot and decides
  * the state; `live` was read from CoinGecko when the page opened and describes trading now. The time is the API's.
  */
+const sourceTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
 export function SourceTag({ kind, at, detail, className }: { kind: 'snapshot' | 'live' | 'kept'; at?: string | null; detail?: string; className?: string }) {
-  const time = at ? new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(at)) : null;
+  const time = at ? sourceTime.format(new Date(at)) : null;
   return (
     <span className={cn('inline-flex items-center gap-1 rounded border px-1.5 py-[1px] text-[10.5px] font-medium whitespace-nowrap',
       kind === 'snapshot' ? 'border-primary/40 text-primary' : 'border-[#4fb8ff]/45 text-[#4fb8ff]', className)}

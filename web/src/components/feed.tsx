@@ -59,7 +59,7 @@ function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?
   const poolOf = usePoolOf();
   const changes = (item.changes ?? []).filter((pair) => pair.before !== pair.after).slice(0, 3);
   return (
-    <li className={cn('flex min-w-0 flex-col gap-2 rounded-xl border bg-background/55 p-3 transition-colors hover:border-primary/40',
+    <li className={cn('feed-tile flex min-w-0 flex-col gap-2 rounded-xl border bg-background/55 p-3 transition-colors hover:border-primary/40',
       item.sinceRead === 'move' && 'border-primary/50', item.sinceRead === 'outcome' && 'border-[#a78bfa]/50')}
       style={{ boxShadow: `inset 3px 0 0 ${stateColor[item.to]}` }}>
       <div className="flex items-start justify-between gap-2">

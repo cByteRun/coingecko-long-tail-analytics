@@ -6,7 +6,13 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **`GET /api/tokens?view=lite`** — the token list without each row's `read`, `why`, `reason`, signal evidence and price path: 2.1 MB instead of 4.5 MB of JSON (354 KB instead of 506 KB gzip) on the 1,342-token snapshot. The header, memory bar, ticker, Feed lanes, flow badges, Survival Study and the Autopsy picker read it, so only Token Screener and the Wallet Check watchlist load the full list.
 - **How to use Token Pulse** — a new `/guide` screen, opened from the top of the left rail and the top-bar menu: the five-step daily routine (Market Pulse, Lifecycle Feed, Token Autopsy, Wallet Check, share), what to filter in Token Screener when you hold or trade a token, a path for writers, the seven states, and the notice that readings are signals, not advice.
+
+### Changed
+
+- **Faster screens on slow CPUs** — the header art moves its glyphs with a transform instead of `left`, which had re-laid out the page on every frame (main-thread work while Market Pulse loads, 6× CPU slowdown: 6.1 s → 3.2 s). Number and time formatters are built once, Token Screener counts its presets once per data change, feed tiles share one pool and flow map, and off-screen feed tiles skip layout until scrolled to. Median Total Blocking Time over three loads at 6× CPU slowdown on the same local API: Lifecycle Feed 1,839 → 1,247 ms, Daily Research 1,660 → 1,399 ms, Market Pulse 1,114 → 949 ms, Token Screener 2,608 → 2,396 ms.
+- **Edge cache for shared reads** — on Vercel, snapshot reads without a visit time, watchlist or window carry `CDN-Cache-Control: public, s-maxage=60, stale-while-revalidate=3600`, and the hourly workflow reads them twice after each snapshot, so readers are served from the edge instead of waiting for a cold serverless instance (2–6 s on a first read before).
 
 ### Fixed
 

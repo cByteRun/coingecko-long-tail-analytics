@@ -25,3 +25,15 @@ jobs:
             -H "Authorization: Bearer $CRON_SECRET" "$URL/api/cron/snapshot")
           head -c 600 response.json; echo
           test "$status" = 200
+      - name: Warm the edge cache
+        env:
+          URL: ${{ secrets.TOKEN_PULSE_URL }}
+        # The first read starts the edge revalidation of each shared screen read, the second picks up the new copy.
+        run: |
+          for round in 1 2; do
+            for path in '/api/pulse?compare=7&scope=trending' '/api/liquidity' '/api/tokens?view=lite' '/api/tokens' \
+              '/api/feed?scope=trending' '/api/research' '/api/survival?days=90' '/api/liquidity/pools'; do
+              curl -sS -o /dev/null --max-time 60 -w "%{http_code} %{time_total}s $path\n" "$URL$path" || true
+            done
+            sleep 5
+          done

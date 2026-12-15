@@ -1,6 +1,5 @@
-import { useMemo } from 'react';
 import { ArrowUpRight, CandlestickChart, ScanSearch } from 'lucide-react';
-import { useTokens } from '@/lib/api';
+import { useTokenIndex } from '@/lib/api';
 import { tokenLinks, type LinkKey } from '@shared/links';
 import { cn } from '@/lib/utils';
 
@@ -76,7 +75,13 @@ export function SolscanText({ href, children, className }: { href: string | null
 }
 
 /** Main pool by mint from the newest snapshot's Token Screener rows, for rows that do not carry their pool (feed, watchlist). */
+// One map per token list, shared by every caller: a feed tile calls this hook once per move.
+const poolMaps = new WeakMap<object, Map<string, string>>();
+const noPools = new Map<string, string>();
 export function usePoolOf() {
-  const tokens = useTokens();
-  return useMemo(() => new Map((tokens.data?.tokens ?? []).map((row) => [row.mint, row.pool])), [tokens.data]);
+  const data = useTokenIndex().data;
+  if (!data) return noPools;
+  let map = poolMaps.get(data);
+  if (!map) poolMaps.set(data, map = new Map(data.tokens.map((row) => [row.mint, row.pool])));
+  return map;
 }

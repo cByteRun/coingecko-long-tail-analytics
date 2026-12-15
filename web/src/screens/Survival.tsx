@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { screenQuestion, Attribution, Emphasis, Empty, Finding, InfoTip, PageHeader, stateColor, Marked } from '@/components/common';
-import { survivalQuery, useSurvival, useTokens } from '@/lib/api';
+import { survivalQuery, useSurvival, useTokenIndex } from '@/lib/api';
 import { count, pct } from '@/lib/format';
 import { DateChip } from './MarketPulse';
 import { ShareDialog } from './ShareDialog';
@@ -387,7 +387,7 @@ export function Survival() {
   const pools = usePoolFlows();
   const [age, setAge] = useState<number>(methodology.cohortAges.days[1] ?? methodology.cohortAges.days[0]);
   const { data, error, isLoading } = useSurvival(filters);
-  const tokens = useTokens();
+  const tokens = useTokenIndex();
   const query = survivalQuery(filters);
   const list = tokens.data?.tokens ?? [];
   const options = {

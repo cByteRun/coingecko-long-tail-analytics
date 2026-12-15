@@ -1,6 +1,5 @@
-import { useMemo } from 'react';
 import { Link } from 'react-router';
-import { useTokens } from '@/lib/api';
+import { useTokenIndex } from '@/lib/api';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CircleDashed, Droplets, Minus, Unplug, PlugZap, Users } from 'lucide-react';
 import { MarketFindingShare } from '@/screens/ShareDialog';
 import { venueReserveMoves } from '@shared/market-flow';
@@ -221,9 +220,15 @@ export function LiquidityMapPanel({ data, className, id }: { data: LiquidityMap;
 }
 
 /** Liquidity Flow by mint from the Token Screener rows of the newest snapshot (the same query the shell keeps warm). */
+// One map per token list, shared by every caller of the hook.
+const flowMaps = new WeakMap<object, Map<string, LiquidityFlow>>();
+const noFlows = new Map<string, LiquidityFlow>();
 export function useFlowMap() {
-  const tokens = useTokens();
-  return useMemo(() => new Map((tokens.data?.tokens ?? []).filter((row) => row.liquidity).map((row) => [row.mint, row.liquidity!])), [tokens.data]);
+  const data = useTokenIndex().data;
+  if (!data) return noFlows;
+  let map = flowMaps.get(data);
+  if (!map) flowMaps.set(data, map = new Map(data.tokens.filter((row) => row.liquidity).map((row) => [row.mint, row.liquidity!])));
+  return map;
 }
 
 function GroupBars({ title, groups }: { title: string; groups: PoolFlowGroup[] }) {

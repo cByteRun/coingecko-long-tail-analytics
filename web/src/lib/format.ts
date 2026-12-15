@@ -46,11 +46,20 @@ export function researchBrief(report: ResearchReport, link: string) {
   ].join('\n');
 }
 
+// One formatter per digit count: constructing an Intl.NumberFormat is far slower than using one, and a screen calls
+// usd() thousands of times on a full snapshot.
+const compactUsd = new Map<number, Intl.NumberFormat>();
+const compactFormat = (digits: number) => {
+  let format = compactUsd.get(digits);
+  if (!format) compactUsd.set(digits, format = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: digits }));
+  return format;
+};
+
 export const usd = (value: number | null | undefined, digits = 1) => {
   if (value == null || !Number.isFinite(value)) return '—';
   const sign = value < 0 ? '-' : '';
   const abs = Math.abs(value);
-  if (abs >= 1000) return sign + '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: digits }).format(abs).replace('K', 'K');
+  if (abs >= 1000) return sign + '$' + compactFormat(digits).format(abs);
   if (abs >= 1) return sign + '$' + abs.toFixed(abs >= 100 ? 0 : 2);
   return sign + '$' + price(abs).slice(1);
 };

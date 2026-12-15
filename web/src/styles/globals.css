@@ -383,6 +383,8 @@
   }
   /* Footer ticker with the snapshot's findings. */
   .insight-ticker { height: var(--ticker-h); }
+  /* Off-screen feed tiles skip style, layout and paint until they scroll near the viewport. */
+  .feed-tile { content-visibility: auto; contain-intrinsic-size: auto 230px; }
   .ticker-source { background: linear-gradient(90deg, #14f19514, transparent); }
   .ticker-viewport {
     overflow: hidden;
@@ -479,7 +481,9 @@
   }
   .insight-art-hero { inset: 0 0 0 58%; opacity: .7; }
   .insight-art-hero .ia-from, .insight-art-hero .ia-card { display: none; }
-  .ia-stream { position: absolute; inset: 0 45% 18% 0; }
+  /* A size container, so the glyphs can move by its width with a transform instead of `left`, which re-laid out
+     the page on every frame (about half the main-thread time of a screen load on a slow CPU). */
+  .ia-stream { position: absolute; inset: 0 45% 18% 0; container-type: size; }
   .ia-stream i {
     position: absolute;
     top: var(--y);
@@ -492,6 +496,7 @@
     border-radius: 6px;
     background: #ffffff08;
     opacity: 0;
+    will-change: transform, opacity;
     animation: ia-drift 7.2s linear 1;
     animation-delay: calc(var(--i) * -0.6s);
   }
@@ -555,12 +560,13 @@
   }
 }
 
+/* Transform and opacity only: the compositor runs it without layout or paint. */
 @keyframes ia-drift {
-  0% { left: 0%; opacity: 0; transform: scale(.95); }
+  0% { opacity: 0; transform: translateX(0) scale(.95); }
   12% { opacity: .75; }
-  80% { opacity: .55; color: #b6b7c4; }
-  94% { left: 96%; opacity: .95; color: #7ff5c1; border-color: #14f19560; transform: scale(.75); }
-  100% { left: 100%; opacity: 0; transform: scale(.4); }
+  80% { opacity: .55; }
+  94% { opacity: .95; transform: translateX(96cqw) scale(.75); }
+  100% { opacity: 0; transform: translateX(100cqw) scale(.4); }
 }
 @keyframes read-flow {
   0% { transform: translateX(-100%); }

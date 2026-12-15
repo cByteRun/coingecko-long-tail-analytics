@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { screenQuestion, MoreSection, Attribution, Empty, Finding, InfoTip, PageHeader, SourceTag, EvidenceTag, StateBadge, stateColor, stateIcon, Marked, chartTooltipAppearance } from '@/components/common';
-import { useAutopsy, useTokens } from '@/lib/api';
+import { useAutopsy, useTokenIndex } from '@/lib/api';
 import { age, count, date, dateTime, day, pct, price, shortAddress, time, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { ExitPositionScale } from '@/components/read';
@@ -429,7 +429,7 @@ export function Autopsy() {
   const { hash } = useLocation();
   const watching = useWatchlist().includes(mint ?? '');
   const [watchError, setWatchError] = useState(false);
-  const tokens = useTokens();
+  const tokens = useTokenIndex();
   const [tokenShareMint, setTokenShareMint] = useState<string>();
   const { data, error, isLoading, isFetching, refetch } = useAutopsy(mint, snapshot, pinnedMove);
   if (!mint) {

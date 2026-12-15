@@ -1,4 +1,4 @@
-import type { ResearchReport, ScreenerPage, ScreenerResponse } from '../shared/types.ts';
+import type { ResearchReport, ScreenerPage, ScreenerResponse, TokenIndex } from '../shared/types.ts';
 import { Hono } from 'hono';
 import { compress } from 'hono/compress';
 import { etag } from 'hono/etag';
@@ -28,8 +28,22 @@ const marketTopic = z.custom<MarketShareTopic>((topic) => typeof topic === 'stri
 const readAutopsy = cachedAutopsy;
 /** `/api/tokens` without each row's signal evidence: Token Autopsy sends it, and each row's read says which signals fired. */
 const screenerPage = (data: ScreenerResponse): ScreenerPage => ({ ...data, tokens: data.tokens.map(({ signals: _signals, ...row }) => row) });
+/** `/api/tokens?view=lite`: the rows without their texts, kept per cached response so repeated reads cost no mapping. */
+const tokenIndexes = new WeakMap<ScreenerResponse, TokenIndex>();
+const tokenIndex = (data: ScreenerResponse): TokenIndex => {
+  let index = tokenIndexes.get(data);
+  if (!index) {
+    index = { meta: data.meta, snapshotId: data.snapshotId, tokens: data.tokens.map(({ signals: _s, read: _r, why: _w, reason: _e, metrics: { pricePath: _p, ...metrics }, ...row }) => ({ ...row, metrics })) };
+    tokenIndexes.set(data, index);
+  }
+  return index;
+};
 /** Snapshot reads the browser may keep and revalidate with an ETag; everything else stays `no-store`. */
 const revalidated = /^\/api\/(pulse|tokens|feed|survival|research|liquidity)(\/|$)/;
+/** Query keys that make a read one reader's own: it is never kept on the shared edge cache. */
+const personalQuery = ['since', 'mints', 'movedSince'];
+const edgeSeconds = 60;
+const edgeStaleSeconds = 3600;
 
 export const app = new Hono();
 
@@ -40,7 +54,15 @@ app.use('/api/*', compress());
 app.use('/api/*', async (c, next) => {
   await next();
   if (c.res.headers.has('cache-control')) return;
-  c.header('cache-control', c.req.method === 'GET' && revalidated.test(c.req.path) ? 'private, no-cache' : 'no-store');
+  const snapshotRead = c.req.method === 'GET' && revalidated.test(c.req.path);
+  c.header('cache-control', snapshotRead ? 'private, no-cache' : 'no-store');
+  // Shared reads (no visit time, watchlist or window of one reader) are kept on the Vercel edge for a minute and served
+  // stale while the next copy is computed, so a cold serverless instance never sits in front of a reader. A snapshot
+  // lands at most hourly; the browser still revalidates with the ETag.
+  const query = new URL(c.req.url).searchParams;
+  if (snapshotRead && c.res.status === 200 && !personalQuery.some((key) => query.has(key))) {
+    c.header('cdn-cache-control', `public, s-maxage=${edgeSeconds}, stale-while-revalidate=${edgeStaleSeconds}`);
+  }
 });
 // A repeated read of an unchanged snapshot answers 304 without the body. Weak, because the body may be compressed.
 app.use('/api/*', etag({ weak: true }));
@@ -87,7 +109,7 @@ app.get('/api/tokens', async (c) => {
       ? await screener(selected.data, movedSince, comparison)
       : await cachedScreener(selected.data, comparison);
     if (selected.data !== undefined && !data.meta.asOf) return c.json({ error: 'That snapshot is no longer available.' }, 404);
-    return c.json(screenerPage(data));
+    return c.json(c.req.query('view') === 'lite' ? tokenIndex(data) : screenerPage(data));
   } catch (error) {
     console.error('Token snapshot read failed:', error);
     return c.json({ error: 'The server could not read the saved token snapshot.' }, 503);

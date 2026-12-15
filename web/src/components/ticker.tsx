@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronUp, Crown, Database, FileText, Skull, Sparkles, Star } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { useLiquidity, usePulse, useTokens } from '@/lib/api';
+import { useLiquidity, usePulse, useTokenIndex } from '@/lib/api';
 import { methodology } from '@shared/methodology';
 import { FlowBadge, LpChip } from './liquidity';
 import { GoldenStageChip } from './golden-stage';
@@ -61,7 +61,7 @@ export function InsightTicker() {
   const watch = data?.watch?.ticker ?? [];
   const moves = (data?.transitions ?? []).slice(0, maxMoves);
   const flow = useLiquidity().data;
-  const tokens = useTokens().data?.tokens ?? [];
+  const tokens = useTokenIndex().data?.tokens ?? [];
   // Golden first, then setups waiting for the next snapshot, largest reserve first.
   const golden = tokens.filter((row) => row.state === 'Golden' || row.golden?.stage === 'setup')
     .sort((a, b) => Number(b.state === 'Golden') - Number(a.state === 'Golden') || (b.metrics.reserveUsd ?? 0) - (a.metrics.reserveUsd ?? 0)).slice(0, 6);

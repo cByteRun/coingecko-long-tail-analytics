@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Crown, History, Lock, Skull, Unplug } from 'lucide-react';
 import { methodology } from '@shared/methodology';
-import { useLiquidity, usePulse, useTokens } from '@/lib/api';
+import { useLiquidity, usePulse, useTokenIndex } from '@/lib/api';
 import { count, dateTime, pct } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 export function PulseBar() {
   const pulse = usePulse('7');
   const liquidity = useLiquidity();
-  const tokens = useTokens();
+  const tokens = useTokenIndex();
   const data = pulse.data;
   if (!data?.meta.asOf) return null;
   const confirm = data.confirm;

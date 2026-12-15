@@ -645,6 +645,10 @@ export interface Pulse {
 
 /** `/api/tokens` as sent: signal evidence stays with Token Autopsy, and each row's read already says which signals fired. */
 export type ScreenerPage = Omit<ScreenerResponse, 'tokens'> & { tokens: Omit<ScreenerResponse['tokens'][number], 'signals'>[] };
+/** A Token Screener row without its generated texts (`read`, `why`, `reason`) and signal evidence: what the header,
+ * the memory bar, the ticker, the Feed lanes and flow badges need. About a third of the full row. */
+export type TokenIndexRow = Omit<TokenRow, 'signals' | 'read' | 'why' | 'reason' | 'metrics'> & { metrics: Omit<TokenRow['metrics'], 'pricePath'> };
+export interface TokenIndex { meta: Meta; snapshotId?: number; tokens: TokenIndexRow[] }
 
 export interface ScreenerResponse {
   meta: Meta;
