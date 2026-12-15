@@ -8,6 +8,7 @@
     <a href="#how-coingecko-api-is-used"><img alt="CoinGecko Onchain API" src="https://img.shields.io/badge/Data-CoinGecko%20Onchain%20API-27e38a?style=flat-square&amp;labelColor=08150f"></a>
     <a href="#how-solana-is-used"><img alt="Solana network" src="https://img.shields.io/badge/Network-Solana-9945ff?style=flat-square&amp;labelColor=08150f"></a>
   </p>
+  <p><strong><a href="https://token-pulse-blue.vercel.app/pulse">▶ Open the live app</a></strong> · <a href="https://token-pulse-blue.vercel.app/guide">How to use it</a></p>
   <p><a href="#setup">5-minute quickstart</a> · <a href="#judges">For judges</a> · <a href="#demo">Demo</a> · <a href="docs/READING_GUIDE.md">Reading guide</a> · <a href="#docs">Documentation</a></p>
 </div>
 
@@ -19,10 +20,10 @@
 
 **Product.** Token Pulse follows each observed Solana token **over time**. Every snapshot gives it one of seven states, **Golden, Alive, Declining, Zombie, Dormant, Reviving** or **Unknown**, with the rule that matched, and stores its main pool's reserve. A change between snapshots becomes a recorded **move** with its reason and the metrics before and at it. One visit answers four questions ([Product focus](docs/PRODUCT_FOCUS.md)):
 
-1. **Where is trading heating up, and where is liquidity leaving?** **Hot by liquidity** counts five heat signals (price, pace, buyers, wallets, inflow) only on pools that keep their reserve. **Liquidity Flow** reads each main pool's USD reserve against about six hours earlier: Inflow, Outflow, LP added or removed. At 2026-12-15 02:52 UTC, 4 of 67 backed pools were hot, and over 6h 6 of 86 classified tokens took in liquidity and 9 lost it.
-2. **Which tokens changed state, by which rule, on whose trading?** 65 of 95 CoinGecko trending tokens moved in 24h, each with its rule's metric before and at the move. The evidence is who traded: large entries that still hold, the busiest wallets of the trade window with their buys and sells, and the share of wallets that bought and sold.
+1. **Where is trading heating up, and where is liquidity leaving?** **Hot by liquidity** counts five heat signals (price, pace, buyers, wallets, inflow) only on pools that keep their reserve. **Liquidity Flow** reads each main pool's USD reserve against about six hours earlier: Inflow, Outflow, LP added or removed. At 2026-12-15 09:45 UTC, 9 of 76 backed pools were hot, and over 6h 9 of 108 tokens with an earlier reading took in liquidity and 3 lost it.
+2. **Which tokens changed state, by which rule, on whose trading?** 69 of 96 CoinGecko trending tokens moved in 24h, each with its rule's metric before and at the move. The evidence is who traded: large entries that still hold, the busiest wallets of the trade window with their buys and sells, and the share of wallets that bought and sold.
 3. **Is my wallet exposed?** **Wallet Check** grades each holding Risk, Watch or Ok: its state, a recent move, an Outflow or LP removed, and the position against the pool reserve now and 6h earlier (**Exit Capacity**, an estimate by reserve). Your watchlist gets the same read without a wallet.
-4. **Did yesterday’s signals hold?** 134 of 185 moves held at the next snapshot and 37 of 61 states held a day later. A forward test locked before its outcome grades what the states say about the next day.
+4. **Did yesterday’s signals hold?** 130 of 184 moves held at the next snapshot and 32 of 65 states held a day later (2026-12-15 09:45 UTC). A forward test locked before its outcome grades what the states say about the next day.
 
 | Point-in-time tools ask | Token Pulse asks |
 | --- | --- |
@@ -45,7 +46,9 @@ Who traded is counted, never named: no wallet is called a whale, a bot or an ins
 
 ## 🚀 Run and check it in five minutes
 
-Use **Ubuntu, Node.js 24 and pnpm 11.25.0**.
+**No install:** open the [live app](https://token-pulse-blue.vercel.app/pulse). It runs the same code on Vercel with Neon Postgres, keeps the snapshot history since 2026-12-12 and takes a new CoinGecko snapshot every hour. The [How to use](https://token-pulse-blue.vercel.app/guide) screen walks through the daily routine.
+
+**Local run:** use **Ubuntu, Node.js 24 and pnpm 11.25.0**.
 
 ```sh
 [ -f .env ] || cp .env.example .env
@@ -57,16 +60,16 @@ Set `COINGECKO_API` to an Analyst key in `.env` ([`.env.example`](.env.example))
 
 | Time | Do | Check |
 | --- | --- | --- |
-| 0–2 min | Open [Market Pulse](http://localhost:5173/pulse) | Vite serves the UI on 5173 and proxies `/api` to Hono on 8787. On a clean database the first snapshot takes a few minutes |
+| 0–2 min | Open [Market Pulse](https://token-pulse-blue.vercel.app/pulse) | Vite serves the UI on 5173 and proxies `/api` to Hono on 8787. On a clean database the first snapshot takes a few minutes |
 | 2–3 min | Read **Hot by liquidity** and the two counts, then **Inspect transition** on the featured move | Token Autopsy opens on that move: the rule's metric Before, At move and Now, and whether liquidity backs the state |
-| 3–4 min | Open [Wallet Check](http://localhost:5173/wallet) → **Try the public Pump.fun multisig** | The Risk board and each holding's state, Liquidity Flow and position against the pool |
+| 3–4 min | Open [Wallet Check](https://token-pulse-blue.vercel.app/wallet) → **Try the public Pump.fun multisig** | The Risk board and each holding's state, Liquidity Flow and position against the pool |
 | 4–5 min | **Share this finding** in Autopsy | The PNG card and X draft carry the same values and CoinGecko attribution |
 
 Moves start with the second snapshot (every `SNAPSHOT_INTERVAL_MINUTES`, default 15). To collect one now: `curl -fsS -X POST http://localhost:5173/api/snapshots/refresh`.
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm test` | 531 tests: every cutoff at its parameter, an oracle written from Methodology, generated-text checks, replay of 11 frozen real cases and the cross-format check (Screener, Autopsy, PNG, X draft) |
+| `pnpm test` | 550 tests: every cutoff at its parameter, an oracle written from Methodology, generated-text checks, replay of 11 frozen real cases and the cross-format check (Screener, Autopsy, PNG, X draft) |
 | `pnpm typecheck` | TypeScript |
 | `pnpm build && pnpm start` | Production UI and API on port 8787 |
 | `pnpm forward:lock`, `pnpm forward:grade` | Lock states before their outcome, grade them after 24h and 48h ([Forward test](docs/VALIDATION.md#forward-test)) |
@@ -84,7 +87,7 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`, serves `web/dist`
 | CoinGecko data at work | Stored pool reserves give six-hour Liquidity Flow; trade sides, USD values and wallet addresses show who traded; holder series confirm Golden; wallet balances drive Wallet Check | **Market Pulse** → **Hot by liquidity** and **Liquidity map**; **Lifecycle Feed** lanes; **Token Autopsy** → **Whale & Top Trader Activity**. [Endpoint map](#how-coingecko-api-is-used) |
 | Execution | A recorded move opens on its snapshot, shows its outcome and exports a matching PNG and X draft. Focused cards export directly from market and token evidence. | **Market Pulse** → **Share hot pools** or **Lifecycle Feed** → share a move → **Export PNG** and **Open X draft**. [Quickstart](#setup) · [Accuracy checks](#accuracy) |
 | Solana integration | A read-only Wallet Standard connection or a pasted address grades the user's holdings and watchlist against their Solana pools; mints, pools and Solscan transactions behind every reading | **Wallet Check** → connect Phantom, paste an address or try the public Pump.fun multisig. [Solana details](#how-solana-is-used) |
-| Design & demo | One route from a market finding to a token's evidence, the user's wallet and an attributed export | Follow the [three-minute demo](#demo) and use the [reading guide](docs/READING_GUIDE.md) for sample sizes and horizons |
+| Design & demo | One route from a market finding to a token's evidence, the user's wallet and an attributed export, with an in-app **How to use** guide | Open **How to use Token Pulse** at the top of the left rail, follow the [three-minute demo](#demo) and use the [reading guide](docs/READING_GUIDE.md) for sample sizes and horizons |
 
 <a id="accuracy"></a>
 
@@ -104,28 +107,25 @@ Known limit: a reserve hovering near the 30% drop cutoff can flip a token betwee
 
 ## 🎬 Three-minute demo
 
-1. **0:00–0:40 · Where is liquidity moving?** Open [Market Pulse](http://localhost:5173/pulse) on CoinGecko Trending. **Hot by liquidity** lists pools where trading heats up on a reserve that holds, with **Share hot pools** above the tiles. The rail's **Liquidity leaders** show the largest USD gain and loss over 6h. Read the two lead counts: tokens that changed state in 24h, and states that held a day later.
-2. **0:40–1:00 · What moved and where liquidity leaves.** Open [Lifecycle Feed](http://localhost:5173/feed). The lanes show **Where large entries hold**, **Active states that held longest** and **Active tokens losing liquidity**. The share icon on a move exports its reason and next-snapshot outcome. The lane share icons export the evidence specific to each lane.
+The demo runs on the [live app](https://token-pulse-blue.vercel.app/pulse). It follows the featured move of the newest snapshot, so the token changes with the market; at 2026-12-15 09:45 UTC it was $BASILISK, Alive → Zombie on 3 of 5 Zombie signals, held at the next snapshot. Open Wallet Check once before recording: the first read of a wallet fetches its holdings live.
+
+1. **0:00–0:40 · Where is liquidity moving?** Open [Market Pulse](https://token-pulse-blue.vercel.app/pulse) on CoinGecko Trending. **Hot by liquidity** lists pools where trading heats up on a reserve that holds, with **Share hot pools** above the tiles. The rail's **Liquidity leaders** show the largest USD gain and loss over 6h. Read the two lead counts: tokens that changed state in 24h, and states that held a day later.
+2. **0:40–1:00 · What moved and where liquidity leaves.** Open [Lifecycle Feed](https://token-pulse-blue.vercel.app/feed). The lanes show **Where large entries hold**, **Active states that held longest** and **Active tokens losing liquidity**. The share icon on a move exports its reason and next-snapshot outcome. The lane share icons export the evidence specific to each lane.
 3. **1:00–1:50 · Follow one token.** Back on Market Pulse, click **Inspect transition** (or open a token from Hot by liquidity). In **Token Autopsy**, the decision strip answers four questions at a glance: who trades it (volume by wallet group), whether liquidity is entering or leaving (the reserve hour by hour), what came of tokens in this state a day later (`k of n`), and whether the state holds. The **Wallet map** beside the Lifecycle Story shows a two-way swarm or one-way buyers. Under **Evidence**, read the rule audit, Before, At move and Now for the rule's metric, then **Whale & Top Trader Activity**: each ranked wallet's buys and sells in the window, which still hold, and a Solscan link. Click **Share Token Card** for the same finding as a PNG and X draft, then **Add to Watchlist**.
-4. **1:50–2:30 · Is my wallet exposed?** Open [Wallet Check](http://localhost:5173/wallet) and choose **Try the public Pump.fun multisig**, paste a Solana address or connect Phantom read-only. The **Risk board** splits the checked value into Risk, Watch and Ok with gaining and slowing; **Liquidity risk to your holdings** shows positions in Outflow pools against the reserve then and now. The saved token appears under **Your watchlist**, with Zombie and Low Exit flags, without a wallet.
-5. **2:30–3:00 · Publish the research.** Open [Daily Research](http://localhost:5173/research). Show the Zombie finding with its sample and snapshot time and **Launchpad survival by age**. Use **Copy X thread** or **Copy research brief**; both carry CoinGecko attribution.
+4. **1:50–2:30 · Is my wallet exposed?** Open [Wallet Check](https://token-pulse-blue.vercel.app/wallet) and choose **Try the public Pump.fun multisig**, paste a Solana address or connect Phantom read-only. The **Risk board** splits the checked value into Risk, Watch and Ok with gaining and slowing; **Liquidity risk to your holdings** shows positions in Outflow pools against the reserve then and now. The saved token appears under **Your watchlist**, with Zombie and Low Exit flags, without a wallet.
+5. **2:30–3:00 · Publish the research.** Open [Daily Research](https://token-pulse-blue.vercel.app/research). Show the Zombie finding with its sample and snapshot time and **Launchpad survival by age**. Use **Copy X thread** or **Copy research brief**; both carry CoinGecko attribution. On Market Pulse, **Save X draft** on the Daily Research card keeps the draft and its PNG under Saved drafts.
 
 The focused PNGs give an analyst a finding to send for review and give a writer a chart with its source, window and sample. A public X draft links to the underlying evidence. **Export PNG** downloads the image for attachment. [Shareable findings by screen and PNG examples](docs/SHARING.md)
 
-![Market Pulse at the December 15, 02:52 UTC CoinGecko snapshot: Liquidity leaders in the rail, the lead counts with the featured Declining-to-Zombie move, the signal checks and Hot by liquidity](docs/screenshots/market-pulse.png)
+Screens from the [live app](https://token-pulse-blue.vercel.app/pulse) at the 2026-12-15 09:45 UTC CoinGecko snapshot (click to enlarge):
 
-<details>
-<summary>Token Autopsy, Wallet Check and Lifecycle Feed</summary>
+| Market Pulse | Token Autopsy |
+| --- | --- |
+| [![Market Pulse: 69 of 96 trending tokens changed state in 24h and 32 of 65 states held a day later, the featured BASILISK Alive-to-Zombie move with its rule, Liquidity leaders TWO, UGR and CARDS in the rail, and the signal checks with the forward test](docs/screenshots/market-pulse.png)](docs/screenshots/market-pulse.png) | [![Token Autopsy of BASILISK: Alive to Zombie at 09:07 UTC on 8.9 trades per wallet, 71% of wallets buying and selling and 24h volume 10.1 times the reserve, 3 of 5 Zombie signals, held at the next snapshot, with Before, At move and Now](docs/screenshots/token-autopsy.png)](docs/screenshots/token-autopsy.png) |
+| **Wallet Check** | **Lifecycle Feed** |
+| [![Wallet Check on the public Pump.fun multisig: 9.5K dollars across 97 holdings, 20 largest tokens checked, Watch 4 and Holds steady 1 by state, liquidity, a day later and durability, plotted against six-hour Liquidity Flow](docs/screenshots/wallet-check.png)](docs/screenshots/wallet-check.png) | [![Lifecycle Feed lanes: Where large entries hold with BROK 8 of 10 entries held on an Inflow of 23%, Active states that held longest with WETH and JOB, and Active tokens losing liquidity with BUN and SKYNET on Outflow](docs/screenshots/lifecycle-feed.png)](docs/screenshots/lifecycle-feed.png) |
 
-![Token Autopsy opened on the recorded lifecycle move and its evidence](docs/screenshots/token-autopsy.png)
-
-![Wallet Check showing the public Pump.fun multisig risk board and checked holdings](docs/screenshots/wallet-check.png)
-
-![Lifecycle Feed at the December 15, 02:52 UTC CoinGecko snapshot: the lanes Where large entries hold, Active states that held longest and Active tokens losing liquidity above the moves of the last 24h](docs/screenshots/lifecycle-feed.png)
-
-[Daily Research screenshot with publishing actions](docs/screenshots/daily-research.png)
-
-</details>
+More: [Daily Research with its publishing actions](docs/screenshots/daily-research.png) · [How to use Token Pulse](docs/screenshots/guide.png)
 
 | Screen | Route | Question |
 | --- | --- | --- |
