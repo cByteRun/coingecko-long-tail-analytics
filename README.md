@@ -31,6 +31,39 @@
 
 Who traded is counted, never named: no wallet is called a whale, a bot or an insider ([limits](#findings-limits)).
 
+<a id="judges"></a>
+
+## 🏁 For judges
+
+| Criterion | What Token Pulse delivers | How to verify |
+| --- | --- | --- |
+| Usefulness | Where liquidity enters and leaves, which tokens moved state on it, and whether the user's own holdings are exposed, in one visit | **Market Pulse** → **Hot by liquidity** and **Inspect transition**; **Wallet Check** → **Try the public Pump.fun multisig** |
+| CoinGecko data at work | Stored pool reserves give six-hour Liquidity Flow; trade sides, USD values and wallet addresses show who traded; holder series confirm Golden; wallet balances drive Wallet Check | **Market Pulse** → **Hot by liquidity** and **Liquidity map**; **Lifecycle Feed** lanes; **Token Autopsy** → **Top wallets by volume**. [Endpoint map](#how-coingecko-api-is-used) |
+| Execution | A recorded move opens on its snapshot, shows its outcome and exports a matching PNG and X draft. Focused cards export directly from market and token evidence. | **Market Pulse** → **Share hot pools** or **Lifecycle Feed** → share a move → **Export PNG** and **Open X draft**. [Quickstart](#setup) · [Accuracy checks](#accuracy) |
+| Solana integration | A read-only Wallet Standard connection or a pasted address grades the user's holdings against their Solana pools; mints, pools and Solscan transactions behind every reading | **Wallet Check** → connect Phantom, paste an address or try the public Pump.fun multisig. [Solana details](#how-solana-is-used) |
+| Design & demo | One route from a market finding to a token's evidence, the user's wallet and an attributed export, with an in-app **How to use** guide | Open **How to use Token Pulse** at the top of the left rail, follow the [three-minute demo](#demo) and use the [reading guide](docs/READING_GUIDE.md) for sample sizes and horizons |
+
+### Where to go next
+
+- [Run it](#setup) — open the live app or run it locally.
+- [Follow the three-minute demo](#demo) — go from Market Pulse to a token case, Wallet Check and a research export.
+- [See the research workflow](#-user-value--research-workflow) — see what users can investigate, verify and share.
+- [Check the integrations](#how-coingecko-api-is-used) — trace the CoinGecko inputs and see [how Solana is used](#how-solana-is-used).
+- [Review the evidence](#accuracy) — see what the validation found and read the [limits of the findings](#findings-limits).
+
+<a id="accuracy"></a>
+
+### Accuracy at a glance
+
+| Check | Result | Horizon |
+| --- | --- | --- |
+| Move Confirmation over the stored history | 1,457 of 2,131 moves held at the next snapshot. The weak move (Alive → Declining) was found and its rule fixed in v0.11: moves that went back fell from 349 to 20 on the reclassified history | Next snapshot |
+| Controls: 8 deep markets (JUP, BONK, WIF, RAY, PYTH, JTO, POPCAT, ORCA), expectations hashed before scoring | 8 of 8 read Alive with Exit High (fresh recording 2026-12-13 16:04 UTC); none Zombie or Dormant | One snapshot |
+| Snapshot audit | 1,338 of 1,338 states on the 2026-12-13 14:03 UTC snapshot match the Methodology oracle, with every count and text | One snapshot |
+| Forward Test | 727 states locked 2026-12-13 14:21 UTC with SHA-256 and an OpenTimestamps proof. Both grades re-read 727 of 727 pools. Neither hypothesis was supported at 24.5h or 48.2h. Select either horizon in **Proof & Trust**. [Results](docs/VALIDATION.md#locks-and-grades) | 24h, 48h |
+
+Known limit: a reserve hovering near the 30% drop cutoff can flip a token between Alive and Declining. See [Moves that flip](docs/READING_GUIDE.md#moves-that-flip).
+
 ## 🎯 User Value & Research Workflow
 
 Token hunters and onchain analysts follow a Solana token across snapshots. Researchers and writers can share the same observation with readers who want to check it.
@@ -94,31 +127,6 @@ Moves start with the second snapshot (every `SNAPSHOT_INTERVAL_MINUTES`, default
 | `pnpm validate:snapshot`, `validate:moves`, `validate:controls`, `validate:links`, `validate:formats <mint>` | Audits of a stored snapshot, move confirmation, control markets, external links of every token and one token across formats ([Validation ledger](docs/VALIDATION.md)) |
 
 Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`, serves `web/dist`, routes `/api` to Hono and runs a daily fallback cron ([vercel.json](vercel.json)); the hourly snapshot comes from [GitHub Actions](.github/workflows/snapshot.yml), with a second slot at minute 47 to recover a missed run. Scheduled requests skip collection when the newest snapshot is less than 50 minutes old. Set the repository secrets `TOKEN_PULSE_URL` and `CRON_SECRET`.
-
-<a id="judges"></a>
-
-## 🏁 For judges
-
-| Criterion | What Token Pulse delivers | How to verify |
-| --- | --- | --- |
-| Usefulness | Where liquidity enters and leaves, which tokens moved state on it, and whether the user's own holdings are exposed, in one visit | **Market Pulse** → **Hot by liquidity** and **Inspect transition**; **Wallet Check** → **Try the public Pump.fun multisig** |
-| CoinGecko data at work | Stored pool reserves give six-hour Liquidity Flow; trade sides, USD values and wallet addresses show who traded; holder series confirm Golden; wallet balances drive Wallet Check | **Market Pulse** → **Hot by liquidity** and **Liquidity map**; **Lifecycle Feed** lanes; **Token Autopsy** → **Top wallets by volume**. [Endpoint map](#how-coingecko-api-is-used) |
-| Execution | A recorded move opens on its snapshot, shows its outcome and exports a matching PNG and X draft. Focused cards export directly from market and token evidence. | **Market Pulse** → **Share hot pools** or **Lifecycle Feed** → share a move → **Export PNG** and **Open X draft**. [Quickstart](#setup) · [Accuracy checks](#accuracy) |
-| Solana integration | A read-only Wallet Standard connection or a pasted address grades the user's holdings against their Solana pools; mints, pools and Solscan transactions behind every reading | **Wallet Check** → connect Phantom, paste an address or try the public Pump.fun multisig. [Solana details](#how-solana-is-used) |
-| Design & demo | One route from a market finding to a token's evidence, the user's wallet and an attributed export, with an in-app **How to use** guide | Open **How to use Token Pulse** at the top of the left rail, follow the [three-minute demo](#demo) and use the [reading guide](docs/READING_GUIDE.md) for sample sizes and horizons |
-
-<a id="accuracy"></a>
-
-### Accuracy at a glance
-
-| Check | Result | Horizon |
-| --- | --- | --- |
-| Move Confirmation over the stored history | 1,457 of 2,131 moves held at the next snapshot. The weak move (Alive → Declining) was found and its rule fixed in v0.11: moves that went back fell from 349 to 20 on the reclassified history | Next snapshot |
-| Controls: 8 deep markets (JUP, BONK, WIF, RAY, PYTH, JTO, POPCAT, ORCA), expectations hashed before scoring | 8 of 8 read Alive with Exit High (fresh recording 2026-12-13 16:04 UTC); none Zombie or Dormant | One snapshot |
-| Snapshot audit | 1,338 of 1,338 states on the 2026-12-13 14:03 UTC snapshot match the Methodology oracle, with every count and text | One snapshot |
-| Forward Test | 727 states locked 2026-12-13 14:21 UTC with SHA-256 and an OpenTimestamps proof. Both grades re-read 727 of 727 pools. Neither hypothesis was supported at 24.5h or 48.2h. Select either horizon in **Proof & Trust**. [Results](docs/VALIDATION.md#locks-and-grades) | 24h, 48h |
-
-Known limit: a reserve hovering near the 30% drop cutoff can flip a token between Alive and Declining. See [Moves that flip](docs/READING_GUIDE.md#moves-that-flip).
 
 <a id="demo"></a>
 
