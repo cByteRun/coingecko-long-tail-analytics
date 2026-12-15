@@ -1,0 +1,11 @@
+# Local state and scratch: never uploaded to Vercel.
+/data
+/node_modules
+/web/dist
+/tmp*
+/ТЗ
+/.codex
+/.env
+/.env.*
+!/.env.example
+/docs/screenshots
