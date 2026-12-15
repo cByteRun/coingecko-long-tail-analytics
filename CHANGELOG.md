@@ -6,10 +6,14 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **My Watchlist** — `/watchlist` checks saved tokens for lifecycle moves, liquidity outflow and Low Exit Capacity without a wallet address. **Watchlist moves** opens the filtered Lifecycle Feed.
+
 - **`GET /api/tokens?view=lite`** — the token list without each row's `read`, `why`, `reason`, signal evidence and price path: 2.15 MB of JSON versus 4.53 MB for the full list (353 KB versus 506 KB gzip) on the 1,340-token snapshot at 11:21 UTC on 2026-12-15. The header, memory bar, ticker, Feed lanes, flow badges, Survival Study and the Autopsy picker read it, so only Token Screener and the Wallet Check watchlist load the full list.
 - **How to use Token Pulse** — a new `/guide` screen, opened from the top of the left rail and the top-bar menu: the five-step daily routine (Market Pulse, Lifecycle Feed, Token Autopsy, Wallet Check, share), what to filter in Token Screener when you hold or trade a token, a path for writers, the seven states, and the notice that readings are signals, not advice.
 
 ### Changed
+
+- **Lifecycle Track Record and Forward Test** — Market Pulse shows the elapsed snapshot interval and adds a horizon selector, pool-age counts, p-values and coverage for saved forward grades.
 
 - **Token Autopsy evidence** — the recorded move, reserve waterfall, pool depth, Wallet map and **Top wallets by volume** lead the page. The waterfall plots stored readings of the same pool. Category map and historical outcomes open on demand.
 
@@ -20,6 +24,15 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **Neon startup** — an up-to-date database checks the latest applied migration with one SQL statement at startup. Previously Drizzle issued five statements, including two DDL checks and an empty transaction. A fresh or older schema still runs the migrations.
 
 ### Fixed
+
+- **Top wallets by volume** — an unavailable holder value or supply share stays unread.
+
+- **My Watchlist totals** — repeated saved mint entries count once in the matched and missing totals.
+
+- **Historical liquidity links** — Hot by liquidity, Liquidity leaders and liquidity rows keep the evidence snapshot when opening their linked views.
+
+- **Lifecycle Feed scope** — saved tokens filter moves only when **My Watchlist** is selected. The default is **CoinGecko trending**, with **All observed** available.
+- **Forward grade collection** — `pnpm forward:grade` leaves the grade unwritten when a CoinGecko batch fails or the read is empty, so it can be retried inside its registered window.
 
 - **Daily Research card on Market Pulse** — the bookmark only stored the edition id and gave no feedback. **Save X draft** now saves the edition's X draft with its PNG to Saved drafts and turns into **Saved**, a link to them. The download icon, which printed Market Pulse, now downloads the research PNG.
 

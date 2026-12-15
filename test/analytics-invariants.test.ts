@@ -191,6 +191,15 @@ describe('every base rate names its sample', () => {
 
 describe('the transition matrix accounts for every token once', () => {
   const row = (mint: string, state: State) => ({ mint, state }) as TokenRow;
+  it('HIST-02 keeps later entrants out of the matrix even if all of them are Zombie', () => {
+    const earlier = [row('a', 'Alive'), row('b', 'Declining')];
+    const current = new Map<string, State>([['a', 'Alive'], ['new', 'Zombie'], ['newer', 'Zombie']]);
+    const matrix = transitionMatrix(earlier, current);
+    expect(matrix.find(({ state }) => state === 'Alive')).toMatchObject({ n: 1, to: { Alive: 1 }, unread: 0 });
+    expect(matrix.find(({ state }) => state === 'Declining')).toMatchObject({ n: 1, unread: 1 });
+    expect(matrix.map(({ to }) => to.Zombie)).toEqual([0, 0]);
+  });
+
   it('each row adds up to the tokens recorded in it, and Unknown is never a row', () => {
     const earlier = [row('a', 'Alive'), row('b', 'Alive'), row('c', 'Zombie'), row('d', 'Unknown'), row('e', 'Declining'), row('f', 'Zombie')];
     const current = new Map<string, State>([['a', 'Alive'], ['b', 'Unknown'], ['c', 'Dormant'], ['d', 'Alive'], ['e', 'Alive']]);

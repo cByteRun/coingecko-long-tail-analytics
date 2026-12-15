@@ -22,6 +22,21 @@ describe('poolDepth', () => {
     expect(depth.text.join(' ')).toMatch(/Estimate by reserve/);
   });
 
+  it('sums positive pool reserves while sizing positions against the supplemental main reserve', () => {
+    const depth = poolDepth({
+      token: { launchpad: 'Pump.fun', dex: 'pumpswap', pool: 'main', metrics: metrics(10000) },
+      pools: [
+        { pool: 'other', dex: 'Raydium', main: false, reserveUsd: 80000 },
+        { pool: 'main', dex: 'PumpSwap', main: true, reserveUsd: 20000 },
+        { pool: 'empty', dex: 'Orca', main: false, reserveUsd: 0 },
+      ],
+      holderUsd: null, seed: 's',
+    });
+    expect(depth).toMatchObject({ allReserve: 100000, mainReserve: 20000 });
+    expect(depth.pools.map(({ pool }) => pool)).toEqual(['other', 'main']);
+    expect(depth.ladder.find(({ usd }) => usd === 1000)).toMatchObject({ share: 0.05, level: 'High' });
+  });
+
   it('falls back to the snapshot reserve, then to a coverage line', () => {
     expect(poolDepth({ token: { launchpad: 'X', dex: 'orca', pool: 'p', metrics: metrics(5000) }, pools: [], holderUsd: null, seed: 's' }).pools).toHaveLength(1);
     const none = poolDepth({ token: { launchpad: 'X', dex: 'orca', pool: 'p', metrics: metrics(null) }, pools: [], holderUsd: null, seed: 's' });
@@ -58,4 +73,14 @@ describe('categoryMap', () => {
     expect(map).toMatchObject({ name: 'Meme', n: 25, rank: 1 });
     expect(map.points.filter((point) => point.self).map((point) => point.mint)).toEqual(['x']);
   });
+});
+
+it('POOL-03 preserves the selected pool ladder when a deeper alternative is the only fresh reserve', () => {
+  const result = poolDepth({
+    token: { launchpad: 'Pump.fun', dex: 'pumpswap', pool: 'main', metrics: metrics(5000) },
+    pools: [{ pool: 'alt', dex: 'Orca', main: false, reserveUsd: 90000 }],
+    holderUsd: null, seed: 'test',
+  });
+  expect(result).toMatchObject({ allReserve: 90000, mainReserve: 5000 });
+  expect(result.ladder.find(({ usd }) => usd === 1000)).toMatchObject({ share: 0.2, level: 'Medium' });
 });

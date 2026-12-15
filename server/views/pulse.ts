@@ -1,6 +1,6 @@
 import { marketRead, stateGlossary } from '../copy/read.ts';
 import { methodology as m, states as allStates } from '../../shared/methodology.ts';
-import type { GoldenHold, Narrative, Pulse, TransitionMatrixRow, PulseScope, PulseWatch, ResearchSummary, State, StateCount, SurvivalBucket, TokenRow, WatchGrade } from '../../shared/types.ts';
+import type { ForwardSummary, GoldenHold, Narrative, Pulse, TransitionMatrixRow, PulseScope, PulseWatch, ResearchSummary, State, StateCount, SurvivalBucket, TokenRow, WatchGrade } from '../../shared/types.ts';
 import { watchable, watchCoverage, watchGrade, watchRow } from '../copy/watch.ts';
 import { constants } from '../copy/narratives.ts';
 import { join, say, sentence, slot, type Slots } from '../copy/render.ts';
@@ -192,6 +192,44 @@ function controlsRead(seed: string): Pulse['controls'] {
   };
 }
 
+function gradeText(grade: ForwardSummary, seed: string): string[] {
+  const text: string[] = [];
+  const alive = grade.rows.find((row) => row.state === 'Alive')!;
+  const zombie = grade.rows.find((row) => row.state === 'Zombie')!;
+  for (const test of grade.tests) {
+    const line = say('FWD_RESULT', 'pulse_forward', {
+      id: slot.text(test.id), state: slot.text(test.state), k: slot.count(test.k), n: slot.count(test.n || null),
+      base_k: slot.count(test.baseK), base_n: slot.count(test.baseN || null), then: slot.time(grade.snapshotAsOf), hours: slot.num(grade.hours),
+    }, seed);
+    if (line) text.push(`${line} ${say(test.supported ? 'FWD_SUPPORTED' : 'FWD_NOT_SUPPORTED', 'pulse_forward', {}, seed) ?? ''}`.trim());
+  }
+  for (const test of grade.markerTests ?? []) {
+    const line = say('FWD_MARKER_RESULT', 'pulse_forward', {
+      id: slot.text(test.id), label: slot.text(test.label), against: slot.text(test.against), k: slot.count(test.k), n: slot.count(test.n || null),
+      base_k: slot.count(test.baseK), base_n: slot.count(test.baseN || null), then: slot.time(grade.snapshotAsOf), hours: slot.num(grade.hours),
+    }, seed);
+    if (line) text.push(`${line} ${say(test.supported ? 'FWD_SUPPORTED' : 'FWD_NOT_SUPPORTED', 'pulse_forward', {}, seed) ?? ''}`.trim());
+  }
+  for (const test of grade.flowTests ?? []) {
+    const line = say('FWD_FLOW_RESULT', 'pulse_forward', {
+      id: slot.text(test.id), level: slot.text(test.level), k: slot.count(test.k), n: slot.count(test.n || null),
+      base_k: slot.count(test.baseK), base_n: slot.count(test.baseN || null), then: slot.time(grade.snapshotAsOf), hours: slot.num(grade.hours),
+    }, seed);
+    if (line) text.push(`${line} ${say(test.supported ? 'FWD_SUPPORTED' : 'FWD_NOT_SUPPORTED', 'pulse_forward', {}, seed) ?? ''}`.trim());
+  }
+  const extra = [
+    say('FWD_EXIT', 'pulse_forward', {
+      ...constants, narrowed: slot.count(zombie.exitNarrowed), exit_n: slot.count(zombie.exitRead || null),
+      base_narrowed: slot.count(alive.exitNarrowed), base_exit_n: slot.count(alive.exitRead || null),
+    }, seed),
+    say('FWD_UNREAD', 'pulse_forward', { unread: slot.count(grade.rows.reduce((sum, row) => sum + row.unread, 0) || null) }, seed),
+    say('FWD_DEFINITION', 'pulse_forward', { ...constants }, seed),
+    say('FWD_AGE_CONTEXT', 'pulse_forward', {}, seed),
+  ];
+  text.push(...extra.filter((line): line is string => !!line));
+  return text;
+}
+
 /** The newest graded forward-test lock and its reading, or the lock waiting for its grade. Only on the newest snapshot. */
 function forwardRead(seed: string): Pulse['forward'] {
   const { locks, graded } = forwardResults();
@@ -201,56 +239,24 @@ function forwardRead(seed: string): Pulse['forward'] {
     dueAt: pendingLock.due.map((h) => new Date(Date.parse(pendingLock.snapshotAsOf) + h * 3600000).toISOString()),
   } : null;
   const newest = graded.filter((item) => item.lock === graded[0]?.lock).at(-1);
-  const text: string[] = [];
-  if (newest) {
-    const alive = newest.rows.find((row) => row.state === 'Alive')!;
-    const zombie = newest.rows.find((row) => row.state === 'Zombie')!;
-    for (const test of newest.tests) {
-      const line = say('FWD_RESULT', 'pulse_forward', {
-        id: slot.text(test.id), state: slot.text(test.state), k: slot.count(test.k), n: slot.count(test.n || null),
-        base_k: slot.count(test.baseK), base_n: slot.count(test.baseN || null), then: slot.time(newest.snapshotAsOf), hours: slot.num(newest.hours),
-      }, seed);
-      if (line) text.push(`${line} ${say(test.supported ? 'FWD_SUPPORTED' : 'FWD_NOT_SUPPORTED', 'pulse_forward', {}, seed) ?? ''}`.trim());
-    }
-    for (const test of newest.markerTests ?? []) {
-      const line = say('FWD_MARKER_RESULT', 'pulse_forward', {
-        id: slot.text(test.id), label: slot.text(test.label), against: slot.text(test.against), k: slot.count(test.k), n: slot.count(test.n || null),
-        base_k: slot.count(test.baseK), base_n: slot.count(test.baseN || null), then: slot.time(newest.snapshotAsOf), hours: slot.num(newest.hours),
-      }, seed);
-      if (line) text.push(`${line} ${say(test.supported ? 'FWD_SUPPORTED' : 'FWD_NOT_SUPPORTED', 'pulse_forward', {}, seed) ?? ''}`.trim());
-    }
-    for (const test of newest.flowTests ?? []) {
-      const line = say('FWD_FLOW_RESULT', 'pulse_forward', {
-        id: slot.text(test.id), level: slot.text(test.level), k: slot.count(test.k), n: slot.count(test.n || null),
-        base_k: slot.count(test.baseK), base_n: slot.count(test.baseN || null), then: slot.time(newest.snapshotAsOf), hours: slot.num(newest.hours),
-      }, seed);
-      if (line) text.push(`${line} ${say(test.supported ? 'FWD_SUPPORTED' : 'FWD_NOT_SUPPORTED', 'pulse_forward', {}, seed) ?? ''}`.trim());
-    }
-    const extra = [
-      say('FWD_EXIT', 'pulse_forward', {
-        ...constants, narrowed: slot.count(zombie.exitNarrowed), exit_n: slot.count(zombie.exitRead || null),
-        base_narrowed: slot.count(alive.exitNarrowed), base_exit_n: slot.count(alive.exitRead || null),
-      }, seed),
-      say('FWD_UNREAD', 'pulse_forward', { unread: slot.count(newest.rows.reduce((sum, row) => sum + row.unread, 0) || null) }, seed),
-      say('FWD_DEFINITION', 'pulse_forward', { ...constants }, seed),
-    ];
-    text.push(...extra.filter((line): line is string => !!line));
-  }
+  const pendingText: string[] = [];
   if (pending) {
     const lock = locks.find((item) => item.id === pending.lock)!;
     const due = new Date(Date.parse(pending.snapshotAsOf) + pending.due[0] * 3600000);
     const line = say('COV_FORWARD_PENDING', 'pulse_forward', { tokens: slot.count(lock.tokens), then: slot.time(pending.snapshotAsOf), due: slot.time(due) }, seed);
-    if (line) text.push(line);
+    if (line) pendingText.push(line);
     if (pending.flows) {
       const flowLine = say('COV_FORWARD_FLOW_PENDING', 'pulse_forward', {
         inflow: slot.count(pending.flows.Inflow ?? 0), outflow: slot.count(pending.flows.Outflow ?? 0), steady: slot.count(pending.flows.Steady ?? 0),
       }, seed);
-      if (flowLine) text.push(flowLine);
+      if (flowLine) pendingText.push(flowLine);
     }
   }
   if (!newest && !pending) return null;
-  const empty = { lock: '', snapshotAsOf: '', horizon: 0, hours: 0, gradedAt: '', methodology: '', rules: '', rows: [], tests: [] };
-  return { ...(newest ?? empty), text, pending };
+  const empty = { lock: '', snapshotAsOf: '', horizon: 0, hours: 0, gradedAt: '', methodology: '', rules: '', rows: [], tests: [], ageBreakdown: [] };
+  const results = graded.map((grade) => ({ ...grade, text: gradeText(grade, seed) }));
+  const text = [...(results.find((grade) => grade.lock === newest?.lock && grade.horizon === newest?.horizon)?.text ?? []), ...pendingText];
+  return { ...(newest ?? empty), text, pending, results, pendingText };
 }
 
 /** Migration rate of the 7-day launchpad cohort and the reasons its migrated pools are Unknown. */

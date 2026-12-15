@@ -119,12 +119,13 @@ const leaderKind = {
 } as const;
 
 /** One liquidity leader in the rail: token, state, the reserve change in USD and its flow tag. */
-function LeaderLink({ row, kind }: { row: FlowRow; kind: keyof typeof leaderKind }) {
+function LeaderLink({ row, kind, snapshotId }: { row: FlowRow; kind: keyof typeof leaderKind; snapshotId: number | null }) {
   const info = leaderKind[kind];
   const Icon = info.icon;
   const delta = row.flow.reserveNow != null && row.flow.reserveBefore != null ? row.flow.reserveNow - row.flow.reserveBefore : null;
+  const snapshot = snapshotId == null ? '' : `?snapshot=${snapshotId}`;
   return (
-    <Link to={kind === 'hot' ? `/pulse${info.hash}` : `/autopsy/${row.mint}${info.hash}`} title={info.title}
+    <Link to={kind === 'hot' ? `/pulse${snapshot}${info.hash}` : `/autopsy/${row.mint}${snapshot}${info.hash}`} title={info.title}
       className="rail-item mx-1 grid gap-1 rounded-lg border px-2.5 py-2 text-[11.5px] leading-snug hover:border-primary/45"
       style={{ borderColor: `color-mix(in srgb, ${info.tone} 40%, transparent)` }}>
       <span className="flex items-center gap-1 text-[10px] font-semibold tracking-wide uppercase" style={{ color: info.tone }}><Icon className="size-3" />{info.label}</span>
@@ -166,8 +167,9 @@ export function InsightRail() {
   const tokenMint = onToken ? location.pathname.split('/')[2] : undefined;
   const params = new URLSearchParams(location.search);
   const tokenView = useAutopsy(tokenMint, params.get('snapshot') || undefined, params.get('move') || undefined);
-  const liquidity = useLiquidity();
+  const liquidity = useLiquidity(snapshot);
   const flow = liquidity.data;
+  const flowQuery = flow?.snapshotId == null ? '' : `snapshot=${flow.snapshotId}`;
   return (
     <aside className="insight-rail sticky top-[60px] hidden h-[calc(100vh-60px-var(--ticker-h))] w-[232px] shrink-0 flex-col overflow-y-auto border-r bg-background/90 px-2 py-3 scrollbar-thin lg:flex">
       <nav aria-label="Key insights" className="flex flex-col gap-3 pb-3">
@@ -189,9 +191,9 @@ export function InsightRail() {
         {!onToken && flow?.leaders && flow.hot && (flow.leaders.added || flow.leaders.lost || flow.hot.rows[0]) && (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-1 border-t pt-2.5">
             <p className={group}>Liquidity leaders · {flow.hours}h</p>
-            {flow.hot.rows[0] && <LeaderLink row={flow.hot.rows[0]} kind="hot" />}
-            {flow.leaders.added && <LeaderLink row={flow.leaders.added} kind="added" />}
-            {flow.leaders.lost && <LeaderLink row={flow.leaders.lost} kind="lost" />}
+            {flow.hot.rows[0] && <LeaderLink row={flow.hot.rows[0]} kind="hot" snapshotId={flow.snapshotId} />}
+            {flow.leaders.added && <LeaderLink row={flow.leaders.added} kind="added" snapshotId={flow.snapshotId} />}
+            {flow.leaders.lost && <LeaderLink row={flow.leaders.lost} kind="lost" snapshotId={flow.snapshotId} />}
           </div>
         )}
 
@@ -212,12 +214,12 @@ export function InsightRail() {
 
         {!onToken && flow && flow.read > 0 && <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
           <p className={group}>Liquidity · last {flow.hours}h</p>
-          <RailLink to="/pulse#liquidity-map" icon={Droplet} title="Where liquidity moved" hint={<Marked text={flow.text[0] ?? 'Reserve now against the same pool earlier'} />}>
+          <RailLink to={`/pulse${flowQuery ? `?${flowQuery}` : ''}#liquidity-map`} icon={Droplet} title="Where liquidity moved" hint={<Marked text={flow.text[0] ?? 'Reserve now against the same pool earlier'} />}>
             {(['Inflow', 'Outflow'] as const).map((level) => (
-              <MiniChip key={level} to={`/screener?flow=${level}&sort=${level === 'Inflow' ? 'flow' : 'outflow'}`} label={level} value={flow.counts[level]}
+              <MiniChip key={level} to={`/screener?flow=${level}&sort=${level === 'Inflow' ? 'flow' : 'outflow'}${flowQuery ? `&${flowQuery}` : ''}`} label={level} value={flow.counts[level]}
                 tone={level === 'Inflow' ? 'border-inflow/45 text-inflow' : 'border-outflow/45 text-outflow'} title={`Classified tokens with liquidity ${level} over ${flow.hours}h`} />
             ))}
-            {flow.removed.length > 0 && <MiniChip to="/screener?lp=removed&sort=outflow" label="LP removed" value={flow.removed.length} tone="border-zombie/45 text-zombie" title="Constant-product pools where depth fell beyond the price move" />}
+            {flow.removed.length > 0 && <MiniChip to={`/screener?lp=removed&sort=outflow${flowQuery ? `&${flowQuery}` : ''}`} label="LP removed" value={flow.removed.length} tone="border-zombie/45 text-zombie" title="Constant-product pools where depth fell beyond the price move" />}
           </RailLink>
           <RailLink to="/survival#markers" icon={Skull} title="Signals before fading" hint={flow.track ? <Marked text={flow.track.text.at(-1) ?? flow.track.text[0] ?? ''} /> : 'Flows, Golden and exit, read again later'} />
         </div>}
@@ -231,7 +233,7 @@ export function InsightRail() {
 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
           <p className={group}>Your desk</p>
-          <RailLink to="/screener?watch=1" icon={Star} title="My watchlist" badge={watchlist.length} />
+          <RailLink to="/watchlist" icon={Star} title="My watchlist" badge={watchlist.length} />
           <RailLink to="/saved" icon={Bookmark} title="Saved drafts" badge={drafts.length} />
         </div>
       </nav>

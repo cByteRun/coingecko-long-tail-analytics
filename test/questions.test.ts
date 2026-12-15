@@ -259,3 +259,10 @@ describe('Questions to the move', () => {
     expect(moveQuestions(input())!.lead).toBeNull();
   });
 });
+
+it('TRADE-04 withholds a participant change when the later six-hour wallet denominator is zero', () => {
+  const history = readings({ after: { w: 0, n: 100, r: 50000 } });
+  expect(row(moveQuestions(input({ readings: history })), 'participants')).toMatchObject({
+    code: 'COV_ASK_PART_MISSING', kind: 'caveat', anchor: 'trading-structure',
+  });
+});

@@ -37,3 +37,15 @@ describe('confirmation', () => {
   it('reports moves without a later reading as a caveat', () => expect(result.text.at(-1)).toMatch(/1.*no later reading/));
   it('groups by move type, most frequent first', () => expect(byMove(checks).map((row) => `${row.from}>${row.to}`)).toEqual(['Alive>Declining', 'Alive>Zombie', 'Zombie>Dormant']));
 });
+
+it('HIST-01 keeps the same held rate when pending moves are added to the same move type', () => {
+  const read = Array.from({ length: m.confirmMin }, (_, index) => ({
+    from: 'Alive' as const, to: 'Declining' as const, check: index === 0 ? 'held' as const : 'onward' as const,
+  }));
+  const pending = { from: 'Alive' as const, to: 'Declining' as const, check: 'pending' as const };
+  const compare = (checks: Parameters<typeof confirmation>[0]) => confirmation(checks, new Date('2026-12-13'), 'test', 'trending')!;
+  const prior = compare(read);
+  const more = compare([...read, pending, pending, pending]);
+  expect(more.byMove[0]).toMatchObject({ held: 1, onward: m.confirmMin - 1, pending: 3 });
+  expect(more.text[1]).toBe(prior.text[1]);
+});

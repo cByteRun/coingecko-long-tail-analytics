@@ -69,3 +69,9 @@ describe('Pool Migration on a stored snapshot', () => {
     expect(result.brief).toMatch(/read only for the newest snapshot/);
   });
 });
+
+it('POOL-02 prioritizes a shift away from the main pool when both pools also lose volume', () => {
+  const result = poolActivity({ pools: [pool('A', true, 80, 5), pool('B', false, 20, 15)], moveAt, now, seed: 'test' });
+  expect(result).toMatchObject({ verdict: 'moved_out', window: { totalBefore: 900, totalAfter: 180 } });
+  expect(result.totalChange).toBeCloseTo(-0.8);
+});

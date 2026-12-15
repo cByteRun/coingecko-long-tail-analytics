@@ -80,6 +80,18 @@ describe('Golden evidence from trades', () => {
     expect(entryHolds(later.entries.find((entry) => entry.wallet === 'E1')!)).toBe(false);
   });
 
+  it('TRADE-03 does not replace a sold setup entry with a new follow-up buyer', () => {
+    const atSetup = new Date(base).toISOString();
+    const atHold = new Date(base + h).toISOString();
+    const previous = { ...evidence, entries: [{ wallet: 'A', boughtUsd: 10000, soldUsd: 0, entryShare: 0.1 }] };
+    const later = holdEvidence({
+      previous, trades: [trade(-10, 'A', 'sell', 10000), trade(-20, 'B', 'buy', 100000)],
+      complete: true, from: atSetup, to: atHold, at: atHold, reserveChange: 0,
+    });
+    expect(later.entries.map(({ wallet }) => wallet)).toEqual(['A']);
+    expect(later.entries.filter(entryHolds)).toEqual([]);
+  });
+
   it('holder change compares the newest reading with the newest one at least holderHours older', () => {
     const points = [{ t: base - 7 * h, holders: 100 }, { t: base - 6 * h, holders: 1000 }, { t: base - h, holders: 1020 }, { t: base, holders: 1030 }];
     expect(holderChange(points).holders).toBe(1030);

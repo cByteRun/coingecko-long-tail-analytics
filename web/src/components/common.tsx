@@ -170,7 +170,8 @@ export const screenQuestion = {
   feed: 'What moved since my last read, where is liquidity leaving, and did earlier moves hold?',
   screener: 'Which tokens sit in each state, where is liquidity moving, and who is trading them?',
   autopsy: 'Why did this token move, does liquidity back it, who traded around it, and did the move hold?',
-  wallet: 'Which tokens I hold or watch are at risk: Zombie or Declining, losing liquidity, or at Low Exit Capacity?',
+  watchlist: 'Which tokens I saved changed state, lost liquidity or have Low Exit Capacity?',
+  wallet: 'Which of my holdings are at risk: Zombie or Declining, losing liquidity, or at Low Exit Capacity?',
   survival: 'Which launches stay active, and which signals came before a token faded?',
   research: 'What is today’s publishable finding, with its evidence and outcome?',
 } as const;

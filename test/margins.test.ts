@@ -37,3 +37,9 @@ describe('stateMargins', () => {
     expect(stateMargins({ state: 'Zombie', metrics: metrics(1, 1), score: 4, reserveHigh: null, seed: 's' }).rows).toEqual([]);
   });
 });
+
+it('STATE-03 reports an already-crossed decay threshold while the stored state is still Alive', () => {
+  const result = stateMargins({ state: 'Alive', metrics: metrics(2.4, 24), score: 0, reserveHigh: null, seed: 'test' });
+  expect(result.rows.find(({ key }) => key === 'decay')).toMatchObject({ nearest: true, past: true });
+  expect(result.rows.find(({ key }) => key === 'decay')!.room).toBeCloseTo(-0.2);
+});

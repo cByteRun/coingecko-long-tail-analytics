@@ -706,7 +706,7 @@ export function Screener() {
       <PageHeader art={{ from: 'Signals', to: 'Lifecycle state' }} title={watching ? 'My watchlist' : 'Token Screener'} question={watching ? undefined : screenQuestion.screener} description={watching ? 'Saved by you in this browser.' : movedSince ? 'Latest classified move per token in the selected window.' : 'Filter Solana tokens by lifecycle state and trading pattern, then read the rule and the wallets behind each state.'}
         jump={data?.meta.asOf && !watching ? { to: '#token-filters', label: 'Jump to filters' } : undefined}>
         {snapshot && <Button variant="outline" asChild><Link to={`/screener?${new URLSearchParams([...params].filter(([key]) => !['snapshot', 'movedSince', 'movedTo'].includes(key)))}`}>Return to live snapshot</Link></Button>}
-        <Button variant="outline" asChild><Link to={watching ? '/screener' : '/screener?watch=1'}><Star />{watching ? 'Browse tokens' : 'Watchlist'}</Link></Button>
+        <Button variant="outline" asChild><Link to={watching ? '/screener' : '/watchlist'}><Star />{watching ? 'Browse tokens' : 'Watchlist'}</Link></Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="outline" className="h-10"><Bookmark /> Saved Views <ChevronDown /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">

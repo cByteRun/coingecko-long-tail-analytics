@@ -1,6 +1,6 @@
 import { EvidencePath, findingPath } from '@/components/path';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Activity } from 'lucide-react';
 import { methodology } from '@shared/methodology';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -109,7 +109,15 @@ function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?
  */
 export function LifecycleFeed() {
   const watch = useWatchlist();
-  const [filter, setFilter] = useState<Filter>(() => (watch.length ? 'watch' : 'trending'));
+  const [params, setParams] = useSearchParams();
+  const scope = params.get('scope');
+  const filter: Filter = scope === 'watch' || scope === 'all' ? scope : 'trending';
+  const setFilter = (next: Filter) => setParams((current) => {
+    const updated = new URLSearchParams(current);
+    if (next === 'trending') updated.delete('scope');
+    else updated.set('scope', next);
+    return updated;
+  }, { preventScrollReset: true });
   // Read once per visit, so the block keeps answering "since my last visit" while new snapshots arrive.
   const [readAt] = useState(readFeedRead);
   const { data: loaded, error, isLoading } = useFeed(filter === 'trending' ? 'trending' : 'all', filter === 'watch' ? watch : undefined, readAt);

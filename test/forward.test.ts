@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { methodology as m } from '../shared/methodology.ts';
 import type { Metrics, State } from '../shared/types.ts';
-import { faded, fisherGreater, summarize, type Grade, type Lock, type LockToken } from '../server/forward.ts';
+import { faded, fisherGreater, forwardResults, summarize, type Grade, type Lock, type LockToken } from '../server/forward.ts';
 
 /** Forward test rules F1, docs/VALIDATION.md#forward-test. Synthetic inputs. */
 
@@ -37,6 +37,16 @@ describe('fisherGreater', () => {
 });
 
 describe('summarize', () => {
+  it('reproduces the published F1 age counts from the locked snapshot and grade', () => {
+    const summary = forwardResults().graded.find((item) => item.lock === '2026-12-13T1421Z' && item.horizon === 24)!;
+    const alive = summary.ageBreakdown.filter(({ state }) => state === 'Alive');
+    expect(alive).toEqual([
+      { state: 'Alive', age: 'under24h', locked: 211, read: 211, faded: 168 },
+      { state: 'Alive', age: 'atLeast24h', locked: 62, read: 62, faded: 13 },
+      { state: 'Alive', age: 'unknown', locked: 0, read: 0, faded: 0 },
+    ]);
+  });
+
   const tokens = [
     ...Array.from({ length: 10 }, (_, i) => token(`z${i}`, 'Zombie')),
     ...Array.from({ length: 20 }, (_, i) => token(`a${i}`, 'Alive')),
@@ -160,4 +170,27 @@ describe('exitTrend', async () => {
     expect(exitTrend(null, { at, reserveUsd: 100000 }, 100000 * (1 + m.liquidityEvent / 2), 's')!.text).toMatch(/held near/);
   });
   it('is null without an earlier reserve', () => expect(exitTrend(5000, { at, reserveUsd: null }, 1000, 's')).toBeNull());
+});
+
+it('VAL-01 grades outcomes from the registered reserve and swap rules even when fresh state disagrees', () => {
+  const locked = token('a', 'Zombie', 100000);
+  expect(faded(locked, graded('a', 100000, 100, 'Dormant'))).toBe(false);
+  expect(faded(locked, graded('a', 100000, 0, 'Alive'))).toBe(true);
+  expect(faded(locked, graded('a', null, 100, 'Alive'))).toBeNull();
+});
+
+it('VAL-01 groups by age at lock and keeps invalid dates and unread outcomes visible', () => {
+  const snapshotAsOf = '2026-12-15T00:00:00.000Z';
+  const dates = ['2026-12-14T00:00:00.001Z', '2026-12-14T00:00:00.000Z', '2026-12-15T00:00:00.001Z', 'invalid', null];
+  const tokens = dates.map((poolCreatedAt, index) => ({ ...token(String(index), 'Alive'), poolCreatedAt }));
+  const lock: Lock = { id: 'age', snapshotAsOf, lockedAt: snapshotAsOf, methodology: m.version, rules: 'F1', tokens };
+  const grade: Grade = {
+    lock: lock.id, horizon: 48, gradedAt: '2026-12-17T00:00:00.000Z', hours: 48, methodology: m.version,
+    tokens: [graded('4', 100000, 100), graded('1', 100000, 0, 'Dormant'), graded('0', 100000, 100)],
+  };
+  expect(summarize(lock, grade).ageBreakdown.filter(({ state }) => state === 'Alive')).toEqual([
+    { state: 'Alive', age: 'under24h', locked: 1, read: 1, faded: 0 },
+    { state: 'Alive', age: 'atLeast24h', locked: 1, read: 1, faded: 1 },
+    { state: 'Alive', age: 'unknown', locked: 3, read: 1, faded: 0 },
+  ]);
 });

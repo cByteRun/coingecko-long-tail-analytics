@@ -47,3 +47,11 @@ describe('goldenHold', () => {
     expect(plain(even.text)).toMatch(/not significant/);
   });
 });
+
+it('HIST-03 matches Exit High on the earlier observation even when the later pool loses depth', () => {
+  const [first, later] = token('g', true, 'Alive');
+  const [thinFirst, deepLater] = token('o', false, 'Alive');
+  const result = goldenHold([first, { ...later, reserve: 1000 }, { ...thinFirst, reserve: 1000 }, deepLater], 'test');
+  expect(result.groups.goldenHigh).toMatchObject({ n: 1, held: 1 });
+  expect(result.groups.otherHigh.n).toBe(0);
+});

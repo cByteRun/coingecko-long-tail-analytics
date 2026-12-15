@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { methodology } from '../shared/methodology.ts';
 import { templates } from '../server/copy/templates.ts';
@@ -126,4 +126,38 @@ it('Version history lists versions oldest first', () => {
   const versions = table(methodologyDoc, '## Version history').map((row) => row[1].slice(1).split('.').map(Number));
   const order = versions.map(([major, minor = -1]) => major * 1000 + minor);
   expect(order).toEqual([...order].sort((a, b) => a - b));
+});
+
+
+describe('Math spec validation matrix', () => {
+  it('pins four or five distinct executable business invariants for every calculation', () => {
+    const spec = read('docs/MATH_SPEC.md');
+    const ids = [...spec.matchAll(/<a id="([^"]+)"><\/a>/g)].map((match) => match[1].toUpperCase());
+    const rows = table(read('docs/MATH_SPEC_VALIDATION.md'), '## Four or five business invariants per calculation');
+    expect(rows.map(([id]) => id).sort()).toEqual(ids.sort());
+    for (const [id, priority, ...columns] of rows) {
+      expect(priority, id).toMatch(/^P[01]$/);
+      expect(columns, id).toHaveLength(4);
+      const cases = columns.flatMap((cell) => cell.split('<br>'));
+      expect(cases.length, id).toBeGreaterThanOrEqual(4);
+      expect(cases.length, id).toBeLessThanOrEqual(5);
+      expect(new Set(cases).size, id).toBe(cases.length);
+      for (const example of cases) {
+        const [, title, file] = /^\[(.+)\]\(\.\.\/(test\/[^)]+\.test\.tsx?)\)$/.exec(example) ?? [];
+        expect(file, example).toBeDefined();
+        expect(read(file), `${id} ${example}`).toContain(`it('${title}',`);
+      }
+    }
+  });
+
+  it('tracks each calculation once and links to existing evidence files', () => {
+    const spec = read('docs/MATH_SPEC.md');
+    const coverage = read('docs/MATH_SPEC_VALIDATION.md');
+    const ids = [...spec.matchAll(/<a id="([^"]+)"><\/a>/g)].map((match) => match[1]);
+    const covered = [...coverage.matchAll(/^\| \[.*?\]\(MATH_SPEC\.md#([^)]*)\)/gm)].map((match) => match[1]);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(covered.sort()).toEqual(ids.sort());
+    const paths = [...coverage.matchAll(/\]\(\.\.\/([^)]*)\)/g)].map((match) => match[1]);
+    expect(paths.filter((path) => !existsSync(path))).toEqual([]);
+  });
 });

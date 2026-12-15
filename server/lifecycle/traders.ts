@@ -1,14 +1,10 @@
 import { methodology as m } from '../../shared/methodology.ts';
 import type { TopTraders, Trade } from '../../shared/types.ts';
+import { num } from '../coingecko.ts';
 import { say, slot } from '../copy/render.ts';
 
 /** A row of CoinGecko `tokens/{mint}/top_holders`, as read. */
 interface HolderRow { address?: string; rank?: number; label?: string | null; percentage?: string | number | null; value?: string | number | null }
-
-const num = (value: unknown) => {
-  const parsed = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-};
 
 /**
  * Top traders in the window, docs/METHODOLOGY.md#top-traders-in-the-window: the wallets with the most USD volume in the

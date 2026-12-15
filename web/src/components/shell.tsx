@@ -63,6 +63,7 @@ const screens = [
   { label: 'Lifecycle Feed', to: '/feed', icon: Activity },
   { label: 'Token Screener', to: '/screener', icon: Search },
   { label: 'Token Autopsy', to: '/autopsy', icon: Compass },
+  { label: 'My Watchlist', to: '/watchlist', icon: Star },
   { label: 'Wallet Check', to: '/wallet', icon: Wallet },
   { label: 'Survival Study', to: '/survival', icon: Boxes },
   { label: 'Daily Research', to: '/research', icon: FileText },
@@ -132,14 +133,10 @@ function Ecosystem() {
 function TopBar({ onSearch }: { onSearch: () => void }) {
   const pulse = usePulse('7');
   const moves = pulse.data?.transitions ?? [];
-  const tokens = useTokenIndex();
   const watchlist = useWatchlist();
-  // Watched tokens that read Zombie, Declining or Dormant or lost liquidity: the count Wallet Check opens with.
-  const flagged = (tokens.data?.tokens ?? []).filter((row) => watchlist.includes(row.mint)
-    && (['Zombie', 'Declining', 'Dormant'].includes(row.state) || row.liquidity?.level === 'Outflow' || row.liquidity?.lp === 'removed')).length;
   const badges: Record<string, { value: number; tone: string; title: string }> = {
     '/feed': { value: pulse.data?.brief?.moved ?? moves.length, tone: 'bg-primary/15 text-primary', title: 'Moves between classified states in the 24h before the snapshot' },
-    '/wallet': { value: flagged, tone: 'bg-zombie/15 text-zombie', title: 'Watched tokens in Zombie, Declining or Dormant, or losing liquidity' },
+    '/watchlist': { value: watchlist.length, tone: 'bg-primary/15 text-primary', title: 'Saved tokens' },
   };
   return (
     <header className="app-header sticky top-0 z-40 flex h-[60px] items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md sm:gap-3 sm:px-4">
@@ -157,7 +154,6 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
             <DropdownMenuLabel>Screens</DropdownMenuLabel>
             {screens.map(({ to, label, icon: Icon }) => <DropdownMenuItem key={to} asChild><Link to={to}><Icon />{label}</Link></DropdownMenuItem>)}
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild><Link to="/screener?watch=1"><Star />My watchlist</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/saved"><Bookmark />Saved drafts</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/guide"><Compass />How to use</Link></DropdownMenuItem>
           </DropdownMenuContent>

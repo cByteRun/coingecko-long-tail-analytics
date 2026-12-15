@@ -16,6 +16,8 @@ Each row shows its Liquidity Flow badge. The lanes count observed readings; they
 
 ## Events
 
+The event list opens on **CoinGecko trending**. **All observed** expands the scope. Select **My Watchlist** or follow **Watchlist moves** from /watchlist to scope the event list to saved mints. An empty watchlist gives an empty state. Only the watch scope sends those mints to `GET /api/feed`. The lanes and liquidity context retain their market scope.
+
 - **One event per recorded move** between two classified states. A first classification out of Unknown, or a fall into it, is a data gap, not an event. A move is identified by its token and time, so it is never listed twice.
 - **What an event carries:** the pair of states, the time, the reason stored at the move (its rule's metric and window), and the metric pairs from the observation before it and at it. It also carries the outcome at the token's first later observation with that observation's time (`checkedAt`), the state now, and whether the newest snapshot recorded it (`isNew`).
 - **Outcome:** held, went back, moved on, or pending, by the [Move confirmation](METHODOLOGY.md#move-confirmation) rule. A later Unknown read leaves the move pending.

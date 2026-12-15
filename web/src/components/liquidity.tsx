@@ -104,7 +104,7 @@ export function FlowDetail({ flow, className }: { flow: LiquidityFlow; className
   );
 }
 
-function FlowList({ title, rows, level }: { title: string; rows: FlowRow[]; level: FlowLevel }) {
+function FlowList({ title, rows, level, snapshotId }: { title: string; rows: FlowRow[]; level: FlowLevel; snapshotId: number | null }) {
   const Icon = flowIcon[level];
   return (
     <div className="min-w-0">
@@ -112,7 +112,7 @@ function FlowList({ title, rows, level }: { title: string; rows: FlowRow[]; leve
       {rows.length === 0 ? <p className="rounded-lg border border-dashed px-3 py-4 text-center text-[12px] text-muted-foreground">No token in this snapshot.</p>
         : <ul className="grid gap-1.5">{rows.map((row) => (
           <li key={row.mint} className="flex min-w-0 items-center gap-1.5 rounded-lg border bg-background/50 pr-1.5 hover:border-primary/50">
-            <Link to={`/autopsy/${row.mint}`} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5">
+            <Link to={`/autopsy/${row.mint}${snapshotId == null ? '' : `?snapshot=${snapshotId}`}`} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5">
               <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} />
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{row.symbol.toUpperCase()}</span><StateBadge state={row.state} className="px-1.5 py-0 text-[10.5px]" />{row.golden && row.golden !== 'candidate' && <span className="text-[10px] font-semibold text-golden">{row.golden === 'confirmed' ? 'Golden' : row.golden === 'setup' ? 'Setup' : 'Lost Golden'}</span>}</span>
@@ -165,7 +165,7 @@ export function LiquidityMapPanel({ data, className, id }: { data: LiquidityMap;
         </div>
         <span className="flex flex-wrap items-center gap-2">
           {(data.leaders.added || data.leaders.lost) && <MarketFindingShare topic="leaders" snapshotId={data.snapshotId} label="Share biggest gain and loss" />}
-          <Link to="/screener?flow=Inflow&sort=flow" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary hover:underline">Open in Token Screener <ArrowRight className="size-3.5" /></Link>
+          <Link to={`/screener?flow=Inflow&sort=flow${data.snapshotId == null ? '' : `&snapshot=${data.snapshotId}`}`} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary hover:underline">Open in Token Screener <ArrowRight className="size-3.5" /></Link>
         </span>
       </header>
       {total > 0 && <div className="mt-3">
@@ -179,8 +179,8 @@ export function LiquidityMapPanel({ data, className, id }: { data: LiquidityMap;
       </div>}
       <ul className="mt-3 space-y-1 text-[13px] leading-relaxed">{data.text.map((line) => <li key={line}><Marked text={line} /></li>)}</ul>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <FlowList title="Inflow: USD entered the pool" rows={data.inflow} level="Inflow" />
-        <FlowList title="Outflow: USD left the pool" rows={data.outflow} level="Outflow" />
+        <FlowList title="Inflow: USD entered the pool" rows={data.inflow} level="Inflow" snapshotId={data.snapshotId} />
+        <FlowList title="Outflow: USD left the pool" rows={data.outflow} level="Outflow" snapshotId={data.snapshotId} />
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         {dexes.length > 0 && <div id="reserve-by-dex" className="min-w-0 scroll-mt-20 rounded-lg border bg-background/40 p-3">
@@ -212,7 +212,7 @@ export function LiquidityMapPanel({ data, className, id }: { data: LiquidityMap;
       </div>
       {data.removed.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px]">
         <span className="font-semibold text-zombie">LP removed:</span>
-        {data.removed.map((row) => <Link key={row.mint} to={`/autopsy/${row.mint}`} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 hover:border-primary/50"><TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={16} />{row.symbol.toUpperCase()} <span className="text-zombie num">{row.flow.depth != null ? `−${pct(Math.abs(row.flow.depth))}` : ''}</span></Link>)}
+        {data.removed.map((row) => <Link key={row.mint} to={`/autopsy/${row.mint}${data.snapshotId == null ? '' : `?snapshot=${data.snapshotId}`}`} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 hover:border-primary/50"><TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={16} />{row.symbol.toUpperCase()} <span className="text-zombie num">{row.flow.depth != null ? `−${pct(Math.abs(row.flow.depth))}` : ''}</span></Link>)}
       </div>}
       <p className="mt-3 text-[11px] text-muted-foreground">{data.notices.map(plain).join(' · ')}</p>
     </section>
@@ -276,7 +276,7 @@ export function PoolFlowPanel({ data, className, id }: { data: PoolFlowMap; clas
         {data.switches.rows.length === 0 ? <p className="text-[12px] text-muted-foreground">{data.window == null ? 'No earlier snapshot in the window to compare pools with.' : 'No token changed its main pool between the two readings.'}</p>
           : <ul className="grid gap-1.5 lg:grid-cols-2">{data.switches.rows.map((row) => (
             <li key={row.mint} className="flex min-w-0 items-center gap-1.5 rounded-lg border bg-background/50 pr-1.5 hover:border-primary/50">
-              <Link to={`/autopsy/${row.mint}`} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5">
+              <Link to={`/autopsy/${row.mint}${data.snapshotId == null ? '' : `?snapshot=${data.snapshotId}`}`} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5">
                 <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={24} />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{row.symbol.toUpperCase()}</span><StateBadge state={row.state} className="px-1.5 py-0 text-[10.5px]" /></span>

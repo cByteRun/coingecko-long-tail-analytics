@@ -102,7 +102,7 @@ function TokensToWatch({ report }: { report: ResearchReport }) {
               <Link to={'/screener?' + new URLSearchParams({ snapshot: String(report.snapshotId), trending: 'watch', sort: 'grade' })}>All matches at publication <ArrowRight /></Link>
             </Button>}
             <Button variant="outline" size="sm" asChild><Link to="/screener?trending=watch&sort=grade">Latest snapshot <ArrowRight /></Link></Button>
-            <Button variant="outline" size="sm" asChild><Link to="/screener?watch=1"><Star /> Saved by you</Link></Button>
+            <Button variant="outline" size="sm" asChild><Link to="/watchlist"><Star /> Saved by you</Link></Button>
           </div>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">At publication · {dateTime(report.asOf)} UTC</p>

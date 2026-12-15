@@ -714,6 +714,8 @@ export const templates: Template[] = [
   t('FWD_NOT_SUPPORTED', 'pulse_forward', 'This does not meet the test registered before the lock, and is published as it is.'),
   t('FWD_DEFINITION', 'pulse_forward',
     'Faded means no trade in 24h, a reserve under {{min_lifecycle_reserve}}, or at least {{fade_drop}} of the locked reserve gone. A pool that was not read again counts apart.'),
+  t('FWD_AGE_CONTEXT', 'pulse_forward',
+    'The breakdown by pool age was chosen after the first grade. It describes the observed sample. The registered age hypothesis compares Alive pools in locks that include it.'),
   t('FWD_EXIT', 'pulse_forward',
     'A {{probe_usd}} position lost an Exit Capacity level in {{narrowed}} of {{exit_n}} re-read Zombie pools and {{base_narrowed}} of {{base_exit_n}} Alive pools as reserves moved.'),
   t('FWD_UNREAD', 'pulse_forward', '{{unread}} locked pools were not read again.'),

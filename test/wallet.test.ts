@@ -190,3 +190,15 @@ describe('Liquidity risk to the holdings', () => {
     expect(none.text).toHaveLength(1);
   });
 });
+
+it('WALLET-01 keeps unread value in the checked base and native value outside it', () => {
+  const picked = pickHoldings({
+    total_value_usd: '10000', total_holdings: 3,
+    balances: [balance(address, 6000, null, 'native'), balance(mintA, 3000, 50000), balance(mintB, 1000, 50000)],
+  });
+  const joined = new Map([[mintA, { row: row(mintA, 'Zombie', 50000), source: 'snapshot' as const }]]);
+  const result = summarize(picked, holdingRows(picked, joined, 'test'), info, info.asOf!, 'test');
+  expect(result.totals.checkedUsd).toBe(4000);
+  expect(result.grades.find(({ grade }) => grade === 'risk')).toMatchObject({ count: 1, share: 0.75 });
+  expect(result.grades.find(({ grade }) => grade === 'unread')).toMatchObject({ count: 1, share: 0.25 });
+});

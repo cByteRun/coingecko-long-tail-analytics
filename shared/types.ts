@@ -411,6 +411,7 @@ export interface ForwardSummary {
     to: Record<State, number>; exitNarrowed: number; exitRead: number;
   }[];
   tests: { id: string; state: State; against: State; k: number; n: number; baseK: number; baseN: number; p: number | null; supported: boolean }[];
+  ageBreakdown: { state: State; age: 'under24h' | 'atLeast24h' | 'unknown'; locked: number; read: number; faded: number }[];
   /** Rules F2 and later: the Liquidity Flow locked with each token, by level, and its pre-registered tests against Steady. */
   flows?: { level: FlowLevel | 'LP removed'; locked: number; read: number; faded: number }[];
   flowTests?: { id: string; level: FlowLevel; against: FlowLevel; k: number; n: number; baseK: number; baseN: number; p: number | null; supported: boolean }[];
@@ -625,7 +626,7 @@ export interface Pulse {
   /** Moves in the brief window checked against the next observation. See docs/METHODOLOGY.md#move-confirmation. */
   confirm: MoveConfirmation | null;
   /** The newest graded forward-test lock, with its pre-registered tests and the generated reading. */
-  forward: (ForwardSummary & { text: string[]; pending: { lock: string; snapshotAsOf: string; due: number[]; dueAt: string[]; tokens: number; states: { state: State; count: number }[]; flows: Partial<Record<FlowLevel, number>> | null } | null }) | null;
+  forward: (ForwardSummary & { text: string[]; results: (ForwardSummary & { text: string[] })[]; pendingText: string[]; pending: { lock: string; snapshotAsOf: string; due: number[]; dueAt: string[]; tokens: number; states: { state: State; count: number }[]; flows: Partial<Record<FlowLevel, number>> | null } | null }) | null;
   states: StateCount[];
   flow: {
     launched: number;

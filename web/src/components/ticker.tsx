@@ -15,7 +15,7 @@ import { GradeChip, grades } from './watch';
 const maxMoves = 8;
 
 /** Star that adds a token to the personal watchlist, or removes it. */
-function WatchStar({ mint, symbol }: { mint: string; symbol: string }) {
+export function WatchStar({ mint, symbol }: { mint: string; symbol: string }) {
   const on = useWatchlist().includes(mint);
   const label = `${on ? 'Remove' : 'Add'} $${symbol.toUpperCase()} ${on ? 'from' : 'to'} My watchlist`;
   return (
@@ -102,7 +102,7 @@ export function InsightTicker() {
   }
   if (watched.length) {
     groups.push(
-      <Group key="mine" icon={Star} label="Your watchlist" to="/screener?watch=1" tone="text-[#f5c84c]">
+      <Group key="mine" icon={Star} label="Your watchlist" to="/watchlist" tone="text-[#f5c84c]">
         {watched.map((row) => (
           <TokenItem key={row.mint} row={row}>
             <StateBadge state={row.state} className="px-1.5 text-[10.5px]" />
@@ -205,11 +205,11 @@ export function InsightTicker() {
             return <DropdownMenuItem key={grade} asChild><Link to={`/screener?trending=watch&grade=${grade}&sort=grade`} className="pl-6"><Icon />{grade} only</Link></DropdownMenuItem>;
           })}
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild><Link to="/screener?watch=1"><Star />My watchlist <span className="ml-auto num text-muted-foreground">{watchlist.length}</span></Link></DropdownMenuItem>
+          <DropdownMenuItem asChild><Link to="/watchlist"><Star />My watchlist <span className="ml-auto num text-muted-foreground">{watchlist.length}</span></Link></DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Link to="/screener?watch=1" aria-label={`My watchlist, ${watchlist.length} tokens`}
+      <Link to="/watchlist" aria-label={`My watchlist, ${watchlist.length} tokens`}
         className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-[#f5c84c]/40 bg-[#f5c84c]/10 px-2 text-[12px] font-semibold text-[#f5c84c] hover:bg-[#f5c84c]/20">
         <Star className="size-3.5 fill-current" /><span className="num">{watchlist.length}</span>
       </Link>

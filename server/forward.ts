@@ -144,6 +144,21 @@ export function summarize(lock: Lock, grade: Grade): ForwardSummary {
     return { state, locked: tokens.length, read, unread: tokens.length - read, faded: fade, to, exitNarrowed: narrowed, exitRead };
   });
   const alive = rows.find((row) => row.state === 'Alive')!;
+  const ageBreakdown: ForwardSummary['ageBreakdown'] = rows.flatMap(({ state }) => {
+    const bands = (['under24h', 'atLeast24h', 'unknown'] as const).map((age) => ({
+      state, age, locked: 0, read: 0, faded: 0,
+    }));
+    for (const token of lock.tokens.filter((item) => item.state === state)) {
+      const age = ageAtLock(token, lock);
+      const band = age == null || !Number.isFinite(age) || age < 0 ? bands[2] : age < 24 ? bands[0] : bands[1];
+      band.locked++;
+      const outcome = faded(token, graded.get(token.mint));
+      if (outcome == null) continue;
+      band.read++;
+      if (outcome) band.faded++;
+    }
+    return bands;
+  });
   const flows = f2 ? flowRows.map((level) => {
     const tokens = lock.tokens.filter((token) => level === 'LP removed' ? token.flow?.lp === 'removed' : token.flow?.level === level);
     let read = 0, fade = 0;
@@ -183,7 +198,7 @@ export function summarize(lock: Lock, grade: Grade): ForwardSummary {
     ...(markerTests ? { markerTests } : {}),
     lock: lock.id, snapshotAsOf: lock.snapshotAsOf, horizon: grade.horizon, hours: grade.hours, gradedAt: grade.gradedAt,
     methodology: lock.methodology, rules: lock.rules,
-    rows,
+    rows, ageBreakdown,
     tests: hypotheses.map(({ id, state }) => {
       const row = rows.find((item) => item.state === state)!;
       const p = row.read && alive.read

@@ -327,3 +327,23 @@ describe('invariants over seeded random observations', () => {
     for (const state of states.filter((item) => item !== 'Reviving')) expect(seen, state).toContain(state);
   });
 });
+
+it('STATE-01 separates extreme absolute volume from reserve-relative turnover and repetition', () => {
+  const ordinary = base();
+  const scaled = base({
+    reserveUsd: ordinary.reserveUsd! * 100,
+    volume: { ...ordinary.volume, h24: ordinary.volume.h24! * 100 },
+    trades: { ...ordinary.trades, h24: ordinary.trades.h24! * 100 },
+    wallets: { ...ordinary.wallets, h24: ordinary.wallets.h24! * 100 },
+  });
+  for (const key of ['turnover', 'repetition']) {
+    expect(hit(scaled, key)).toMatchObject({ value: hit(ordinary, key).value, hit: hit(ordinary, key).hit });
+  }
+});
+
+it('STATE-02 keeps a first slow window Alive and records decline when the same decay repeats', () => {
+  const slow = base({ volume: { m5: null, h1: null, h6: 100, h24: 2400 } });
+  const read = (metrics: Metrics) => classify(slow, { state: 'Alive', reserveUsd: slow.reserveUsd, metrics }, created(72), now);
+  expect(read(base())).toMatchObject({ state: 'Alive', code: 'STATE_ALIVE' });
+  expect(read(slow)).toMatchObject({ state: 'Declining', code: 'STATE_DECLINING_VOLUME' });
+});

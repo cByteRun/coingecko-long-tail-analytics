@@ -58,3 +58,12 @@ describe('one comparable segment', () => {
     expect(text.held).toBe(text.moved);
   });
 });
+
+it('COHORT-03 ignores moves outside the view and pending checks in the held-rate base', () => {
+  const scoped = segmentMoves(rows, [...moves, { mint: 'outside', to: 'Zombie' }],
+    [...checks, { mint: 'big1', check: 'pending' }, { mint: 'outside', check: 'reverted' }], (row) => row.launchpad);
+  expect(scoped.find(({ name }) => name === 'Pump.fun')).toMatchObject({
+    tokens: 10, moved: 2, outcomes: { held: 5, pending: 1 },
+  });
+  expect(plain(segmentFindings(scoped, 'launchpad', since, since).held)).toContain('against 6 of 10');
+});

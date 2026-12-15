@@ -18,6 +18,7 @@ import { normalizeList } from '../server/universe/pools.ts';
 
 const hour = 3600000;
 const now = Date.now();
+let failed = false;
 const ledger = existsSync(`${forwardDir}ledger.csv`) ? readFileSync(`${forwardDir}ledger.csv`, 'utf8') : '';
 mkdirSync(`${forwardDir}grades`, { recursive: true });
 
@@ -33,14 +34,22 @@ for (const lock of readLocks()) {
     if (now > due + m.forward.graceHours * hour) { console.log(`${lock.id} h${horizon}: window missed, not graded.`); continue; }
 
     const byPool = new Map<string, ReturnType<typeof normalizeList>[number]>();
+    let batchFailed = false;
     const pools = [...new Set(lock.tokens.map((token) => token.pool))];
     for (let i = 0; i < pools.length; i += 30) {
       const batch = pools.slice(i, i + 30);
       try {
         for (const o of normalizeList(await cg(`${solana}/pools/multi/${batch.join(',')}`, { include: 'base_token,dex' }, 60000))) byPool.set(o.pool, o);
       } catch (error) {
-        console.log(`pools/multi failed for ${batch.length} pools: ${(error as Error).message}`);
+        batchFailed = true;
+        console.error(`pools/multi failed for ${batch.length} pools: ${(error as Error).name}`);
+        break;
       }
+    }
+    if (batchFailed || byPool.size === 0) {
+      console.error(`${lock.id} h${horizon}: CoinGecko read incomplete. Retry within the grade window.`);
+      failed = true;
+      continue;
     }
     const gradedAt = new Date();
     const tokens: GradeToken[] = lock.tokens.map((token) => {
@@ -75,4 +84,4 @@ for (const lock of readLocks()) {
     }
   }
 }
-process.exit(0);
+process.exit(failed ? 1 : 0);

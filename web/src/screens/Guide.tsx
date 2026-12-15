@@ -52,7 +52,7 @@ const routine: Step[] = [
     look: [
       <>Connect Phantom, Solflare or Backpack read-only, or paste an address. No signature, nothing stored.</>,
       <>The <b>Risk board</b> grades holdings Risk, Watch or Ok by state, recent move, Liquidity Flow and Exit Capacity.</>,
-      <><b>Your watchlist</b> is checked against the newest snapshot even without a wallet.</>,
+      <><Link to="/watchlist" className="font-semibold text-primary hover:underline">My Watchlist</Link> checks saved tokens against the newest snapshot.</>,
     ],
   },
   {
@@ -125,7 +125,7 @@ export function Guide() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="If you hold or trade a token" icon={Wallet} id="positions">
-          <p className="text-[13.5px] leading-relaxed">Use Token Pulse to <b>notice early</b> when something changes under a position: the state moves, liquidity leaves the pool, or the position becomes large against the reserve. Add the tokens you hold to your watchlist, then check Wallet Check each visit.</p>
+          <p className="text-[13.5px] leading-relaxed">Use Token Pulse to <b>notice early</b> when something changes under a position: the state moves, liquidity leaves the pool, or the position becomes large against the reserve. Add the tokens you hold to your watchlist, then check My Watchlist and your wallet holdings each visit.</p>
           <p className="text-[13px] font-semibold">What to filter in Token Screener</p>
           <ul className="space-y-2 text-[13.5px] leading-snug">
             {screenerReads.map(({ filter, to, what }) => (

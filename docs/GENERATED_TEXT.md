@@ -33,6 +33,7 @@ The registry defines every code and context. The lifecycle path uses `STATE_`, `
 | [WALLET-01](MATH_SPEC.md#wallet-01), [EXIT-01](MATH_SPEC.md#exit-01) | `wallet_flag`, `wallet_liquidity` → `holdings[].flags[].text`, `liquidity.rows[].text` | Grade reasons and position share before and now, with coverage and estimate labels |
 | [COHORT-01](MATH_SPEC.md#cohort-01), [COHORT-02](MATH_SPEC.md#cohort-02) | `research_now`, `report_*`, `report_update` → `now.text`, edition fields, `update.text` | Daily Research finding, evidence since publication, X thread and Markdown brief |
 | [POOL-03](MATH_SPEC.md#pool-03), [EXIT-01](MATH_SPEC.md#exit-01) | `autopsy_strip` → `depth.text` and `category.text` | The depth card shows reserve shares and USD Exit limits from fields. The pool-depth share can use the generated band caption. Category map keeps its coverage and peer comparisons. |
+| [VAL-01](MATH_SPEC.md#val-01) | `pulse_forward` → `GET /api/pulse` → `forward.results[].text` and `forward.pendingText` | Forward Test shows the registered verdict. `FWD_AGE_CONTEXT` explains the origin of the exploratory split in the selected grade’s `forward.results[].ageBreakdown` and the scope of the registered age hypothesis |
 | [Share catalog](SHARING.md#export-catalog) | `card_dek`, `x_post`, `notice` → `headline`, `dek`, `post`, `png` | Carry the selected observation or pinned move, coverage, UTC time and CoinGecko attribution into PNGs and X drafts |
 
 ### Context index
@@ -53,6 +54,7 @@ The registry defines every code and context. The lifecycle path uses `STATE_`, `
 | `wallet_flag`, `wallet_liquidity`, `wallet_grade`, `wallet_reason`, `wallet_exit`, `card_dek` |
 | `x_post`, `notice`, `read_what`, `read_why`, `read_position`, `read_tag` |
 | `state_tag`, `state_plain` |
+
 
 ## Wording rules
 

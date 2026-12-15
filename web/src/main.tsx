@@ -27,6 +27,7 @@ const router = createBrowserRouter([
       { path: 'research/:id?', lazy: async () => ({ Component: (await import('@/screens/Research')).Research }) },
       { path: 'guide', lazy: async () => ({ Component: (await import('@/screens/Guide')).Guide }) },
       { path: 'saved', lazy: async () => ({ Component: (await import('@/screens/Saved')).Saved }) },
+      { path: 'watchlist', lazy: async () => ({ Component: (await import('@/screens/Watchlist')).Watchlist }) },
       { path: 'wallet', lazy: async () => ({ Component: (await import('@/screens/Wallet')).Wallet }) },
       { path: '*', element: <Navigate to="/pulse" replace /> },
     ],

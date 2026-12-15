@@ -3,7 +3,7 @@ import { LoadingPanel } from '@/components/loading';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, CircleDashed, Eye, Info, Loader2, Lock, Share2, ShieldAlert, ShieldCheck, Sparkles, Star, TrendingDown, TrendingUp, Wallet as WalletIcon, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, CircleDashed, Eye, Info, Loader2, Lock, Share2, ShieldAlert, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Wallet as WalletIcon, X } from 'lucide-react';
 import type { ExitLevel, WalletCheck, WalletGrade, WalletHolding, WalletLiquidityRow } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,11 +15,10 @@ import { solscanToken } from '@shared/links';
 import { TokenShareDialog } from '@/screens/ShareDialog';
 import { GradedAvatar } from '@/components/watch';
 import { screenQuestion, Attribution, Emphasis, Empty, InfoTip, PageHeader, StateBadge, stateColor, Marked } from '@/components/common';
-import { checkWallet, useTokens } from '@/lib/api';
-import { useWatchlist } from '@/lib/saved';
+import { checkWallet } from '@/lib/api';
+import { TradingEvidence, exitTone, goldenStageLabel } from '@/components/trading-evidence';
 import { ago, count, pct, shortAddress, signedPct, usd } from '@/lib/format';
 
-const goldenStageLabel = { confirmed: 'Golden', setup: 'Golden setup', lost: 'Golden lost', candidate: 'Golden candidate' } as const;
 import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
 import { cn } from '@/lib/utils';
 import { DurabilityChip } from '@/components/durability';
@@ -36,12 +35,6 @@ const sampleWallet = 'kEFiAX3jo5NmemysQov342TZ9mGh6yp92GDRjhA8XDf';
 /** The base58 part of a pasted address or explorer link, for the summary label only. */
 const addressLabel = (input: string) => shortAddress(input.split(/[^1-9A-HJ-NP-Za-km-z]+/).find((part) => part.length >= 32 && part.length <= 44) ?? input);
 
-const exitTone: Record<ExitLevel, string> = {
-  High: 'text-alive bg-alive/12 border-alive/35',
-  Medium: 'text-declining bg-declining/12 border-declining/40',
-  Low: 'text-zombie bg-zombie/12 border-zombie/40',
-  Unknown: 'text-unknown bg-unknown/12 border-unknown/40',
-};
 const exitColor: Record<ExitLevel, string> = { High: 'var(--alive)', Medium: 'var(--declining)', Low: 'var(--zombie)', Unknown: 'var(--unknown)' };
 
 function ConnectButtons({ onAddress, disabled }: { onAddress: (address: string) => void; disabled: boolean }) {
@@ -495,28 +488,6 @@ function WalletRegime({ data, onSelect }: { data: WalletCheck; onSelect: (mint: 
   );
 }
 
-function TradingEvidence({ mint, score, signals, entries }: {
-  mint: string;
-  score: number | null;
-  signals: { label: string; hit: boolean }[];
-  entries?: WalletHolding['largeEntries'];
-}) {
-  const hits = signals.filter((signal) => signal.hit);
-  return (
-    <div className="grid gap-1 text-[11.5px] leading-snug">
-      <Link to={`/autopsy/${mint}#trading-structure`} onClick={(event) => event.stopPropagation()} className="w-fit font-semibold hover:text-primary hover:underline">
-        {score == null ? 'Zombie signals unavailable' : `${score}/${methodology.signalCount} Zombie signals`}
-      </Link>
-      {hits.length > 0 && <span className="text-muted-foreground">{hits.map(({ label }) => label).join(' · ')}</span>}
-      <span className="text-muted-foreground" title={entries ? `Trade read ${new Date(entries.at).toISOString()} · large entry threshold: ${pct(methodology.golden.entryShare)} of pool reserve` : undefined}>
-        {entries?.read === 'hold' && entries.of > 0
-          ? `${entries.held} of ${entries.of} large entries held`
-          : entries ? `${entries.of} large entries in setup window` : 'Large entries unread'}
-      </span>
-    </div>
-  );
-}
-
 function Holdings({ data, selected, onSelect, filter, setFilter }: {
   data: WalletCheck; selected?: string; onSelect: (mint: string) => void; filter: WalletGrade | 'all'; setFilter: (grade: WalletGrade | 'all') => void;
 }) {
@@ -696,63 +667,6 @@ function Notes({ data }: { data: WalletCheck }) {
 }
 
 /** States that the check flags: the token is past its active phase or losing it. Same set as the wallet risk share. */
-const flaggedStates = new Set(['Zombie', 'Declining', 'Dormant']);
-
-/**
- * Watchlist check: the tokens saved in this browser, read from the snapshot every screen uses. Needs no address and
- * sends none: the watchlist never leaves the browser. Each reason is the stored server text for the token's state.
- */
-function WatchlistCheck() {
-  const watch = useWatchlist();
-  const tokens = useTokens(undefined, undefined, undefined, watch.length > 0);
-  if (!watch.length) {
-    return (
-      <Card><CardHeader className="flex-col items-start gap-0"><CardTitle className="flex items-center gap-2"><Star className="size-4 text-primary" /> Your watchlist</CardTitle>
-        <CardDescription>Star tokens in Token Screener or Token Autopsy and this check reads them from every new snapshot: state, last move and a {usd(methodology.positionProbeUsd)} position against the pool.</CardDescription></CardHeader>
-        <CardContent className="mt-2"><Link to="/screener" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">Open Token Screener <ArrowUpRight className="size-3.5" /></Link></CardContent>
-      </Card>
-    );
-  }
-  const rows = (tokens.data?.tokens ?? []).filter((row) => watch.includes(row.mint));
-  const flagged = rows.filter((row) => flaggedStates.has(row.state) || row.probe?.level === 'Low' || row.liquidity?.level === 'Outflow' || row.liquidity?.lp === 'removed');
-  const missing = watch.length - rows.length;
-  return (
-    <Card id="watchlist-check" className="scroll-mt-16">
-      <CardHeader className="flex-col items-start gap-0">
-        <CardTitle className="flex items-center gap-2"><Star className="size-4 text-primary" /> Your watchlist
-          <InfoTip>Tokens saved in this browser, read from the latest snapshot. Flagged: Zombie, Declining or Dormant, liquidity Outflow or LP removed, or a {usd(methodology.positionProbeUsd)} position at Low Exit Capacity (above {pct(methodology.exit.medium, 0)} of the main pool reserve). The list never leaves this browser.</InfoTip></CardTitle>
-        <CardDescription>{tokens.isLoading ? 'Reading the snapshot…' : `${rows.length} of ${watch.length} watched tokens in the snapshot · ${flagged.length} flagged`}</CardDescription>
-      </CardHeader>
-      <CardContent className="mt-2">
-        {rows.length > 0 && (
-          <Table>
-            <TableHeader><TableRow><TableHead>Token</TableHead><TableHead>State</TableHead><TableHead>Trading evidence</TableHead><TableHead>Last move</TableHead><TableHead>Liquidity flow ({methodology.liquidityFlow.hours}h)</TableHead><TableHead>{usd(methodology.positionProbeUsd)} Exit · estimate by reserve</TableHead><TableHead className="min-w-[260px]">Why this state</TableHead></TableRow></TableHeader>
-            <TableBody>
-              {[...rows].sort((a, b) => Number(flagged.includes(b)) - Number(flagged.includes(a))).map((row) => (
-                <TableRow key={row.mint} className={cn(flagged.includes(row) && 'bg-zombie/[0.05]')}>
-                  <TableCell><Link to={`/autopsy/${row.mint}`} className="flex items-center gap-2 font-semibold hover:text-primary">
-                    {flagged.includes(row) ? <AlertTriangle className="size-3.5 shrink-0 text-zombie" aria-label="Flagged" /> : <span className="size-3.5 shrink-0" />}
-                    <GradedAvatar image={row.image} symbol={row.symbol} mint={row.mint} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} />${row.symbol.toUpperCase()}</Link><ExternalIcons mint={row.mint} pool={row.pool} className="mt-1 ml-[22px]" /></TableCell>
-                  <TableCell><span className="flex flex-wrap items-center gap-1"><StateBadge state={row.state} icon />{row.golden && row.golden.stage !== 'confirmed' && <span className="rounded-md border border-golden/40 bg-golden/10 px-1.5 py-[1px] text-[10.5px] font-semibold text-golden">{goldenStageLabel[row.golden.stage]}</span>}</span></TableCell>
-                  <TableCell><TradingEvidence mint={row.mint} score={row.score} signals={row.read?.visual.signals?.items ?? []}
-                    entries={row.metrics.golden?.complete && row.golden?.entries ? {
-                      of: row.golden.entries.of, held: row.golden.entries.held, read: row.metrics.golden.read, at: row.metrics.golden.readAt,
-                    } : undefined} /></TableCell>
-                  <TableCell className="text-[12.5px] text-muted-foreground">{row.previousState && row.changedAt ? <>{row.previousState} → {row.state} · {ago(row.changedAt)}</> : 'No recorded move'}</TableCell>
-                  <TableCell><FlowCell flow={row.liquidity} showEntries={false} /></TableCell>
-                  <TableCell>{row.probe ? <span className={cn('rounded-full border px-2 py-0.5 text-[12px] font-semibold', exitTone[row.probe.level])}>{row.probe.level}</span> : '—'}</TableCell>
-                  <TableCell className="whitespace-normal text-[12.5px] leading-snug"><Marked text={row.reason} /></TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        {missing > 0 && !tokens.isLoading && <p className="mt-2 text-[12px] text-muted-foreground">{missing} watched {missing === 1 ? 'token is' : 'tokens are'} not in the latest snapshot.</p>}
-      </CardContent>
-    </Card>
-  );
-}
-
 export function Wallet() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -777,9 +691,8 @@ export function Wallet() {
   const inspect = (mint: string) => setSelected(mint);
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader question={screenQuestion.wallet} art={{ from: 'Holdings', to: 'Exit capacity' }} title="Wallet Check" description="Check the tokens a Solana wallet holds, and the tokens on your watchlist, for Zombie, Declining and Low Exit Capacity. Read-only: the address only, never a signature." />
+      <PageHeader question={screenQuestion.wallet} art={{ from: 'Holdings', to: 'Exit capacity' }} title="Wallet Check" description="Check your Solana holdings for Zombie, Declining and Low Exit Capacity. Read-only: the address only, never a signature."><Button variant="outline" asChild><Link to="/watchlist">My Watchlist</Link></Button></PageHeader>
       {!data && <Start onAddress={run} pending={check.isPending} error={check.error?.message ?? null} />}
-      {!data && !check.isPending && <WatchlistCheck />}
       {check.isPending && <LoadingPanel title="Checking wallet holdings…" detail="Reading holdings and pool reserves from CoinGecko. Tokens outside the snapshot are checked live." />}
       {data && address && (
         <>
@@ -787,7 +700,6 @@ export function Wallet() {
             <Holdings data={data} selected={active?.mint} onSelect={inspect} filter={filter} setFilter={setFilter} />
             {active && <div className="min-w-0 self-start xl:sticky xl:top-[calc(var(--chrome-h)+0.5rem)]"><HoldingPreview key={active.mint} holding={active} snapshotId={undefined} onClose={() => setSelected(null)} /></div>}
           </div>
-          <WatchlistCheck />
           <Summary data={data} address={check.variables ?? address} onReset={reset} onSelect={inspect} onFilter={(grade) => { setFilter(grade); document.getElementById('holdings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
           <WalletLiquidity data={data} onSelect={inspect} />
           <Kpis data={data} />

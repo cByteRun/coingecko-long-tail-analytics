@@ -38,6 +38,16 @@ describe('Hot by liquidity', () => {
     expect(heatBacked(row({ state: 'Unknown' }))).toBe(false);
   });
 
+  it('ranks by signal count, then relative flow, then 24h volume', () => {
+    const rank = hotRows([
+      row({ mint: 'smaller-volume' }, {}, { change: 0.3 }),
+      row({ mint: 'fewer-signals' }, { priceChange24h: 0 }, { change: 0.9 }),
+      row({ mint: 'smaller-flow' }, {}, { change: 0.2 }),
+      row({ mint: 'larger-volume' }, { volume: { m5: 0, h1: 50000, h6: 0, h24: 500000 } }, { change: 0.3 }),
+    ], toFlow, 's');
+    expect(rank.rows.map(({ mint }) => mint)).toEqual(['larger-volume', 'smaller-volume', 'smaller-flow', 'fewer-signals']);
+  });
+
   it('keeps a Zombie token hot and says the heat is not the state, in clean text', () => {
     const out = hotRows([row({ state: 'Zombie', score: 3 })], toFlow, 'seed');
     expect(out.count).toBe(1);
@@ -63,10 +73,46 @@ describe('Liquidity answer card', () => {
     expect(backingVerdict(input({ price: 0.1, depth: 0.12 })).verdict).toBe('Filling');
   });
 
+  it('tests turnover in multiples of reserve with an inclusive cutoff', () => {
+    for (const reserveUsd of [50000, 100000]) {
+      const at = reserveUsd * m.signals.turnover;
+      const withVolume = (h24: number) => input({}, { reserveUsd, volume: { m5: 0, h1: 0, h6: 0, h24 } });
+      expect(backingVerdict(withVolume(at - 1)).verdict).toBe('Filling');
+      expect(backingVerdict(withVolume(at)).verdict).toBe('Thin for its volume');
+    }
+  });
+
+  it('uses the absolute depth cutoff to distinguish price-led inflow from filling', () => {
+    for (const depth of [0, m.liquidityFlow.lpMove - 0.001, -m.liquidityFlow.lpMove + 0.001]) {
+      expect(backingVerdict(input({ price: 0.2, depth })).verdict).toBe('Price-led');
+    }
+    expect(backingVerdict(input({ price: 0.2, depth: m.liquidityFlow.lpMove })).verdict).toBe('Filling');
+    expect(backingVerdict(input({ price: null, depth: 0 })).verdict).toBe('Filling');
+  });
+
+  it('LIQ-04 lets a returned removal event override Inflow and high turnover', () => {
+    const answer = liquidityAnswer(input({ level: 'Inflow', change: 0.5, lp: 'added' }, {
+      volume: { m5: null, h1: null, h6: null, h24: 50000 * (m.signals.turnover + 1) },
+    }, true));
+    expect(answer).toMatchObject({
+      verdict: 'LP removed', code: 'BACK_LP_REMOVED',
+      figures: { change: 0.5, lp: 'added', turnover: m.signals.turnover + 1, top: { netUsd: null, share: null } },
+    });
+  });
+
   it('writes clean text with the window and the estimate-by-reserve notice', () => {
     const answer = liquidityAnswer(input());
     expect(plain(answer.text)).toMatch(/6h/);
     expect(plain(answer.position!)).toMatch(/estimate by reserve/);
     for (const line of [answer.text, answer.wallets!, answer.position!]) expect(check(plain(line), []).filter((p) => p !== 'number not traced to a slot')).toEqual([]);
   });
+});
+
+it('LIQ-03 counts a backed pool with unread signals in coverage, but not as hot', () => {
+  const backed = row({}, {
+    priceChange24h: null, volume: { m5: null, h1: null, h6: null, h24: null },
+    buyers24h: null, sellers24h: null, wallets: { h1: null, h6: null, h24: null },
+  }, { level: 'Steady', change: 0 });
+  const unbacked = row({ mint: 'UNBACKED' }, {}, { level: 'Unknown', change: null });
+  expect(hotRows([backed, unbacked], toFlow, 'test')).toMatchObject({ read: 1, count: 0, rows: [] });
 });

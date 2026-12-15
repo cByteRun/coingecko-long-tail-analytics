@@ -54,11 +54,12 @@ function SidesBar({ buyers, sellers }: { buyers: number | null; sellers: number 
   );
 }
 
-function HotTile({ row, rank }: { row: HotRow; rank: number }) {
+function HotTile({ row, rank, snapshotId }: { row: HotRow; rank: number; snapshotId: number | null }) {
+  const autopsy = `/autopsy/${row.mint}${snapshotId == null ? '' : `?snapshot=${snapshotId}`}`;
   return (
     <li className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-[#ff8a3d]/25 bg-background/60 p-3 hover:border-[#ff8a3d]/55">
       <div className="flex items-start gap-2">
-        <Link to={`/autopsy/${row.mint}`} className="flex min-w-0 flex-1 items-center gap-2 hover:text-primary">
+        <Link to={autopsy} className="flex min-w-0 flex-1 items-center gap-2 hover:text-primary">
           <span className="relative">
             <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={34} />
             <span className="absolute -top-1.5 -left-1.5 grid size-4 place-items-center rounded-full bg-[#ff8a3d] text-[9.5px] font-bold text-black num">{rank}</span>
@@ -87,7 +88,7 @@ function HotTile({ row, rank }: { row: HotRow; rank: number }) {
       <SidesBar buyers={row.buyers} sellers={row.sellers} />
       <ul className="space-y-1 text-[12px] leading-snug text-foreground/85">{row.text.map((line) => <li key={line}><Marked text={line} /></li>)}</ul>
       <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2">
-        <Link to={`/autopsy/${row.mint}#liquidity-pulse`} className="inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline">Token Autopsy <ArrowRight className="size-3.5" /></Link>
+        <Link to={`${autopsy}#liquidity-pulse`} className="inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline">Token Autopsy <ArrowRight className="size-3.5" /></Link>
         <ExternalIcons mint={row.mint} pool={row.pool} />
       </div>
     </li>
@@ -107,11 +108,11 @@ export function HotPanel({ data, id }: { data: LiquidityMap; id?: string }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {hot.rows.length > 0 && <MarketFindingShare topic="hot" snapshotId={data.snapshotId} label="Share hot pools" />}
-          <Link to="/screener?flow=Inflow&sort=flow" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary hover:underline">All inflows in Token Screener <ArrowRight className="size-3.5" /></Link>
+          <Link to={`/screener?flow=Inflow&sort=flow${data.snapshotId == null ? '' : `&snapshot=${data.snapshotId}`}`} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary hover:underline">All inflows in Token Screener <ArrowRight className="size-3.5" /></Link>
         </div>
       </header>
       <ul className="mt-2 space-y-1 text-[13px] leading-relaxed">{hot.text.map((line) => <li key={line}><Marked text={line} /></li>)}</ul>
-      {hot.rows.length > 0 && <ol className="mt-3 grid gap-3 sm:grid-cols-2 min-[1300px]:grid-cols-3">{hot.rows.map((row, index) => <HotTile key={row.mint} row={row} rank={index + 1} />)}</ol>}
+      {hot.rows.length > 0 && <ol className="mt-3 grid gap-3 sm:grid-cols-2 min-[1300px]:grid-cols-3">{hot.rows.map((row, index) => <HotTile key={row.mint} row={row} rank={index + 1} snapshotId={data.snapshotId} />)}</ol>}
     </section>
   );
 }
