@@ -33,14 +33,14 @@ Who traded is counted, never named: no wallet is called a whale, a bot or an ins
 
 ## 💼 Business opportunities
 
-| Opportunity | Feature | Audience | Value |
-| --- | --- | --- | --- |
-| Spot active, liquid tokens early | **Hot by liquidity**, **Liquidity leaders**, Lifecycle Feed lanes, Token Screener **Where is liquidity moving?** presets | Token hunters | Trading and reserve rising together, or a reserve draining under a steady price, at the snapshot it happens, with moves into Golden and Alive beside them |
-| Protect a position in time | **Wallet Check** with a public address and the browser watchlist | Holders, hunters | Which holdings are Risk or Watch and why: Zombie, Declining, Outflow, LP removed, Low Exit by the reserve estimate, without searching each token |
-| Evidence-led triage | **Token Autopsy** move comparison, reserve waterfall, Pool depth, Wallet map and Top wallets by volume | Hunters, analysts | The rule, whether liquidity backs the state, the wallets that traded and the Solscan trades, before spending time on a token |
-| Daily reason to return | **Market Pulse**, **Lifecycle Feed**, **Daily Research** | Traders, analysts | What moved and where liquidity went since the last visit, and what became of earlier moves |
-| Launchpad benchmarking | **Survival Study** | Researchers, launchpads | Share of observed launches active at an age, by launch source, pool venue or sector, and reserve between venues |
-| Onchain research and media | **Daily Research**: Copy X thread, Copy research brief, PNG cards, unfurling links | Writers, newsletters | A dated edition written by rules, ready for X or Substack, with its source, snapshot time and CoinGecko attribution |
+| Opportunity | Feature | Audience | Value | MATH_SPEC IDs |
+| --- | --- | --- | --- | --- |
+| Spot active, liquid tokens early | **Hot by liquidity**, **Liquidity leaders**, Lifecycle Feed lanes, Token Screener **Where is liquidity moving?** presets | Token hunters | Trading and reserve rising together, or a reserve draining under a steady price, at the snapshot it happens, with moves into Golden and Alive beside them | [LIQ-03](docs/MATH_SPEC.md#liq-03), [LIQ-01](docs/MATH_SPEC.md#liq-01), [STATE-02](docs/MATH_SPEC.md#state-02) |
+| Protect a position in time | **Wallet Check** with a public address and the browser watchlist | Holders, hunters | Which holdings are Risk or Watch and why: Zombie, Declining, Outflow, LP removed, Low Exit by the reserve estimate, without searching each token | [WALLET-01](docs/MATH_SPEC.md#wallet-01), [WALLET-02](docs/MATH_SPEC.md#wallet-02), [EXIT-01](docs/MATH_SPEC.md#exit-01) |
+| Evidence-led triage | **Token Autopsy** move comparison, reserve waterfall, Pool depth, Wallet map and Top wallets by volume | Hunters, analysts | The rule, whether liquidity backs the state, the wallets that traded and the Solscan trades, before spending time on a token | [STATE-02](docs/MATH_SPEC.md#state-02), [LIQ-01](docs/MATH_SPEC.md#liq-01), [LIQ-04](docs/MATH_SPEC.md#liq-04), [TRADE-02](docs/MATH_SPEC.md#trade-02), [TRADE-04](docs/MATH_SPEC.md#trade-04) |
+| Daily reason to return | **Market Pulse**, **Lifecycle Feed**, **Daily Research** | Traders, analysts | What moved and where liquidity went since the last visit, and what became of earlier moves | [STATE-02](docs/MATH_SPEC.md#state-02), [LIQ-01](docs/MATH_SPEC.md#liq-01), [HIST-01](docs/MATH_SPEC.md#hist-01), [HIST-02](docs/MATH_SPEC.md#hist-02) |
+| Launchpad benchmarking | **Survival Study** | Researchers, launchpads | Share of observed launches active at an age, by launch source, pool venue or sector, and reserve between venues | [COHORT-01](docs/MATH_SPEC.md#cohort-01), [LIQ-01](docs/MATH_SPEC.md#liq-01) |
+| Onchain research and media | **Daily Research**: Copy X thread, Copy research brief, PNG cards, unfurling links | Writers, newsletters | A dated edition written by rules, ready for X or Substack, with its source, snapshot time and CoinGecko attribution | [COHORT-02](docs/MATH_SPEC.md#cohort-02), [STATE-01](docs/MATH_SPEC.md#state-01) |
 
 | Research evidence | What you can verify |
 | --- | --- |
@@ -123,11 +123,30 @@ The demo runs on the [live app](https://token-pulse-blue.vercel.app/pulse). It f
 
 The focused PNGs give an analyst a finding to send for review and give a writer a chart with its source, window and sample. A public X draft links to the underlying evidence. Share a holding’s public pool-reserve change from Wallet Check, the publication’s trending Zombie share from Daily Research, or the selected age comparison from Survival Study. **Export PNG** downloads the image for attachment. [Shareable findings by screen and PNG examples](docs/SHARING.md)
 
-| Market Pulse · 2026-12-15 17:19 UTC | Token Autopsy · 2026-12-15 17:19 UTC |
+These 1920 × 1080 desktop screenshots show the live app with CoinGecko data on December 15, 2026. Click any image to open the full-size PNG.
+
+| Market Pulse | Token Autopsy |
 | --- | --- |
-| [![Market Pulse with Doodles’ recorded Alive-to-Declining move and its next-snapshot outcome](docs/screenshots/market-pulse.png)](docs/screenshots/market-pulse.png) | [![Token Autopsy pinned to the Doodles move, with wallet participation and reserve evidence](docs/screenshots/token-autopsy.png)](docs/screenshots/token-autopsy.png) |
-| **How to use Token Pulse · frozen ELON case at 2026-12-14 19:49 UTC** | **Proof & Trust · 48h F1 grade at 2026-12-15 14:34 UTC** |
-| [![Guide showing ELON’s earlier and later reserves and the linked calculation IDs](docs/screenshots/guide.png)](docs/screenshots/guide.png) | [![Proof and Trust showing the lock checksum, downloadable artifacts and graded forward outcomes](docs/screenshots/proof-trust.png)](docs/screenshots/proof-trust.png) |
+| [![Market Pulse showing a lifecycle move, its next-snapshot outcome and Hot by liquidity](docs/screenshots/desktop-1920/market-pulse.png)](docs/screenshots/desktop-1920/market-pulse.png) | [![Token Autopsy showing a pinned lifecycle transition and its supporting evidence](docs/screenshots/desktop-1920/token-autopsy.png)](docs/screenshots/desktop-1920/token-autopsy.png) |
+
+| Token Screener | Lifecycle Feed |
+| --- | --- |
+| [![Token Screener showing token filters and comparable lifecycle and liquidity readings](docs/screenshots/desktop-1920/token-screener.png)](docs/screenshots/desktop-1920/token-screener.png) | [![Lifecycle Feed showing trade and liquidity lanes and recorded transitions](docs/screenshots/desktop-1920/lifecycle-feed.png)](docs/screenshots/desktop-1920/lifecycle-feed.png) |
+
+<details>
+<summary>Wallet Check, Survival Study, Daily Research, Guide and Proof &amp; Trust</summary>
+
+| Wallet Check | Survival Study |
+| --- | --- |
+| [![Wallet Check showing holdings and reserve-based risk for the public Pump.fun example](docs/screenshots/desktop-1920/wallet-check.png)](docs/screenshots/desktop-1920/wallet-check.png) | [![Survival Study showing observed launch cohorts and their activity by age](docs/screenshots/desktop-1920/survival-study.png)](docs/screenshots/desktop-1920/survival-study.png) |
+
+| Daily Research | How to use Token Pulse |
+| --- | --- |
+| [![Daily Research showing the latest CoinGecko-attributed edition and export actions](docs/screenshots/desktop-1920/daily-research.png)](docs/screenshots/desktop-1920/daily-research.png) | [![Guide showing the frozen ELON case and the linked calculation IDs](docs/screenshots/desktop-1920/guide.png)](docs/screenshots/desktop-1920/guide.png) |
+
+[![Proof and Trust showing the Forward Test grades and downloadable evidence](docs/screenshots/desktop-1920/proof-trust.png)](docs/screenshots/desktop-1920/proof-trust.png)
+
+</details>
 
 ## Proof & Trust
 
