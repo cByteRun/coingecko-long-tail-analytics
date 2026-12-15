@@ -57,34 +57,28 @@ Use emoji as navigation in this guide. Analytical cards use chart marks, state c
 
 ### Verified card examples
 
-Lifecycle Feed exports from the **2026-12-15 07:23 UTC** snapshot. The ticker にくまる stays in X. Its PNG uses the mint identifier because the bundled card font cannot render the ticker.
+These exports use the **2026-12-15 14:56 UTC** CoinGecko snapshot. The PENGUIN trading cards show a supplemental sample through **15:25 UTC**. [Format check](VALIDATION.md#format-check)
 
 | Why send it | PNG | Example X draft excerpt |
 | --- | --- | --- |
-| Explain how the token moved while reserve rose and trading eased | [![Move card with pool reserve rising from $14.6K to $14.8K and 24h volume and trades edging lower](screenshots/share-feed-move-metrics.png)](screenshots/share-feed-move-metrics.png) | “304 wallets made 1,059 trades in 24h. Pool reserve: $14.6K → $14.8K.” |
-| Show who accounted for the observed volume in the available sample | [![Wallet scatter and group shares showing two-sided wallets made 78 percent of the observed volume](screenshots/share-feed-move-trading.png)](screenshots/share-feed-move-trading.png) | “78% of observed volume came from wallets that bought and sold, across 700 trades.” |
-
-Market Pulse exports from the **2026-12-15 07:09 UTC** CoinGecko snapshot.
+| Explain PENGUIN’s move from Declining to Alive | [![Move card showing PENGUIN’s reserve rising from $153K to $156.6K](screenshots/share-feed-move-metrics.png)](screenshots/share-feed-move-metrics.png) | “1,635 wallets made 7,277 trades in 24h. Pool reserve: $153K → $156.6K.” |
+| Show who accounted for observed volume in the trade sample | [![PENGUIN wallet scatter and group shares showing buy-only wallets accounted for 56% of observed volume](screenshots/share-feed-move-trading.png)](screenshots/share-feed-move-trading.png) | “56% of observed volume came from buy-only wallets, across 200 trades.” |
 
 | What to send | PNG | Example X draft excerpt |
 | --- | --- | --- |
-| A backed pool that merits inspection | [Hot by liquidity](screenshots/share-pulse-hot.png) | “$HODL led Hot by liquidity: 4 of 5 signals, Alive state. 10 of 71 backed pools qualified.” |
-| The largest reserve changes by token | [Liquidity leaders](screenshots/share-pulse-leaders.png) | “Biggest gain: $HODL +$91.8K. Biggest loss: $SPCX −$186.2K.” |
-| Where reserve gains and losses concentrated | [Reserve change by DEX](screenshots/share-pulse-venues.png) | “PumpSwap: +$63.78K across 61 pools. Raydium: −$649.3K across 20 pools.” |
-| A comparison of earlier flow groups | [Liquidity Flow track record](screenshots/share-pulse-track.png) | “7 of 8 tokens read again 12.1h after Outflow were Declining, Zombie or Dormant. Faded after Inflow: 2 of 5 read again.” |
-| A next-snapshot check on the market's moves | [Move Confirmation](screenshots/share-pulse-confirm.png) | “168 of 239 Solana moves held at the next snapshot (All observed).” |
-
-CoinGecko snapshot **2026-12-15 05:38 UTC**. The Wallet Map uses the trade window printed on the card. Select an image to inspect the full PNG. [Format check](VALIDATION.md#format-check)
+| A backed pool that merits inspection | [Hot by liquidity](screenshots/share-pulse-hot.png) | “$LAST led Hot by liquidity: 5 of 5 signals, Alive state. 8 of 70 backed pools qualified.” |
+| The largest reserve changes by token | [Liquidity leaders](screenshots/share-pulse-leaders.png) | “Biggest gain: $UGR +$168.3K. Biggest loss: $GTR −$198.1K.” |
+| Where reserve gains and losses concentrated | [Reserve change by DEX](screenshots/share-pulse-venues.png) | “PumpSwap: +$276.59K across 57 pools. Pump.fun: −$706.99 across 4 pools.” |
+| A comparison of earlier flow groups | [Liquidity Flow track record](screenshots/share-pulse-track.png) | “5 of 8 tokens read again 12.1h after Outflow were Declining, Zombie or Dormant. Faded after Inflow: 4 of 6 read again.” |
+| A next-snapshot check on the market’s moves | [Move Confirmation](screenshots/share-pulse-confirm.png) | “180 of 240 Solana moves held at the next snapshot (All observed).” |
 
 | Market liquidity | Token participation |
 | --- | --- |
-| [![Liquidity leaders card showing UGR's earlier and current reserve, SPCX's reserve loss, and the flow mix](screenshots/share-reserve-leaders.png)](screenshots/share-reserve-leaders.png) | [![POIS Wallet Map showing the busiest wallets by net side and volume alongside the observed volume breakdown](screenshots/share-wallet-map.png)](screenshots/share-wallet-map.png) |
-
-Token Screener examples from the **2026-12-15 07:09 UTC** CoinGecko snapshot.
+| [![Liquidity leaders card showing UGR’s reserve gain, GTR’s reserve loss, and the flow mix](screenshots/share-reserve-leaders.png)](screenshots/share-reserve-leaders.png) | [![PENGUIN Wallet Map showing net side and volume for sampled wallets, alongside their observed volume shares](screenshots/share-wallet-map.png)](screenshots/share-wallet-map.png) |
 
 | Category depth rank | DEX liquidity map |
 | --- | --- |
-| [![TRUMP ranks eighth among 205 Direct DEX tokens, with its scatter marker and snapshot metrics](screenshots/share-screener-category.png)](screenshots/share-screener-category.png) | [![Filtered DEX lanes with token dots, current reserve and six-hour net across paired pools](screenshots/share-screener-dex-map.png)](screenshots/share-screener-dex-map.png) |
+| [![TRUMP ranks seventh among 203 Direct DEX tokens, with its scatter marker and snapshot metrics](screenshots/share-screener-category.png)](screenshots/share-screener-category.png) | [![Direct DEX map of 203 tokens across seven venues, with reserve and six-hour change for paired pools](screenshots/share-screener-dex-map.png)](screenshots/share-screener-dex-map.png) |
 
 ## Share card and X draft
 

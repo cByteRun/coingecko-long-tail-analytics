@@ -117,13 +117,13 @@ The demo runs on the [live app](https://token-pulse-blue.vercel.app/pulse). It f
 
 The focused PNGs give an analyst a finding to send for review and give a writer a chart with its source, window and sample. A public X draft links to the underlying evidence. **Export PNG** downloads the image for attachment. [Shareable findings by screen and PNG examples](docs/SHARING.md)
 
-Screens from the [live app](https://token-pulse-blue.vercel.app/pulse) at the 2026-12-15 09:45 UTC CoinGecko snapshot (click to enlarge):
+Screens from the local app at the **2026-12-15 14:56 UTC** CoinGecko snapshot. Select a screenshot to enlarge it or open [Market Pulse in the live app](https://token-pulse-blue.vercel.app/pulse).
 
 | Market Pulse | Token Autopsy |
 | --- | --- |
-| [![Market Pulse: 69 of 96 trending tokens changed state in 24h and 32 of 65 states held a day later, the featured BASILISK Alive-to-Zombie move with its rule, Liquidity leaders TWO, UGR and CARDS in the rail, and the signal checks with the forward test](docs/screenshots/market-pulse.png)](docs/screenshots/market-pulse.png) | [![Token Autopsy of BASILISK: Alive to Zombie at 09:07 UTC on 8.9 trades per wallet, 71% of wallets buying and selling and 24h volume 10.1 times the reserve, 3 of 5 Zombie signals, held at the next snapshot, with Before, At move and Now](docs/screenshots/token-autopsy.png)](docs/screenshots/token-autopsy.png) |
+| [![Market Pulse showing PENGUIN’s featured lifecycle move and the six-hour liquidity leaders LAST, UGR and GTR](docs/screenshots/market-pulse.png)](docs/screenshots/market-pulse.png) | [![Token Autopsy on PENGUIN’s Declining-to-Alive move, with the recorded rule and reserve evidence](docs/screenshots/token-autopsy.png)](docs/screenshots/token-autopsy.png) |
 | **Wallet Check** | **Lifecycle Feed** |
-| [![Wallet Check on the public Pump.fun multisig: 9.5K dollars across 97 holdings, 20 largest tokens checked, Watch 4 and Holds steady 1 by state, liquidity, a day later and durability, plotted against six-hour Liquidity Flow](docs/screenshots/wallet-check.png)](docs/screenshots/wallet-check.png) | [![Lifecycle Feed lanes: Where large entries hold with BROK 8 of 10 entries held on an Inflow of 23%, Active states that held longest with WETH and JOB, and Active tokens losing liquidity with BUN and SKYNET on Outflow](docs/screenshots/lifecycle-feed.png)](docs/screenshots/lifecycle-feed.png) |
+| [![Wallet Check for the public Pump.fun multisig showing the holdings risk table, including three at-risk holdings](docs/screenshots/wallet-check.png)](docs/screenshots/wallet-check.png) | [![Lifecycle Feed lanes for large entries, active states that held longest, and active tokens losing liquidity](docs/screenshots/lifecycle-feed.png)](docs/screenshots/lifecycle-feed.png) |
 
 More: [Daily Research with its publishing actions](docs/screenshots/daily-research.png) · [How to use Token Pulse](docs/screenshots/guide.png)
 
