@@ -13,7 +13,7 @@ Token Pulse collects Solana pool observations, stores explainable lifecycle stat
 | UI | Tailwind CSS, shadcn/ui, Radix and Recharts | Dashboard controls, tables and evidence charts. Cohort flows use SVG |
 | Media | Satori and `@resvg/resvg-js` | Server-rendered 1200 × 675 PNGs |
 | Validation | Zod | Base58-shaped Solana address inputs and report UUIDs |
-| Deployment | Vercel static output, Hono function and hourly cron | One deployment for browser, API and hosted snapshots |
+| Deployment | Vercel static output, Hono function, daily Vercel cron and an hourly GitHub Actions call | One deployment for browser, API and hosted snapshots |
 
 ## Modules and business value
 
@@ -115,7 +115,8 @@ token-pulse/
 ├── package.json                    [implemented]  development and build commands
 ├── tsconfig.json                   [implemented]  strict types and import aliases
 ├── vite.config.ts                  [implemented]  Vite build and API proxy
-├── vercel.json                     [implemented]  build, rewrites, cron and validation files for the function
+├── vercel.json                     [implemented]  build, rewrites, daily fallback cron and validation files for the function
+├── .github/workflows/snapshot.yml  [implemented]  hourly call to /api/cron/snapshot for the hosted app
 ├── .env.example                    [implemented]  local and hosted configuration
 ├── api/index.ts                    [implemented]  hosted Hono entry point
 ├── drizzle/                        [implemented]  SQL migrations and metadata
@@ -227,7 +228,7 @@ token-pulse/
 5. Wallet Check reads a wallet's balances on request, takes the state of each held token from the latest snapshot or a live read of its pools, and returns the summary without storing the address. The browser checks saved watchlist mints independently against the latest snapshot, even without an address.
 6. After each snapshot the collector writes a new Daily Research edition when the latest is `reportEditionHours` (6h) older; a snapshot gets at most one edition. Reading a report adds a "Since publication" block computed from the snapshots stored after it, never saved with the report. A report UUID refers to a stored payload, from which PNG artwork is rendered. Token and cohort cards produce both their text and artwork from the same current analysis.
 
-The local scheduler uses a default 15-minute interval. It checks frequently and skips a snapshot if the last one is recent. Vercel triggers `/api/cron/snapshot` hourly. Concurrent collection calls in one process reuse the active snapshot task.
+The local scheduler uses a default 15-minute interval. It checks frequently and skips a snapshot if the last one is recent. On Vercel, `.github/workflows/snapshot.yml` calls `/api/cron/snapshot` with `CRON_SECRET` every hour; the Vercel cron in `vercel.json` runs once a day as a fallback, the most the Hobby plan allows. Concurrent collection calls in one process reuse the active snapshot task.
 
 ## CoinGecko API and caching
 

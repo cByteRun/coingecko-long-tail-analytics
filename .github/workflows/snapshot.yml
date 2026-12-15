@@ -1,0 +1,27 @@
+# Hourly snapshot for the hosted app. Vercel Hobby runs its own cron at most once a day, so GitHub calls
+# /api/cron/snapshot every hour instead. Repository secrets: TOKEN_PULSE_URL (https://…, no trailing slash) and CRON_SECRET.
+name: Hourly snapshot
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Take a snapshot
+        env:
+          URL: ${{ secrets.TOKEN_PULSE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          status=$(curl -sS -o response.json -w '%{http_code}' --max-time 330 \
+            -H "Authorization: Bearer $CRON_SECRET" "$URL/api/cron/snapshot")
+          head -c 600 response.json; echo
+          test "$status" = 200

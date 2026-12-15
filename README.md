@@ -72,7 +72,7 @@ Moves start with the second snapshot (every `SNAPSHOT_INTERVAL_MINUTES`, default
 | `pnpm forward:lock`, `pnpm forward:grade` | Lock states before their outcome, grade them after 24h and 48h ([Forward test](docs/VALIDATION.md#forward-test)) |
 | `pnpm validate:snapshot`, `validate:moves`, `validate:controls`, `validate:links`, `validate:formats <mint>` | Audits of a stored snapshot, move confirmation, control markets, external links of every token and one token across formats ([Validation ledger](docs/VALIDATION.md)) |
 
-Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`, serves `web/dist`, routes `/api` to Hono and takes an hourly snapshot ([vercel.json](vercel.json)).
+Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`, serves `web/dist`, routes `/api` to Hono and runs a daily fallback cron ([vercel.json](vercel.json)); the hourly snapshot comes from [a GitHub Actions schedule](.github/workflows/snapshot.yml), because Vercel Hobby allows a cron at most once a day. Set the repository secrets `TOKEN_PULSE_URL` and `CRON_SECRET`.
 
 <a id="judges"></a>
 

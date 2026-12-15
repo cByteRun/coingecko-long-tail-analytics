@@ -6,6 +6,7 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **Hourly snapshot from GitHub Actions** — `.github/workflows/snapshot.yml` calls `/api/cron/snapshot` with `CRON_SECRET` every hour (repository secrets `TOKEN_PULSE_URL` and `CRON_SECRET`), so the hosted app keeps hourly history on the Vercel Hobby plan.
 - **Lifecycle Feed evidence cards** — share the recorded before/at metrics of a move, the wallets and volume around it, or the pool's depth. The new Market context block also exports the biggest token and DEX reserve changes.
 - **Share Market Pulse evidence** — Liquidity Map exports paired reserve changes by DEX, and Move Confirmation exports the next-snapshot outcomes for the current scope and window. Hot by liquidity includes individual heat checks, and the flow track record compares historical outcomes with unread counts shown separately. Liquidity Map sits directly below the hot pools.
 - **Share Screener comparison charts** — export the selected token's category depth rank and reserve/turnover scatter, or the filtered Liquidity by DEX map with reserve and paired ~6h net by venue.
@@ -54,6 +55,7 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Vercel cron runs daily** — the cron in `vercel.json` now runs once a day as a fallback (`37 3 * * *`), the most the Vercel Hobby plan accepts; the hourly `0 * * * *` schedule failed the deployment.
 - **Links into Token Autopsy** — links from Hot by liquidity, Liquidity leaders, Lifecycle Feed and Wallet Check land on the decision strip card that answers them (`#liquidity-pulse`, `#state-hold`) instead of a closed evidence section. The jump now waits up to 20s for the card, re-aligns it below the top bar while the page loads, stops at any scroll or key by the reader, and briefly rings the card it reached.
 - **Research presets** — Token Screener presets lay out by the section's own width, so they no longer overlap when the side panel is open.
 - **Token Autopsy layout** — the headline sentence, the Hold and Basis text cards, Why is this token…? and the numbered sections no longer lead the page. Below the decision strip, evidence sits in sections that open on request or from a card's link: wallets of the trade window (with filters for large entries, wallets that bought and sold, and top-10 holders) and a Rule audit of each signal against its cutoff open by default; the move, trading structure and durability, liquidity and exit, and the evidence log on request. The token strip shows the five Zombie signals as pips.
