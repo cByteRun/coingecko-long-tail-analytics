@@ -64,6 +64,23 @@ describe('edge cache', () => {
     }
   });
 
+  it('revalidates the lite response without a body and keeps a separate full-list ETag', async () => {
+    const fullUrl = 'http://app.test/api/tokens';
+    const liteUrl = fullUrl + '?view=lite';
+    const lite = await app.request(liteUrl);
+    const etag = lite.headers.get('etag');
+    expect(etag).toMatch(/^W\//);
+    const headers = { 'if-none-match': etag! };
+
+    const unchanged = await app.request(liteUrl, { headers });
+    expect(unchanged.status).toBe(304);
+    expect(await unchanged.text()).toBe('');
+
+    const full = await app.request(fullUrl, { headers });
+    expect(full.status).toBe(200);
+    expect(full.headers.get('etag')).not.toBe(etag);
+  });
+
   it('never keeps a read tied to one reader on the edge', async () => {
     for (const path of ['/api/tokens?movedSince=2026-12-14T09:00:00.000Z', '/api/tokens?view=lite&since=2026-12-14T09:00:00.000Z', '/api/tokens?mints=aaa']) {
       const response = await app.request(`http://app.test${path}`);

@@ -41,6 +41,18 @@ function alive(pid: number) {
   try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM'; }
 }
 
+/** Whether the hosted database already has the newest migration of the journal. Any doubt reads as no. */
+async function migrated(pool: { query: (text: string) => Promise<{ rows: { last: string | null }[] }> }) {
+  try {
+    const journal = JSON.parse(readFileSync(`${migrationsFolder}/meta/_journal.json`, 'utf8')) as { entries: { when: number }[] };
+    const newest = Math.max(...journal.entries.map((entry) => entry.when));
+    const { rows } = await pool.query('select max(created_at)::text as last from drizzle.__drizzle_migrations');
+    return rows[0]?.last != null && Number(rows[0].last) >= newest;
+  } catch {
+    return false;
+  }
+}
+
 /** Neon Postgres when DATABASE_URL is set, otherwise an embedded Postgres (PGlite) in data/pglite. */
 export function db(): Promise<Db> {
   ready ??= (async () => {
@@ -52,7 +64,9 @@ export function db(): Promise<Db> {
       // Neon: use the pooled (-pooler) connection string, so serverless instances share server-side connections.
       const pool = new pg.Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 15000, ssl: url.includes('localhost') ? undefined : { rejectUnauthorized: true } });
       const instance = drizzle(pool, { schema });
-      await migrate(instance, { migrationsFolder });
+      // Every cold serverless instance opens the database. One query tells whether the newest migration is applied;
+      // only then is the migrator (several statements and round trips) skipped.
+      if (!(await migrated(pool))) await migrate(instance, { migrationsFolder });
       return instance;
     }
     const { PGlite } = await import('@electric-sql/pglite');

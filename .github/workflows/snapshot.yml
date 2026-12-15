@@ -1,18 +1,22 @@
 # Hourly snapshot for the hosted app. Vercel Hobby runs its own cron at most once a day, so GitHub calls
 # /api/cron/snapshot every hour instead. Repository secrets: TOKEN_PULSE_URL (https://…, no trailing slash) and CRON_SECRET.
+# After each snapshot, and after each production deployment (which starts with an empty edge cache), the shared screen
+# reads are requested so the edge and a warm serverless instance answer the first reader.
 name: Hourly snapshot
 
 on:
   schedule:
     - cron: '7 * * * *'
   workflow_dispatch:
+  deployment_status:
 
 concurrency:
-  group: snapshot
+  group: snapshot-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
   snapshot:
+    if: github.event_name != 'deployment_status'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -25,15 +29,25 @@ jobs:
             -H "Authorization: Bearer $CRON_SECRET" "$URL/api/cron/snapshot")
           head -c 600 response.json; echo
           test "$status" = 200
+
+  warm:
+    needs: snapshot
+    # After a snapshot, or after a successful production deployment of this repository.
+    if: >-
+      always() && (needs.snapshot.result == 'success' || (github.event_name == 'deployment_status'
+      && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
       - name: Warm the edge cache
         env:
           URL: ${{ secrets.TOKEN_PULSE_URL }}
-        # The first read starts the edge revalidation of each shared screen read, the second picks up the new copy.
+        # The first round computes each shared read (or starts the edge revalidation), the second picks up the new copy.
         run: |
           for round in 1 2; do
             for path in '/api/pulse?compare=7&scope=trending' '/api/liquidity' '/api/tokens?view=lite' '/api/tokens' \
               '/api/feed?scope=trending' '/api/research' '/api/survival?days=90' '/api/liquidity/pools'; do
-              curl -sS -o /dev/null --max-time 60 -w "%{http_code} %{time_total}s $path\n" "$URL$path" || true
+              curl -sS -o /dev/null --max-time 90 -w "%{http_code} %{time_total}s $path\n" "$URL$path" || true
             done
             sleep 5
           done
