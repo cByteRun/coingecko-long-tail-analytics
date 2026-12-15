@@ -1,17 +1,18 @@
 # Token Autopsy answer cards
 
-> **Status: implemented** in [answer.ts](../server/lifecycle/answer.ts) (API `answer`) and [answer.tsx](../web/src/components/answer.tsx). The rules, codes and parameter live in [Methodology § Answer cards](METHODOLOGY.md#answer-cards). This page keeps why the two questions were chosen and the case study they came from. Not built yet: see [Next](#next).
+> **Status: implemented** in [answer.ts](../server/lifecycle/answer.ts) and [backing.ts](../server/lifecycle/backing.ts) (API `answer`, `answer.liquidity`) and [answer.tsx](../web/src/components/answer.tsx). The rules, codes and parameter live in [Methodology § Answer cards](METHODOLOGY.md#answer-cards). This page keeps why the questions were chosen and the case study behind the first two. The third card, Liquidity, was added on 2026-12-15 for the liquidity focus of the product ([Product focus](PRODUCT_FOCUS.md)). Not built yet: see [Next](#next).
 
-Token Autopsy already holds the evidence: the move and its rule, the four questions to the move, State Durability, margins, Trading Structure, Pool Migration, Golden over time and Exit Capacity. A reader has to join four or five of them by hand to learn what the token is. The answer cards do that join with fixed rules, so every token, whatever its state, opens with the same two answers and the same shape.
+Token Autopsy already holds the evidence: the move and its rule, the four questions to the move, State Durability, margins, Trading Structure, Pool Migration, Golden over time and Exit Capacity. A reader has to join four or five of them by hand to learn what the token is. The answer cards do that join with fixed rules, so every token, whatever its state, opens with the same three answers and the same shape.
 
-## The two questions
+## The three questions
 
 | Card | Question | Answers with | Reads from |
 | --- | --- | --- | --- |
 | **1 · Hold** (lead) | Does the state hold, and what would change it? | A hold verdict, the run, the nearest rule to a change and how often this kind of move held | `durability`, `margins`, `revisit`, `questions.rows[next]`, `token.code`, `token.score`, `sample.score` |
-| **2 · Basis** (supporting) | What is the state made of? | A basis verdict for the trading behind the state, the one figure that decides it, and the position against the reserve | `token.signals`, `structure.sample`, `poolActivity.verdict`, `questions.rows[reserve]`, `goldenHistory`, `exit` |
+| **2 · Basis** (supporting) | What is the state made of? | A basis verdict for the trading behind the state and the one figure that decides it | `token.signals`, `structure.sample`, `poolActivity.verdict`, `questions.rows[reserve]`, `goldenHistory`, `exit` |
+| **3 · Liquidity** (supporting) | Does liquidity back it? | LP removed, Draining, Thin for its volume, Not read, Filling, Price-led or Steady; the five busiest wallets' net buys or sells; the reference position against the reserve | `liquidity` (Liquidity Flow), `metrics` (turnover), `traders`, `exit` |
 
-The page headline joins both: **`{state}` that `{hold verdict}`, on `{basis verdict}`. Changes if `{nearest rule}`.** It keeps the screen question in [Product focus](PRODUCT_FOCUS.md): why did this token move, which wallets traded around it, and did the move hold. With no move, card 1 reads the state's run instead of the move.
+The page headline joins both: **`{state}` that `{hold verdict}`, on `{basis verdict}`. Changes if `{nearest rule}`.** It keeps the screen question: why did this token move, does liquidity back it, who traded around it, and did the move hold. The Liquidity card does not change the headline. With no move, card 1 reads the state's run instead of the move.
 
 Both cards describe readings. They give no probability, forecast or advice ([wording rules](METHODOLOGY.md#wording-rules)).
 
@@ -23,11 +24,11 @@ Eleven real tokens were read from the running server at snapshot 2084 (2026-12-1
 2. **Who and what makes the activity behind it?** Zombie signals, the five busiest wallets, the pool shift, the reserve.
 3. **What would change the reading?** The nearest rule with its value and cutoff, or the missing input.
 
-Readings 1 and 3 form card 1. Reading 2 forms card 2. Exit Capacity sits inside card 2 as one line: in this sample the top holder's position was Exit Low in 8 of the 10 tokens with a holder read, so it rarely tells tokens apart. The `positionProbeUsd` reference and the change since the move do.
+Readings 1 and 3 form card 1. Reading 2 forms card 2, and its liquidity part, with the position, card 3. Exit Capacity sits in a card as one line: in this sample the top holder's position was Exit Low in 8 of the 10 tokens with a holder read, so it rarely tells tokens apart. The `positionProbeUsd` reference and the change since the move do.
 
 ## The rules
 
-Hold checks, in order: Not readable, Too early, Flipping, At the edge, Settled, Holding. Basis checks, in order: Pool emptied, No trading, Not readable, Same wallets churn, Moved or faded, Few wallets, Broad, Mixed. Exact conditions, codes and the `answer.edgeRoom` parameter: [Methodology § Answer cards](METHODOLOGY.md#answer-cards).
+Hold checks, in order: Not readable, Too early, Flipping, At the edge, Settled, Holding. Basis checks, in order: Pool emptied, No trading, Not readable, Same wallets churn, Moved or faded, Few wallets, Broad, Mixed. Liquidity checks, in order: LP removed, Draining, Thin for its volume, Not read, Filling, Price-led, Steady. Exact conditions, codes and the `answer.edgeRoom` parameter: [Methodology § Answer cards](METHODOLOGY.md#answer-cards).
 
 Two choices differ from the first draft of this page. Flipping reads only durability `Unsettled`: a move that went back adds to that churn count, and one reversal alone is not churn. Too early reads durability `New` or `Unknown`; a pending outcome alone does not make it, since a run with later snapshots has an outcome to read.
 
@@ -39,7 +40,7 @@ The same layout for every token, so a reader learns it once. As built in [answer
 - **Run toward Settled (Hold).** One bar: the run's snapshots and hours against `durability.settledSnapshots` and `durability.settledHours`, the shorter of the two. Hidden when the token is Flipping.
 - **Nearest rule (Hold).** One bar for the margin nearest to a change: value, cutoff and room, as Margins prints them; red when the reading is at or past its cutoff. Zombie draws its five signals instead, with the stored and sample counts.
 - **Who made the volume (Basis).** Two bars from the trade sample read now: the five busiest wallets' share with the `signals.concentration` tick, and the share of wallets that bought and sold. They overlap, so they are not stacked.
-- **Position line (Basis).** The `$1K` reference and the top holder's Exit level, estimate by reserve.
+- **Position line (Basis, or Liquidity when it shows).** The `$1K` reference and the top holder's Exit level, estimate by reserve. The Liquidity card's `BACK_POSITION` replaces the Basis line.
 - **Proof links.** Each card ends with links to the blocks that prove it: State Durability, Distance to the next state, Trading structure, Pool migration, Golden checks, Exit Capacity.
 
 React draws these from API figures and adds no conclusion of its own.

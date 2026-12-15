@@ -1,6 +1,18 @@
 # Lifecycle Feed
 
-Lifecycle Feed (`/feed`, `GET /api/feed`) answers: **which tokens moved to another state, why, and did the move hold?** It is the token-level list behind the counts on Daily Research and Market Pulse. Definitions stay in [Methodology](METHODOLOGY.md#lifecycle-feed); measured results go to the [validation ledger](VALIDATION.md).
+Lifecycle Feed (`/feed`, `GET /api/feed`) answers: **what moved since my last read, where is liquidity leaving, and did earlier moves hold?** It is the token-level list behind the counts on Daily Research and Market Pulse. Definitions stay in [Methodology](METHODOLOGY.md#lifecycle-feed); measured results go to the [validation ledger](VALIDATION.md).
+
+## Lanes
+
+Three short lists over the newest snapshot open the screen ([lanes.tsx](../web/src/components/lanes.tsx)), each a filter of the `/api/tokens` rows with its rule in the title and a link to the same list in Token Screener:
+
+| Lane | Keeps | Order |
+| --- | --- | --- |
+| Where large entries hold | Tokens whose Golden read counts at least one large entry still holding: a wallet that bought at least `golden.entryShare` of the reserve in `golden.flowHours` and kept at least `golden.holdConviction` | Most entries held, then the larger reserve |
+| Active states that held longest | Golden, Alive or Reviving with State Durability Settled | Most snapshots kept |
+| Active tokens losing liquidity | Golden, Alive, Reviving or Declining with a Liquidity Flow Outflow or LP removed | The largest reserve fall first |
+
+Each row shows its Liquidity Flow badge. The lanes count observed readings; they name no wallet role and give no advice.
 
 ## Events
 

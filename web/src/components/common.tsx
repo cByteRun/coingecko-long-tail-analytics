@@ -166,11 +166,11 @@ export function InsightArt({ from = 'Market data', to = 'Finding', className }: 
  * finding. Every screen leads to the product's answer: which tokens changed state, why, and did the move hold.
  */
 export const screenQuestion = {
-  pulse: 'Which tokens changed state, by which rule, and did earlier signals hold?',
+  pulse: 'Where is trading heating up on backed pools, which tokens changed state, and did earlier signals hold?',
   feed: 'What moved since my last read, where is liquidity leaving, and did earlier moves hold?',
-  screener: 'Which tokens sit in each state, who is trading them, and where is liquidity moving?',
-  autopsy: 'Why did this token move, who traded around it, and did the move hold?',
-  wallet: 'Have the tokens I hold or watch slipped into Zombie or Low Exit Capacity?',
+  screener: 'Which tokens sit in each state, where is liquidity moving, and who is trading them?',
+  autopsy: 'Why did this token move, does liquidity back it, who traded around it, and did the move hold?',
+  wallet: 'Which tokens I hold or watch are at risk: Zombie or Declining, losing liquidity, or at Low Exit Capacity?',
   survival: 'Which launches stay active, and which signals came before a token faded?',
   research: 'What is today’s publishable finding, with its evidence and outcome?',
 } as const;

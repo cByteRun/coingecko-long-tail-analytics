@@ -1,6 +1,6 @@
 # Token Pulse architecture
 
-Token Pulse collects Solana pool observations, stores explainable lifecycle states, and serves seven research screens and evidence-backed share cards. [Product concept](CONCEPT.md) · [Local setup](../README.md#setup)
+Token Pulse collects Solana pool observations, stores explainable lifecycle states and pool reserves, and serves seven research screens, a read-only wallet check and evidence-backed share cards. [Product concept](CONCEPT.md) · [Local setup](../README.md#setup)
 
 ## Stack
 
@@ -21,34 +21,38 @@ Token Pulse collects Solana pool observations, stores explainable lifecycle stat
 | --- | --- | --- |
 | Snapshot and universe | Discover and normalize pools, group by mint, track source, launchpad, sector and DEX | A repeatable set of markets and cohorts to compare |
 | Lifecycle and detector | Apply explainable rules and record status transitions | Screen tokens with reasons and investigate a change |
+| Liquidity | Compare each main pool's stored reserve with about 6h earlier (Liquidity Flow), count heat signals on backed pools (Hot by liquidity), join both with Exit Capacity and the busiest wallets in Token Autopsy | See where liquidity enters and leaves, and whether it backs a state or a position |
 | Autopsy and survival | Calculate wallet concentration, exit estimates, retention and cohort flows | Check individual evidence and compare launch outcomes |
-| Wallet Check | Read a wallet's holdings, match each token to the snapshot or a live read, compare each position with its pool | A holder sees which tokens still trade and which positions are larger than their pool |
+| Wallet Check | Read a wallet's holdings, match each token to the snapshot or a live read, grade each holding by state, move, Liquidity Flow and Exit Capacity | A holder sees which positions are at risk, losing liquidity or larger than their pool |
 | Media | Save daily reports and render token, cohort and market cards | Share a finding with supporting numbers and attribution |
 | Validation | Frozen cases, format check, persistence read from snapshot history, forward test locked before its outcome, planned manual labels | Measure where the rules agree with evidence and whether states persist |
 
 ## Screens and components
 
-Components answer one part of the product question, **which Solana tokens changed state, by which rule and on whose trading, and did yesterday's signals hold?** The [README demo](../README.md#demo) combines the market and token flows with a public-wallet check and a Daily Research export. Rank says how prominent it is: **Lead** is the finding a screen opens with, **Evidence** proves it, **Context** is supporting detail on request. A new component gets a row here before it gets a place on a screen; if it answers none of the questions, it does not ship.
+Components answer one part of the product question, **where is liquidity entering and leaving Solana pools, which tokens changed lifecycle state on it and on whose trading, is my wallet exposed, and did yesterday's signals hold?** ([Product focus](PRODUCT_FOCUS.md)). The [README demo](../README.md#demo) follows the market, liquidity and token flows into a public-wallet check and a Daily Research export. Rank says how prominent it is: **Lead** is the finding a screen opens with, **Evidence** proves it, **Context** is supporting detail on request. A new component gets a row here before it gets a place on a screen; if it answers none of the questions, it does not ship.
 
-**Route A · a token's move:** Market Pulse → Token Autopsy (move → reason → next snapshot) → evidence (who traded, which pool, Solscan) → did it hold → share card.
+**Route A · a token's move:** Market Pulse (Hot by liquidity or the featured move) → Token Autopsy (answer cards → move → reason → next snapshot) → evidence (liquidity, who traded, which pool, Solscan) → did it hold → share card.
+**Route C · a wallet:** Wallet Check (Risk board → a graded holding → its Liquidity Flow and position) → Token Autopsy of that holding; Your watchlist without a wallet.
 **Route B · a launch segment:** Market Pulse Lifecycle moves by sector and launchpad (which segment moved and held) → the segment's moved tokens in Token Screener; or Survival Study (active at an age) → Launchpad Comparison → View cohort, the same launches in Token Screener.
 
-**One question per screen.** Each screen shows its question under the title (`screenQuestion` in [common.tsx](../web/src/components/common.tsx)), and every question is a part of the product's answer: which tokens changed state, why, and did the move hold.
+**One question per screen.** Each screen shows its question under the title (`screenQuestion` in [common.tsx](../web/src/components/common.tsx)), and every question is a part of the product's answer: where liquidity moves, which tokens changed state and why, whether the wallet is exposed, and whether earlier moves held.
 
 | Screen | Its question | Not here |
 | --- | --- | --- |
-| Market Pulse | What changed on the market since my last visit, and did earlier states hold? | The per-move list (Lifecycle Feed), cohort charts (Survival Study) |
-| Lifecycle Feed | What is new for me since my last read, and did earlier moves hold? | Market-wide mix and checks (Market Pulse) |
+| Market Pulse | Where is trading heating up on backed pools, which tokens changed state, and did earlier signals hold? | The per-move list (Lifecycle Feed), cohort charts (Survival Study) |
+| Lifecycle Feed | What moved since my last read, where is liquidity leaving, and did earlier moves hold? | Market-wide mix and checks (Market Pulse) |
 | Daily Research | What is the finding of the day, and what became of earlier moves? | More than `researchNow.evidence` examples (Lifecycle Feed) |
-| Token Autopsy | Why did this token move, and did the move hold? | Evidence that does not change how to read the move stays below the first block |
-| Token Screener | Which tokens are in each state, and which of them moved? | |
-| Wallet Check | Which held or watched tokens are fading, losing liquidity or at Low Exit Capacity? | |
+| Token Autopsy | Why did this token move, does liquidity back it, who traded around it, and did the move hold? | Evidence that does not change how to read the move stays below the first block |
+| Token Screener | Which tokens sit in each state, where is liquidity moving, and who is trading them? | |
+| Wallet Check | Which tokens I hold or watch are at risk: Zombie or Declining, losing liquidity, or at Low Exit Capacity? | |
 | Survival Study | Which launches still trade at a given age, by launchpad and sector? | |
 
 | Screen | Component | File | Rank | Route · step | Question it answers | Data | Criterion it serves | What the user gets |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Market Pulse | Daily brief counts | [MarketPulse.tsx](../web/src/screens/MarketPulse.tsx) `DailyBrief` | Lead | A · 1 | How many tokens changed state, and how many states held a day later? | `brief.moved`, `insight.total`, `track` | Usefulness, accuracy | The market answer in two numbers |
 | Market Pulse | Inspected transition | `DailyBrief` | Lead | A · 1 | One move, why the rule fired, what the next snapshot showed | `latestMove` (`featuredMove` in [pulse.ts](../server/views/pulse.ts): a held move of the token that moved least in the window, into Zombie first, then the deepest pool), `featuredTransition` | Explains the data, demo | A concrete example and one action, Inspect transition |
+| Market Pulse | Hot by liquidity | [hot.tsx](../web/src/components/hot.tsx) `HotPanel`, server [heat.ts](../server/lifecycle/heat.ts) | Lead | A · 1 | Where is trading heating up on a pool that keeps its liquidity? Up to `heat.rows` backed pools with at least `heat.minSignals` of five heat signals, each with its signals, reserve then → now, buyers against sellers and its state | `GET /api/liquidity` `hot` | Usefulness, CoinGecko data | Active, liquid tokens at the snapshot they heat up; a Zombie that is hot says so |
+| App shell | Liquidity leaders (left rail) | [insights.tsx](../web/src/components/insights.tsx) | Context | A · 1 | The hottest backed pool, and the largest USD gain and loss over 6h | `GET /api/liquidity` `hot`, `leaders` | Usefulness | Where the money moved, in dollars, on every screen |
 | Market Pulse | Next screens: Lifecycle Feed, Daily Research, Survival Study | `NextScreens` | Navigation | A · 1, B · 1 | Which screen answers the next question: each card names it and shows its first answer (moves in view with the three newest, the edition, the cohort line) | `transitions`, `research`, `survivalNote`, `flowNote` | Design and demo | Market Pulse answers what changed on the market; the per-move list, the cohort charts and the edition live on their own screens |
 | Market Pulse | Did yesterday's calls hold? (Move Confirmation, Controls, State Transition Matrix, Forward Test) | [checks.tsx](../web/src/components/checks.tsx) `MoveConfirmCard`, `ControlsCard`; `TransitionMatrix`, `ForwardTest` | Evidence | A · 4 | Do the states mean something after the fact? | `confirm`, `controls`, `track`, `forward` | Accuracy | Each check with its own horizon and `k of n` |
 | Market Pulse | More from this snapshot, closed by default: Tokens to watch, Does Golden hold Alive, Why it matters | `MoreSection` in [common.tsx](../web/src/components/common.tsx); `WatchSnapshot`, [golden.tsx](../web/src/components/golden.tsx) `GoldenHoldCard`, `WhyItMatters` | Context | — | Secondary reads of the snapshot; a rail anchor inside opens it | `watch`, `goldenHold`, `narrative.notes` | Design | The screen leads with its question; the rest is one click away. In the Snapshot Watchlist scope Tokens to watch stays open |
@@ -58,7 +62,7 @@ Components answer one part of the product question, **which Solana tokens change
 | Token Screener | This segment's moves | [Screener.tsx](../web/src/screens/Screener.tsx) `SegmentSummary` | Lead | A · 1, B · 4 | In the selected view, how many tokens moved, were read again and held, per move type | `tokens[].moveCheck` | Usefulness, accuracy | What the filtered list means before reading it |
 | Token Screener | Tokens table | `Screener` | Evidence | A · 1, B · 4 | Each token's state, the move that led to it and its durability. The Launchpad · pool DEX column uses `LaunchpadMark` ([launchpad.tsx](../web/src/components/launchpad.tsx)): the launchpad with its mark on top, the observed pool's DEX under it | `tokens` | Usefulness | Pick the token to inspect |
 | Token Screener | Whole Solana market context | `MarketContext`, folded | Context | — | Market volume, new launches and Zombie → Reviving, not the filter | `context` | Explains the data | Market backdrop, kept apart from the segment's result |
-| Token Autopsy | Answer cards | [answer.tsx](../web/src/components/answer.tsx) `AnswerCards` | Lead | A · 2 | Does the state hold and what would change it; what the state is made of. One headline and two verdicts from fixed rules, each with its figure and links to the blocks that prove it | `answer` | Usefulness, explains the data | Every token, whatever its state, opens with the same two answers |
+| Token Autopsy | Answer cards | [answer.tsx](../web/src/components/answer.tsx) `AnswerCards`, server [answer.ts](../server/lifecycle/answer.ts), [backing.ts](../server/lifecycle/backing.ts) | Lead | A · 2 | Does the state hold and what would change it; what the state is made of; does liquidity back it (Liquidity Flow, turnover, the five busiest wallets' net, the reference position). One headline and three verdicts from fixed rules, each with its figure and links to the blocks that prove it | `answer`, `answer.liquidity` | Usefulness, explains the data | Every token, whatever its state, opens with the same three answers |
 | Token Autopsy | The move and what came after it | [verdict.tsx](../web/src/components/verdict.tsx) `MoveVerdict` | Lead | A · 2 | Why the token moved, by which rule's metric and base, and what came after: the next snapshot with its time, later moves and the move type's base rate (`durability.outcome`). With a move the page opens here; the token strip with price and market cap moves to Supporting context. The evidence lines lead with a pool shift, then who traded, then the reserve. The right column keeps only evidence that changes how to read the move: the reserve when it is the rule's metric, `structure.material`, and pools when `poolsMatter`; the rest is linked below. | `lastMove`, `story.text`, `story.compare` (rule row and base), `durability.move`, `structure.material`, `structure.brief` (no move), `poolActivity.brief` | Explains the data, originality | The answer and its outcome in one block, with Share |
 | Token Autopsy | What changed in the market | [questions.tsx](../web/src/components/questions.tsx) `MoveQuestions` | Lead | A · 2 | Did trading fade or move to another pool, fewer traders or the same ones trading less, did the reserve change and was liquidity removed, what to check next: each answer with its metric, window and source tag | `questions` | Accuracy, Originality, CoinGecko data | What the move means for the token, not only for the rule |
 | Token Autopsy | Trading Structure | [structure.tsx](../web/src/components/structure.tsx) | Evidence | A · 3 | Who made the volume (shares on a bar, before the move as a dot) and the measures behind the state against their Zombie Detector cutoffs, down to Solscan transactions | `structure`, `token.signals` | CoinGecko data, Solana integration | Verifiable trades behind the move |
@@ -77,6 +81,7 @@ Components answer one part of the product question, **which Solana tokens change
 | All screens | External links | [external.tsx](../web/src/components/external.tsx), [links.ts](../shared/links.ts) | Evidence | — | The token on GeckoTerminal (main pool chart and trades), Solscan (mint) and CoinGecko (coin page, Token Autopsy). A link that cannot be checked is drawn dimmed with a tooltip to check it by hand ([External links](#external-links)) | `pool`, `mint`, `info.coingeckoId` | Solana integration | Links out; nothing is read back |
 | Daily Research | Now: the current read | [now.tsx](../web/src/components/now.tsx) `CurrentRead` | Lead | A · 1 | What changed on the market, and what became of the earlier moves, at the newest snapshot; the moves behind it open Token Autopsy | `now` | Usefulness, accuracy | One answer that updates with every snapshot |
 | Daily Research | Edition and its freshness | [Research.tsx](../web/src/screens/Research.tsx) | Lead | A · 1 | The day's finding as a published edition; the line under its title says whether newer snapshots exist and when the next edition is written | report, `report.update` | Shareability, usefulness | A reason to return daily |
+| Lifecycle Feed | Lanes: Where large entries hold, Active states that held longest, Active tokens losing liquidity | [lanes.tsx](../web/src/components/lanes.tsx) `FeedLanes` | Lead | A · 1 | Where Golden-read large entries still hold, which active states are Settled, which active tokens show an Outflow or LP removed | `/api/tokens` rows: `golden.entries`, `durability`, `held`, `liquidity` | Usefulness | Three short lists to open first, each with its rule in the title |
 | Lifecycle Feed | Moves of the last day | [Feed.tsx](../web/src/screens/Feed.tsx), [feed.tsx](../web/src/components/feed.tsx) | Lead | A · 1 | Every move with its reason, its evidence path and what the next snapshot showed, on the newest snapshot | `/api/feed` | Usefulness | What changed since the last visit, in one list |
 | Wallet Check | Risk board, Liquidity risk to your holdings, graded holdings and their preview | [Wallet.tsx](../web/src/screens/Wallet.tsx) | Lead | A · 1 | Which holdings are at risk, which to watch and which hold up, and why: state, move, Liquidity Flow, exit and State Durability; gaining against slowing | `/api/wallet` `grades`, `trends`, `holdings[].flags` | Usefulness | Grades count readings; no forecast, no advice |
 | Wallet Check | Changed State and coverage | [Wallet.tsx](../web/src/screens/Wallet.tsx) | Lead | A · 1 | Which of my holdings changed state, and how much of my value is covered | `/api/wallet` | Usefulness, Solana integration | Route A from a holder's own tokens |
@@ -90,6 +95,7 @@ Components answer one part of the product question, **which Solana tokens change
 token-pulse/
 ├── README.md                       [implemented]  judge guide, setup and integration map
 ├── AGENTS.md                       [implemented]  project and documentation rules
+├── CHANGELOG.md                    [implemented]  what changed for the reader, by date
 ├── docs/
 │   ├── BRIEF.md                     [implemented]  organizer requirements
 │   ├── CONCEPT.md                   [implemented]  product scope and methodology summary
@@ -97,6 +103,10 @@ token-pulse/
 │   ├── VALIDATION.md                [implemented]  validation ledger: labels, persistence, text checks
 │   ├── ARCHITECTURE.md              [implemented]  runtime and data contracts
 │   ├── READING_GUIDE.md             [implemented]  key figures, where they appear and why two can differ
+│   ├── PRODUCT_FOCUS.md             [implemented]  the main question, users and the four questions of one visit
+│   ├── LIFECYCLE_FEED.md            [implemented]  Lifecycle Feed events, lanes and since-your-last-read
+│   ├── DAILY_RESEARCH.md            [implemented]  Daily Research current read and published edition
+│   ├── AUTOPSY_ANSWER.md            [implemented]  why Token Autopsy opens with answer cards, and the cases behind them
 │   └── screenshots/                [implemented]  live product captures for README
 ├── package.json                    [implemented]  development and build commands
 ├── tsconfig.json                   [implemented]  strict types and import aliases
@@ -115,6 +125,10 @@ token-pulse/
 │   ├── persistence.ts              [implemented]  state persistence over a horizon, fills seven-day reads
 │   ├── forward-lock.ts             [implemented]  forward test: lock a snapshot's states with a SHA-256 ledger line
 │   ├── forward-grade.ts            [implemented]  forward test: re-read locked pools after 24h and 48h and write the grade (rules F1, F2, F3)
+│   ├── move-check.ts               [implemented]  move confirmation over the stored history (`pnpm validate:moves`)
+│   ├── flow-check.ts               [implemented]  Liquidity Flow markers against the state 6h and 12h later, over HTTP (`pnpm validate:flows`)
+│   ├── controls.ts                 [implemented]  controls C1: record and score the eight deep markets (`pnpm validate:controls`)
+│   ├── coingecko-mcp.mjs           [implemented]  local launcher for the CoinGecko MCP server on a Windows host; not used by the app
 │   ├── link-check.ts               [implemented]  every main pool of the newest snapshot in CoinGecko pools/multi, trading its own mint (`pnpm validate:links`)
 │   ├── invariants.ts               [implemented]  rule oracle from Methodology, row, counter and text checks
 │   └── audit-snapshot.ts           [implemented]  snapshot audit: states, counters, text and extreme tokens (`pnpm validate:snapshot`)
@@ -148,6 +162,8 @@ token-pulse/
 │   ├── lifecycle/flow.ts           [implemented]  Golden evidence: clean flow, two-way share, large entries, holder change, setup checks and the hold rule
 │   ├── lifecycle/liquidity.ts      [implemented]  Liquidity Flow: reserve against the same pool 6h earlier, price and depth split, LP added or removed, track record by marker
 │   ├── views/liquidity.ts          [implemented]  Liquidity map (GET /api/liquidity): flows by token, DEX and state, earlier flows read again, X draft; liquidity between pools (GET /api/liquidity/pools): by venue and launchpad, main-pool switches
+│   ├── lifecycle/heat.ts           [implemented]  Hot by liquidity: five heat signals on backed pools, ranked rows and their text
+│   ├── lifecycle/backing.ts        [implemented]  Token Autopsy third answer card: does liquidity back the state, and the five busiest wallets' net
 │   ├── lifecycle/holders.ts        [implemented]  holder series from CoinGecko holders_chart, shared by Token Autopsy and Golden reads
 │   ├── golden-read.ts              [implemented]  Golden reads at each snapshot: trades/range and holders_chart for setup candidates, hold reads for setups and Golden
 │   ├── lifecycle/pools.ts          [implemented]  Pool Migration: hourly volume of up to three pools of the token before and after the move, depth across pools
@@ -173,7 +189,7 @@ token-pulse/
 │   ├── public/                     [implemented]  brand asset and bundled fonts
 │   └── src/                        [implemented]  screen routes, UI, API query layer and read-only Wallet Standard connection (lib/wallet.ts)
 │       ├── screens/                [implemented]  Market Pulse, Lifecycle Feed (Feed.tsx), Token Screener, Token Autopsy, Wallet Check, Survival Study, Daily Research, Saved drafts
-│       └── components/             [implemented]  app shell: external GeckoTerminal, Solscan and CoinGecko links for every token (external.tsx), screen tabs and the snapshot sync that refetches open screens on a new snapshot (shell.tsx), Daily Research current read (now.tsx), Golden stage chip, six-check meter and setup-to-held ladder (golden-stage.tsx), Key insights rail with the Featured move and its State Durability (insights.tsx), the closed More section (common.tsx `MoreSection`), Trading Structure (structure.tsx), Pool Migration (migration.tsx), Golden over time and Does Golden hold Alive (golden.tsx), the evidence path of a move (path.tsx), Token Autopsy's first block, the move, its reason and outcome with one line per piece of evidence (verdict.tsx), snapshot ticker (ticker.tsx), snapshot memory bar under the header (pulsebar.tsx), Autopsy Lifecycle Story (story.tsx), the launchpad and sector marks shared by Market Pulse, Survival Study and Token Screener (launchpad.tsx), Participant Breakdown with the Accumulation tag (participants.tsx)
+│       └── components/             [implemented]  app shell: external GeckoTerminal, Solscan and CoinGecko links for every token (external.tsx), screen tabs and the snapshot sync that refetches open screens on a new snapshot (shell.tsx), Daily Research current read (now.tsx), Golden stage chip, six-check meter and setup-to-held ladder (golden-stage.tsx), Key insights rail with the Featured move and its State Durability (insights.tsx), the closed More section (common.tsx `MoreSection`), Trading Structure (structure.tsx), Pool Migration (migration.tsx), Golden over time and Does Golden hold Alive (golden.tsx), the evidence path of a move (path.tsx), Token Autopsy's first block, the move, its reason and outcome with one line per piece of evidence (verdict.tsx), snapshot ticker (ticker.tsx), snapshot memory bar under the header (pulsebar.tsx), Autopsy Lifecycle Story (story.tsx), the launchpad and sector marks shared by Market Pulse, Survival Study and Token Screener (launchpad.tsx), Participant Breakdown with the Accumulation tag (participants.tsx), Hot by liquidity (hot.tsx), the Lifecycle Feed lanes (lanes.tsx)
 ├── test/copy.test.ts               [implemented]  generated-text checks and classifier reasons
 ├── test/cases.test.ts              [implemented]  replays every frozen case
 ├── test/invariants.test.ts         [implemented]  classifier against the Methodology oracle at every cutoff, Screener rows, reason wording
@@ -191,7 +207,8 @@ token-pulse/
 ├── validation/forward/             [implemented]  forward-test locks, grades and the SHA-256 ledger (bundled with the API by vercel.json)
 ├── validation/cases.lock.json      [implemented]  SHA-256 of each frozen case's inputs
 ├── validation/labels.csv           [implemented]  hand-label ledger, header only, 0 labels
-└── validation/cases/               [implemented]  8 frozen real cases with inputs, evidence links and expected output
+├── validation/controls/            [implemented]  controls C1: hashed expectations and recorded responses of eight deep markets
+└── validation/cases/               [implemented]  11 frozen real cases with inputs, evidence links and expected output
 ```
 
 ## Data flow

@@ -8,11 +8,12 @@ How a CoinGecko observation of a Solana pool becomes a lifecycle state, an Exit 
 | --- | --- |
 | Version | `v0.14`, set in [shared/methodology.ts](../shared/methodology.ts) |
 | Calibration | None. Every parameter is a judgment value |
-| Labels | 0 hand labels. 8 frozen real cases replay in `pnpm test`, see [validation ledger](VALIDATION.md#frozen-cases) |
+| Labels | 0 hand labels. 11 frozen real cases replay in `pnpm test`, see [validation ledger](VALIDATION.md#frozen-cases) |
 | Text | Generated on the server from [templates](../server/copy/templates.ts). React adds no findings |
 | Checked | An oracle restates the state path and Golden rule from this page; `pnpm test` and `pnpm validate:snapshot` compare it with the classifier on boundary inputs and on every stored observation, see [validation ledger](VALIDATION.md#snapshot-audit) |
 | Claims | Signal counts and observed values. No probabilities, forecasts or statements of intent |
-| Wallet Check | The same states and Exit Capacity applied to the tokens a wallet holds. Read-only, the address is not stored |
+| Liquidity | Liquidity Flow (reserve against about 6h earlier) and Hot by liquidity (heat signals on backed pools) move no state; they are evidence beside it |
+| Wallet Check | The same states, Liquidity Flow and Exit Capacity applied to the tokens a wallet holds, graded Risk, Watch or Ok. Read-only, the address is not stored |
 
 ## Data model
 
@@ -175,18 +176,17 @@ A token is **Hot** at `heat.minSignals` or more of the `heat.signals` signals; t
 
 ## Wallet Check
 
-The question is the one Autopsy asks of a token, asked of a wallet: which held tokens are still trading, and how large is each position next to its main pool reserve?
+The question is the one Autopsy asks of a token, asked of a wallet: which tokens I hold or watch are at risk — Zombie or Declining, losing liquidity, or at Low Exit Capacity — and how large is each position next to its main pool reserve now and about 6h earlier?
 
 1. **Holdings.** CoinGecko `onchain/wallets/{address}/balances` lists up to `wallet.holdingsRead` Solana holdings by USD value. The address arrives in a POST body, is never logged or stored, and the cached response drops it.
 2. **Base assets.** Native SOL and the mints in `walletBase` (wrapped SOL, USDC, USDT) are counted in the wallet value and get no lifecycle state.
 3. **Trusted price.** A holding whose token has less than `wallet.minReserve` in all pools is left out: its USD value rests on a price that a few dollars can set.
 4. **Checked tokens.** The `wallet.tokensMax` largest remaining tokens are checked. Smaller ones are counted as beyond the limit.
 5. **Moves first.** A holding read from the snapshot whose token's last recorded move between classified states falls within `wallet.movedHours` of the snapshot is a **moved** holding. When any holding moved, the headline gives their share of the checked value (`WALLET_HEADLINE_MOVED`) and one point per move names it with its time; otherwise the headline falls back to the state and Exit Capacity mix. Each snapshot holding also carries its [State Durability](#state-durability) level. Live reads have no history, so they never count as moved.
-5. **State.** A token in the latest snapshot keeps its stored state, rule code, reason and signal count. Any other token is read live from its main pool and classified with the same rules and no previous observation (see [When data is missing](#when-data-is-missing)). A token without a Solana pool gets no state.
-6. **Position.** Position value ÷ main pool reserve, with the levels of [Exit Capacity](#exit-capacity). Here the position is the wallet's own, not the largest holder's.
-7. **Summary.** Shares are of the checked value. The headline names the larger of two shares: value in Zombie, Declining or Dormant tokens, or value in Low Exit positions. When every checked token is Alive or Reviving with High or Medium Exit, it says so. Otherwise, as when every token is Unknown, there is no headline.
-
-8. **Wallet grade.** Each checked holding gets one grade and its reasons (`holdings[].grade`, `flags`), worst first:
+6. **State.** A token in the latest snapshot keeps its stored state, rule code, reason and signal count. Any other token is read live from its main pool and classified with the same rules and no previous observation (see [When data is missing](#when-data-is-missing)). A token without a Solana pool gets no state.
+7. **Position.** Position value ÷ main pool reserve, with the levels of [Exit Capacity](#exit-capacity). Here the position is the wallet's own, not the largest holder's.
+8. **Summary.** Shares are of the checked value. The headline names the larger of two shares: value in Zombie, Declining or Dormant tokens, or value in Low Exit positions. When every checked token is Alive or Reviving with High or Medium Exit, it says so. Otherwise, as when every token is Unknown, there is no headline.
+9. **Wallet grade.** Each checked holding gets one grade and its reasons (`holdings[].grade`, `flags`), worst first:
    - **Risk** when the token reads Zombie, Declining or Dormant, moved into one of them within `wallet.movedHours`, shows a Liquidity Flow Outflow or LP removed, or the position is at Low Exit.
    - **Watch** otherwise, when the position is at Medium Exit, the [State Durability](#state-durability) is Unsettled, a Golden setup did not confirm, or the pool shows an Inflow. Inflow is a watch reading, not a good one: in the [track record](VALIDATION.md#liquidity-flow-track-record) earlier Inflows faded about as often as Outflows.
    - **Ok** for any other classified state; Golden, a Golden setup, a Settled state and a move into Golden, Alive or Reviving are listed as its reasons.

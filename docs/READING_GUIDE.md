@@ -4,23 +4,24 @@ What each key figure means, where it appears, and why two figures that look alik
 
 ## The demo checkpoints
 
-Token Pulse asks **which Solana tokens changed state, by which rule and on whose trading, and did yesterday's signals hold?** The README demo follows one finding from the market to its evidence, applies the same readings to a wallet and ends with a publishable edition.
+Token Pulse asks **where is liquidity entering and leaving Solana pools, which tokens changed lifecycle state on it and on whose trading, is my wallet exposed, and did yesterday's signals hold?** ([Product focus](PRODUCT_FOCUS.md)). The README demo goes from where liquidity moves to one token's evidence, applies the same readings to a wallet and ends with a publishable edition.
 
 | Order | Screen | Its question | Read first |
 | --- | --- | --- | --- |
-| 1 | Market Pulse | What changed, and did earlier states hold? | Recent state moves, the day-later Track Record and the featured move. Each state count opens its segment in Token Screener |
-| 2 | Token Autopsy | Why did this token move, which wallets traded in the window, and did the move hold? | The pinned move, the rule's metric Before, At move and Now, and the next snapshot. Whale & Top Trader Activity shows the busiest wallets by volume in the displayed window. Share Token Card exports the finding |
-| 3 | Wallet Check | Which held or watched tokens are fading or losing liquidity, and how large are the positions against the pool? | The Risk board reports shares of checked value. Your watchlist reads the tokens saved in this browser from the latest snapshot, even without a wallet address |
-| 4 | Daily Research | What can I publish from this edition, and what evidence does it carry? | The dated headline, sample size, launchpad survival by age, Copy X thread and Copy research brief |
+| 1 | Market Pulse | Where is trading heating up on backed pools, which tokens changed state, and did earlier signals hold? | Hot by liquidity: heat signals fired out of five, on pools with a read, non-Outflow reserve. Then the two lead counts: tokens that changed state in 24h and states that held a day later. The rail's Liquidity leaders rank the USD gain and loss over 6h |
+| 2 | Lifecycle Feed | What moved since my last read, where is liquidity leaving, and did earlier moves hold? | The three lanes, then each move tile: reason, next-snapshot outcome, reserve then → now |
+| 3 | Token Autopsy | Why did this token move, does liquidity back it, who traded around it, and did the move hold? | The three answer cards, the pinned move with the rule's metric Before, At move and Now, and Whale & Top Trader Activity for the busiest wallets in the displayed window. Share Token Card exports the finding |
+| 4 | Wallet Check | Which tokens I hold or watch are at risk: Zombie or Declining, losing liquidity, or at Low Exit Capacity? | The Risk board reports shares of checked value by grade and trend. Your watchlist reads the tokens saved in this browser from the latest snapshot, even without a wallet address |
+| 5 | Daily Research | What is today’s publishable finding, with its evidence and outcome? | The dated headline, sample size, launchpad survival by age, Copy X thread and Copy research brief |
 
-Lifecycle Feed shows individual moves and the Liquidity map. Token Screener filters tokens by state and Liquidity Flow. Survival Study compares observed launches by age and tracks signals before fading.
+Token Screener filters tokens by state and Liquidity Flow. Survival Study compares observed launches by age and tracks signals before fading.
 
 ## Three levels of terms
 
 | Level | Terms | Needed for |
 | --- | --- | --- |
 | **Core** | Seven states (Golden, Alive, Declining, Zombie, Dormant, Reviving, Unknown), a **move** between two classified states, its **reason** (the rule that fired), **held / went back / moved on** at the next snapshot | The whole demo |
-| **Evidence** | Zombie signals (5), Liquidity Flow, Exit Capacity, State Durability, Pool Migration, Trading Structure | Why one move happened and what it means for a position |
+| **Evidence** | Zombie signals (5), Liquidity Flow, Hot by liquidity, Exit Capacity, Wallet grade, State Durability, Pool Migration, Trading Structure | Where liquidity moved, why one move happened and what it means for a position |
 | **Secondary** | Revival and Clean grades (Tokens to watch), Controls, Does Golden hold Alive | Watchlist research. Market Pulse and Token Autopsy keep them in a closed **More** section |
 
 ## Key figures
@@ -40,6 +41,8 @@ Most numeric examples below are historical, from the 2026-12-14 00:14 UTC snapsh
 | **Kept with move** (source tag) | Trades and hourly pool volume first read after a move, kept with it | One event | The read's own time, shown on the tag | Token Autopsy on a stored snapshot | — |
 | **Exit Capacity, holder estimate** | An estimated top-holder position against the same reserve | One token | Read on open | Token Autopsy, share card | WAHA: $136 is 5.0% of a $2.7K reserve |
 | **Traders, 6h windows** (What changed in the market) | CoinGecko unique traders of the main pool in two stored 6h windows that do not overlap, one ending at the move | One token | Two 6h windows | Token Autopsy step 2, share card, X draft | MET Alive → Declining at 01:49: 71 → 40 traders (−44%), trades per trader 2.1 → 2.1 |
+| **Hot by liquidity** | Heat signals fired out of five (price, pace, buyers, wallets, inflow) on a backed pool: Liquidity Flow read, not Outflow, no LP removed, reserve ≥ `heat.minReserve`. Hot at `heat.minSignals` or more | Backed pools in the view | One snapshot, inflow over about 6h | Market Pulse, rail Liquidity leaders | 4 of 67 backed pools at 2026-12-15 02:52 UTC |
+| **Wallet grade** | Risk, Watch, Ok or Unread for each checked holding, by state, a move within `wallet.movedHours`, Liquidity Flow and Exit Capacity of the wallet's own position | Checked value of the wallet | One snapshot or live read | Wallet Check Risk board | Public Pump.fun multisig at 02:52 UTC: 1 of 20 checked tokens Risk, 3.4% of the checked value |
 | **Liquidity Flow** | Change in the same main pool's USD reserve, read against a stored snapshot about 6h earlier. Supported constant-product pools separate the price and depth components | One pool with both readings | About 6h | Liquidity map, Token Screener, Token Autopsy, Wallet Check | — |
 | **Whale & Top Trader Activity** | Wallets ranked by traded volume, with buys, sells and net USD in the displayed window | Trades returned for that window, with the coverage shown on screen | Displayed trade window | Token Autopsy | — |
 | **Golden setup → Golden** | A setup remains Alive until the next snapshot confirms the large entries held and the reserve stayed within the rule | One eligible token | Setup snapshot and next snapshot | Token Autopsy, Token Screener | — |
@@ -61,6 +64,8 @@ Most numeric examples below are historical, from the 2026-12-14 00:14 UTC snapsh
 | Screener: Exit Low for $1K | Autopsy: Exit High | Different positions. The Screener uses the fixed $1K reference. Autopsy also shows an estimated holder position, which can be smaller |
 | What changed in the market: traders −44% | What changed at the move: Wallets 24h 153 → 154 | Different windows. The 24h wallet counts come from readings minutes apart, so they share almost all of their 24 hours and barely move. The traders answer compares two 6h windows that share no hour, the 6h to the move and the 6h before it, so it shows the change that the 24h count smooths away |
 | Share card and X draft of a move: volume rate −51% | The newest snapshot: −56% | Different moments. A move share prints the reason recorded at the move (MET at 01:49 UTC), not a later reading. Token Autopsy tags Why the rule fired with the move's snapshot for the same reason. The newest value appears in the Trading Structure and Before / At move sections |
+| Hot by liquidity: a token with Inflow among the hot pools | Liquidity Flow track record: Inflow faded 6 of 12 at 12h | Different questions. Hot counts what fired on this snapshot; the track record reads what earlier Inflows became. Neither is a forecast, and the screens never present Inflow as a reason to enter |
+| Hot by liquidity: ORDYNALS hot, 3 of 5 | Its state: Zombie, 3 of 5 signals | Heat and the Zombie Detector count different things on the same row. A pool can draw broad buying and still trade far above its reserve; the tile text names both |
 | Daily Research Zombie share | Market Pulse Zombie share | The published edition against the newest snapshot. **Since publication** on Daily Research shows both |
 
 ## Moves that flip
@@ -79,5 +84,7 @@ A recovery band for the reserve rule would change results. It needs a methodolog
 
 - States describe observed trading. Zombie signals are heuristics, and manipulation is unproven.
 - Exit Capacity is an estimate by reserve of the main pool, not an execution simulation.
+- Hot by liquidity, Liquidity Flow and the Wallet grade count readings. They move no state and are not advice to enter or exit.
+- Who traded is counted, not named: no wallet is called a whale, a bot or an insider.
 - No figure is a probability or a forecast. Whether a state says anything about the next day is what the Forward Test checks, and its result is published whatever it shows.
 - Hand labels: 0 so far ([validation ledger](VALIDATION.md)).

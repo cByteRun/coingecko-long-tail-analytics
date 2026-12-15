@@ -1,6 +1,6 @@
 # Daily Research
 
-Daily Research answers one question: **what changed on the market, and what became of the earlier moves?** It is the publishing workflow for the [Analytics, Data & Media scope](CONCEPT.md#workflows-and-mvp-scope). It has two parts with different lifetimes:
+Daily Research answers the screen question **what is today’s publishable finding, with its evidence and outcome?**: what changed on the market, and what became of the earlier moves. On the current view it also shows the Liquidity map of the newest snapshot ([Liquidity Flow](METHODOLOGY.md#liquidity-flow)). It is the publishing workflow for the [Analytics, Data & Media scope](CONCEPT.md#workflows-and-mvp-scope). It has two parts with different lifetimes:
 
 | Part | Changes when | Stored | Code |
 | --- | --- | --- | --- |
