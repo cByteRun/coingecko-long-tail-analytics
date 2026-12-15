@@ -11,6 +11,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Wallet Check leads with Holdings risk** — holdings show their grade reasons, last lifecycle move, reserve change, position share then and now, fired Zombie signals and large entries where the trade read is complete. The watchlist shows the same trading evidence beside its reference Exit Capacity.
+
 - **Faster screens on slow CPUs** — the header art moves its glyphs with a transform instead of `left`, which had re-laid out the page on every frame (main-thread work while Market Pulse loads, 6× CPU slowdown: 6.1 s → 3.2 s). Number and time formatters are built once, Token Screener counts its presets once per data change, feed tiles share one pool and flow map, and off-screen feed tiles skip layout until scrolled to. Median blocking time from browser long tasks over three loads per build at 6× CPU slowdown and 10 Mbps on the same local API: Lifecycle Feed 2,147 → 1,622 ms, Daily Research 1,579 → 1,373 ms, Market Pulse 1,450 → 1,271 ms and Token Screener 4,182 → 2,419 ms. Token Screener requests both lists and had a later median largest paint (1,680 → 3,992 ms).
 - **Edge cache for shared reads** — on Vercel, snapshot reads without a visit time, watchlist or window carry `CDN-Cache-Control: public, s-maxage=60, stale-while-revalidate=3600`, so Vercel can serve them from the edge. The hourly workflow requests the default reads twice after each successful snapshot and production deployment.
 - **Neon startup** — an up-to-date database checks the latest applied migration with one SQL statement at startup. Previously Drizzle issued five statements, including two DDL checks and an empty transaction. A fresh or older schema still runs the migrations.

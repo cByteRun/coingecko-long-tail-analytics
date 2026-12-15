@@ -75,6 +75,28 @@ describe('pickHoldings', () => {
     expect(picked.toCheck.map((t) => t.mint)).toEqual([mintA, mintC]);
   });
 
+  it('keeps trading evidence from the token read and exposes counts only for complete Golden windows', () => {
+    const signals = [{ key: 'repetition', label: 'Trades per wallet', value: m.signals.repetition, threshold: m.signals.repetition, hit: true, evidence: 'Synthetic signal evidence.' }] satisfies TokenRow['signals'];
+    const golden = {
+      read: 'hold', readAt: info.asOf!, setupAt: info.asOf!, from: info.asOf!, to: info.asOf!,
+      trades: 2, complete: true, flow1h: null, flow6h: null, holders: null, holderChange: null,
+      entries: [
+        { wallet: address, boughtUsd: 100, soldUsd: 0, entryShare: m.golden.entryShare },
+        { wallet: mintB, boughtUsd: 100, soldUsd: 100, entryShare: m.golden.entryShare },
+      ],
+    } satisfies NonNullable<TokenRow['metrics']['golden']>;
+    const token = row(mintA, 'Alive', 50000);
+    const read = (complete: boolean) => holdingRows(picked, new Map([[mintA, {
+      row: { ...token, signals, metrics: { ...token.metrics, golden: { ...golden, complete } } },
+      source: 'snapshot' as const,
+    }]]), 'seed')[0];
+
+    expect(read(true).signals).toEqual(signals);
+    expect(read(true).largeEntries).toEqual({ of: 2, held: 1, read: 'hold', at: info.asOf });
+    expect(JSON.stringify(read(true))).not.toContain(address);
+    expect(read(false).largeEntries).toBeUndefined();
+  });
+
   it('measures each position against its main pool reserve', () => {
     const found = new Map([[mintA, { row: row(mintA, 'Zombie', 5000), source: 'snapshot' as const }]]);
     const holdings = holdingRows(picked, found, 'seed');

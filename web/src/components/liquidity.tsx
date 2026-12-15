@@ -72,7 +72,7 @@ export function FlowStrip({ flow, className }: { flow?: LiquidityFlow; className
 }
 
 /** Table cell: level, meter, reserve then and now, and the depth or entry marks behind it. */
-export function FlowCell({ flow }: { flow?: LiquidityFlow }) {
+export function FlowCell({ flow, showEntries = true }: { flow?: LiquidityFlow; showEntries?: boolean }) {
   if (!flow) return <span className="text-[10.5px] text-muted-foreground">—</span>;
   return (
     <span className="flex w-[7.25rem] flex-col items-start gap-1">
@@ -81,7 +81,7 @@ export function FlowCell({ flow }: { flow?: LiquidityFlow }) {
       {flow.reserveBefore != null && flow.reserveNow != null
         ? <span className="text-[10.5px] text-muted-foreground num">{usd(flow.reserveBefore)} → {usd(flow.reserveNow)} · {Math.round(flow.hours ?? 0)}h</span>
         : <span className="text-[10.5px] text-muted-foreground">no earlier reading</span>}
-      {flow.entries && <span className="inline-flex items-center gap-1 text-[10.5px] text-golden num" title="Large entries of the Golden read that still hold"><Users className="size-3" />{flow.entries.held}/{flow.entries.of} large entries hold</span>}
+      {showEntries && flow.entries && <span className="inline-flex items-center gap-1 text-[10.5px] text-golden num" title="Large entries of the Golden read that still hold"><Users className="size-3" />{flow.entries.held}/{flow.entries.of} large entries hold</span>}
     </span>
   );
 }

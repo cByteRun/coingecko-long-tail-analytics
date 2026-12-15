@@ -438,6 +438,10 @@ export interface WalletHolding {
   state: State | null;
   code: StateCode | null;
   score: number | null;
+  /** Main-pool Zombie Detector inputs from the same read as the state. */
+  signals?: Signal[];
+  /** Counts from the stored Golden trade window, with wallet addresses omitted. */
+  largeEntries?: { of: number; held: number; read: GoldenEvidence['read']; at: string };
   reason: string;
   reserveUsd: number | null;
   /** Position value ÷ main pool reserve. */

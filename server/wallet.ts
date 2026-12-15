@@ -9,6 +9,7 @@ import { format, say, slot, type Slots } from './copy/render.ts';
 import { heldSince, latestSnapshot, meta, moveChecks, observationsNear, outcomeTable, rowsOf } from './store.ts';
 import { fourReads } from '../shared/regime.ts';
 import { regimeSummary } from './lifecycle/regime.ts';
+import { entryHolds } from './lifecycle/flow.ts';
 import { liquidityFlow } from './lifecycle/liquidity.ts';
 import { durabilityLevel } from './lifecycle/durability.ts';
 import { liveRow, NotFound } from './views/autopsy.ts';
@@ -89,6 +90,7 @@ export function holdingRows(picked: Picked, found: Map<string, Found>, seed: str
     const hit = found.get(t.mint);
     const row = hit?.row;
     const reserve = row?.metrics.reserveUsd ?? null;
+    const trades = row?.metrics.golden;
     const positionShare = reserve ? t.valueUsd / reserve : null;
     const exit = exitLevel(positionShare);
     const slots: Slots = { share: slot.pct(positionShare), reserve_usd: slot.usd(reserve) };
@@ -96,6 +98,10 @@ export function holdingRows(picked: Picked, found: Map<string, Found>, seed: str
       mint: t.mint, pool: row?.pool ?? null, wallets24h: row?.metrics.wallets?.h24 ?? null, buyers24h: row?.metrics.buyers24h ?? null, sellers24h: row?.metrics.sellers24h ?? null, volume24h: row?.metrics.volume?.h24 ?? null, symbol: row?.symbol || t.symbol, name: row?.name || t.name, image: row?.image ?? null,
       valueUsd: t.valueUsd, share: checkedUsd ? t.valueUsd / checkedUsd : 0, priceChange24h: t.priceChange24h,
       source: hit?.source ?? 'none', state: row?.state ?? null, code: row?.code ?? null, score: row ? row.score : null,
+      ...(row?.signals?.length ? { signals: row.signals } : {}),
+      ...(trades?.complete ? {
+        largeEntries: { of: trades.entries.length, held: trades.entries.filter(entryHolds).length, read: trades.read, at: trades.readAt },
+      } : {}),
       reason: row ? row.reason : say('WALLET_NO_POOL', 'wallet_reason', {}, seed) ?? '',
       reserveUsd: reserve, positionShare, exit,
       exitText: say(`EXIT_${exit.toUpperCase()}`, 'wallet_exit', slots, `${seed}|${t.mint}`) ?? '',
