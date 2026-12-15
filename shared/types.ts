@@ -1223,6 +1223,8 @@ export interface ResearchReport extends ResearchSummary {
   readMinutes: number;
   kpis: { label: string; value: number | null; format: 'usd' | 'count' | 'pct'; change: number | null; changeFormat: 'pct' | 'pp' }[];
   series: { t: number; reserve: number; volume: number }[];
+  /** Cohort table re-read from the exact publication snapshot while it is retained. */
+  launchpadAges?: SurvivalStudy['launchpadAges'];
   whatHappened: string;
   whyItMatters: string;
   evidence: { label: string; text: string }[];

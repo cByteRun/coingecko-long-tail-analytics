@@ -5,9 +5,9 @@ import { etag } from 'hono/etag';
 import { timing } from 'hono/timing';
 import { z } from 'zod';
 import { CoinGeckoError } from './coingecko.ts';
-import { dexMapShare, marketShare, moveConfirmationShare, researchCard, researchPost, researchThread, survivalShare, tokenShare } from './media/card.ts';
-import { marketShareTopics, tokenShareTopics, type MarketShareTopic, type TokenShareTopic } from '../shared/share.ts';
-import { createReport, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
+import { dexMapShare, editionFindingShare, marketShare, moveConfirmationShare, researchCard, researchPost, researchThread, survivalShare, tokenShare } from './media/card.ts';
+import { marketShareTopics, researchShareTopics, tokenShareTopics, type MarketShareTopic, type ResearchShareTopic, type TokenShareTopic } from '../shared/share.ts';
+import { createReport, editionLaunchpads, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
 import { takeSnapshot } from './snapshot.ts';
 import { NotFound, tokenChart } from './views/autopsy.ts';
 import { pulse } from './views/pulse.ts';
@@ -270,11 +270,43 @@ app.get('/api/share/research/:id', async (c) => {
   }));
 });
 
+const editionTopic = z.custom<ResearchShareTopic>((value) => typeof value === 'string' && Object.hasOwn(researchShareTopics, value));
+const editionParams = z.object({ id: uuid, topic: editionTopic });
+const editionCard = (id: string, topic: ResearchShareTopic) => cachedCard(`edition|${id}|${topic}`, async () => {
+  const report = await readReport(id);
+  if (!report) throw new NotFound('Report not found.');
+  const launchpadAges = topic === 'cohorts' ? await editionLaunchpads(report) : undefined;
+  const card = await editionFindingShare({ ...report, launchpadAges }, topic);
+  if (!card) throw new NotFound('This edition has insufficient evidence for this share.');
+  return card;
+});
+app.get('/api/research/:id/share/:topic', async (c) => {
+  const { id, topic } = editionParams.parse(c.req.param());
+  return c.json(await editionCard(id, topic));
+});
+app.get('/api/share/research/:id/:topic', async (c) => {
+  const { id, topic } = editionParams.parse(c.req.param());
+  const { title, anchor } = researchShareTopics[topic];
+  const card = await editionCard(id, topic);
+  c.header('content-security-policy', unfurlCsp);
+  c.header('cache-control', 'public, max-age=600');
+  return c.html(unfurlHtml({ title: `${title} · Token Pulse`, description: card.headline,
+    image: `/api/share/research/${id}/${topic}/card.png`, target: `/research/${id}#${anchor}`, origin: publicOrigin(c) }));
+});
+app.get('/api/share/research/:id/:topic/card.png', async (c) => {
+  const { id, topic } = editionParams.parse(c.req.param());
+  const { png } = await editionCard(id, topic);
+  return c.body(new Uint8Array(Buffer.from(png, 'base64')), 200, {
+    'content-type': 'image/png', 'cache-control': 'public, max-age=86400', 'cross-origin-resource-policy': 'cross-origin',
+  });
+});
+
 /** A report as published plus what changed since, read from the newer snapshots. */
 const withUpdate = async (stored: ResearchReport | null) => {
   if (!stored) return null;
   const report = await withRead(stored);
-  return { ...report, share: researchPost(report), thread: researchThread(report), update: await reportUpdate(report) ?? undefined };
+  const [update, launchpadAges] = await Promise.all([reportUpdate(report), editionLaunchpads(report)]);
+  return { ...report, launchpadAges, share: researchPost(report), thread: researchThread(report), update: update ?? undefined };
 };
 // The published edition stays as published; `now` is the read of the newest snapshot, rendered on request.
 app.get('/api/research', async (c) => {

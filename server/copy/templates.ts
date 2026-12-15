@@ -908,6 +908,12 @@ export const templates: Template[] = [
   t('COV_TAG_EXIT', 'read_tag', 'No reserve to compare'),
 
   // Cards and X drafts.
+  t('SHARE_EDITION_TREND', 'x_post', 'Solana trending pools, {{days}}d of snapshots: reserve {{reserve_change}}, 24h volume {{volume_change}}.'),
+  t('SHARE_EDITION_TREND_VALUES', 'x_post', 'Reserve {{reserve_before}} to {{reserve_now}}. 24h volume {{volume_before}} to {{volume_now}}.'),
+  t('SHARE_EDITION_TREND_SCOPE', 'notice', 'CoinGecko trending membership can change between snapshots'),
+  t('SHARE_EDITION_COHORT', 'x_post', 'Solana launches aged {{age}}d or more: {{first_active}} of {{first_n}} on {{first}} and {{last_active}} of {{last_n}} on {{last}} read Active.'),
+  t('SHARE_EDITION_COHORT_ONE', 'x_post', 'Solana launches aged {{age}}d or more: {{first_active}} of {{first_n}} on {{first}} read Active.'),
+  t('SHARE_EDITION_COHORT_SCOPE', 'notice', 'Observed classified launches · age groups overlap'),
   t('SHARE_FEED_MOVE', 'x_post', '{{ticker}} (Solana): {{from_state}} to {{to_state}} at {{moved_at}}.'),
   t('SHARE_FEED_PAIR', 'x_post', '{{metric}}: {{before}} → {{after}}.'),
   t('SHARE_FEED_WALLET_SHIFT', 'x_post', '{{ticker}}: the five busiest wallets made {{before}} → {{after}} of observed volume around the move.'),

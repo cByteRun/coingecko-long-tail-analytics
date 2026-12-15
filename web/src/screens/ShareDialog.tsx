@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { LoadingPanel } from '@/components/loading';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { get } from '@/lib/api';
-import { marketShareTopics, tokenShareTopics, xLength, xLimit, type MarketShareTopic, type TokenShareTopic } from '@shared/share';
+import { marketShareTopics, researchShareTopics, tokenShareTopics, xLength, xLimit, type MarketShareTopic, type ResearchShareTopic, type TokenShareTopic } from '@shared/share';
 import { attributedPost, researchPng, researchPost } from '@/lib/format';
 
 const timeoutMs = 10_000;
@@ -112,6 +112,18 @@ export function DexMapShareButton({ snapshot, mints, query }: { snapshot: number
         body: { snapshot, mints }, title: 'Liquidity by DEX', filename: `token-pulse-dex-map-${snapshot}.png` });
     }}><Share2 /> Share DEX map</Button>
     {source && <ShareDialog live={source} open onOpenChange={(open) => { if (!open) setSource(undefined); }} />}
+  </>;
+}
+
+export function ResearchFindingShare({ reportId, topic, label }: { reportId: string; topic: ResearchShareTopic; label: string }) {
+  const [open, setOpen] = useState(false);
+  const { title, anchor } = researchShareTopics[topic];
+  return <>
+    <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}><Share2 /> {label}</Button>
+    {open && <ShareDialog open onOpenChange={setOpen} live={{ title,
+      api: `/api/research/${reportId}/share/${topic}`, path: `/research/${reportId}#${anchor}`,
+      link: `/api/share/research/${reportId}/${topic}`, filename: `token-pulse-${topic}-${reportId}.png`,
+    }} />}
   </>;
 }
 

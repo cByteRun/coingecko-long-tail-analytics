@@ -6,10 +6,9 @@ import { Bar, ComposedChart, Line, ResponsiveContainer, Tooltip as ChartTooltip,
 import type { ResearchReport, ResearchSummary, ResearchUpdate, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ShareDialog } from './ShareDialog';
+import { ResearchFindingShare, ShareDialog } from './ShareDialog';
 import { screenQuestion, Attribution, Emphasis, Empty, Finding, PageHeader, StateBadge, TokenAvatar, Marked } from '@/components/common';
-import { useLiquidity, useResearch } from '@/lib/api';
-import { LiquidityMapPanel } from '@/components/liquidity';
+import { useResearch } from '@/lib/api';
 import { methodology } from '@shared/methodology';
 import { ago, count, dateTime, day, pct, pp, signedPct, usd, researchBrief, researchThread } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -24,13 +23,16 @@ function Title({ report, className }: { report: ResearchSummary; className?: str
   return <h2 className={className}><Emphasis text={report.title} highlight={report.highlight} /></h2>;
 }
 
-function Article({ report }: { report: ResearchReport }) {
+function Article({ report, onShare }: { report: ResearchReport; onShare: () => void }) {
   const icons = [Droplet, BarChart3, Users, Layers, RefreshCw];
   return (
     <Card id="edition-evidence" className="min-w-0 scroll-mt-20 border-primary/25 p-4 sm:p-5">
-      <p className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-        <FileText className="size-4 text-primary" /> Research brief <span>· published {dateTime(report.asOf)} UTC</span>
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+          <FileText className="size-4 text-primary" /> Research brief <span>· published {dateTime(report.asOf)} UTC</span>
+        </p>
+        <Button size="sm" onClick={onShare}><Share2 /> Share edition</Button>
+      </div>
       <EditionFreshness report={report} />
       <Title report={report} className="mt-2 text-2xl leading-tight font-bold tracking-tight sm:text-[30px]" />
       <section className="mt-4" aria-label="Edition evidence">
@@ -48,10 +50,13 @@ function Article({ report }: { report: ResearchReport }) {
           })}
         </dl>
       </section>
-      <div className="mt-3 rounded-lg border bg-background/40 p-3">
+      <div id="edition-trend" className="mt-3 scroll-mt-20 rounded-lg border bg-background/40 p-3">
         <div className="flex min-w-0 flex-col">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><p className="text-[14px] font-semibold">Trending Liquidity &amp; Volume (7D)</p>
-            <span className="flex gap-3 text-[11.5px] text-foreground/85"><span className="flex items-center gap-1"><span className="size-2 rounded-full bg-primary" />Liquidity</span><span className="flex items-center gap-1"><span className="size-2 rounded-full bg-dormant" />Volume 24h</span></span></div>
+            <span className="flex flex-wrap items-center gap-3 text-[11.5px] text-foreground/85"><span className="flex items-center gap-1"><span className="size-2 rounded-full bg-primary" />Liquidity</span><span className="flex items-center gap-1"><span className="size-2 rounded-full bg-dormant" />Volume 24h</span>
+              {report.series.length > 1 && report.series[0].reserve > 0 && report.series[0].volume > 0 &&
+                <ResearchFindingShare reportId={report.id} topic="trend" label="Share liquidity trend" />}
+            </span></div>
           {report.series.length < 2 ? <Empty className="mt-3 min-h-[170px] flex-1">The chart fills with every hourly snapshot ({report.series.length} so far).</Empty> : (
             <ResponsiveContainer width="100%" height={190}>
               <ComposedChart data={report.series} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
@@ -248,7 +253,6 @@ export function Research() {
   const [threadCopied, setThreadCopied] = useState(false);
   const [briefCopied, setBriefCopied] = useState(false);
   const { data, error, isLoading } = useResearch(id);
-  const liquidity = useLiquidity();
   return (
     <div className="flex flex-col gap-3">
       <PageHeader question={screenQuestion.research} art={{ from: 'Snapshots', to: 'Edition' }} title="Daily Research" description="A dated onchain research edition written by rules from the snapshot: the finding, its evidence and launchpad survival, ready to post as an X thread or a research brief."
@@ -265,25 +269,25 @@ export function Research() {
           await navigator.clipboard.writeText(researchBrief(data.report, new URL(`/research/${data.report.id}`, location.origin).href));
           setBriefCopied(true); setTimeout(() => setBriefCopied(false), 1500);
         }}><FileText /> {briefCopied ? 'Brief copied' : 'Copy research brief'}</Button>
-        <Button disabled={!data?.report} onClick={() => setShareOpen(true)}><Share2 /> Share brief</Button>
       </PageHeader>
       {error && <Empty>{(error as Error).message}</Empty>}
       {isLoading && <LoadingPanel title="Loading Daily Research…" detail="Reading the saved brief, snapshot evidence and report library." />}
       {data && !data.report && <Empty className="h-[300px]">The first report is written right after the first snapshot.</Empty>}
-      {/* The current read follows the newest snapshot; the published edition below stays as published. */}
-      {!id && data?.now && <CurrentRead now={data.now} />}
-      {!id && liquidity.data?.meta.asOf && <LiquidityMapPanel id="liquidity-map" data={liquidity.data} />}
       {data?.report && (
         <div className="grid min-w-0 gap-3">
-          {!id && data.now && <h2 className="flex items-center gap-2 px-1 pt-1 text-[15px] font-semibold"><FileText className="size-4 text-primary" /> Published edition <span className="text-[12px] font-normal text-muted-foreground">Fixed at its snapshot, shared as published</span></h2>}
-          <Article report={data.report} />
-          <LaunchpadLadder />
+          <Article report={data.report} onShare={() => setShareOpen(true)} />
+          <LaunchpadLadder report={data.report} />
           <TokensToWatch report={data.report} />
           <Library items={data.library} current={data.report.id} />
           <Attribution asOf={data.report.asOf} />
           <ShareDialog key={data.report.id} open={shareOpen} onOpenChange={setShareOpen} reportId={data.report.id} />
         </div>
       )}
+      {!id && data?.now && <CurrentRead now={data.now} />}
+      {!id && <div className="flex flex-wrap gap-2">
+        <Button variant="outline" asChild><Link to="/pulse#liquidity-map"><Droplet /> Live liquidity map</Link></Button>
+        <Button variant="outline" asChild><Link to="/pulse#liquidity-track">Earlier flow outcomes</Link></Button>
+      </div>}
     </div>
   );
 }

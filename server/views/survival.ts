@@ -42,6 +42,11 @@ function byAge(rows: TokenRow[], now: number) {
   });
 }
 
+export function launchpadAgeRows(rows: TokenRow[], now: number): SurvivalStudy['launchpadAges'] {
+  return segmentRates(rows, (row) => row.launchpad).slice(0, 4)
+    .map((row) => ({ name: row.name, ages: byAge(rows.filter((token) => token.launchpad === row.name), now) }));
+}
+
 export async function survival(filter: CohortFilter): Promise<SurvivalStudy> {
   const snapshot = await latestSnapshot();
   const info = await meta(snapshot);
@@ -155,7 +160,7 @@ export async function survival(filter: CohortFilter): Promise<SurvivalStudy> {
     curves: segments.map(({ key, label, list }) => ({ key, label, n: list.length, points: curve(list, now) })),
     launchpads,
     ages: byAge(rows, now),
-    launchpadAges: launchpads.slice(0, 4).map((row) => ({ name: row.name, ages: byAge(rows.filter((token) => token.launchpad === row.name), now) })),
+    launchpadAges: launchpadAgeRows(rows, now),
     breakdown: combos,
     markers: snapshot ? await liquidityTrack(snapshot.asOf, await rowsOf(snapshot.id)) : null,
     flow: {

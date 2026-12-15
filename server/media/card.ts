@@ -5,7 +5,7 @@ import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import { methodology, states } from '../../shared/methodology.ts';
 import { walletMapSide } from '../../shared/participants.ts';
-import { fitPost, fitsPost, marketShareTopics, tokenShareTopics, xLength, xLimit, type MarketShareTopic, type TokenShareTopic } from '../../shared/share.ts';
+import { fitPost, fitsPost, marketShareTopics, researchShareTopics, tokenShareTopics, xLength, xLimit, type MarketShareTopic, type ResearchShareTopic, type TokenShareTopic } from '../../shared/share.ts';
 import type { Autopsy, FlowRow, HeatKey, LineKind, LiquidityMap, Meta, Pulse, ResearchReport, State, SurvivalStudy, WatchGrade, WhoGroup } from '../../shared/types.ts';
 import { dexMapReading, mapJitter, type DexMapRow } from '../../shared/dex-map.ts';
 import { peerSpan } from '../../shared/peer-map.ts';
@@ -103,6 +103,8 @@ type Column =
   | { title: string; divergence: { label: string; detail: string; value: number; text: string }[] }
   | { title: string; tracks: { label: string; detail: string; segments: { count: number; color: string }[] }[]; legend: { label: string; color: string }[] }
   | { title: string; heat: { label: string; fired: boolean | null }[] }
+  | { title: string; timeline: { t: number; value: number }[]; tone: string }
+  | { title: string; ageTable: NonNullable<ResearchReport['launchpadAges']> }
   | { title: string; tokens: { symbol: string; state: State; grade?: WatchGrade }[] };
 
 interface CardModel {
@@ -174,6 +176,28 @@ function column(item: Column): Node {
       h('div', { alignItems: 'baseline', gap: 10 },
         h('div', { fontSize: 26, fontWeight: 800, color: ink.text }, kpi.value),
         kpi.change ? h('div', { fontSize: 16, fontWeight: 700, color: kpi.up == null ? ink.muted : kpi.up ? '#14f195' : '#ff5d6c' }, kpi.change) : null))));
+  } else if ('timeline' in item) {
+    const w = 480, height = 142;
+    const first = item.timeline[0], last = item.timeline.at(-1)!;
+    const values = item.timeline.map((point) => point.value);
+    const min = Math.min(...values), max = Math.max(...values);
+    const points = item.timeline.map((point) => `${4 + (point.t - first.t) / (last.t - first.t || 1) * (w - 8)},${max === min ? height / 2 : 8 + (max - point.value) / (max - min) * (height - 16)}`).join(' ');
+    body.push(h('div', { justifyContent: 'space-between', alignItems: 'baseline' },
+      h('span', { fontSize: 17, color: ink.soft }, format(first.value, 'usd')),
+      h('span', { fontSize: 26, fontWeight: 800, color: item.tone }, format(last.value, 'usd'))));
+    body.push({ type: 'svg', props: { width: '100%', height, viewBox: `0 0 ${w} ${height}`, preserveAspectRatio: 'none', children: [
+      { type: 'rect', props: { width: w, height, rx: 8, fill: '#0b0d16' } },
+      { type: 'line', props: { x1: 4, x2: w - 4, y1: height / 2, y2: height / 2, stroke: ink.line } },
+      { type: 'polyline', props: { points, fill: 'none', stroke: item.tone, strokeWidth: 3 } },
+    ] } });
+    body.push(h('div', { justifyContent: 'space-between', fontSize: 14, color: ink.soft },
+      h('span', {}, new Date(first.t).toISOString().slice(5, 10)), h('span', {}, new Date(last.t).toISOString().slice(5, 10))));
+  } else if ('ageTable' in item) {
+    const cell = (text: string, color = ink.soft, bold = false) => h('div', { flex: 1, minWidth: 0, color, fontWeight: bold ? 800 : 400 }, text);
+    body.push(h('div', { gap: 8, fontSize: 14 }, cell('Launchpad'), ...item.ageTable[0].ages.map((age) => cell(`${age.days}+ days`))));
+    item.ageTable.forEach((pad) => body.push(h('div', { gap: 8, padding: '9px 8px', borderRadius: 6, background: '#0b0d16', fontSize: 18 },
+      cell(pad.name, ink.text, true), ...pad.ages.map((age) => cell(age.enough ? `${age.active} of ${age.n} · ${format(age.active / age.n, 'pct')}` : `n=${age.n} · too few`,
+        age.enough ? stateHue.Alive : ink.muted, age.enough)))));
   } else if ('heat' in item) {
     item.heat.forEach((signal) => body.push(h('div', { justifyContent: 'space-between', gap: 6, fontSize: 17 },
       h('span', { color: ink.soft }, signal.label),
@@ -983,4 +1007,48 @@ export async function researchCard(report: ResearchReport): Promise<Buffer> {
     ],
     notices: [say('NOTE_ZOMBIE', 'notice', {}, seed), say('NOTE_MARKS', 'notice', {}, seed)],
   });
+}
+
+export async function editionFindingShare(report: ResearchReport, topic: ResearchShareTopic) {
+  const { asOf, series, launchpadAges } = report;
+  const seed = `${report.id}|${topic}`;
+  const sayPost = (code: string, slots: Slots) => say(code, 'x_post', slots, seed);
+  let headline: string | null;
+  let dek: string | null = null;
+  let columns: Column[];
+  let notice: string | null;
+  if (topic === 'trend') {
+    const points = series.filter((point) => point.t <= Date.parse(asOf));
+    const first = points[0], last = points.at(-1);
+    if (!first || !last || last.t <= first.t || first.reserve <= 0 || first.volume <= 0) return null;
+    headline = sayPost('SHARE_EDITION_TREND', {
+      days: slot.num((last.t - first.t) / 86400000), reserve_change: slot.change(last.reserve / first.reserve - 1),
+      volume_change: slot.change(last.volume / first.volume - 1),
+    });
+    dek = sayPost('SHARE_EDITION_TREND_VALUES', { reserve_before: slot.usd(first.reserve), reserve_now: slot.usd(last.reserve),
+      volume_before: slot.usd(first.volume), volume_now: slot.usd(last.volume) });
+    columns = [
+      { title: 'Trending pool reserve · USD', timeline: points.map(({ t, reserve }) => ({ t, value: reserve })), tone: stateHue.Alive },
+      { title: 'Trending 24h volume · USD', timeline: points.map(({ t, volume }) => ({ t, value: volume })), tone: '#b99bff' },
+    ];
+    notice = say('SHARE_EDITION_TREND_SCOPE', 'notice', {}, seed);
+  } else {
+    if (!launchpadAges?.length) return null;
+    const ages = launchpadAges[0].ages.map((age) => age.days).reverse();
+    const ranked = ages.map((days) => launchpadAges.flatMap((row) => row.ages.filter((age) => age.days === days && age.enough)
+      .map((age) => ({ ...age, name: row.name }))).sort((a, b) => b.active / b.n - a.active / a.n));
+    const comparison = ranked.find((group) => group.length >= 2) ?? ranked.find((group) => group.length);
+    if (!comparison) return null;
+    const first = comparison[0], last = comparison.at(-1)!;
+    headline = sayPost(comparison.length > 1 ? 'SHARE_EDITION_COHORT' : 'SHARE_EDITION_COHORT_ONE', {
+      age: slot.count(first.days), first: slot.text(first.name), first_active: slot.count(first.active), first_n: slot.count(first.n),
+      last: slot.text(last.name), last_active: slot.count(last.active), last_n: slot.count(last.n),
+    });
+    columns = [{ title: 'Active at publication · count and share by minimum age', ageTable: launchpadAges }];
+    notice = say('SHARE_EDITION_COHORT_SCOPE', 'notice', {}, seed);
+  }
+  if (!headline) return null;
+  const png = await renderModel({ feature: true, label: 'Daily Research', asOf, subject: { title: researchShareTopics[topic].title },
+    headline, dek, columns, notices: [notice] });
+  return { headline, dek, state: '', post: topicPost(asOf, headline, dek, seed), png: png.toString('base64') };
 }

@@ -6,6 +6,7 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **Share Daily Research findings** — an edition now exports its trending reserve and volume change (`trend`) and Launchpad survival by age (`cohorts`) as attributed PNGs and X drafts through `GET /api/research/{id}/share/{topic}`, with a public preview at `/api/share/research/{id}/{topic}`.
 - **Hourly snapshot from GitHub Actions** — `.github/workflows/snapshot.yml` calls `/api/cron/snapshot` with `CRON_SECRET` every hour (repository secrets `TOKEN_PULSE_URL` and `CRON_SECRET`), so the hosted app keeps hourly history on the Vercel Hobby plan.
 - **Lifecycle Feed evidence cards** — share the recorded before/at metrics of a move, the wallets and volume around it, or the pool's depth. The new Market context block also exports the biggest token and DEX reserve changes.
 - **Share Market Pulse evidence** — Liquidity Map exports paired reserve changes by DEX, and Move Confirmation exports the next-snapshot outcomes for the current scope and window. Hot by liquidity includes individual heat checks, and the flow track record compares historical outcomes with unread counts shown separately. Liquidity Map sits directly below the hot pools.

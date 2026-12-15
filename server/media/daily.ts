@@ -11,6 +11,13 @@ import { reports } from '../db/schema.ts';
 import { dataChanged, latestSnapshot, lifecycleMoves, recentTransitions, rowsOf, snapshotAt, snapshotNear, trendingSeries } from '../store.ts';
 import { pickWatch, watchCoverage, watchLens, watchRow } from '../copy/watch.ts';
 import { ageDays, day, launchCohort, segmentRates, share } from '../views/common.ts';
+import { launchpadAgeRows } from '../views/survival.ts';
+
+export async function editionLaunchpads(report: ResearchReport) {
+  const snapshot = await snapshotAt(new Date(report.asOf));
+  if (snapshot?.asOf.toISOString() !== report.asOf) return undefined;
+  return launchpadAgeRows(launchCohort(await rowsOf(snapshot.id)).filter((row) => row.state !== 'Unknown'), snapshot.asOf.getTime());
+}
 
 const sum = (rows: TokenRow[], pick: (row: TokenRow) => number | null) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
 

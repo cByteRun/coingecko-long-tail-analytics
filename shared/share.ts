@@ -22,6 +22,11 @@ export const marketShareTopics = {
   confirm: { title: 'Move Confirmation', anchor: 'move-confirmation' },
 } as const;
 export type MarketShareTopic = keyof typeof marketShareTopics;
+export const researchShareTopics = {
+  trend: { title: 'Trending liquidity and volume', anchor: 'edition-trend' },
+  cohorts: { title: 'Launchpad survival by age', anchor: 'launchpad-survival' },
+} as const;
+export type ResearchShareTopic = keyof typeof researchShareTopics;
 /** X post budget shared by the server, which assembles the lines, and the share dialog, which adds the footer and page link. */
 export const xLimit = 280;
 export const xFooter = 'Powered by CoinGecko API @coingecko_api\nhttps://www.coingecko.com/en/api';

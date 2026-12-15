@@ -1,30 +1,28 @@
 import { Link } from 'react-router';
 import { Layers } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { Emphasis, Empty, InfoTip, Marked } from '@/components/common';
+import { Empty, InfoTip } from '@/components/common';
 import { LaunchpadMark } from '@/components/launchpad';
-import { useSurvival } from '@/lib/api';
 import { methodology } from '@shared/methodology';
+import type { ResearchReport } from '@shared/types';
+import { ResearchFindingShare } from '@/screens/ShareDialog';
 import { count, dateTime, pct } from '@/lib/format';
 
 /**
- * Daily Research: which launchpads' launches are still active at each age. Counts come from `/api/survival` at its
- * latest snapshot; the headline is the server's narrative. A cell under `cohortAges.min` launches shows no share.
+ * The age comparison uses the edition's publication snapshot. Thin cells show only the sample size.
  */
-export function LaunchpadLadder() {
-  const { data, isLoading } = useSurvival({});
-  if (isLoading) return null;
-  const rows = data?.launchpadAges ?? [];
-  const ages = data?.ages.map((age) => age.days) ?? [];
+export function LaunchpadLadder({ report }: { report: ResearchReport }) {
+  const rows = report.launchpadAges ?? [];
+  const ages = rows[0]?.ages.map((age) => age.days) ?? [];
   return (
     <Card id="launchpad-survival" className="min-w-0 scroll-mt-20 p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold"><Layers className="size-5 text-primary" /> Launchpad survival by age
-          <InfoTip>Each cell counts the observed launches of that launchpad at least that many days old and how many read Active (Golden, Alive, Reviving or Declining) in the latest snapshot. The cohort starts when Token Pulse first sees a pool. A share needs {methodology.cohortAges.min} launches.</InfoTip></h2>
-        {data && <span className="text-[12px] text-muted-foreground">{count(data.meta.snapshots)} snapshots · latest {data.meta.asOf ? dateTime(data.meta.asOf) : "—"} UTC · {data.meta.methodology}</span>}
+          <InfoTip>Each cell counts the observed classified launches at least that many days old and how many read Active (Golden, Alive, Reviving or Declining) at publication. The cohort starts when Token Pulse first sees a pool. A share needs {methodology.cohortAges.min} launches.</InfoTip></h2>
+        {rows.some((row) => row.ages.some((age) => age.enough)) && <ResearchFindingShare reportId={report.id} topic="cohorts" label="Share launchpad comparison" />}
       </div>
-      {data?.narrative.headline && <p className="mt-1.5 text-[13.5px] leading-relaxed"><Emphasis text={data.narrative.headline} highlight={data.narrative.highlight} /> <span className="text-foreground/80"><Marked text={data.narrative.body} /></span></p>}
-      {!rows.length ? <Empty className="mt-3 h-[140px]">No launch cohort yet.</Empty> : (
+      <p className="mt-1 text-xs text-muted-foreground">Publication snapshot {dateTime(report.asOf)} UTC</p>
+      {!rows.length ? <Empty className="mt-3 h-[100px]">Launchpad evidence is unavailable for this edition.</Empty> : (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[520px] border-separate border-spacing-y-1.5 text-[12.5px]">
             <thead><tr className="text-left text-[11px] text-muted-foreground">
