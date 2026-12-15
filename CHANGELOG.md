@@ -2,7 +2,7 @@
 
 All notable changes to Token Pulse are recorded here, newest first, grouped by date (UTC). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): each date lists **Added**, **Changed**, **Fixed** and **Removed**, in that order, and leaves out empty groups. Token Pulse ships from `main` and has no release numbers; analytical rules carry the methodology version from [shared/methodology.ts](shared/methodology.ts), whose full record is the [Version history](docs/METHODOLOGY.md#version-history). How to write an entry: [Changelog rules](AGENTS.md#keeping-the-changelog).
 
-## Unreleased
+## 2026-12-15
 
 ### Added
 
