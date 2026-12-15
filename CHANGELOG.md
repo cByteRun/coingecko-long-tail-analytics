@@ -6,12 +6,16 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **Focused share cards** — Wallet Check shares public token and reserve evidence from the checked snapshot, Daily Research shares its published trending Zombie count, and Survival Study exports the selected minimum-age launchpad comparison with a pinned evidence link.
+
 - **My Watchlist** — `/watchlist` checks saved tokens for lifecycle moves, liquidity outflow and Low Exit Capacity without a wallet address. **Watchlist moves** opens the filtered Lifecycle Feed.
 
 - **`GET /api/tokens?view=lite`** — the token list without each row's `read`, `why`, `reason`, signal evidence and price path: 2.15 MB of JSON versus 4.53 MB for the full list (353 KB versus 506 KB gzip) on the 1,340-token snapshot at 11:21 UTC on 2026-12-15. The header, memory bar, ticker, Feed lanes, flow badges, Survival Study and the Autopsy picker read it, so only Token Screener and the Wallet Check watchlist load the full list.
 - **How to use Token Pulse** — a new `/guide` screen, opened from the top of the left rail and the top-bar menu: the five-step daily routine (Market Pulse, Lifecycle Feed, Token Autopsy, Wallet Check, share), what to filter in Token Screener when you hold or trade a token, a path for writers, the seven states, and the notice that readings are signals, not advice.
 
 ### Changed
+
+- **Daily Research edition PNG** — the card leads with publication reserve, 24h volume and prior-day changes, with a reserve chart and the evidence behind the Zombie headline.
 
 - **Lifecycle Track Record and Forward Test** — Market Pulse shows the elapsed snapshot interval and adds a horizon selector, pool-age counts, p-values and coverage for saved forward grades.
 

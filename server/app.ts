@@ -5,9 +5,10 @@ import { etag } from 'hono/etag';
 import { timing } from 'hono/timing';
 import { z } from 'zod';
 import { CoinGeckoError } from './coingecko.ts';
-import { dexMapShare, editionFindingShare, marketShare, moveConfirmationShare, researchCard, researchPost, researchThread, survivalShare, tokenShare } from './media/card.ts';
-import { marketShareTopics, researchShareTopics, tokenShareTopics, type MarketShareTopic, type ResearchShareTopic, type TokenShareTopic } from '../shared/share.ts';
+import { dexMapShare, editionFindingShare, marketShare, moveConfirmationShare, researchCard, researchPost, researchThread, survivalAgeShare, survivalShare, tokenShare } from './media/card.ts';
+import { marketShareTopics, researchPng, researchShareTopics, tokenShareTopics, type MarketShareTopic, type ResearchShareTopic, type TokenShareTopic } from '../shared/share.ts';
 import { createReport, editionLaunchpads, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
+import { rowsOf } from './store.ts';
 import { takeSnapshot } from './snapshot.ts';
 import { NotFound, tokenChart } from './views/autopsy.ts';
 import { pulse } from './views/pulse.ts';
@@ -184,13 +185,24 @@ const survivalFilters = (q: Record<string, string | undefined>) => ({
   launchpad: q.launchpad || undefined, dex: q.dex || undefined, sector: q.sector || undefined,
   days: q.days ? Number(q.days) : undefined, age: q.age || undefined,
 });
-app.get('/api/survival', async (c) => c.json(await survival(survivalFilters(c.req.query()))));
-app.get('/api/survival/share', async (c) => {
-  const filters = survivalFilters(c.req.query());
-  const scope = [filters.launchpad, filters.dex, filters.sector, filters.age]
-    .filter((value): value is string => !!value).map((value) => value.slice(0, 32));
-  return c.json(await survivalShare(await survival(filters), scope));
-});
+const studyRead = async (query: Record<string, string | undefined>) => {
+  const selected = snapshotId.parse(query.snapshot);
+  const filters = survivalFilters(query);
+  const data = await survival(filters, selected);
+  if (selected != null && !data.meta.asOf) throw new NotFound('Study snapshot not found.');
+  return { filters, data };
+};
+app.get('/api/survival', async (c) => c.json((await studyRead(c.req.query())).data));
+const studyShare = async (query: Record<string, string | undefined>) => {
+  const { data, filters } = await studyRead(query);
+  const scope = Object.entries({ 'Launch source': filters.launchpad, DEX: filters.dex, Sector: filters.sector, 'Age bucket': filters.age })
+    .flatMap(([label, value]) => value ? [`${label}: ${value.slice(0, 32)}`] : []);
+  if (query.minAge === undefined) return survivalShare(data, scope);
+  const card = await survivalAgeShare(data, Number(query.minAge), scope);
+  if (!card) throw new NotFound('This age has insufficient evidence for the comparison.');
+  return card;
+};
+app.get('/api/survival/share', async (c) => c.json(await studyShare(c.req.query())));
 // Share links that unfurl on X and in chat apps: Open Graph page and the same PNG card as the share dialog.
 const shareCard = async (id: string, snapshot: number | undefined, move: string | undefined, topic?: TokenShareTopic) => {
   const view = await readAutopsy(id, snapshot, move);
@@ -281,6 +293,27 @@ app.get('/api/share/token/:mint/card.png', async (c) => {
     'content-type': 'image/png', 'cache-control': selected.data ? 'public, max-age=86400' : 'public, max-age=600', 'cross-origin-resource-policy': 'cross-origin',
   });
 });
+app.get('/api/share/survival', async (c) => {
+  const query = c.req.query();
+  const card = await studyShare(query);
+  const params = new URL(c.req.url).search;
+  c.header('content-security-policy', unfurlCsp);
+  c.header('cache-control', 'public, max-age=600');
+  return c.html(unfurlHtml({
+    title: 'Survival Study · Token Pulse',
+    description: card.post[0] ?? '',
+    image: `/api/share/survival/card.png${params}`,
+    target: `/survival${params}${query.minAge == null ? '#study-insight' : '#launchpads'}`,
+    origin: publicOrigin(c),
+  }));
+});
+app.get('/api/share/survival/card.png', async (c) => {
+  const { png } = await studyShare(c.req.query());
+  return c.body(new Uint8Array(Buffer.from(png, 'base64')), 200, {
+    'content-type': 'image/png', 'cache-control': 'public, max-age=600', 'cross-origin-resource-policy': 'cross-origin',
+  });
+});
+
 app.get('/api/share/research/:id', async (c) => {
   const report = await readReport(uuid.parse(c.req.param('id')));
   if (!report) return c.json({ error: 'Report not found.' }, 404);
@@ -288,7 +321,7 @@ app.get('/api/share/research/:id', async (c) => {
   c.header('cache-control', 'public, max-age=3600');
   return c.html(unfurlHtml({
     title: `${report.title} · Token Pulse`, description: report.dek || report.highlight || '',
-    image: `/api/research/${report.id}/card.png`, target: `/research/${report.id}`, origin: publicOrigin(c),
+    image: researchPng(report.id), target: `/research/${report.id}`, origin: publicOrigin(c),
   }));
 });
 
@@ -298,7 +331,8 @@ const editionCard = (id: string, topic: ResearchShareTopic) => cachedCard(`editi
   const report = await readReport(id);
   if (!report) throw new NotFound('Report not found.');
   const launchpadAges = topic === 'cohorts' ? await editionLaunchpads(report) : undefined;
-  const card = await editionFindingShare({ ...report, launchpadAges }, topic);
+  const rows = topic === 'zombie' && report.snapshotId != null ? await rowsOf(report.snapshotId) : [];
+  const card = await editionFindingShare({ ...report, launchpadAges }, topic, rows.filter((row) => row.trendingRank != null));
   if (!card) throw new NotFound('This edition has insufficient evidence for this share.');
   return card;
 });

@@ -882,6 +882,10 @@ export const templates: Template[] = [
   t('COV_TAG_EXIT', 'read_tag', 'No reserve to compare'),
 
   // Cards and X drafts.
+  t('SHARE_STUDY_AGE', 'x_post', 'Observed Solana launches aged {{age}}d or more: {{active}} of {{n}} read Active.'),
+  t('SHARE_STUDY_AGE_COMPARE', 'x_post', '{{first}}: {{first_active}} of {{first_n}}. {{last}}: {{last_active}} of {{last_n}}.'),
+  t('SHARE_STUDY_AGE_SCOPE', 'notice', 'Active includes Golden, Alive, Reviving and Declining. Latest state at the snapshot for launches past the age floor.'),
+  t('SHARE_EDITION_ZOMBIE', 'x_post', '{{zombies}} of {{n}} CoinGecko trending Solana tokens read Zombie · {{share}}.'),
   t('SHARE_EDITION_TREND', 'x_post', 'Solana trending pools, {{days}}d of snapshots: reserve {{reserve_change}}, 24h volume {{volume_change}}.'),
   t('SHARE_EDITION_TREND_VALUES', 'x_post', 'Reserve {{reserve_before}} to {{reserve_now}}. 24h volume {{volume_before}} to {{volume_now}}.'),
   t('SHARE_EDITION_TREND_SCOPE', 'notice', 'CoinGecko trending membership can change between snapshots'),
@@ -915,6 +919,7 @@ export const templates: Template[] = [
   t('SHARE_GOLDEN', 'x_post', '{{ticker}} (Solana): {{held}} of {{entries}} large entries still held on the Golden read. State: {{state}}.'),
   t('SHARE_FLOW_TRACK', 'x_post', '{{faded}} of {{n}} tokens read again {{hours}}h after {{level}} were Declining, Zombie or Dormant.'),
   t('SHARE_COHORT_HISTORY', 'notice', 'Historical cohort · one first reading per token'),
+  t('SHARE_RESERVE_CARD', 'card_dek', 'Main-pool reserve {{change}} over {{hours}}h'),
   t('SHARE_RESERVE_NOTE', 'notice', 'Main-pool USD reserve · includes price effects'),
   t('SHARE_HEURISTIC_NOTE', 'notice', 'Heat counts observed signals · lifecycle state is read separately'),
   t('SHARE_WINDOW', 'notice', '{{from}} to {{to}} · {{wallets}} wallets in {{trades}} observed trades'),

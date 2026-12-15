@@ -3,7 +3,7 @@ import { LoadingPanel } from '@/components/loading';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, CircleDashed, Eye, Info, Loader2, Lock, Share2, ShieldAlert, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Wallet as WalletIcon, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, CircleDashed, Eye, Info, Loader2, Lock, ShieldAlert, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Wallet as WalletIcon, X } from 'lucide-react';
 import type { ExitLevel, WalletCheck, WalletGrade, WalletHolding, WalletLiquidityRow } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { FlowBadge, FlowCell, FlowDetail, LpChip, flowDefinition } from '@/components/liquidity';
 import { ExternalButtons, ExternalIcons, SolscanText } from '@/components/external';
 import { solscanToken } from '@shared/links';
-import { TokenShareDialog } from '@/screens/ShareDialog';
+import { TokenFindingShare } from '@/screens/ShareDialog';
 import { GradedAvatar } from '@/components/watch';
 import { screenQuestion, Attribution, Emphasis, Empty, InfoTip, PageHeader, StateBadge, stateColor, Marked } from '@/components/common';
 import { checkWallet } from '@/lib/api';
@@ -535,7 +535,11 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
                   <TableCell className="pl-4">
                     <span className="flex items-center gap-2.5">
                       <GradedAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} grade={holding.state === 'Golden' ? 'Golden' : null} size={28} />
-                      <span className="min-w-0"><span className="block max-w-[110px] truncate font-semibold" title={`$${holding.symbol.toUpperCase()}`}>${holding.symbol.toUpperCase()}</span><span className="block max-w-[110px] truncate text-[11px] text-muted-foreground">{holding.name}</span><ExternalIcons mint={holding.mint} pool={holding.pool} className="mt-1" /></span>
+                      <span className="min-w-0"><span className="block max-w-[110px] truncate font-semibold" title={`$${holding.symbol.toUpperCase()}`}>${holding.symbol.toUpperCase()}</span><span className="block max-w-[110px] truncate text-[11px] text-muted-foreground">{holding.name}</span><span className="mt-1 flex items-center gap-1" onClick={(event) => event.stopPropagation()}>
+                        <ExternalIcons mint={holding.mint} pool={holding.pool} />
+                        {holding.source === 'snapshot' && <TokenFindingShare compact label={`Share public card for $${holding.symbol.toUpperCase()}`}
+                          mint={holding.mint} symbol={holding.symbol} snapshotId={data.meta.snapshotId} move={holding.move?.at} topic={holding.move ? "move-metrics" : "snapshot"} />}
+                      </span></span>
                     </span>
                   </TableCell>
                   <TableCell className="min-w-[200px] max-w-[300px] whitespace-normal">
@@ -578,7 +582,6 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
 
 /** Wallet preview: one holding read for the wallet's owner — the grade and its reasons first, then position, liquidity and state. */
 function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHolding; snapshotId?: number; onClose: () => void }) {
-  const [share, setShare] = useState(false);
   const meta = gradeMeta[holding.grade];
   return (
     <aside className="panel flex min-w-0 flex-col xl:max-h-[calc(100dvh-var(--chrome-h)-0.5rem-var(--ticker-h)-0.75rem)]" aria-label={`Preview of $${holding.symbol.toUpperCase()}`}>
@@ -594,7 +597,8 @@ function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHoldi
         <div className="grid grid-cols-2 gap-2">
           <Button asChild className="h-9 text-[13px]"><Link to={`/autopsy/${holding.mint}`}>Open Autopsy <ArrowRight /></Link></Button>
           {holding.source === 'snapshot'
-            ? <Button variant="outline" className="h-9 text-[13px]" onClick={() => setShare(true)}><Share2 /> Share Token Card</Button>
+            ? <TokenFindingShare label="Share public token evidence" mint={holding.mint} symbol={holding.symbol} snapshotId={snapshotId}
+              move={holding.move?.at} topic={holding.move ? "move-metrics" : "snapshot"} />
             : solscanToken(holding.mint) ? <Button variant="outline" asChild className="h-9 text-[13px]"><a href={solscanToken(holding.mint)!} target="_blank" rel="noreferrer">Solscan <ArrowUpRight /></a></Button>
               : <Button variant="outline" disabled className="h-9 text-[13px]" title="Not a valid Solana address. Check the external link by hand.">Solscan not available</Button>}
         </div>
@@ -629,7 +633,11 @@ function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHoldi
           <ExitMeter holding={holding} />
           <p className="mt-1.5 text-[12px] leading-snug text-foreground/80"><Marked text={holding.exitText} /></p>
         </section>
-        {holding.liquidity ? <FlowDetail flow={holding.liquidity} /> : (
+        {holding.liquidity ? <div className="space-y-2">
+          <FlowDetail flow={holding.liquidity} />
+          {holding.source === 'snapshot' && holding.liquidity.change != null && holding.liquidity.level !== 'Unknown' &&
+            <TokenFindingShare label="Share pool reserve change" mint={holding.mint} symbol={holding.symbol} snapshotId={snapshotId} topic="liquidity" />}
+        </div> : (
           <p className="rounded-lg border border-dashed px-3 py-2 text-[12px] text-muted-foreground">Liquidity Flow needs a stored reading of the same pool about {methodology.liquidityFlow.hours}h earlier; Token Pulse has none for this token.</p>
         )}
         {(holding.wallets24h != null || holding.volume24h != null) && (
@@ -650,7 +658,6 @@ function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHoldi
           <SolscanText href={solscanToken(holding.mint)} className="inline-flex items-center hover:text-primary">Solscan<ArrowUpRight className="size-3" /></SolscanText>
         </p>
       </div>
-      {holding.source === 'snapshot' && <TokenShareDialog mint={holding.mint} symbol={holding.symbol} snapshotId={snapshotId} move={holding.move?.at} open={share} onOpenChange={setShare} />}
     </aside>
   );
 }
@@ -698,7 +705,7 @@ export function Wallet() {
         <>
           <div id="holdings" className={cn('grid scroll-mt-20 items-start gap-3', active && 'xl:grid-cols-[minmax(0,1fr)_380px]')}>
             <Holdings data={data} selected={active?.mint} onSelect={inspect} filter={filter} setFilter={setFilter} />
-            {active && <div className="min-w-0 self-start xl:sticky xl:top-[calc(var(--chrome-h)+0.5rem)]"><HoldingPreview key={active.mint} holding={active} snapshotId={undefined} onClose={() => setSelected(null)} /></div>}
+            {active && <div className="min-w-0 self-start xl:sticky xl:top-[calc(var(--chrome-h)+0.5rem)]"><HoldingPreview key={active.mint} holding={active} snapshotId={data.meta.snapshotId} onClose={() => setSelected(null)} /></div>}
           </div>
           <Summary data={data} address={check.variables ?? address} onReset={reset} onSelect={inspect} onFilter={(grade) => { setFilter(grade); document.getElementById('holdings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
           <WalletLiquidity data={data} onSelect={inspect} />

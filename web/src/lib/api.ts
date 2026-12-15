@@ -110,7 +110,10 @@ export const survivalQuery = (params: Record<string, string>) =>
   new URLSearchParams(Object.entries(params).filter(([, value]) => value && value !== 'all')).toString();
 export const useSurvival = (params: Record<string, string>) => {
   const query = survivalQuery(params);
-  return useQuery({ queryKey: ['survival', query], queryFn: () => get<SurvivalStudy>(`/api/survival?${query}`), ...live });
+  return useQuery({
+    queryKey: ['survival', query], refetchInterval: params.snapshot ? false : live.refetchInterval,
+    queryFn: ({ signal }) => get<SurvivalStudy>(`/api/survival?${query}`, signal),
+  });
 };
 export const useFeed = (scope: 'trending' | 'all', mints?: string[], read?: string) => useQuery({
   queryKey: ['feed', scope, mints?.join(','), read], ...live, enabled: !mints || mints.length > 0,
@@ -131,10 +134,10 @@ export const useTokenChart = (mint: string | undefined, pool: string | undefined
   queryFn: ({ signal }) => get<{ candles: Candle[]; reserveHistory: { t: number; reserve: number }[] }>(`/api/tokens/${mint}/chart?pool=${pool}`, signal),
 });
 
-/** Liquidity between pools of the newest snapshot, for Survival Study. */
-export const usePoolFlows = () => useQuery({
-  queryKey: ['liquidity-pools'], ...live,
-  queryFn: ({ signal }) => get<PoolFlowMap>('/api/liquidity/pools', signal),
+/** Liquidity between pools of the newest or pinned Survival Study snapshot. */
+export const usePoolFlows = (snapshot?: string) => useQuery({
+  queryKey: ['liquidity-pools', snapshot], ...live, refetchInterval: snapshot ? false : live.refetchInterval,
+  queryFn: ({ signal }) => get<PoolFlowMap>(`/api/liquidity/pools${snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : ''}`, signal),
 });
 
 /** Liquidity map of the newest snapshot, or of a pinned one. docs/METHODOLOGY.md#liquidity-flow. */

@@ -24,6 +24,7 @@ function Title({ report, className }: { report: ResearchSummary; className?: str
 }
 
 function Article({ report, onShare }: { report: ResearchReport; onShare: () => void }) {
+  const zombieEvidence = report.evidence.find((item) => item.label === 'Zombie share:');
   const icons = [Droplet, BarChart3, Users, Layers, RefreshCw];
   return (
     <Card id="edition-evidence" className="min-w-0 scroll-mt-20 border-primary/25 p-4 sm:p-5">
@@ -73,7 +74,14 @@ function Article({ report, onShare }: { report: ResearchReport; onShare: () => v
       </div>
       <section aria-label="Snapshot findings" className="mt-3">
         <ul className="grid gap-2 sm:grid-cols-3">
-          {report.evidence.filter((item) => item.label !== 'Liquidity:').map((item) => (
+          {zombieEvidence && <li id="edition-zombie-share" className="scroll-mt-20 rounded-lg border bg-background/55 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <b className="text-xs text-primary">Zombie share</b>
+              {report.snapshotId != null && <ResearchFindingShare reportId={report.id} topic="zombie" label="Share Zombie share" />}
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-foreground/85"><Marked text={zombieEvidence.text} /></p>
+          </li>}
+          {report.evidence.filter((item) => item.label !== 'Liquidity:' && item !== zombieEvidence).map((item) => (
             <li key={item.label} className="rounded-lg border bg-background/55 p-3">
               <b className="block text-xs text-primary">{item.label.replace(/:$/, '')}</b>
               <p className="mt-1 text-xs leading-relaxed text-foreground/85"><Marked text={item.text} /></p>

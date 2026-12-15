@@ -155,6 +155,9 @@ Liquid-reference false alarms, v0.1: Zombie 0 of 2, Exit Low 2 of 2 (BOME, ZEC).
 
 ### Format check
 
+
+On snapshot 2226 (2026-12-15 14:56 UTC), headless Chrome opened the Wallet Check public HAMX finding and its reserve comparison, Daily Research’s edition, Zombie share, liquidity trend and launchpad comparison, and Survival Study’s all-ages and 7d+ and 1d+ cards. The five documented examples use 188–259 of 280 X characters with attribution and a test evidence URL. Each browser export was 1200 × 675 and matched the PNG served by its local Open Graph preview. A 30-day Pump.fun filter at 7d+ restored the selected snapshot and returned 0 of 152 eligible launches. Wallet Check exports showed public state, trading and reserve evidence. Agent verification.
+
 On snapshot 2226 (2026-12-15 14:56 UTC), the 11 documented export examples rendered at 1200 × 675. Their X drafts used 209–261 of 280 characters with the CoinGecko footer and a sample public evidence URL. Eight catalog entries with public previews returned PNGs identical to their exports when checked locally. The two PENGUIN trading cards used a separate 200-trade sample through 15:25 UTC. Agent verification.
 
 On Lifecycle Feed snapshot 2196 (2026-12-15 07:23 UTC), the move from Declining to Alive for にくまる exported the stored pairs for reserve ($14.6K to $14.8K), volume ($31K to $30.8K) and trades (1,072 to 1,059). The pinned public preview returned the same 1200 × 675 PNG as the dialog. Share trading returned a single sample (700 trades, two-sided wallets accounted for 78% of observed volume) with its time printed separately. The two drafts used 260 and 266 of 280 characters with a sample public link. The comparable-split case is covered by an illustrative regression test. Agent verification.

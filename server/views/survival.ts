@@ -3,7 +3,7 @@ import { liquidityTrack } from './liquidity.ts';
 import type { State, SurvivalStudy, TokenRow } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
 import { format, join, lineKind, say, slot, type Slots } from '../copy/render.ts';
-import { latestSnapshot, meta, outcomeTable, rowsOf, snapshotNear } from '../store.ts';
+import { latestSnapshot, meta, outcomeTable, rowsOf, snapshotHistory, snapshotNear } from '../store.ts';
 import { depthLine } from '../lifecycle/regime.ts';
 import { dexName } from '../universe/pools.ts';
 import { ageDays, day, isAlive, launchCohort, segmentRates, share } from './common.ts';
@@ -47,8 +47,8 @@ export function launchpadAgeRows(rows: TokenRow[], now: number): SurvivalStudy['
     .map((row) => ({ name: row.name, ages: byAge(rows.filter((token) => token.launchpad === row.name), now) }));
 }
 
-export async function survival(filter: CohortFilter): Promise<SurvivalStudy> {
-  const snapshot = await latestSnapshot();
+export async function survival(filter: CohortFilter, snapshotId?: number): Promise<SurvivalStudy> {
+  const snapshot = snapshotId === undefined ? await latestSnapshot() : (await snapshotHistory(snapshotId))[0] ?? null;
   const info = await meta(snapshot);
   const now = snapshot?.asOf.getTime() ?? Date.now();
   const all = snapshot ? launchCohort(await rowsOf(snapshot.id)) : [];

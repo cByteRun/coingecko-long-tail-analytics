@@ -6,7 +6,7 @@ import satori from 'satori';
 import { methodology, states } from '../../shared/methodology.ts';
 import { walletMapSide } from '../../shared/participants.ts';
 import { fitPost, fitsPost, marketShareTopics, researchShareTopics, tokenShareTopics, xLength, xLimit, type MarketShareTopic, type ResearchShareTopic, type TokenShareTopic } from '../../shared/share.ts';
-import type { Autopsy, FlowRow, HeatKey, LineKind, LiquidityMap, Meta, Pulse, ResearchReport, State, SurvivalStudy, WatchGrade, WhoGroup } from '../../shared/types.ts';
+import type { Autopsy, FlowRow, HeatKey, LineKind, LiquidityMap, Meta, Pulse, ResearchReport, State, SurvivalStudy, TokenRow, WatchGrade, WhoGroup } from '../../shared/types.ts';
 import { dexMapReading, mapJitter, type DexMapRow } from '../../shared/dex-map.ts';
 import { peerSpan } from '../../shared/peer-map.ts';
 import { venueReserveMoves } from '../../shared/market-flow.ts';
@@ -94,9 +94,9 @@ type Column =
   | { title: string; checks: { text: string; met: boolean }[]; grade: WatchGrade }
   | { title: string; pairs: { label: string; before: string; after: string }[] }
   | { title: string; meter: { value: number | null; text: string | null; zones: { to: number; label: string; color: string }[] } }
-  | { title: string; stack: { label: string; value: number | null; color: string }[] }
+  | { title: string; stack: { label: string; value: number | null; color: string; detail?: string }[] }
   | { title: string; kpis: { label: string; value: string; change?: string | null; up?: boolean | null }[] }
-  | { title: string; bars: { label: string; value: number; text: string; color: string }[] }
+  | { title: string; barHeight?: number; bars: { label: string; value: number; text: string; color: string }[] }
   | { title: string; sequence: State[]; from: string; to: string }
   | { title: string; plot: { x: number; y: number; radius: number; color: string; focus?: boolean }[]; scale: string; range: string; labels?: string[] }
   | { title: string; dex: NonNullable<ReturnType<typeof dexMapReading>> }
@@ -169,7 +169,7 @@ function column(item: Column): Node {
       ...item.stack.filter((part) => (part.value ?? 0) > 0).map((part) => h('div', { width: `${(part.value ?? 0) * 100}%`, height: 22, background: part.color }))));
     item.stack.forEach((part) => body.push(h('div', { justifyContent: 'space-between', alignItems: 'center', fontSize: 17, color: ink.soft },
       h('div', { alignItems: 'center', gap: 10 }, h('div', { width: 12, height: 12, borderRadius: 3, background: part.color }), part.label),
-      h('div', { fontWeight: 800, color: ink.text }, part.value == null ? '—' : format(part.value, 'pct')))));
+      h('div', { fontWeight: 800, color: ink.text }, part.detail ?? (part.value == null ? '—' : format(part.value, 'pct'))))));
   } else if ('kpis' in item) {
     item.kpis.slice(0, 3).forEach((kpi) => body.push(h('div', { justifyContent: 'space-between', alignItems: 'baseline' },
       h('div', { fontSize: 17, color: ink.muted }, kpi.label),
@@ -226,8 +226,8 @@ function column(item: Column): Node {
     const max = Math.max(...item.bars.map((bar) => Math.abs(bar.value)), 1);
     item.bars.forEach((bar) => body.push(h('div', { flexDirection: 'column', gap: 5 },
       h('div', { justifyContent: 'space-between', gap: 6, fontSize: 17 }, h('div', { color: ink.soft }, bar.label), h('div', { fontWeight: 800 }, bar.text)),
-      h('div', { height: 8, borderRadius: 4, background: ink.line },
-        h('div', { width: `${Math.abs(bar.value) / max * 100}%`, height: 8, borderRadius: 4, background: bar.color })))));
+      h('div', { height: item.barHeight ?? 8, borderRadius: 4, background: ink.line },
+        h('div', { width: `${Math.abs(bar.value) / max * 100}%`, height: item.barHeight ?? 8, borderRadius: 4, background: bar.color })))));
   } else if ('sequence' in item) {
     body.push(h('div', { gap: 4, height: 32 }, ...item.sequence.map((state) =>
       h('div', { flex: 1, borderRadius: 3, background: stateHue[state] }))));
@@ -532,6 +532,7 @@ export function tokenTopicModel(view: Autopsy, topic: TokenShareTopic): (Omit<Re
   let headline: string;
   let dek: string | null = null;
   let postDetail: string | null = null;
+  let cardHeadline: string | null = null;
   let columns: Column[];
   let notices: (string | null)[] = [];
   switch (topic) {
@@ -691,8 +692,10 @@ export function tokenTopicModel(view: Autopsy, topic: TokenShareTopic): (Omit<Re
       headline = postLine('SHARE_RESERVE', {
         hours: slot.num(flow.hours), before: slot.usd(flow.reserveBefore), after: slot.usd(flow.reserveNow), change: slot.change(flow.change),
       });
+      cardHeadline = say('SHARE_RESERVE_CARD', 'card_dek', { change: slot.change(flow.change), hours: slot.num(flow.hours) }, seed);
       columns = [{
         title: `Main pool · ${flow.level}`,
+        barHeight: 18,
         bars: [
           { label: 'Earlier reading', value: flow.reserveBefore, text: format(flow.reserveBefore, 'usd'), color: ink.muted },
           { label: 'This snapshot', value: flow.reserveNow, text: format(flow.reserveNow, 'usd'), color: colorFlow(flow.change) },
@@ -751,7 +754,7 @@ export function tokenTopicModel(view: Autopsy, topic: TokenShareTopic): (Omit<Re
     }
   }
   return { headline, dek, state: token.state, post: topicPost(asOf, headline, postDetail ?? dek, seed),
-    card: { ...base, headline, dek, columns, notices } satisfies CardModel };
+    card: { ...base, headline: cardHeadline ?? headline, dek, columns, notices } satisfies CardModel };
 }
 
 export function tokenShare(view: Autopsy): Promise<RenderedCard>;
@@ -949,6 +952,40 @@ export async function survivalShare({ insight, meta, takeaways, launchpads }: Su
   return { post, png: png.toString('base64') };
 }
 
+/** The selected age is the same minimum-age cell shown in the study, with one scale for every row. */
+export async function survivalAgeShare({ ages, insight, launchpadAges, meta }: SurvivalStudy, age: number, scope: string[]) {
+  const cell = ages.find((row) => row.days === age && row.enough);
+  if (!meta.asOf || !cell) return null;
+  const pads = launchpadAges.flatMap((pad) => pad.ages.filter((row) => row.days === age)
+    .map((row) => ({ ...row, name: pad.name })));
+  const ranked = pads.filter((row) => row.enough).sort((a, b) => b.active / b.n - a.active / a.n);
+  const first = ranked[0], last = ranked.at(-1);
+  const headline = say('SHARE_STUDY_AGE', 'x_post', {
+    age: slot.count(age), active: slot.count(cell.active), n: slot.count(cell.n),
+  }, meta.asOf)!;
+  const comparison = first && last && first !== last ? say('SHARE_STUDY_AGE_COMPARE', 'x_post', {
+    first: slot.text(first.name), first_active: slot.count(first.active), first_n: slot.count(first.n),
+    last: slot.text(last.name), last_active: slot.count(last.active), last_n: slot.count(last.n),
+  }, meta.asOf) : null;
+  const dek = [`${insight.days}d launch window`, ...scope].join(' · ');
+  const post = fitPost([
+    { text: headline, required: true },
+    { text: dek + '.', required: true },
+    { text: comparison, required: false },
+    { text: say('SNAPSHOT', 'x_post', { as_of: slot.time(meta.asOf) }, meta.asOf), required: true },
+  ]);
+  const png = await renderModel({ feature: true, label: 'Survival Study', asOf: meta.asOf,
+    subject: { title: 'Launchpad Comparison' }, headline, dek,
+    columns: [{ title: `Latest Active share · ${age}+ days · 0–100%`, barHeight: 12, bars: pads.map((row) => ({
+      label: row.name, value: row.enough ? row.active / row.n : 0,
+      text: row.enough ? `${row.active} of ${row.n} · ${(row.active / row.n * 100).toFixed(1)}%` : `n=${row.n} · too few`,
+      color: stateHue.Alive,
+    })) }],
+    notices: [say('SHARE_STUDY_AGE_SCOPE', 'notice', {}, meta.asOf)],
+  });
+  return { headline, dek, state: '', post, png: png.toString('base64') };
+}
+
 const kpiFormat = (kpi: ResearchReport['kpis'][number]) => format(kpi.value, kpi.format);
 const kpiChange = (kpi: ResearchReport['kpis'][number]) => (kpi.change == null ? null
   : kpi.changeFormat === 'pp' ? `${kpi.change >= 0 ? '+' : '−'}${Math.abs(kpi.change).toFixed(1)} pp` : `${kpi.change >= 0 ? '+' : '−'}${Math.abs(kpi.change * 100).toFixed(0)}%`);
@@ -996,20 +1033,25 @@ export function researchThread(report: ResearchReport): string[][] {
 /** PNG for a Daily Research edition. */
 export async function researchCard(report: ResearchReport): Promise<Buffer> {
   const seed = `${report.id}|card`;
+  const points = report.series.filter((point) => point.t <= Date.parse(report.asOf));
+  const evidence = report.evidence.filter((item) => item.label === 'Zombie share:' || item.label === 'Turnover:');
   return renderModel({
+    feature: true,
     label: 'Daily Research', asOf: report.asOf,
     headline: report.title,
-    dek: report.dek,
     columns: [
-      { title: 'Market today', kpis: report.kpis.slice(0, 3).map((kpi) => ({ label: kpi.label.replace(/ \(.*\)$/, ''), value: kpiFormat(kpi), change: kpiChange(kpi), up: kpi.change == null ? null : kpi.change >= 0 })) },
-      ...(report.evidence[0] ? [{ title: 'Evidence', lines: report.evidence.slice(0, 2).map((item) => `${item.label} ${item.text}`) }] : []),
-      ...(report.watch.length ? [{ title: 'Tokens to watch', tokens: report.watch.slice(0, 4).map((token) => ({ symbol: `$${token.symbol}`, state: token.state, grade: token.lens?.grade })) }] : []),
+      { title: 'Trending · change vs prior day', kpis: report.kpis.slice(0, 2).map((kpi) => ({
+        label: kpi.label.replace(/^Trending /, ''), value: kpiFormat(kpi), change: kpiChange(kpi), up: kpi.change == null ? null : kpi.change >= 0,
+      })) },
+      ...(points.length > 1 ? [{ title: 'Trending pool reserve · USD', timeline: points.map(({ t, reserve }) => ({ t, value: reserve })), tone: stateHue.Alive }] : []),
+      ...(evidence.length ? [{ title: 'Trading evidence', lines: evidence.map((item) => `${item.label} ${item.text}`) }] : []),
     ],
-    notices: [say('NOTE_ZOMBIE', 'notice', {}, seed), say('NOTE_MARKS', 'notice', {}, seed)],
+    notices: [say('NOTE_ZOMBIE', 'notice', {}, seed),
+      points.length > 1 ? say('SHARE_EDITION_TREND_SCOPE', 'notice', {}, seed) : null],
   });
 }
 
-export async function editionFindingShare(report: ResearchReport, topic: ResearchShareTopic) {
+export async function editionFindingShare(report: ResearchReport, topic: ResearchShareTopic, trending: TokenRow[] = []) {
   const { asOf, series, launchpadAges } = report;
   const seed = `${report.id}|${topic}`;
   const sayPost = (code: string, slots: Slots) => say(code, 'x_post', slots, seed);
@@ -1017,7 +1059,21 @@ export async function editionFindingShare(report: ResearchReport, topic: Researc
   let dek: string | null = null;
   let columns: Column[];
   let notice: string | null;
-  if (topic === 'trend') {
+  if (topic === 'zombie') {
+    if (!trending.length) return null;
+    const zombies = trending.filter((row) => row.state === 'Zombie').length;
+    headline = sayPost('SHARE_EDITION_ZOMBIE', { zombies: slot.count(zombies), n: slot.count(trending.length),
+      share: slot.pct(zombies / trending.length) });
+    const unknown = trending.filter((row) => row.state === 'Unknown').length;
+    columns = [{ title: 'CoinGecko trending at publication', stack: [
+      { label: 'Zombie', value: zombies / trending.length, color: stateHue.Zombie, detail: String(zombies) },
+      { label: 'Other classified states', value: (trending.length - zombies - unknown) / trending.length, color: '#7098ce', detail: String(trending.length - zombies - unknown) },
+      { label: 'Unknown', value: unknown / trending.length, color: stateHue.Unknown, detail: String(unknown) },
+    ] }];
+    const evidence = report.evidence.find((item) => item.label === 'Zombie share:');
+    if (evidence) columns.push({ title: 'Edition evidence', lines: [evidence.text] });
+    notice = say('NOTE_ZOMBIE', 'notice', {}, seed);
+  } else if (topic === 'trend') {
     const points = series.filter((point) => point.t <= Date.parse(asOf));
     const first = points[0], last = points.at(-1);
     if (!first || !last || last.t <= first.t || first.reserve <= 0 || first.volume <= 0) return null;
@@ -1050,5 +1106,10 @@ export async function editionFindingShare(report: ResearchReport, topic: Researc
   if (!headline) return null;
   const png = await renderModel({ feature: true, label: 'Daily Research', asOf, subject: { title: researchShareTopics[topic].title },
     headline, dek, columns, notices: [notice] });
-  return { headline, dek, state: '', post: topicPost(asOf, headline, dek, seed), png: png.toString('base64') };
+  const post = topic === 'zombie' ? fitPost([
+    { text: headline, required: true },
+    { text: say('NOTE_ZOMBIE', 'x_post', {}, seed), required: true },
+    { text: say('SNAPSHOT', 'x_post', { as_of: slot.time(asOf) }, seed), required: true },
+  ]) : topicPost(asOf, headline, dek, seed);
+  return { headline, dek, state: '', post, png: png.toString('base64') };
 }

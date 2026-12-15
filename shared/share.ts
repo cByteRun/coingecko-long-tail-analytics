@@ -23,10 +23,12 @@ export const marketShareTopics = {
 } as const;
 export type MarketShareTopic = keyof typeof marketShareTopics;
 export const researchShareTopics = {
+  zombie: { title: 'Trending Zombie share', anchor: 'edition-zombie-share' },
   trend: { title: 'Trending liquidity and volume', anchor: 'edition-trend' },
   cohorts: { title: 'Launchpad survival by age', anchor: 'launchpad-survival' },
 } as const;
 export type ResearchShareTopic = keyof typeof researchShareTopics;
+export const researchPng = (id: string) => `/api/research/${id}/card.png?v=6`;
 /** X post budget shared by the server, which assembles the lines, and the share dialog, which adds the footer and page link. */
 export const xLimit = 280;
 export const xFooter = 'Powered by CoinGecko API @coingecko_api\nhttps://www.coingecko.com/en/api';

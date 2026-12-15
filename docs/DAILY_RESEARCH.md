@@ -56,3 +56,5 @@ Daily Research counts the Zombie classification within the observed trending sam
 4. Open a published edition's card and compare its snapshot, reason, numerator and denominator, and CoinGecko attribution with the edition page.
 
 Results of these checks belong in the [validation ledger](VALIDATION.md).
+
+The publication PNG shows reserve, 24h volume, prior-day changes, and the CoinGecko Trending reserve history through publication. **Share Zombie share** beside the edition finding exports the publication count and denominator, with Unknown shown separately and the heuristic notice in the PNG and X draft. [Export catalog](SHARING.md#export-catalog)

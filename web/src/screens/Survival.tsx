@@ -25,7 +25,7 @@ const curveColors: Record<string, string> = { all: '#27e38a', ai: '#9b7bf0', mem
 function Insight({ data, onShare }: { data: SurvivalStudy; onShare: () => void }) {
   const { headline, highlight, body } = data.narrative;
   return (
-    <section className="panel-glow grid items-center gap-5 px-4 py-5 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_auto]">
+    <section id="study-insight" className="panel-glow grid scroll-mt-16 items-center gap-5 px-4 py-5 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-[14px] font-semibold text-primary"><Sparkles className="size-4" /> Study Insight · all ages</p>
         <h2 className="mt-1.5 text-[28px] leading-[1.15] font-bold tracking-tight"><Emphasis text={headline} highlight={highlight} /></h2>
@@ -89,7 +89,7 @@ function Curve({ data }: { data: SurvivalStudy }) {
     <Card className="h-full">
       <CardHeader className="flex-col items-stretch gap-0">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <CardTitle><Activity className="size-5 text-primary" /> Survival Curve (Retention) <InfoTip>Share of launch-cohort tokens of at least that age that still trade organically (Alive, Reviving or Declining). A point needs {methodology.curveMin}+ tokens of that age.</InfoTip></CardTitle>
+          <CardTitle><Activity className="size-5 text-primary" /> Survival Curve (Retention) <InfoTip>Share of launch-cohort tokens of at least that age that still trade organically (Golden, Alive, Reviving or Declining). A point needs {methodology.curveMin}+ tokens of that age.</InfoTip></CardTitle>
           <span className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-foreground/85">{data.curves.map((curve) => <span key={curve.key} className="flex items-center gap-1.5 whitespace-nowrap"><span className="size-2 rounded-full" style={{ background: curveColors[curve.key] }} />{curve.label} <span className="text-muted-foreground num">(n={count(curve.n)})</span></span>)}</span>
         </div>
         <CardDescription>Share of launch cohort that remains alive (active) over time.</CardDescription>
@@ -125,7 +125,7 @@ function ActiveAtAge({ data, age, onAge }: { data: SurvivalStudy; age: number; o
       <div className="min-w-0">
         <p className="text-[12px] font-semibold tracking-[.08em] text-primary uppercase">The question</p>
         <h2 className="mt-1 text-[22px] leading-tight font-bold">What share of observed launches is still active at a chosen age?</h2>
-        <p className="mt-1.5 text-[12.5px] text-muted-foreground">Active: the latest snapshot reads Alive, Reviving or Declining, the same Active rate as Market Pulse. Each age counts only launches at least that old, so every share has its own denominator.</p>
+        <p className="mt-1.5 text-[12.5px] text-muted-foreground">Active: the latest snapshot reads Golden, Alive, Reviving or Declining, the same Active rate as Market Pulse. Each age counts only launches at least that old, so every share has its own denominator.</p>
         <div className="mt-3 flex gap-1.5" role="group" aria-label="Age">
           {data.ages.map((entry) => (
             <Button key={entry.days} size="sm" variant={entry.days === cell?.days ? 'default' : 'outline'} aria-pressed={entry.days === cell?.days} onClick={() => onAge(entry.days)}>{entry.days}d or older</Button>
@@ -165,10 +165,10 @@ function cohortPath(data: SurvivalStudy, launchpad: string, age: number, filters
   return `/screener?${params}`;
 }
 
-function LaunchpadComparison({ data, age, filters }: { data: SurvivalStudy; age: number; filters: Record<string, string> }) {
+function LaunchpadComparison({ data, age, filters, onShare }: { data: SurvivalStudy; age: number; filters: Record<string, string>; onShare?: () => void }) {
   return (
     <Card id="launchpads" className="h-full scroll-mt-16">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle><Layers className="size-5 text-primary" /> Launchpad Comparison <InfoTip>Launchpad from the mint suffix (pump, bonk, BAGS…) or the bonding-curve DEX. Each row counts the launches of that launchpad that are at least {age} days old in the latest snapshot and how many read Active (Alive, Reviving or Declining). It is the state now of launches past that age, not a reading taken at day {age}.</InfoTip></CardTitle><CardDescription>Activity among observed launches aged {age}+ days: Active (Alive, Reviving or Declining) in the latest snapshot.</CardDescription></CardHeader>
+      <CardHeader className="flex-col items-stretch gap-1"><div className="flex flex-wrap items-center justify-between gap-2"><CardTitle><Layers className="size-5 text-primary" /> Launchpad Comparison <InfoTip>Launchpad from the mint suffix (pump, bonk, BAGS…) or the bonding-curve DEX. Each row counts the launches of that launchpad that are at least {age} days old in the latest snapshot and how many read Active (Golden, Alive, Reviving or Declining). It is the state now of launches past that age, not a reading taken at day {age}.</InfoTip></CardTitle>{onShare && <Button size="sm" variant="outline" onClick={onShare}><Share2 /> Share {age}d+ comparison</Button>}</div><CardDescription>Activity among observed launches aged {age}+ days: Active (Golden, Alive, Reviving or Declining) in the latest snapshot.</CardDescription></CardHeader>
       <CardContent className="mt-2">
         {data.launchpadAges.length > 0 && (
           <ul className="mb-3 grid gap-1.5 text-[12.5px]">
@@ -381,14 +381,23 @@ function Methodology({ data }: { data: SurvivalStudy }) {
 
 export function Survival() {
   const [params, setParams] = useSearchParams();
-  const filters: Record<string, string> = { days: '90', ...Object.fromEntries(params) };
-  const setFilters = (next: Record<string, string>) => setParams(survivalQuery(next));
-  const [share, setShare] = useState(false);
-  const pools = usePoolFlows();
-  const [age, setAge] = useState<number>(methodology.cohortAges.days[1] ?? methodology.cohortAges.days[0]);
+  const { minAge, ...selection } = Object.fromEntries(params);
+  const filters = { days: '90', ...selection };
+  const changeAge = (days: number) => setParams(survivalQuery({ ...filters, minAge: String(days) }), { preventScrollReset: true });
+  const setFilters = (next: Record<string, string>) => setParams(survivalQuery({ ...next, minAge }));
+  const [share, setShare] = useState<{ query: string; age?: number }>();
+  const pools = usePoolFlows(selection.snapshot);
+  const age = methodology.cohortAges.days.find((days) => String(days) === minAge) ?? methodology.cohortAges.days[1] ?? methodology.cohortAges.days[0];
   const { data, error, isLoading } = useSurvival(filters);
   const tokens = useTokenIndex();
-  const query = survivalQuery(filters);
+  const snapshot = data?.meta.snapshotId;
+  const openShare = (minimumAge?: number) => {
+    if (snapshot == null) return;
+    setShare({ age: minimumAge, query: survivalQuery({ ...filters, snapshot: String(snapshot),
+      ...(minimumAge == null ? {} : { minAge: String(minimumAge) }) }) });
+  };
+  const comparable = !!data?.ages.some((row) => row.days === age && row.enough) &&
+    !!data.launchpadAges.some((row) => row.ages.some((cell) => cell.days === age && cell.enough));
   const list = tokens.data?.tokens ?? [];
   const options = {
     launchpads: [...new Set(list.map((row) => row.launchpad))].sort(),
@@ -405,22 +414,23 @@ export function Survival() {
       {isLoading && <LoadingPanel title="Loading Survival Study…" detail="Reading launch observations by age, launchpad and sector." />}
       {data && (
         <>
-          <ActiveAtAge data={data} age={age} onAge={setAge} />
+          <ActiveAtAge data={data} age={age} onAge={changeAge} />
           <MarkerSurvival track={data.markers} />
           {data.outcomes && <DayLaterPanel id="day-later" table={data.outcomes} lead={data.depthText?.length ? <RegimeText lines={data.depthText} /> : undefined} />}
           {pools.data?.meta.asOf && <PoolFlowPanel id="liquidity-pools" data={pools.data} />}
           <Filters key={JSON.stringify(filters)} value={filters} onApply={setFilters} options={options} />
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><LaunchpadComparison data={data} age={age} filters={filters} /><Curve data={data} /></div>
-          <Insight data={data} onShare={() => setShare(true)} />
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><LaunchpadComparison data={data} age={age} filters={filters} onShare={comparable && snapshot != null ? () => openShare(age) : undefined} /><Curve data={data} /></div>
+          <Insight data={data} onShare={() => openShare()} />
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><Flow data={data} /><Breakdown data={data} /></div>
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"><Week data={data} /><Methodology data={data} /></div>
           <Attribution asOf={data.meta.asOf} />
-          <ShareDialog open={share} onOpenChange={setShare} live={{
-            api: `/api/survival/share?${query}`,
-            path: `/survival?${query}`,
-            title: 'Share this survival study',
-            filename: 'token-pulse-survival.png',
-          }} />
+          {share && <ShareDialog open onOpenChange={(open) => { if (!open) setShare(undefined); }} live={{
+            api: `/api/survival/share?${share.query}`,
+            link: `/api/share/survival?${share.query}`,
+            path: `/survival?${share.query}${share.age == null ? '#study-insight' : '#launchpads'}`,
+            title: share.age == null ? 'Share this survival study' : `Launchpad Comparison · ${share.age}d+`,
+            filename: share.age == null ? 'token-pulse-survival.png' : `token-pulse-survival-${share.age}d.png`,
+          }} />}
         </>
       )}
     </div>
