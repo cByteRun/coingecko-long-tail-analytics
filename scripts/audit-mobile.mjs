@@ -155,6 +155,92 @@ try {
         const shot = await cdp('Page.captureScreenshot', { format: 'png' });
         await writeFile(join(output, `${route}-${entry.viewport}-${suffix}.png`), Buffer.from(shot.data, 'base64'));
       }
+      if (loaded === true && process.env.MOBILE_AUDIT_TOKEN_ACTIONS === '1' && width < 640) {
+        const dialog = '[role="dialog"][data-slot="dialog-content"]';
+        const topDialog = `[...document.querySelectorAll('${dialog}')].at(-1)`;
+        async function tap(selector) {
+          const point = await evaluate(`(() => {
+            const target = document.querySelector(${JSON.stringify(selector)});
+            if (!target) throw new Error('Missing tap target: ' + ${JSON.stringify(selector)});
+            const { x, y, width, height } = target.getBoundingClientRect();
+            return { x: x + width / 2, y: y + height / 2 };
+          })()`);
+          await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+          await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        }
+        async function checkDialog(suffix) {
+          await until(() => evaluate(`!!(${topDialog})`), `${suffix} dialog did not open`);
+          await sleep(300);
+          const fits = await evaluate(`(() => {
+            const { left, top, right, bottom } = (${topDialog}).getBoundingClientRect();
+            return left >= 0 && top >= 0 && right <= innerWidth + 1 && bottom <= innerHeight + 1;
+          })()`);
+          if (!fits) throw new Error(`${suffix} dialog exceeds the viewport`);
+          await screenshot(suffix);
+        }
+        if (route === 'screener') {
+          const tile = '[data-token-tile]:nth-of-type(n+2):has(a[href*="geckoterminal.com/solana/pools/"]):has(a[href*="solscan.io/token/"])';
+          await until(() => evaluate(`!!document.querySelector('${tile}')`), 'Token tiles did not load');
+          await evaluate(`document.querySelector('${tile}').scrollIntoView({block: 'end'})`);
+          await sleep(300);
+          const ready = await evaluate(`(() => {
+            const card = document.querySelector('${tile}');
+            const provider = (name, path) => {
+              const link = card.querySelector('a[href*="' + path + '"]');
+              return link?.target === '_blank' && link.querySelector('img')?.naturalWidth > 0
+                && link.textContent.trim() === (name === 'solscan' ? 'Solscan' : 'GeckoTerminal')
+                && link.querySelector('img').getAttribute('src') === '/' + name + '.ico';
+            };
+            const share = card.querySelector('button[aria-label^=Share]');
+            const autopsy = card.querySelector('a[aria-label^="Open Autopsy"]');
+            return scrollY > 0 && provider('geckoterminal', 'geckoterminal.com/solana/pools/') && provider('solscan', 'solscan.io/token/')
+              && share.getBoundingClientRect().bottom <= innerHeight && autopsy.getBoundingClientRect().right <= innerWidth
+              && getComputedStyle(share).borderTopStyle === 'solid' && getComputedStyle(autopsy).backgroundColor !== 'rgba(0, 0, 0, 0)';
+          })()`);
+          await screenshot('scrolled-token-actions');
+          await evaluate(`scrollBy(0, document.querySelector('${tile}').getBoundingClientRect().top - 175)`);
+          await screenshot('scrolled-provider-icons');
+          if (!ready) throw new Error('Scrolled token tile is missing branded links or prominent actions');
+          await tap(`${tile} h3 button`);
+          await checkDialog('token-preview');
+          await tap(`${dialog} [data-slot=dialog-close]`);
+          await until(() => evaluate(`!(${topDialog})`), 'Token preview did not close');
+          await evaluate(`document.querySelector('${tile}').scrollIntoView({block: 'end'})`);
+          await tap(`${tile} button[aria-label^=Share]`);
+          await checkDialog('share');
+          await tap(`${dialog} [data-slot=dialog-close]`);
+          await until(() => evaluate(`!(${topDialog})`), 'Share did not close');
+          await tap(`${tile} a[aria-label^="Open Autopsy"]`);
+          await until(() => evaluate("location.pathname.startsWith('/autopsy/') && !!document.querySelector('main [aria-label=Token]')"), 'Autopsy evidence did not load');
+          await screenshot('autopsy-action');
+          await cdp('Page.navigate', { url });
+          await until(() => evaluate(`!!document.querySelector('${tile}')`), 'Token Screener did not reload');
+          interactions.push('Scrolled token card shows provider marks and actions', 'Share opens dialog', 'Open Autopsy loads token evidence');
+        }
+        if (route === 'wallet' && process.env.MOBILE_AUDIT_SAMPLE_WALLET === '1') {
+          const holding = '#holdings tbody tr:first-child';
+          const trigger = `${holding} [data-holding-trigger]`;
+          await evaluate(`document.querySelector('${holding}').scrollIntoView({block: 'center'})`);
+          await sleep(300);
+          await screenshot('holding-before-tap');
+          const originalScroll = await evaluate('scrollY');
+          await tap(trigger);
+          await until(() => evaluate(`!!(${topDialog})?.querySelector('[aria-label="Why this grade"]')`), 'Holding evidence did not open');
+          await checkDialog('holding-dialog');
+          const scroller = `${dialog} aside`;
+          const scrollable = await evaluate(`(() => {
+            const pane = document.querySelector('${scroller}');
+            pane.scrollTop = pane.scrollHeight;
+            return pane.scrollTop > 0;
+          })()`);
+          if (!scrollable) throw new Error('Holding dialog must scroll to its evidence');
+          await screenshot('holding-dialog-evidence');
+          await tap(`${dialog} [data-slot=dialog-close]`);
+          await until(() => evaluate(`!(${topDialog}) && document.activeElement === document.querySelector('${trigger}') && Math.abs(scrollY - ${originalScroll}) <= 1`), 'Closing the holding did not restore focus and scroll');
+          await screenshot('holding-after-close');
+          interactions.push('Holding opens a viewport-safe dialog', 'Evidence scrolls inside the dialog', 'Close restores list focus and scroll');
+        }
+      }
       if (loaded === true && route === 'pulse' && width < 640) {
         const controls = await evaluate(`[...document.querySelectorAll('.app-header button')].filter(button => button.getBoundingClientRect().width).length`);
         if (controls !== 3) throw new Error(`Expected three header buttons, got ${controls}`);

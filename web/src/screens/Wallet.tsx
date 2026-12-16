@@ -1,12 +1,14 @@
 import { EvidencePath } from '@/components/path';
 import { LoadingPanel } from '@/components/loading';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, CircleDashed, Eye, Info, Loader2, Lock, ShieldAlert, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Wallet as WalletIcon, X } from 'lucide-react';
 import type { ExitLevel, WalletCheck, WalletGrade, WalletHolding, WalletLiquidityRow } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useDesktopPreview } from '@/lib/preview-layout';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FlowBadge, FlowCell, FlowDetail, LpChip, flowDefinition } from '@/components/liquidity';
@@ -488,8 +490,8 @@ function WalletRegime({ data, onSelect }: { data: WalletCheck; onSelect: (mint: 
   );
 }
 
-function Holdings({ data, selected, onSelect, filter, setFilter }: {
-  data: WalletCheck; selected?: string; onSelect: (mint: string) => void; filter: WalletGrade | 'all'; setFilter: (grade: WalletGrade | 'all') => void;
+function Holdings({ data, selected, onSelect, filter, setFilter, modal }: {
+  data: WalletCheck; selected?: string; modal: boolean; onSelect: (mint: string) => void; filter: WalletGrade | 'all'; setFilter: (grade: WalletGrade | 'all') => void;
 }) {
   const [sort, setSort] = useState<'grade' | 'value'>('grade');
   const liquidityByMint = new Map(data.liquidity.rows.map((row) => [row.mint, row]));
@@ -529,13 +531,22 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
               const reasons = gradeFlags.length ? gradeFlags : holding.flags.slice(0, 1);
               const liquidity = liquidityByMint.get(holding.mint);
               return (
-                <TableRow key={holding.mint} onClick={() => onSelect(holding.mint)} data-state={selected === holding.mint ? 'selected' : undefined}
+                <TableRow key={holding.mint} onClick={(event) => {
+                  if ((event.target as Element).closest('a, button, [role=link]') || window.getSelection()?.toString()) return;
+                  event.currentTarget.querySelector<HTMLButtonElement>('[data-holding-trigger]')?.focus({ preventScroll: true });
+                  onSelect(holding.mint);
+                }} data-state={selected === holding.mint ? 'selected' : undefined}
                   className={cn('cursor-pointer max-sm:grid max-sm:grid-cols-2 max-sm:gap-2 max-sm:p-3.5 max-sm:[&>td]:min-w-0 max-sm:[&>td]:whitespace-normal max-sm:[&>td]:p-0', holding.state === 'Golden' && 'bg-golden/[0.05]')}
                   style={{ boxShadow: `inset 3px 0 0 ${gradeMeta[holding.grade].color}` }}>
                   <TableCell className="pl-4">
                     <span className="flex items-center gap-2.5">
                       <GradedAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} grade={holding.state === 'Golden' ? 'Golden' : null} size={28} />
-                      <span className="min-w-0"><span className="block max-w-[110px] truncate font-semibold" title={`$${holding.symbol.toUpperCase()}`}>${holding.symbol.toUpperCase()}</span><span className="block max-w-[110px] truncate text-[11px] text-muted-foreground">{holding.name}</span><span className="mt-1 flex items-center gap-1" onClick={(event) => event.stopPropagation()}>
+                      <span className="min-w-0"><button type="button" data-holding-trigger aria-haspopup={modal ? 'dialog' : undefined}
+                        aria-label={`Preview $${holding.symbol.toUpperCase()}`} onClick={(event) => {
+                          if (modal) event.currentTarget.focus({ preventScroll: true });
+                          onSelect(holding.mint);
+                        }}
+                        className="block max-w-full cursor-pointer truncate text-left font-semibold hover:text-primary sm:max-w-[110px]">${holding.symbol.toUpperCase()}</button><span className="block max-w-[110px] truncate text-[11px] text-muted-foreground">{holding.name}</span><span className="mt-1 flex items-center gap-1" onClick={(event) => event.stopPropagation()}>
                         <ExternalIcons mint={holding.mint} pool={holding.pool} />
                         {holding.source === 'snapshot' && <TokenFindingShare compact label={`Share public card for $${holding.symbol.toUpperCase()}`}
                           mint={holding.mint} symbol={holding.symbol} snapshotId={data.meta.snapshotId} move={holding.move?.at} topic={holding.move ? "move-metrics" : "snapshot"} />}
@@ -583,30 +594,31 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
 }
 
 /** Wallet preview: one holding read for the wallet's owner — the grade and its reasons first, then position, liquidity and state. */
-function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHolding; snapshotId?: number; onClose: () => void }) {
+function HoldingPreview({ holding, snapshotId, onClose, modal }: { holding: WalletHolding; snapshotId?: number; onClose: () => void; modal: boolean }) {
   const meta = gradeMeta[holding.grade];
+  const Heading = modal ? DialogTitle : 'p';
   return (
-    <aside className="panel flex min-w-0 flex-col xl:max-h-[calc(100dvh-var(--chrome-h)-0.5rem-var(--ticker-h)-0.75rem)]" aria-label={`Preview of $${holding.symbol.toUpperCase()}`}>
+    <aside className={cn('flex min-h-0 min-w-0 flex-col', modal ? 'overflow-y-auto' : 'panel max-h-[calc(100dvh-var(--chrome-h)-0.5rem-var(--ticker-h)-0.75rem)]')} aria-label={`Preview of $${holding.symbol.toUpperCase()}`}>
       <header className="shrink-0 space-y-3 border-b p-3.5" style={{ background: `linear-gradient(180deg, color-mix(in oklab, ${meta.color} 10%, transparent), transparent)` }}>
-        <div className="flex items-start gap-3">
+        <div className={cn("flex items-start gap-3", modal && "pr-9")}>
           <GradedAvatar image={holding.image} mint={holding.mint} symbol={holding.symbol} grade={holding.state === 'Golden' ? 'Golden' : null} size={40} />
           <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-baseline gap-x-2"><span className="max-w-full truncate text-[17px] leading-tight font-bold" title={holding.name}>{holding.name || holding.symbol}</span><span className="text-[12px] text-muted-foreground">${holding.symbol.toUpperCase()}</span></p>
+            <Heading className="flex flex-wrap items-baseline gap-x-2"><span className="max-w-full truncate text-[17px] leading-tight font-bold" title={holding.name}>{holding.name || holding.symbol}</span><span className="text-[12px] text-muted-foreground">${holding.symbol.toUpperCase()}</span></Heading>
             <p className="mt-1 flex flex-wrap items-center gap-1.5"><GradeBadge grade={holding.grade} /><TrendMark trend={holding.trend} />{holding.state && <StateBadge state={holding.state} icon />}<ReadTrust holding={holding} /></p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>
+          {!modal && <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>}
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Button asChild className="h-9 text-[13px]"><Link to={`/autopsy/${holding.mint}`}>Open Autopsy <ArrowRight /></Link></Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild className="h-10 flex-1 text-[13px]"><Link to={`/autopsy/${holding.mint}`}>Open Autopsy <ArrowRight /></Link></Button>
           {holding.source === 'snapshot'
             ? <TokenFindingShare label="Share public token evidence" mint={holding.mint} symbol={holding.symbol} snapshotId={snapshotId}
               move={holding.move?.at} topic={holding.move ? "move-metrics" : "snapshot"} />
             : solscanToken(holding.mint) ? <Button variant="outline" asChild className="h-9 text-[13px]"><a href={solscanToken(holding.mint)!} target="_blank" rel="noreferrer">Solscan <ArrowUpRight /></a></Button>
               : <Button variant="outline" disabled className="h-9 text-[13px]" title="Not a valid Solana address. Check the external link by hand.">Solscan not available</Button>}
         </div>
-        <ExternalButtons mint={holding.mint} pool={holding.pool} />
+        <ExternalButtons mint={holding.mint} pool={holding.pool} branded={modal} />
       </header>
-      <div className="flex min-h-0 flex-col gap-3 p-3.5 xl:overflow-y-auto">
+      <div className={cn("flex flex-col gap-3 p-3.5", !modal && "min-h-0 overflow-y-auto")}>
         {holding.reads && <ReadsPanel reads={holding.reads} state={holding.state} mint={holding.mint} liquidity={holding.liquidity} durability={holding.durability}
           metrics={{ wallets: { h1: null, h6: null, h24: holding.wallets24h ?? null }, buyers24h: holding.buyers24h ?? null, sellers24h: holding.sellers24h ?? null, reserveUsd: holding.reserveUsd }} />}
         <section aria-label="Why this grade">
@@ -697,7 +709,14 @@ export function Wallet() {
   const reset = () => { setAddress(null); setSelected(null); setFilter('all'); check.reset(); };
   const data = check.data;
   const active = data?.holdings.find((holding) => holding.mint === selected);
-  const inspect = (mint: string) => setSelected(mint);
+  const desktop = useDesktopPreview();
+  const previewTrigger = useRef<HTMLElement | null>(null);
+  const inspect = (mint: string) => {
+    if (!desktop && document.activeElement instanceof HTMLElement) previewTrigger.current = document.activeElement;
+    setSelected(mint);
+  };
+  const closePreview = () => setSelected(null);
+  const preview = active && <HoldingPreview key={active.mint} holding={active} snapshotId={data?.meta.snapshotId} onClose={closePreview} modal={!desktop} />;
   return (
     <div className="flex flex-col gap-4">
       <PageHeader question={screenQuestion.wallet} art={{ from: 'Holdings', to: 'Exit capacity' }} title="Wallet Check" description="Check your Solana holdings for Zombie, Declining and Low Exit Capacity. Read-only: the address only, never a signature."><Button variant="outline" asChild><Link to="/watchlist">My Watchlist</Link></Button></PageHeader>
@@ -705,15 +724,23 @@ export function Wallet() {
       {check.isPending && <LoadingPanel title="Checking wallet holdings…" detail="Reading holdings and pool reserves from CoinGecko. Tokens outside the snapshot are checked live." />}
       {data && address && (
         <>
-          <div id="holdings" className={cn('grid scroll-mt-20 items-start gap-3', active && 'xl:grid-cols-[minmax(0,1fr)_380px]')}>
-            <Holdings data={data} selected={active?.mint} onSelect={inspect} filter={filter} setFilter={setFilter} />
-            {active && <div className="min-w-0 self-start xl:sticky xl:top-[calc(var(--chrome-h)+0.5rem)]"><HoldingPreview key={active.mint} holding={active} snapshotId={data.meta.snapshotId} onClose={() => setSelected(null)} /></div>}
+          <div id="holdings" className={cn('grid scroll-mt-20 items-start gap-3', desktop && active && 'xl:grid-cols-[minmax(0,1fr)_380px]')}>
+            <Holdings data={data} modal={!desktop} selected={active?.mint} onSelect={inspect} filter={filter} setFilter={setFilter} />
+            {desktop ? preview && <div className="sticky top-[calc(var(--chrome-h)+0.5rem)] min-w-0 self-start">{preview}</div> : (
+              <Dialog open={!!preview} onOpenChange={(open) => { if (!open) closePreview(); }}>
+                {preview && <DialogContent aria-describedby={undefined}
+                  className="max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1rem)] max-w-xl flex flex-col gap-0 overflow-hidden p-0 sm:max-w-xl sm:p-0"
+                  onCloseAutoFocus={(event) => { event.preventDefault(); previewTrigger.current?.focus({ preventScroll: true }); }}>
+                  {preview}
+                </DialogContent>}
+              </Dialog>
+            )}
           </div>
           <Summary data={data} address={check.variables ?? address} onReset={reset} onSelect={inspect} onFilter={(grade) => { setFilter(grade); document.getElementById('holdings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
           <WalletLiquidity data={data} onSelect={inspect} />
           <Kpis data={data} />
           <ReadDetails data={data} />
-          <WalletRegime data={data} onSelect={(mint) => { inspect(mint); document.getElementById('holdings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
+          <WalletRegime data={data} onSelect={(mint) => { inspect(mint); if (desktop) document.getElementById('holdings')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
           <Mixes data={data} />
           <Notes data={data} />
           <Attribution asOf={data.meta.asOf} />

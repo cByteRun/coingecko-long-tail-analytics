@@ -8,7 +8,6 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { usePulse, useTokenIndex } from '@/lib/api';
 import { ago, time } from '@/lib/format';
@@ -117,18 +116,25 @@ function Brand() {
   );
 }
 
-/** The ecosystem every screen covers. Other networks are out of the MVP scope, so this is a label, not a picker. */
-function Ecosystem() {
+const resourceLinkClass = 'grid h-9 w-10 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground';
+
+function HeaderResources() {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span tabIndex={0} className="ecosystem-pill hidden h-9 shrink-0 items-center gap-2 rounded-lg px-2.5 text-[12.5px] 2xl:flex">
-          <SolanaMark className="h-3.5 w-4.5" />
-          <span className="leading-none"><b className="block font-semibold">Solana</b><span className="block text-[10px] text-muted-foreground">ecosystem · mainnet</span></span>
-        </span>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-[260px]">Every screen covers Solana mainnet pools and tokens read from CoinGecko onchain data. Other networks are out of scope.</TooltipContent>
-    </Tooltip>
+    <nav aria-label="Platform integrations" className="col-span-4 row-start-2 flex min-w-0 items-center gap-0.5 rounded-lg border bg-card/60 p-0.5 sm:ml-auto sm:shrink-0">
+      <CoinGeckoAttribution className="min-h-9 min-w-0 flex-1 shrink rounded-md bg-primary/10 px-2 text-[11px] leading-tight hover:bg-primary/20 sm:text-xs" />
+      <a href="https://solana.com/ecosystem" target="_blank" rel="noreferrer"
+        aria-label="Solana ecosystem" title="Solana ecosystem" className={resourceLinkClass}>
+        <SolanaMark className="h-3.5 w-4.5" />
+      </a>
+      <a href="https://solscan.io/" target="_blank" rel="noreferrer"
+        aria-label="Solscan block explorer" title="Solscan block explorer" className={resourceLinkClass}>
+        <img src="/solscan.ico" alt="" width="20" height="20" className="size-5" />
+      </a>
+      <a href="https://www.geckoterminal.com/solana/pools" target="_blank" rel="noreferrer"
+        aria-label="Solana pools on GeckoTerminal" title="Solana pools on GeckoTerminal" className={resourceLinkClass}>
+        <img src="/geckoterminal.ico" alt="" width="20" height="20" className="size-5" />
+      </a>
+    </nav>
   );
 }
 
@@ -183,16 +189,15 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
     '/watchlist': { value: watchlist.length, tone: 'bg-primary/15 text-primary', title: 'Saved tokens' },
   };
   return (
-    <header className="app-header sticky top-0 z-40 flex h-[60px] items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md sm:gap-3 sm:px-4">
+    <header className="app-header sticky top-0 z-40 grid h-[var(--header-h)] grid-cols-[auto_minmax(0,1fr)_auto_auto] grid-rows-[54px_44px] items-center gap-x-2 border-b bg-background/85 px-3 backdrop-blur-md sm:flex sm:gap-3 sm:px-4">
       <MobileNavigation />
       <Brand />
-      <Ecosystem />
       <nav aria-label="Screens" className="hidden h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] lg:flex">
         {screens.slice(0, primaryScreens).map((item) => <ScreenTab key={item.to} {...item} badge={badges[item.to]} />)}
         <span className="hidden min-[2240px]:contents">{screens.slice(primaryScreens).map((item) => <ScreenTab key={item.to} {...item} badge={badges[item.to]} />)}</span>
         <MoreScreens />
       </nav>
-      <CoinGeckoAttribution compact className="h-10 min-w-10 justify-center rounded-lg border bg-card/60 px-2 hover:border-primary/40 sm:h-9 sm:min-w-9 min-[1920px]:px-2.5" />
+      <HeaderResources />
       <button type="button" onClick={onSearch}
         aria-label="Search tokens"
         className="flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border bg-card/60 px-2 text-left text-[13px] text-muted-foreground hover:border-primary/40 min-[1800px]:w-[220px] min-[1800px]:px-3 cursor-pointer">

@@ -19,7 +19,8 @@
 :root {
   --ticker-h: 44px;
   /* Header (60px) and the sticky snapshot memory bar under it. */
-  --chrome-h: 101px;
+  --header-h: 60px;
+  --chrome-h: calc(var(--header-h) + 41px);
   --radius: 0.625rem;
   --background: #090a0d;
   --foreground: #f4f3f7;
@@ -340,13 +341,6 @@
     color: var(--muted-foreground);
   }
   .snap-mark-static { animation: none; cursor: default; }
-  .ecosystem-pill {
-    border: 1px solid transparent;
-    background:
-      linear-gradient(var(--card), var(--card)) padding-box,
-      linear-gradient(110deg, #9945ffb0, #14f195b0) border-box;
-    box-shadow: 0 0 22px -10px #9945ff90;
-  }
   /* Header tabs: one per screen, an underline marks the current one. */
   .app-header::after {
     content: '';
@@ -626,12 +620,15 @@
   html:has(.token-section-nav) { scroll-padding-top: calc(var(--chrome-h) + 58px); }
 }
 
+@media (width < 80rem) {
+  main[data-screen='screener'] .screen-header .insight-art { display: none; }
+}
+
 @media (width < 40rem) {
-  :root { --chrome-h: 110px; --ticker-h: 0px; --avatar-font-min: 12px; }
+  :root { --header-h: 104px; --chrome-h: calc(var(--header-h) + 50px); --ticker-h: 0px; --avatar-font-min: 12px; }
   /* Clip the viewport only; a scroll container around main would break its sticky navigation. */
   html { overflow-x: hidden; }
   body, .workspace-shell { overflow-x: clip; }
-  .app-header > a:first-of-type { margin-inline-end: auto; }
   .app-header > button { min-width: 40px; min-height: 40px; }
   main, [data-slot='card'], [data-slot='card-content'], [data-slot='dialog-content'] {
     min-width: 0;

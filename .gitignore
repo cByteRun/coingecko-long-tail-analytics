@@ -10,3 +10,4 @@ node_modules/
 tmp*
 /web/dist/
 .vercel
+.audit

@@ -29,7 +29,7 @@ export function PulseBar() {
   const moves = data.brief?.moved ?? data.transitions?.length ?? 0;
 
   return (
-    <div className="pulse-bar sticky top-[60px] z-30 -mx-3 -mt-4 mb-4 flex border-b sm:-mx-5">
+    <div className="pulse-bar sticky top-[var(--header-h)] z-30 -mx-3 -mt-4 mb-4 flex border-b sm:-mx-5">
     <nav id={navId} ref={nav} aria-label="Snapshot memory" onScroll={(event) => {
       const { scrollLeft, clientWidth, scrollWidth } = event.currentTarget;
       setAtEnd(scrollLeft + clientWidth >= scrollWidth - 1);

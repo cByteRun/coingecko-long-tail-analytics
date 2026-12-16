@@ -32,11 +32,13 @@ function StepTag({ text }: { text: string | null }) {
 
 function MoveVisual({ move }: { move: NonNullable<ReadVisual['move']> }) {
   return (
-    <div className="read-visual flex items-center gap-2.5">
-      <TokenAvatar image={move.token.image} mint={move.token.mint} symbol={move.token.symbol} size={36} />
-      {move.from && <><StateDisc state={move.from} /><span className="read-flow" aria-hidden="true" /></>}
-      <StateDisc state={move.to} size={40} />
-      <span className="min-w-0 text-[12px] leading-tight text-muted-foreground">
+    <div className="read-visual flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+      <span className="flex shrink-0 items-center gap-2.5">
+        <TokenAvatar image={move.token.image} mint={move.token.mint} symbol={move.token.symbol} size={36} />
+        {move.from && <><StateDisc state={move.from} /><span className="read-flow" aria-hidden="true" /></>}
+        <StateDisc state={move.to} size={40} />
+      </span>
+      <span className="min-w-0 flex-1 basis-28 text-[12px] leading-tight text-muted-foreground">
         {move.from ? <>{move.from} <ArrowRight className="inline size-3" /> <b className="text-foreground">{move.to}</b></> : <b className="text-foreground">{move.to}</b>}
         {move.at && <span className="block num">{new Date(move.at).toISOString().slice(5, 16).replace('T', ' ')} UTC</span>}
       </span>

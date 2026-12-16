@@ -30,19 +30,26 @@ export const externalLinks = (mint: string, pool?: string | null, coingeckoId?: 
 
 const disabled = 'cursor-not-allowed border-dashed border-border/70 text-muted-foreground/60 opacity-60';
 
+const providerMarks: Record<LinkKey, string> = { gt: '/geckoterminal.ico', solscan: '/solscan.ico', cg: '/coingecko.ico' };
+
+function ProviderMark({ provider }: { provider: LinkKey }) {
+  return <img src={providerMarks[provider]} alt="" width="18" height="18" className="size-[18px] shrink-0" />;
+}
+
 /** Icon links for a table row: stopPropagation keeps the row's own click (open the preview) from firing. */
-export function ExternalIcons({ mint, pool, coingeckoId, className }: { mint: string; pool?: string | null; coingeckoId?: string | null; className?: string }) {
+export function ExternalIcons({ mint, pool, coingeckoId, className, branded = false }: { mint: string; pool?: string | null; coingeckoId?: string | null; className?: string; branded?: boolean }) {
+  const size = branded ? 'size-10' : 'size-6';
   return (
-    <span className={cn('inline-flex items-center gap-1', className)}>
+    <span className={cn('inline-flex shrink-0 items-center gap-1', className)}>
       {externalLinks(mint, pool, coingeckoId).map(({ key, href, title, missing, icon: Icon, tone }) => href ? (
         <a key={key} href={href} target="_blank" rel="noreferrer" title={title} aria-label={title} onClick={(event) => event.stopPropagation()}
-          className={cn('grid size-6 place-items-center rounded-md border bg-background/40 transition-colors', tone)}>
-          <Icon className="size-3.5" />
+          className={cn('grid place-items-center rounded-md border bg-background/40 transition-colors', size, tone)}>
+          {branded ? <ProviderMark provider={key} /> : <Icon className="size-3.5" />}
         </a>
       ) : (
         <span key={key} role="link" aria-disabled="true" title={`${title}. ${missing}`} aria-label={`${title}. ${missing}`} data-link={key}
-          onClick={(event) => event.stopPropagation()} className={cn('grid size-6 place-items-center rounded-md border bg-background/40', disabled)}>
-          <Icon className="size-3.5" />
+          onClick={(event) => event.stopPropagation()} className={cn('grid place-items-center rounded-md border bg-background/40', size, disabled)}>
+          {branded ? <ProviderMark provider={key} /> : <Icon className="size-3.5" />}
         </span>
       ))}
     </span>
@@ -50,20 +57,27 @@ export function ExternalIcons({ mint, pool, coingeckoId, className }: { mint: st
 }
 
 /** Labeled buttons for a page or panel header. */
-export function ExternalButtons({ mint, pool, coingeckoId, className }: { mint: string; pool?: string | null; coingeckoId?: string | null; className?: string }) {
+export function ExternalButtons({ mint, pool, coingeckoId, className, branded = false }: { mint: string; pool?: string | null; coingeckoId?: string | null; className?: string; branded?: boolean }) {
+  const buttonClass = 'inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border bg-background/40 px-2.5 text-[12.5px] font-semibold';
   return (
     <span className={cn('flex flex-wrap items-center gap-1.5', className)}>
-      {externalLinks(mint, pool, coingeckoId).map(({ key, href, title, missing, label, icon: Icon, tone }) => href ? (
-        <a key={key} href={href} target="_blank" rel="noreferrer" title={title}
-          className={cn('inline-flex h-8 items-center gap-1.5 rounded-lg border bg-background/40 px-2.5 text-[12.5px] font-semibold transition-colors', tone)}>
-          <Icon className="size-4" />{label}<ArrowUpRight className="size-3 opacity-70" />
-        </a>
-      ) : (
-        <span key={key} role="link" aria-disabled="true" title={`${title}. ${missing}`} data-link={key}
-          className={cn('inline-flex h-8 items-center gap-1.5 rounded-lg border bg-background/40 px-2.5 text-[12.5px] font-semibold', disabled)}>
-          <Icon className="size-4" />{label}<span className="text-[10.5px] font-normal">· not available</span>
-        </span>
-      ))}
+      {externalLinks(mint, pool, coingeckoId).map(({ key, href, title, missing, label, icon: Icon, tone }) => {
+        const mark = branded
+          ? <ProviderMark provider={key} />
+          : <Icon className="size-4 shrink-0" />;
+        const size = branded ? 'min-h-10 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs' : 'min-h-8';
+        return href ? (
+          <a key={key} href={href} target="_blank" rel="noreferrer" title={title}
+            className={cn(buttonClass, size, 'transition-colors', tone)}>
+            {mark}{label}<ArrowUpRight aria-hidden className="size-3 shrink-0 opacity-70" />
+          </a>
+        ) : (
+          <span key={key} role="link" aria-disabled="true" title={`${title}. ${missing}`} data-link={key}
+            className={cn(buttonClass, size, disabled)}>
+            {mark}<span>{label} <span className="text-[10.5px] font-normal">· not available</span></span>
+          </span>
+        );
+      })}
     </span>
   );
 }

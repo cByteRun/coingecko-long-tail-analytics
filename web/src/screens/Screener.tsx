@@ -1,3 +1,4 @@
+import { useDesktopPreview } from '@/lib/preview-layout';
 import { LaunchpadMark } from '@/components/launchpad';
 import { findingPath } from '@/components/path';
 import { useMemo, useRef, useState } from 'react';
@@ -14,6 +15,7 @@ import type { ScreenerPage as ScreenerResponse, State } from '@shared/types';
 /** A Token Screener row as `/api/tokens` sends it, without signal evidence. */
 type TokenRow = ScreenerResponse['tokens'][number];
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -456,7 +458,7 @@ function LiquidityCell({ row }: { row: TokenRow }) {
   );
 }
 
-function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, outcomes, onPick }: { row: TokenRow; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; snapshot?: string; snapshotId?: number; outcomes?: OutcomeTable; onPick: (mint: string) => void }) {
+function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, outcomes, onPick, modal = false }: { row: TokenRow; modal?: boolean; onClose: () => void; watch: Set<string>; toggleWatch: (mint: string) => void; snapshot?: string; snapshotId?: number; outcomes?: OutcomeTable; onPick: (mint: string) => void }) {
   const depth = useTokenDepth(row.mint, snapshotId);
   const historical = !!snapshot;
   // The row's move, pinned with its snapshot, so Autopsy opens that move rather than a later one.
@@ -470,85 +472,92 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, out
   const reserves = chart.data?.reserveHistory ?? [];
   const series = candles.map((candle) => ({ t: candle.t, price: candle.c, reserve: reserves.filter((r) => r.t <= candle.t).at(-1)?.reserve ?? null }));
   if (series.length && reserves.length) series[series.length - 1].reserve = reserves.at(-1)!.reserve;
+  const TokenName = modal ? DialogTitle : 'span';
   return (
-    <aside className="panel flex min-w-0 flex-col xl:max-h-[calc(100dvh-var(--chrome-h)-0.5rem-var(--ticker-h)-0.75rem)]">
-      <header className="shrink-0 space-y-3 border-b p-3.5">
-        <div className="flex items-start gap-3">
-          <GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade} size={40} />
-          <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span className="max-w-full truncate text-[17px] leading-tight font-bold" title={row.name}>{row.name}</span><span className="max-w-full truncate text-[12px] text-muted-foreground" title={row.symbol}>${row.symbol}</span></p>
-            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12.5px]">
-              {(row.briefMove ?? row.moveCheck ?? (row.previousState && row.changedAt ? { from: row.previousState } : null)) && <><StateBadge state={(row.briefMove ?? row.moveCheck ?? { from: row.previousState! }).from} /><ArrowRight className="size-3 text-muted-foreground" /></>}
-              <StateBadge state={row.state} icon />
-              {row.changedAt && <span className="text-[11.5px] text-muted-foreground">{dateTime(row.changedAt)} UTC</span>}
-              <SolanaMark className="ml-auto h-3 w-4" />
-            </p>
-          </div>
-          <button type="button" onClick={() => toggleWatch(row.mint)} aria-pressed={watch.has(row.mint)} aria-label={watch.has(row.mint) ? 'Remove from Watchlist' : 'Add to Watchlist'} className="shrink-0 cursor-pointer rounded hover:text-primary"><Star className={cn('size-5', watch.has(row.mint) && 'fill-primary text-primary')} /></button>
-          <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>
+    <aside className={cn('flex min-h-0 min-w-0 flex-col', !modal && 'panel max-h-[calc(100dvh-var(--chrome-h)-0.5rem-var(--ticker-h)-0.75rem)]')}>
+      <header className={cn('flex shrink-0 items-start gap-2.5 p-3.5', modal ? 'border-b pr-12' : 'pb-0')}>
+        <GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade} size={40} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><TokenName className="max-w-full wrap-anywhere text-[17px] leading-tight font-bold" title={row.name}>{row.name}</TokenName><span className="max-w-full wrap-anywhere text-xs text-muted-foreground">${row.symbol}</span></div>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12.5px]">
+            {(row.briefMove ?? row.moveCheck ?? (row.previousState && row.changedAt ? { from: row.previousState } : null)) && <><StateBadge state={(row.briefMove ?? row.moveCheck ?? { from: row.previousState! }).from} /><ArrowRight className="size-3 text-muted-foreground" /></>}
+            <StateBadge state={row.state} icon />
+            {row.changedAt && <span className="text-[11.5px] text-muted-foreground">{dateTime(row.changedAt)} UTC</span>}
+            <SolanaMark className="ml-auto h-3 w-4" />
+          </p>
         </div>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
-          <Button asChild className="h-auto min-h-9 min-w-0 whitespace-normal px-2 text-center text-[13px]">
-            <Link to={observationPath}>{historical && !row.briefMove ? 'Open live Autopsy' : 'Open Autopsy'} <ArrowRight /></Link>
-          </Button>
-          <TokenFindingShare label="Share Token Card" topic="snapshot" mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {row.liquidity && row.liquidity.level !== 'Unknown' && <TokenFindingShare label="Share reserve change" topic="liquidity" mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} />}
-          {!!row.golden?.entries?.of && <TokenFindingShare label="Share Golden checks" topic="golden" mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} />}
-        </div>
-        <ExternalButtons mint={row.mint} pool={row.pool} />
+        <button type="button" onClick={() => toggleWatch(row.mint)} aria-pressed={watch.has(row.mint)} aria-label={watch.has(row.mint) ? 'Remove from Watchlist' : 'Add to Watchlist'} className="grid shrink-0 cursor-pointer place-items-center rounded hover:text-primary"><Star className={cn('size-5', watch.has(row.mint) && 'fill-primary text-primary')} /></button>
+        {!modal && <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 cursor-pointer"><X className="size-5" /></button>}
       </header>
-      <div className="flex min-h-0 flex-col gap-3 p-3.5 xl:overflow-y-auto">
-        {/* The read leads: the move, its rule and whose trading; Golden shows its two steps; price and pool context follow. */}
-        <div className="grid grid-cols-3 gap-1.5 text-center">
-          {([['Next snapshot', row.moveCheck ? checkLabel[row.moveCheck.check] : '—'], ['Kept', row.held ? `${row.held.snapshots} snapshots` : '—'], ['Signals', `${row.score} of ${methodology.signalCount}`]] as const).map(([label, value]) => (
-            <div key={label} className="rounded-lg border bg-background/50 px-1.5 py-1.5"><p className="text-[10.5px] text-muted-foreground">{label}</p><p className="text-[13px] font-semibold num">{value}</p></div>
-          ))}
+      <div className={modal ? 'min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain' : 'contents'}
+        tabIndex={modal ? 0 : undefined} role={modal ? 'region' : undefined} aria-label={modal ? 'Token evidence' : undefined}>
+        <div className="shrink-0 space-y-3 border-b p-3.5">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-stretch gap-2 [&>button]:h-auto [&>button]:min-h-9">
+            <Button asChild className="h-auto min-h-9 min-w-0 whitespace-normal px-2 text-center text-[13px]">
+              <Link to={observationPath}>{historical && !row.briefMove ? 'Open live Autopsy' : 'Open Autopsy'} <ArrowRight /></Link>
+            </Button>
+            <TokenFindingShare label="Share Token Card" topic="snapshot" mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} />
+          </div>
+          {((row.liquidity && row.liquidity.level !== 'Unknown') || !!row.golden?.entries?.of) && <div className="flex flex-wrap gap-2">
+            {row.liquidity && row.liquidity.level !== 'Unknown' && <TokenFindingShare label="Share reserve change" topic="liquidity" mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} />}
+            {!!row.golden?.entries?.of && <TokenFindingShare label="Share Golden checks" topic="golden" mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} />}
+          </div>}
+          <div role="group" aria-label="Token links" className="space-y-2 rounded-lg border bg-background/45 p-2.5">
+            <p className="text-xs font-medium text-muted-foreground">Token links</p>
+            <ExternalButtons mint={row.mint} pool={row.pool} branded />
+          </div>
         </div>
-        {/* The four reads lead, as the Token Autopsy decision strip: each line opens its card there. */}
-        <ReadsPanel reads={readsOf(row, outcomes)} state={row.state} metrics={row.metrics} liquidity={row.liquidity} durability={row.durability} mint={row.mint} />
-        {row.golden && <GoldenLadder golden={row.golden} compact={row.golden.stage === 'candidate'} />}
-        {read ? <LifecycleReadCard compact read={read} title={`The read on $${row.symbol.toUpperCase()}`} traders={<ParticipantBreakdown metrics={row.metrics} state={row.state} />} />
-          : <ParticipantBreakdown metrics={row.metrics} state={row.state} />}
-        {row.liquidity && <FlowDetail flow={row.liquidity} />}
-        {/* The token's pool depth and its place in its category, as Token Autopsy answers 5 and 6. */}
-        {depth.data ? <>
-          <PoolDepthCard compact depth={depth.data.depth} mint={row.mint} action={depth.data.depth.mainReserve ? <TokenFindingShare label="Share pool depth"
-            topic="depth" compact mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} /> : undefined} />
-          <CategoryMapCard compact category={depth.data.category} mint={row.mint} onPick={onPick} action={
-            depth.data.category.rank != null && depth.data.category.points.length > 1
-              ? <TokenFindingShare label="Share depth rank" topic="category" mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} />
-              : undefined} />
-        </> : depth.isLoading ? <LoadingPanel compact className="min-h-[160px]" title="Reading pools…" detail="The token's DEX pools and its category in this snapshot." /> : null}
-        {row.lens && <WatchCard row={row} />}
-        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t pt-2"><span className="text-[12px] text-muted-foreground">Price</span><span className="text-[18px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
-        {!historical && <div className="rounded-lg border p-3">
-          <p className="flex items-center gap-2 text-[15px] font-semibold"><Activity className="size-4 text-primary" /> Price &amp; Liquidity (48h)</p>
-          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px]"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Price</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Liquidity (snapshots)</span></p>
-          {series.length < 2 ? (chart.isLoading
-            ? <LoadingPanel compact className="mt-2 min-h-[140px]" title="Loading pool candles…" detail="Reading price and reserve history." />
-            : <Empty className="mt-2 h-[140px]">No candles for this pool yet.</Empty>) : (
-            <ResponsiveContainer width="100%" height={150}>
-              <AreaChart data={series} margin={{ top: 8, left: 0, right: 0, bottom: 0 }}>
-                <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#27e38a" stopOpacity={0.45} /><stop offset="1" stopColor="#27e38a" stopOpacity={0} /></linearGradient></defs>
-                <XAxis dataKey="t" tickFormatter={(t) => `${Math.round((t - Date.now()) / 3600000)}h`} tick={{ fill: '#93a89d', fontSize: 10.5 }} axisLine={false} tickLine={false} minTickGap={30} />
-                <YAxis yAxisId="p" hide domain={['auto', 'auto']} />
-                <YAxis yAxisId="r" hide domain={['auto', 'auto']} />
-                <ChartTooltip {...chartTooltipAppearance} labelFormatter={(t) => time(t as number)} formatter={(value, name) => [name === 'price' ? price(value as number) : usd(value as number), name]} />
-                <Area isAnimationActive={false} yAxisId="p" dataKey="price" stroke="#27e38a" fill="url(#pg)" strokeWidth={2} />
-                <Line isAnimationActive={false} yAxisId="r" dataKey="reserve" stroke="#9b7bf0" dot={false} strokeWidth={2} connectNulls />
-              </AreaChart>
-            </ResponsiveContainer>
-          )}
-        </div>}
-        <div className="grid grid-cols-2 gap-2">
-          {[['Liquidity', usd(m.reserveUsd), ''], ['Trades 24h', count(m.trades.h24), ''], ['Volume 24h', usd(m.volume.h24), ''], ['Unique Wallets', count(m.wallets.h24), '']].map(([label, value, kind]) => (
-            <div key={label} className="min-w-0 rounded-lg border p-2.5"><p className="text-[12px] text-foreground/80">{label}</p>
-              <p className="mt-0.5 flex flex-col gap-1.5 text-[16px] leading-tight font-bold num">
-                <span className={cn('[overflow-wrap:anywhere]', value.length > 10 && 'text-[13px]')}>{value}</span>
-              </p></div>
-          ))}
+        <div className={cn('flex min-h-0 min-w-0 flex-col gap-3 p-3.5', !modal && 'overflow-y-auto')}>
+          {/* The read leads: the move, its rule and whose trading; Golden shows its two steps; price and pool context follow. */}
+          <div className="grid grid-cols-3 gap-1.5 text-center">
+            {([['Next snapshot', row.moveCheck ? checkLabel[row.moveCheck.check] : '—'], ['Kept', row.held ? `${row.held.snapshots} snapshots` : '—'], ['Signals', `${row.score} of ${methodology.signalCount}`]] as const).map(([label, value]) => (
+              <div key={label} className="rounded-lg border bg-background/50 px-1.5 py-1.5"><p className="text-[10.5px] text-muted-foreground">{label}</p><p className="text-[13px] font-semibold num">{value}</p></div>
+            ))}
+          </div>
+          {/* The four reads lead, as the Token Autopsy decision strip: each line opens its card there. */}
+          <ReadsPanel reads={readsOf(row, outcomes)} state={row.state} metrics={row.metrics} liquidity={row.liquidity} durability={row.durability} mint={row.mint} />
+          {row.golden && <GoldenLadder golden={row.golden} compact={row.golden.stage === 'candidate'} />}
+          {read ? <LifecycleReadCard compact read={read} title={`The read on $${row.symbol.toUpperCase()}`} traders={<ParticipantBreakdown metrics={row.metrics} state={row.state} />} />
+            : <ParticipantBreakdown metrics={row.metrics} state={row.state} />}
+          {row.liquidity && <FlowDetail flow={row.liquidity} />}
+          {/* The token's pool depth and its place in its category, as Token Autopsy answers 5 and 6. */}
+          {depth.data ? <>
+            <PoolDepthCard compact depth={depth.data.depth} mint={row.mint} action={depth.data.depth.mainReserve ? <TokenFindingShare label="Share pool depth"
+              topic="depth" compact mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} /> : undefined} />
+            <CategoryMapCard compact category={depth.data.category} mint={row.mint} onPick={onPick} action={
+              depth.data.category.rank != null && depth.data.category.points.length > 1
+                ? <TokenFindingShare label="Share depth rank" topic="category" mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} />
+                : undefined} />
+          </> : depth.isLoading ? <LoadingPanel compact className="min-h-[160px]" title="Reading pools…" detail="The token's DEX pools and its category in this snapshot." /> : null}
+          {row.lens && <WatchCard row={row} />}
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t pt-2"><span className="text-[12px] text-muted-foreground">Price</span><span className="text-[18px] font-bold [overflow-wrap:anywhere] num">{price(m.priceUsd)}</span><span className={cn('text-[13px] num', (m.priceChange24h ?? 0) >= 0 ? 'text-alive' : 'text-zombie')}>{signedPct(m.priceChange24h == null ? null : m.priceChange24h / 100)} (24h)</span></p>
+          {!historical && <div className="rounded-lg border p-3">
+            <p className="flex items-center gap-2 text-[15px] font-semibold"><Activity className="size-4 text-primary" /> Price &amp; Liquidity (48h)</p>
+            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px]"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Price</span><span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-dormant" />Liquidity (snapshots)</span></p>
+            {series.length < 2 ? (chart.isLoading
+              ? <LoadingPanel compact className="mt-2 min-h-[140px]" title="Loading pool candles…" detail="Reading price and reserve history." />
+              : <Empty className="mt-2 h-[140px]">No candles for this pool yet.</Empty>) : (
+              <ResponsiveContainer width="100%" height={150}>
+                <AreaChart data={series} margin={{ top: 8, left: 0, right: 0, bottom: 0 }}>
+                  <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#27e38a" stopOpacity={0.45} /><stop offset="1" stopColor="#27e38a" stopOpacity={0} /></linearGradient></defs>
+                  <XAxis dataKey="t" tickFormatter={(t) => `${Math.round((t - Date.now()) / 3600000)}h`} tick={{ fill: '#93a89d', fontSize: 10.5 }} axisLine={false} tickLine={false} minTickGap={30} />
+                  <YAxis yAxisId="p" hide domain={['auto', 'auto']} />
+                  <YAxis yAxisId="r" hide domain={['auto', 'auto']} />
+                  <ChartTooltip {...chartTooltipAppearance} labelFormatter={(t) => time(t as number)} formatter={(value, name) => [name === 'price' ? price(value as number) : usd(value as number), name]} />
+                  <Area isAnimationActive={false} yAxisId="p" dataKey="price" stroke="#27e38a" fill="url(#pg)" strokeWidth={2} />
+                  <Line isAnimationActive={false} yAxisId="r" dataKey="reserve" stroke="#9b7bf0" dot={false} strokeWidth={2} connectNulls />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+          </div>}
+          <div className="grid grid-cols-2 gap-2">
+            {[['Liquidity', usd(m.reserveUsd), ''], ['Trades 24h', count(m.trades.h24), ''], ['Volume 24h', usd(m.volume.h24), ''], ['Unique Wallets', count(m.wallets.h24), '']].map(([label, value, kind]) => (
+              <div key={label} className="min-w-0 rounded-lg border p-2.5"><p className="text-[12px] text-foreground/80">{label}</p>
+                <p className="mt-0.5 flex flex-col gap-1.5 text-[16px] leading-tight font-bold num">
+                  <span className={cn('[overflow-wrap:anywhere]', value.length > 10 && 'text-[13px]')}>{value}</span>
+                </p></div>
+            ))}
+          </div>
         </div>
       </div>
     </aside>
@@ -571,8 +580,8 @@ function WatchCard({ row }: { row: TokenRow }) {
   );
 }
 
-function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshotId, now, onShare, outcomes }: {
-  outcomes?: OutcomeTable; rows: TokenRow[]; columns: 4 | 8; now: number; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void; snapshotId?: number;
+function TokenGrid({ rows, columns, modal, selected, onSelect, watch, onWatch, snapshotId, now, onShare, outcomes }: {
+  modal: boolean; outcomes?: OutcomeTable; rows: TokenRow[]; columns: 4 | 8; now: number; selected?: string; onSelect: (mint: string) => void; watch: Set<string>; onWatch: (mint: string) => void; snapshotId?: number;
   onShare?: (row: TokenRow) => void;
 }) {
   return <div className="grid gap-3 p-4" style={{
@@ -582,19 +591,22 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshot
       const { metrics } = row;
       const watching = watch.has(row.mint);
       const symbol = row.symbol.toUpperCase();
-      return <article key={row.mint} className={cn('signal-enter signal-card flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl border bg-card p-2.5 hover:border-primary/50', row.lens?.grade === 'Golden' && 'border-[#f5c84c]/40 bg-[#f5c84c]/[0.03]', selected === row.mint && 'border-primary ring-1 ring-primary/40')}
+      return <article key={row.mint} data-token-tile className={cn('signal-enter signal-card flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl border bg-card p-2.5 hover:border-primary/50', row.lens?.grade === 'Golden' && 'border-[#f5c84c]/40 bg-[#f5c84c]/[0.03]', selected === row.mint && 'border-primary ring-1 ring-primary/40')}
         onClick={(event) => {
-          if (!(event.target as Element).closest('button, a') && !window.getSelection()?.toString()) onSelect(row.mint);
+          if ((event.target as Element).closest('button, a, [role=link]') || window.getSelection()?.toString()) return;
+          event.currentTarget.querySelector<HTMLButtonElement>('h3 button')?.focus({ preventScroll: true });
+          onSelect(row.mint);
         }}>
         <div className="flex items-center gap-2.5">
           <GradedAvatar image={row.image} mint={row.mint} symbol={symbol} grade={row.lens?.grade} size={32} />
           <div className="min-w-0 flex-1">
             <h3><button type="button" className="block max-w-full cursor-pointer truncate text-left font-semibold hover:text-primary" title={symbol}
-              aria-label={`Inspect ${symbol}`} aria-pressed={selected === row.mint} onClick={() => onSelect(row.mint)}>{symbol}</button></h3>
+              aria-label={`Inspect ${symbol}`} aria-haspopup={modal ? 'dialog' : undefined} aria-pressed={modal ? undefined : selected === row.mint} onClick={() => onSelect(row.mint)}>{symbol}</button></h3>
             <p className="truncate text-xs text-muted-foreground" title={row.name}>{row.name}</p>
           </div>
           <Button variant="ghost" size="icon" className="size-7 shrink-0" aria-pressed={watching} aria-label={`${watching ? 'Remove' : 'Watch'} ${symbol}`} onClick={() => onWatch(row.mint)}><Star className={cn(watching && 'fill-primary text-primary')} /></Button>
         </div>
+        <ExternalButtons mint={row.mint} pool={row.pool} branded className="max-sm:[&_a]:px-1" />
         <div className="flex-1 rounded-lg border bg-primary/5 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><StateMove row={row} now={now} /><ScoreCell score={row.score} /></div>
           <div className="mt-2">
@@ -608,7 +620,7 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshot
           </div>}
         </div>
         {row.golden && <div className="flex items-center gap-2"><GoldenStageChip golden={row.golden} /><GoldenMeter golden={row.golden} className="flex-1" /></div>}
-        <ReadDots reads={readsOf(row, outcomes)} mint={row.mint} />
+        <ReadDots reads={readsOf(row, outcomes)} mint={row.mint} className="flex-wrap max-sm:[&_a]:grid max-sm:[&_a]:place-items-center" />
         <div className="flex flex-wrap items-start justify-between gap-2"><HoldCell row={row} /><SidesCell row={row} /></div>
         {row.liquidity && row.liquidity.level !== 'Unknown' && <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground"><FlowBadge flow={row.liquidity} /><LpChip lp={row.liquidity.lp} /><span className="num">{usd(row.liquidity.reserveBefore)} → {usd(row.liquidity.reserveNow)}</span></div>}
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] gap-2 text-xs">
@@ -616,12 +628,10 @@ function TokenGrid({ rows, columns, selected, onSelect, watch, onWatch, snapshot
             <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold num">{value}</dd></div>
           ))}
         </dl>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-          <span className="flex items-center gap-2"><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="text-xs" /><ExternalIcons mint={row.mint} pool={row.pool} /></span>
-          <div className="flex gap-1.5">
-            <Button variant="ghost" size="sm" asChild><Link to={(row.briefMove ?? row.moveCheck) && snapshotId != null ? findingPath(row.mint, snapshotId, (row.briefMove ?? row.moveCheck)!.at) : `/autopsy/${row.mint}`} aria-label={`Open Autopsy for ${symbol}`}>Autopsy</Link></Button>
-            {onShare && <Button variant="ghost" size="sm" aria-label={`Share ${symbol} card`} onClick={() => onShare(row)}><Share2 /> Share</Button>}
-          </div>
+        <LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="min-w-0 text-xs" />
+        <div className="flex flex-wrap gap-2 border-t pt-2">
+          {onShare && <Button variant="outline" className="h-10 px-3" aria-label={`Share ${symbol} card`} onClick={() => onShare(row)}><Share2 /> Share</Button>}
+          <Button className="h-10 flex-1" asChild><Link to={(row.briefMove ?? row.moveCheck) && snapshotId != null ? findingPath(row.mint, snapshotId, (row.briefMove ?? row.moveCheck)!.at) : `/autopsy/${row.mint}`} aria-label={`Open Autopsy for ${symbol}`}>Open Autopsy <ArrowRight /></Link></Button>
         </div>
       </article>;
     })}
@@ -643,7 +653,8 @@ export function Screener() {
   const absent = watching && data?.meta.asOf ? [...watch].filter((mint) => !data.tokens.some((row) => row.mint === mint)) : [];
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null | false>(null);
-  const panel = useRef<HTMLDivElement>(null);
+  const desktop = useDesktopPreview();
+  const previewTrigger = useRef<HTMLElement | null>(null);
   const [saved, setSaved] = useState<string[]>(() => {
     try {
       const items: unknown = JSON.parse(localStorage.getItem('token-pulse-views') ?? '[]');
@@ -653,7 +664,8 @@ export function Screener() {
   const [queryNotice, setQueryNotice] = useState('');
   // Token card opened from a table row or a grid card, the same dialog as the side panel.
   const [share, setShare] = useState<{ row: TokenRow; snapshotId?: number }>();
-  const grid = params.get('layout') === 'grid';
+  const layout = params.get('layout');
+  const grid = layout === 'grid' || (!desktop && layout !== 'table');
   const columns = params.get('columns') === '8' ? 8 : 4;
   const rows = useFiltered(data, params, watch);
   // Each preset filters the whole snapshot; count them once per data and watchlist, not on every render of the table.
@@ -663,22 +675,23 @@ export function Screener() {
   const current = Math.min(page, pages);
   const visible = rows.slice((current - 1) * perPage, current * perPage);
   // A token picked on a map may sit outside the filters: it is still read from the snapshot.
-  const active = selected === false ? undefined : rows.find((row) => row.mint === selected) ?? data?.tokens.find((row) => row.mint === selected) ?? (grid ? undefined : visible[0]);
+  const active = selected === false ? undefined : rows.find((row) => row.mint === selected) ?? data?.tokens.find((row) => row.mint === selected) ?? (desktop && !grid ? visible[0] : undefined);
   const inspect = (mint: string) => {
+    if (!desktop && !active && document.activeElement instanceof HTMLElement) previewTrigger.current = document.activeElement;
     setSelected(mint);
-    if (!window.matchMedia('(min-width: 80rem)').matches) {
-      requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }));
-    }
   };
+  const toggleWatch = (mint: string) => setWatchError(!updateWatch(mint));
+  const closePreview = () => setSelected(false);
+  const preview = active && <SidePanel key={active.mint} row={active} modal={!desktop} onClose={closePreview} watch={watch}
+    toggleWatch={toggleWatch} snapshot={snapshot} snapshotId={data?.snapshotId} outcomes={data?.outcomes} onPick={inspect} />;
   const now = data?.meta.asOf ? Date.parse(data.meta.asOf) : Date.now();
   const update = (next: URLSearchParams) => {
     if (snapshot) next.set('snapshot', snapshot);
-    if (grid) next.set('layout', 'grid');
+    if (layout) next.set('layout', layout);
     if (params.has('columns')) next.set('columns', String(columns));
     setParams(next); setPage(1); setQueryNotice('');
   };
   const applyPreset = (apply: Record<string, string>) => update(new URLSearchParams({ ...apply, ...(watching ? { watch: '1' } : {}) }));
-  const toggleWatch = (mint: string) => setWatchError(!updateWatch(mint));
   const query = new URLSearchParams(params);
   query.delete('layout');
   query.delete('columns');
@@ -810,13 +823,13 @@ export function Screener() {
                   <ToggleGroup type="single" value={grid ? 'grid' : 'table'} aria-label="Token layout" onValueChange={(value) => {
                     if (!value) return;
                     const next = new URLSearchParams(params);
-                    if (value === 'grid') next.set('layout', 'grid'); else next.delete('layout');
+                    if (desktop && value === 'table') next.delete('layout'); else next.set('layout', value);
                     setParams(next); setPage(1);
                   }}>
                     <ToggleGroupItem value="table" aria-label="Table view"><List /></ToggleGroupItem>
                     <ToggleGroupItem value="grid" aria-label="Grid view"><Grid2x2 /></ToggleGroupItem>
                   </ToggleGroup>
-                  {grid && <ToggleGroup type="single" value={String(columns)} aria-label="Grid columns" onValueChange={(value) => {
+                  {grid && <ToggleGroup className="hidden sm:inline-flex" type="single" value={String(columns)} aria-label="Grid columns" onValueChange={(value) => {
                     if (!value) return;
                     const next = new URLSearchParams(params);
                     next.set('columns', value);
@@ -833,7 +846,7 @@ export function Screener() {
                 <p className="text-[11.5px] text-muted-foreground">Trending tokens that are Reviving, or Alive with at most {methodology.watchScore} Zombie signal: the Daily Research rule applied to this snapshot. Ranks compare each token with the snapshot's trending tokens.</p>
               </CardContent>}
               {rows.length === 0 ? <CardContent><Empty className="h-[200px]">No tokens match these filters in the current snapshot.</Empty></CardContent> : grid ? (
-                <TokenGrid rows={visible} columns={columns} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} snapshotId={data?.snapshotId} now={now} onShare={(row) => setShare({ row, snapshotId: data.snapshotId })} outcomes={data?.outcomes} />
+                <TokenGrid rows={visible} columns={columns} modal={!desktop} selected={active?.mint} onSelect={inspect} watch={watch} onWatch={toggleWatch} snapshotId={data?.snapshotId} now={now} onShare={(row) => setShare({ row, snapshotId: data.snapshotId })} outcomes={data?.outcomes} />
               ) : (
                 <Table className={cn('text-[11.5px]', active && '[&_td]:px-1.5 [&_th]:px-1.5')}>
                   <TableHeader><TableRow>
@@ -841,10 +854,13 @@ export function Screener() {
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
-                      <TableRow key={row.mint} onClick={() => inspect(row.mint)} data-state={active?.mint === row.mint ? 'selected' : undefined}
+                      <TableRow key={row.mint} onClick={(event) => {
+                        if (!desktop) event.currentTarget.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')?.focus({ preventScroll: true });
+                        inspect(row.mint);
+                      }} data-state={active?.mint === row.mint ? 'selected' : undefined}
                         className={cn('cursor-pointer', (row.state === 'Golden' || row.golden?.stage === 'setup') && 'bg-golden/[0.04]', active?.mint === row.mint && 'outline outline-1 -outline-offset-1 outline-primary/70')}>
                         <TableCell className={cn('pl-4 num', active && 'hidden 2xl:table-cell')}>{(current - 1) * perPage + index + 1}</TableCell>
-                        <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[88px] truncate font-semibold">{row.symbol.toUpperCase()}</span><span className="block max-w-[88px] truncate text-[11px] text-muted-foreground">{row.name}</span><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="mt-0.5 max-w-[88px] text-[10.5px] text-muted-foreground" /><ExternalIcons mint={row.mint} pool={row.pool} className="mt-1" /></span></span></TableCell>
+                        <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[88px] truncate font-semibold"><button type="button" aria-label={`Inspect ${row.symbol.toUpperCase()}`} aria-haspopup={desktop ? undefined : 'dialog'} className="block max-w-full cursor-pointer truncate text-left hover:text-primary" onClick={(event) => { event.stopPropagation(); inspect(row.mint); }}>{row.symbol.toUpperCase()}</button></span><span className="block max-w-[88px] truncate text-[11px] text-muted-foreground">{row.name}</span><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="mt-0.5 max-w-[88px] text-[10.5px] text-muted-foreground" /><ExternalIcons mint={row.mint} pool={row.pool} branded={!desktop} className="mt-1" /></span></span></TableCell>
                         <TableCell><StateMove row={row} now={now} /></TableCell>
                         <TableCell className="py-2"><ReadDots reads={readsOf(row, data?.outcomes)} mint={row.mint} className="flex-col items-start" /></TableCell>
                         <TableCell className={cn('max-w-[28rem] py-2', active ? 'min-w-[10rem] text-[11px]' : 'w-[30%] min-w-[16rem]')}><StateEvidence row={row} />
@@ -883,9 +899,15 @@ export function Screener() {
             <Attribution asOf={data.meta.asOf} />
             {share && <TokenShareDialog mint={share.row.mint} symbol={share.row.symbol} snapshotId={share.snapshotId} topic="snapshot" open onOpenChange={(open) => { if (!open) setShare(undefined); }} />}
           </div>
-          {active && <div ref={panel} className="min-w-0 scroll-mt-20 self-start xl:sticky xl:top-[calc(var(--chrome-h)+0.5rem)]">
-            <SidePanel key={active.mint} row={active} onClose={() => setSelected(false)} watch={watch} toggleWatch={toggleWatch} snapshot={snapshot} snapshotId={data?.snapshotId} outcomes={data?.outcomes} onPick={inspect} />
-          </div>}
+          {desktop ? preview && <div className="sticky top-[calc(var(--chrome-h)+0.5rem)] min-w-0 self-start">{preview}</div> : (
+            <Dialog open={!!preview} onOpenChange={(open) => { if (!open) closePreview(); }}>
+              {preview && <DialogContent aria-describedby={undefined}
+                className="max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1rem)] max-w-xl flex flex-col gap-0 overflow-hidden p-0 sm:max-w-xl sm:p-0"
+                onCloseAutoFocus={(event) => { event.preventDefault(); previewTrigger.current?.focus({ preventScroll: true }); }}>
+                {preview}
+              </DialogContent>}
+            </Dialog>
+          )}
         </div>
       )}
     </div>

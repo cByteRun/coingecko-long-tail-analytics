@@ -17,6 +17,12 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Token Screener preview** — on narrow screens, token cards put labeled GeckoTerminal and Solscan links with their logos below the token name, and give Share and Open Autopsy dedicated buttons. Tapping the card opens a scrollable evidence dialog. Wide screens keep the side panel.
+
+- **Wallet Check holding detail** — tapping a holding opens its grade reasons, reserve and lifecycle evidence in a scrollable dialog on narrow screens. Closing it returns to the same place in the holdings list.
+
+- **Header integrations** — the platform bar highlights CoinGecko API and groups the general Solana, Solscan and GeckoTerminal links.
+
 - **Market Pulse on narrow screens** — the left drawer includes Hot by liquidity, Liquidity leaders and Liquidity Flow from the same snapshot as the desktop rail. The header and footer link to CoinGecko API with its logo. The header keeps extra screen links in More where space is limited.
 
 - **Mobile research screens** — a navigation drawer, snapshot metrics with swipe and arrow navigation and a static CoinGecko footer make room for the evidence. Token Autopsy adds a sticky section index and two-column metrics. Wallet Check stacks each holding’s evidence at narrow widths. The narrow pool-depth card uses rows for position sizes and reserve shares, Daily Research wraps edition titles, and Survival Study exposes the cohort connections in expandable rows at narrow widths.
