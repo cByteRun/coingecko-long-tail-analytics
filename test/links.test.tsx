@@ -116,9 +116,16 @@ describe('external link buttons', () => {
   const render = (node: React.ReactNode) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
 
   it('draws live links when both resolve', () => {
-    const html = render(<ExternalIcons mint={pumpMint} pool={pool} />);
+    const html = render(<ExternalIcons mint={pumpMint} pool={pool} coingeckoId="solana" />);
+    const labeled = render(<ExternalButtons mint={pumpMint} pool={pool} coingeckoId="solana" />);
     expect(html).toContain(`href="https://www.geckoterminal.com/solana/pools/${pool}"`);
     expect(html).toContain(`href="https://solscan.io/token/${pumpMint}"`);
+    expect(html).toContain('href="https://www.coingecko.com/en/coins/solana"');
+    for (const [icon, label] of [['geckoterminal', 'GeckoTerminal'], ['solscan', 'Solscan'], ['coingecko', 'CoinGecko']]) {
+      expect(html).toContain(`src="/assets/providers/${icon}.png"`);
+      expect(labeled).toContain(`class="hidden sm:inline">${label}</span>`);
+      expect(html).not.toContain(`>${label}</span>`);
+    }
     expect(html).not.toContain('aria-disabled');
   });
   it('draws GeckoTerminal disabled, with a reason, when the token has no pool', () => {

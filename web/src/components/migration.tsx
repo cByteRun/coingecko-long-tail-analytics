@@ -1,7 +1,7 @@
-import { ArrowUpRight, GitFork } from 'lucide-react';
+import { GitFork } from 'lucide-react';
 import type { AutopsySources, PoolActivity } from '@shared/types';
 import { geckoTerminalPool, solscanAccount } from '@shared/links';
-import { SolscanText } from '@/components/external';
+import { ProviderLink, SolscanText } from '@/components/external';
 import { methodology } from '@shared/methodology';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { EvidenceTag, Findings, InfoTip, Marked, SourceTag } from '@/components/common';
@@ -63,7 +63,7 @@ export function PoolMigration({ activity, sources }: { activity: PoolActivity; s
                 <span className="size-2.5 rounded-sm" style={{ background: palette[index % palette.length] }} />
                 <span className="font-medium">{row.dex}</span>
                 {row.main && <span className="rounded border px-1 text-[10.5px] text-muted-foreground">main</span>}
-                <SolscanText href={solscanAccount(row.pool)} className="inline-flex items-center font-mono text-[11px] text-muted-foreground hover:text-primary">{shortAddress(row.pool)}<ArrowUpRight className="size-3" /></SolscanText>
+                <SolscanText href={solscanAccount(row.pool)} className="inline-flex items-center font-mono text-[11px] text-muted-foreground hover:text-primary">{shortAddress(row.pool)}</SolscanText>
                 <span className="ml-auto text-muted-foreground num">{row.shareBefore == null ? '—' : pct(row.shareBefore)} → {row.shareAfter == null ? '—' : pct(row.shareAfter)} · reserve {usd(row.reserveUsd)}</span>
               </li>
             ))}
@@ -84,7 +84,7 @@ export function PoolStatus({ activity, pool }: { activity: PoolActivity; pool: s
         {activity.window.hours != null && <span className="text-[11px] text-muted-foreground num">{activity.window.hours}h each side · read to {dateTime(activity.window.cut)} UTC</span>}
       </>}
       <span className="min-w-0 flex-1 text-foreground/85">{activity.text[0] && <Marked text={activity.text[0]} />}</span>
-      {geckoTerminalPool(pool) && <a href={geckoTerminalPool(pool)!} target="_blank" rel="noreferrer" className="inline-flex items-center text-[11.5px] text-muted-foreground hover:text-primary">Main pool on GeckoTerminal<ArrowUpRight className="size-3" /></a>}
+      {geckoTerminalPool(pool) && <ProviderLink provider="gt" href={geckoTerminalPool(pool)} title="Open main pool on GeckoTerminal" label="GeckoTerminal" className="text-[11.5px] text-muted-foreground hover:text-primary" />}
     </div>
   );
 }

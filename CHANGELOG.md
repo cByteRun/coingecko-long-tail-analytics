@@ -19,7 +19,7 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 - **Mobile snapshot ticker** — the fixed footer leads with saved tokens, reserve changes and a recent lifecycle move. Tap a token to open its evidence in Token Autopsy, or pause the ticker to read it.
 
-- **Lifecycle Feed** — compact move cards and lanes use GeckoTerminal and Solscan logos in the source links.
+- **Source links** — Hot by liquidity, Lifecycle Feed and other screens use official CoinGecko, GeckoTerminal and Solscan icons, with desktop labels in the header, Hot by liquidity cards and token detail panels. Repeated rows use compact icon links.
 
 - **Section navigation** — the index includes more of each screen’s evidence, including This segment’s moves, State Distribution and Liquidity by DEX in Token Screener.
 
@@ -48,6 +48,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **Neon startup** — an up-to-date database checks the latest applied migration with one SQL statement at startup. Previously Drizzle issued five statements, including two DDL checks and an empty transaction. A fresh or older schema still runs the migrations.
 
 ### Fixed
+
+- **Mobile header and source icons** — the header shows Powered by CoinGecko API on phones. Source buttons load PNG marks from the static asset path.
 
 - **CoinGecko network scope** — the shared server client rejects market requests outside Solana in Analyst and public modes.
 

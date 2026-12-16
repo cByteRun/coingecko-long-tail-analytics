@@ -1,5 +1,6 @@
-import { ArrowRight, ArrowUpRight, ChevronDown, Network, Radar, Users } from 'lucide-react';
+import { ArrowRight, ChevronDown, Network, Radar, Users } from 'lucide-react';
 import type { AutopsySources, Signal, StructureRead, StructureWindow } from '@shared/types';
+import { ProviderMark } from './external';
 import { solscanTx } from '@shared/links';
 import { methodology } from '@shared/methodology';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -77,13 +78,13 @@ function WhoTraded({ windows, concentration, readAt, kept, sides, complete }: { 
         <div className="grid gap-1 border-t pt-2.5">
           <p className="text-[10.5px] font-semibold tracking-[.06em] text-muted-foreground uppercase">Check on Solscan</p>
           {now.examples.filter((example) => solscanTx(example.tx)).map((example) => (
-            <a key={`${example.kind}-${example.tx}`} href={solscanTx(example.tx)!} target="_blank" rel="noreferrer"
+            <a key={`${example.kind}-${example.tx}`} href={solscanTx(example.tx)!} target="_blank" rel="noreferrer" aria-label={`Open ${example.kind.toLowerCase()} transaction on Solscan`}
               className="group flex items-center gap-2 rounded-md border px-2 py-1 text-[11.5px] hover:border-primary/50">
               <span className="size-2 shrink-0 rounded-full" style={{ background: example.kind === 'Busiest wallet' ? tone.top5 : example.kind === 'Two-sided wallet' ? tone.twoSided : tone.oneWay }} />
               <span className="text-foreground/85">{example.kind}</span>
               <span className="font-mono text-muted-foreground">{shortAddress(example.wallet)}</span>
               <span className={cn('ml-auto num', example.side === 'buy' ? 'text-alive' : 'text-zombie')}>{example.side} {usd(example.usd)}</span>
-              <ArrowUpRight className="size-3 text-muted-foreground group-hover:text-primary" />
+              <ProviderMark provider="solscan" size={14} /><span className="hidden sm:inline">Solscan</span>
             </a>
           ))}
         </div>

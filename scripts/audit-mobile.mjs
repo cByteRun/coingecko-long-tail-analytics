@@ -165,7 +165,7 @@ try {
           const sections = [...(${lanes}?.querySelectorAll('section') ?? [])];
           const rows = sections.flatMap(section => [...section.querySelectorAll('li')]);
           return tile && sections.length === 3 && rows.length > 0 && [tile, ...rows].every(row =>
-            ['/geckoterminal.ico', '/solscan.ico'].every(mark => {
+            ['/assets/providers/geckoterminal.png', '/assets/providers/solscan.png'].every(mark => {
               const image = row.querySelector('img[src="' + mark + '"]');
               const link = image?.parentElement;
               return image?.naturalWidth > 0 && link.hasAttribute('aria-label') &&
@@ -321,7 +321,7 @@ try {
           await evaluate(`${marks}.querySelector('a[href*="geckoterminal.com/solana/pools/"]').scrollIntoView({block: 'center'})`);
           await until(() => evaluate(`(() => {
             const card = ${marks};
-            return [['GeckoTerminal', 'geckoterminal.com/solana/pools/', '/geckoterminal.ico'], ['Solscan', 'solscan.io/token/', '/solscan.ico']]
+            return [['GeckoTerminal', 'geckoterminal.com/solana/pools/', '/assets/providers/geckoterminal.png'], ['Solscan', 'solscan.io/token/', '/assets/providers/solscan.png']]
               .every(([label, path, icon]) => {
                 const link = card.querySelector('a[href*="' + path + '"]');
                 const { top, bottom, left, right, height } = link.getBoundingClientRect();

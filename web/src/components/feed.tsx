@@ -96,7 +96,7 @@ function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <EvidencePath mint={item.mint} snapshot={snapshotId} move={item.at} className="text-[11.5px]" />
-        <ExternalIcons branded="compact" mint={item.mint} pool={poolOf.get(item.mint)} />
+        <ExternalIcons mint={item.mint} pool={poolOf.get(item.mint)} />
       </div>
     </li>
   );

@@ -504,7 +504,7 @@ function SidePanel({ row, onClose, watch, toggleWatch, snapshot, snapshotId, out
           </div>}
           <div role="group" aria-label="Token links" className="space-y-2 rounded-lg border bg-background/45 p-2.5">
             <p className="text-xs font-medium text-muted-foreground">Token links</p>
-            <ExternalButtons mint={row.mint} pool={row.pool} branded />
+            <ExternalButtons mint={row.mint} pool={row.pool} />
           </div>
         </div>
         <div className={cn('flex min-h-0 min-w-0 flex-col gap-3 p-3.5', !modal && 'overflow-y-auto')}>
@@ -606,7 +606,7 @@ function TokenGrid({ rows, columns, modal, selected, onSelect, watch, onWatch, s
           </div>
           <Button variant="ghost" size="icon" className="size-7 shrink-0" aria-pressed={watching} aria-label={`${watching ? 'Remove' : 'Watch'} ${symbol}`} onClick={() => onWatch(row.mint)}><Star className={cn(watching && 'fill-primary text-primary')} /></Button>
         </div>
-        <ExternalButtons mint={row.mint} pool={row.pool} branded className="max-sm:[&_a]:px-1" />
+        <ExternalIcons mint={row.mint} pool={row.pool} className="max-sm:[&_a]:min-h-9 max-sm:[&_a]:min-w-9" />
         <div className="flex-1 rounded-lg border bg-primary/5 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><StateMove row={row} now={now} /><ScoreCell score={row.score} /></div>
           <div className="mt-2">
@@ -860,7 +860,7 @@ export function Screener() {
                       }} data-state={active?.mint === row.mint ? 'selected' : undefined}
                         className={cn('cursor-pointer', (row.state === 'Golden' || row.golden?.stage === 'setup') && 'bg-golden/[0.04]', active?.mint === row.mint && 'outline outline-1 -outline-offset-1 outline-primary/70')}>
                         <TableCell className={cn('pl-4 num', active && 'hidden 2xl:table-cell')}>{(current - 1) * perPage + index + 1}</TableCell>
-                        <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[88px] truncate font-semibold"><button type="button" aria-label={`Inspect ${row.symbol.toUpperCase()}`} aria-haspopup={desktop ? undefined : 'dialog'} className="block max-w-full cursor-pointer truncate text-left hover:text-primary" onClick={(event) => { event.stopPropagation(); inspect(row.mint); }}>{row.symbol.toUpperCase()}</button></span><span className="block max-w-[88px] truncate text-[11px] text-muted-foreground">{row.name}</span><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="mt-0.5 max-w-[88px] text-[10.5px] text-muted-foreground" /><ExternalIcons mint={row.mint} pool={row.pool} branded={!desktop} className="mt-1" /></span></span></TableCell>
+                        <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[88px] truncate font-semibold"><button type="button" aria-label={`Inspect ${row.symbol.toUpperCase()}`} aria-haspopup={desktop ? undefined : 'dialog'} className="block max-w-full cursor-pointer truncate text-left hover:text-primary" onClick={(event) => { event.stopPropagation(); inspect(row.mint); }}>{row.symbol.toUpperCase()}</button></span><span className="block max-w-[88px] truncate text-[11px] text-muted-foreground">{row.name}</span><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="mt-0.5 max-w-[88px] text-[10.5px] text-muted-foreground" /><ExternalIcons mint={row.mint} pool={row.pool} className="mt-1" /></span></span></TableCell>
                         <TableCell><StateMove row={row} now={now} /></TableCell>
                         <TableCell className="py-2"><ReadDots reads={readsOf(row, data?.outcomes)} mint={row.mint} className="flex-col items-start" /></TableCell>
                         <TableCell className={cn('max-w-[28rem] py-2', active ? 'min-w-[10rem] text-[11px]' : 'w-[30%] min-w-[16rem]')}><StateEvidence row={row} />

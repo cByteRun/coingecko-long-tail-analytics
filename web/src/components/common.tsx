@@ -1,3 +1,4 @@
+import { ProviderLink } from './external';
 import { useChartWidth } from '@/lib/chart-width';
 import { ArrowRight, ArrowUp, ArrowDown, Info, Skull, TrendingUp, Moon, Activity, RefreshCw, HelpCircle, Sparkles, AlertTriangle, ShieldQuestion, Crown } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -217,7 +218,7 @@ export function SolanaMark({ className }: { className?: string }) {
 export function Attribution({ asOf, className }: { asOf: string | null; className?: string }) {
   return (
     <p className={cn('text-[11.5px] text-muted-foreground', className)}>
-      Data: <a className="underline-offset-2 hover:underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a> onchain · Solana
+      Data: <ProviderLink provider="cg" href="https://www.coingecko.com/en/api" title="CoinGecko API" label="CoinGecko API" className="align-middle underline-offset-2 hover:underline" /> onchain · Solana
       {asOf && <> · snapshot {new Date(asOf).toISOString().slice(0, 16).replace('T', ' ')} UTC</>} · Methodology {methodology.version}
     </p>
   );

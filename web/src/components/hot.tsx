@@ -3,7 +3,7 @@ import { ArrowRight, Flame, TrendingUp, Gauge, Users, UserPlus, Droplets } from 
 import type { HeatKey, HotRow, LiquidityMap } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { InfoTip, Marked, StateBadge, TokenAvatar } from '@/components/common';
-import { ExternalIcons } from '@/components/external';
+import { ExternalButtons } from '@/components/external';
 import { FlowBadge, FlowMeter, LpChip } from '@/components/liquidity';
 import { count, pct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -87,9 +87,9 @@ function HotTile({ row, rank, snapshotId }: { row: HotRow; rank: number; snapsho
       <HeatSignals row={row} />
       <SidesBar buyers={row.buyers} sellers={row.sellers} />
       <ul className="space-y-1 text-[12px] leading-snug text-foreground/85">{row.text.map((line) => <li key={line}><Marked text={line} /></li>)}</ul>
-      <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t pt-2">
         <Link to={`${autopsy}#liquidity-pulse`} className="inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline">Token Autopsy <ArrowRight className="size-3.5" /></Link>
-        <ExternalIcons mint={row.mint} pool={row.pool} />
+        <ExternalButtons mint={row.mint} pool={row.pool} className="max-xl:[&_a]:px-1.5 max-xl:[&_a]:text-[11px]" />
       </div>
     </li>
   );

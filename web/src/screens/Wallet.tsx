@@ -3,7 +3,7 @@ import { LoadingPanel } from '@/components/loading';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, CircleDashed, Eye, Info, Loader2, Lock, ShieldAlert, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Wallet as WalletIcon, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, CircleDashed, Eye, Info, Loader2, Lock, ShieldAlert, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Wallet as WalletIcon, X } from 'lucide-react';
 import type { ExitLevel, WalletCheck, WalletGrade, WalletHolding, WalletLiquidityRow } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FlowBadge, FlowCell, FlowDetail, LpChip, flowDefinition } from '@/components/liquidity';
-import { ExternalButtons, ExternalIcons, SolscanText } from '@/components/external';
+import { ExternalButtons, ExternalIcons, ProviderLink } from '@/components/external';
 import { solscanToken } from '@shared/links';
 import { TokenFindingShare } from '@/screens/ShareDialog';
 import { GradedAvatar } from '@/components/watch';
@@ -309,7 +309,7 @@ function Mixes({ data }: { data: WalletCheck }) {
                   <span className="flex flex-wrap gap-x-2 pl-0.5 text-[11px] text-muted-foreground">
                     {holding.durability && <DurabilityChip level={holding.durability} />}
                     <EvidencePath mint={holding.mint} />
-                    <SolscanText href={solscanToken(holding.mint)} className="inline-flex items-center hover:text-primary">Solscan<ArrowUpRight className="size-3" /></SolscanText>
+                    <ProviderLink provider="solscan" href={solscanToken(holding.mint)} title="Open token on Solscan" label="Solscan" className="hover:text-primary" />
                   </span>
                 </li>
               ))}
@@ -613,10 +613,9 @@ function HoldingPreview({ holding, snapshotId, onClose, modal }: { holding: Wall
           {holding.source === 'snapshot'
             ? <TokenFindingShare label="Share public token evidence" mint={holding.mint} symbol={holding.symbol} snapshotId={snapshotId}
               move={holding.move?.at} topic={holding.move ? "move-metrics" : "snapshot"} />
-            : solscanToken(holding.mint) ? <Button variant="outline" asChild className="h-9 text-[13px]"><a href={solscanToken(holding.mint)!} target="_blank" rel="noreferrer">Solscan <ArrowUpRight /></a></Button>
-              : <Button variant="outline" disabled className="h-9 text-[13px]" title="Not a valid Solana address. Check the external link by hand.">Solscan not available</Button>}
+            : null}
         </div>
-        <ExternalButtons mint={holding.mint} pool={holding.pool} branded={modal} />
+        <ExternalButtons mint={holding.mint} pool={holding.pool} />
       </header>
       <div className={cn("flex flex-col gap-3 p-3.5", !modal && "min-h-0 overflow-y-auto")}>
         {holding.reads && <ReadsPanel reads={holding.reads} state={holding.state} mint={holding.mint} liquidity={holding.liquidity} durability={holding.durability}
@@ -669,7 +668,7 @@ function HoldingPreview({ holding, snapshotId, onClose, modal }: { holding: Wall
         </section>
         <p className="flex flex-wrap gap-x-3 text-[11.5px] text-muted-foreground">
           <EvidencePath mint={holding.mint} />
-          <SolscanText href={solscanToken(holding.mint)} className="inline-flex items-center hover:text-primary">Solscan<ArrowUpRight className="size-3" /></SolscanText>
+          <ProviderLink provider="solscan" href={solscanToken(holding.mint)} title="Open token on Solscan" label="Solscan" className="hover:text-primary" />
         </p>
       </div>
     </aside>

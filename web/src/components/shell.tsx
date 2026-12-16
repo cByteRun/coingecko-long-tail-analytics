@@ -17,6 +17,7 @@ import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
 import { useWatchlist } from '@/lib/saved';
 import { SolanaMark, StateBadge, TokenAvatar, Transition } from './common';
 import { InsightRail } from './insights';
+import { ProviderLink } from './external';
 import { CoinGeckoAttribution } from './coingecko-attribution';
 import { InsightTicker } from './ticker';
 import { PulseBar } from './pulsebar';
@@ -104,7 +105,7 @@ function Brand() {
   const now = useNow();
   const asOf = pulse.data?.meta.asOf ?? null;
   return (
-    <Link to="/pulse" aria-label="Token Pulse home" className="flex shrink-0 items-center gap-2.5 lg:w-[220px]">
+    <Link to="/pulse" aria-label="Token Pulse home" className="flex shrink-0 items-center gap-2.5 lg:w-[170px] min-[1360px]:w-[220px]">
       <PulseLogo className="size-10" />
       <span className="block min-w-0 leading-none">
         <span className="block text-sm font-bold sm:text-[19px] tracking-tight">Token <span className="brand-gradient">Pulse</span></span>
@@ -122,19 +123,15 @@ const resourceLinkClass = 'grid h-9 w-10 shrink-0 place-items-center rounded-md 
 function HeaderResources() {
   return (
     <nav aria-label="Platform integrations" className="col-span-4 row-start-2 flex min-w-0 items-center gap-0.5 rounded-lg border bg-card/60 p-0.5 sm:ml-auto sm:shrink-0">
-      <CoinGeckoAttribution className="min-h-9 min-w-0 flex-1 shrink rounded-md bg-primary/10 px-2 text-[11px] leading-tight hover:bg-primary/20 sm:text-xs" />
+      <CoinGeckoAttribution labelClassName="text-balance sm:max-[1360px]:hidden min-[1360px]:whitespace-nowrap" className="min-h-9 min-w-0 flex-1 shrink justify-center rounded-md bg-primary/10 px-2 text-[11px] leading-tight hover:bg-primary/20 sm:text-xs" />
       <a href="https://solana.com/ecosystem" target="_blank" rel="noreferrer"
         aria-label="Solana ecosystem" title="Solana ecosystem" className={resourceLinkClass}>
         <SolanaMark className="h-3.5 w-4.5" />
       </a>
-      <a href="https://solscan.io/" target="_blank" rel="noreferrer"
-        aria-label="Solscan block explorer" title="Solscan block explorer" className={resourceLinkClass}>
-        <img src="/solscan.ico" alt="" width="20" height="20" className="size-5" />
-      </a>
-      <a href="https://www.geckoterminal.com/solana/pools" target="_blank" rel="noreferrer"
-        aria-label="Solana pools on GeckoTerminal" title="Solana pools on GeckoTerminal" className={resourceLinkClass}>
-        <img src="/geckoterminal.ico" alt="" width="20" height="20" className="size-5" />
-      </a>
+      <ProviderLink provider="solscan" href="https://solscan.io/" title="Solscan block explorer" label="Solscan"
+        className="h-9 min-w-10 rounded-md px-2 text-xs font-semibold hover:bg-accent max-[1360px]:[&_span]:hidden" />
+      <ProviderLink provider="gt" href="https://www.geckoterminal.com/solana/pools" title="Solana pools on GeckoTerminal" label="GeckoTerminal"
+        className="h-9 min-w-10 rounded-md px-2 text-xs font-semibold hover:bg-accent max-[1360px]:[&_span]:hidden" />
     </nav>
   );
 }
@@ -190,7 +187,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
     '/watchlist': { value: watchlist.length, tone: 'bg-primary/15 text-primary', title: 'Saved tokens' },
   };
   return (
-    <header className="app-header sticky top-0 z-40 grid h-[var(--header-h)] grid-cols-[auto_minmax(0,1fr)_auto_auto] grid-rows-[54px_44px] items-center gap-x-2 border-b bg-background/85 px-3 backdrop-blur-md sm:flex sm:gap-3 sm:px-4">
+    <header className="app-header sticky top-0 z-40 grid h-[var(--header-h)] grid-cols-[auto_minmax(0,1fr)_auto_auto] grid-rows-[54px_44px] items-center gap-x-2 border-b bg-background/85 px-3 backdrop-blur-md sm:flex sm:gap-3 sm:px-4 lg:max-[1360px]:gap-2">
       <MobileNavigation />
       <Brand />
       <nav aria-label="Screens" className="hidden h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] lg:flex">

@@ -120,7 +120,7 @@ function FlowList({ title, rows, level, snapshotId }: { title: string; rows: Flo
               </span>
               <span className="flex shrink-0 flex-col items-end gap-0.5"><FlowBadge flow={row.flow} /><LpChip lp={row.flow.lp} /></span>
             </Link>
-            <ExternalIcons mint={row.mint} pool={row.pool} className="shrink-0 flex-col gap-0.5" />
+            <ExternalIcons mint={row.mint} pool={row.pool} className="shrink-0" />
           </li>
         ))}</ul>}
     </div>

@@ -35,9 +35,11 @@ function Lane({ title, rule, icon: Icon, tone, rows, empty, more, render, snapsh
               <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{row.symbol.toUpperCase()}</span><StateBadge state={row.state} className="px-1.5 py-0 text-[10.5px]" /></span></span>
               <span className="flex shrink-0 flex-col items-end gap-0.5 text-[11px]">{render(row)}</span>
             </Link>
-            <ExternalIcons branded="compact" mint={row.mint} pool={row.pool} className="shrink-0 gap-2 sm:flex-col sm:gap-0.5" />
-            {(topic !== 'liquidity' || row.liquidity?.level !== 'Unknown') &&
-              <TokenFindingShare compact mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} topic={topic} label={`Share ${row.symbol} ${shareLabel}`} />}
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              <ExternalIcons mint={row.mint} pool={row.pool} />
+              {(topic !== 'liquidity' || row.liquidity?.level !== 'Unknown') &&
+                <TokenFindingShare compact mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} topic={topic} label={`Share ${row.symbol} ${shareLabel}`} />}
+            </div>
           </li>
         ))}</ul>}
       <Link to={more} className="mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline">Open in Token Screener <ArrowRight className="size-3" /></Link>
