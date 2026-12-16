@@ -1,3 +1,4 @@
+import { snapshotInterval as interval } from './local-snapshot-config.ts';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
@@ -10,7 +11,6 @@ import { takeSnapshot } from './snapshot.ts';
 import { warmReads } from './views/cached.ts';
 
 const port = Number(process.env.PORT ?? process.env.API_PORT ?? 8787);
-const interval = Number(process.env.SNAPSHOT_INTERVAL_MINUTES ?? 15) * 60000;
 const dist = fileURLToPath(new URL('../web/dist', import.meta.url));
 
 // Production build: static files and the SPA fallback. In development Vite serves the browser code.
@@ -53,8 +53,10 @@ async function tick() {
   }
 }
 if (interval > 0) {
+  console.log(`Local snapshots enabled every ${interval / 60000} minutes.`);
   void tick();
   setInterval(tick, Math.min(interval, 5 * 60000)).unref();
 } else {
+  console.log('Local snapshots disabled by SNAPSHOT_INTERVAL_MINUTES=0.');
   void warmReads();
 }

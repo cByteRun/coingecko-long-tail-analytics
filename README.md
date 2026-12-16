@@ -115,7 +115,7 @@ Set `COINGECKO_API` to an Analyst key in `.env` ([`.env.example`](.env.example))
 | 3–4 min | Open [Wallet Check](https://token-pulse-blue.vercel.app/wallet) → **Try the public Pump.fun multisig** | The Risk board and each holding's state, Liquidity Flow and position against the pool |
 | 4–5 min | **Share this finding** in Autopsy | The PNG card and X draft carry the same values and CoinGecko attribution |
 
-Moves start with the second snapshot (every `SNAPSHOT_INTERVAL_MINUTES`, default 15). To collect one now: `curl -fsS -X POST http://localhost:5173/api/snapshots/refresh`.
+Moves start with the second snapshot. The local server uses `SNAPSHOT_INTERVAL_MINUTES` from `.env` (15 minutes by default, 0 disables automatic collection). Restart `pnpm dev` after changing the interval. The API logs the effective schedule at startup. To collect one now, run `curl -fsS -X POST http://localhost:5173/api/snapshots/refresh`.
 
 | Command | Purpose |
 | --- | --- |

@@ -152,6 +152,7 @@ token-pulse/
 │   └── types.ts                    [implemented]  data contracts
 ├── server/
 │   ├── index.ts                    [implemented]  local HTTP server and scheduler
+│   ├── local-snapshot-config.ts    [implemented]  local snapshot interval and environment precedence
 │   ├── app.ts                      [implemented]  HTTP routes and response policy
 │   ├── coingecko.ts                [implemented]  SDK, public fallback, queue and LRU
 │   ├── read-cache.ts               [implemented]  bounded process-local caches for application reads, dropped on data writes
@@ -234,7 +235,7 @@ token-pulse/
 5. Wallet Check reads a wallet's balances on request, takes the state of each held token from the latest snapshot or a live read of its pools, and returns the summary without storing the address. The browser checks saved watchlist mints independently against the latest snapshot, even without an address.
 6. After each snapshot the collector writes a new Daily Research edition when the latest is `reportEditionHours` (6h) older; a snapshot gets at most one edition. Reading a report adds a "Since publication" block computed from the snapshots stored after it, never saved with the report. A report UUID refers to a stored payload, from which PNG artwork is rendered. Token and cohort cards produce both their text and artwork from the same current analysis.
 
-The local scheduler uses a default 15-minute interval. It checks frequently and skips a snapshot if the last one is recent. On Vercel, `.github/workflows/snapshot.yml` calls `/api/cron/snapshot?scheduled=1` with `CRON_SECRET` at minutes 07 and 47 each hour. Scheduled calls skip if a snapshot is less than 50 minutes old, so the second slot can recover a missed run without collecting twice in a normal hour. A scheduled request retries a transient HTTP failure once; the Vercel cron in `vercel.json` runs once a day as a fallback, the most the Hobby plan allows. Concurrent collection calls in one process reuse the active snapshot task.
+The local scheduler takes its interval from `SNAPSHOT_INTERVAL_MINUTES` in `.env` ahead of the inherited value. The default is 15 minutes. Set it to 0 to disable automatic collection. Restart the server after changing the value. It checks frequently and skips a snapshot if the last one is recent. On Vercel, `.github/workflows/snapshot.yml` calls `/api/cron/snapshot?scheduled=1` with `CRON_SECRET` at minutes 07 and 47 each hour. Scheduled calls skip if a snapshot is less than 50 minutes old, so the second slot can recover a missed run without collecting twice in a normal hour. A scheduled request retries a transient HTTP failure once; the Vercel cron in `vercel.json` runs once a day as a fallback, the most the Hobby plan allows. Concurrent collection calls in one process reuse the active snapshot task.
 
 After collection, the workflow reads `/api/liquidity?snapshot=<id>` to log flow coverage and the number of qualifying hot pools. It warns when it cannot verify any reserve pairs for the collected snapshot. A valid reading can have zero qualifying hot pools.
 
