@@ -47,6 +47,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Fixed
 
+- **CoinGecko network scope** — the shared server client rejects market requests outside Solana in Analyst and public modes.
+
 - **Local snapshot schedule** — `SNAPSHOT_INTERVAL_MINUTES` in `.env` takes precedence over a value inherited from the shell. The server logs the effective schedule at startup.
 
 - **Token Autopsy navigation and source links** — the desktop rail shows seven numbered steps in **This token over time** and highlights the active section in **On this screen**. Other research screens show their own question in a separate **The question** block. Section links keep their highlight while the page scrolls to the chosen card. The token summary shows labeled GeckoTerminal and Solscan buttons with their logos on desktop and phones.

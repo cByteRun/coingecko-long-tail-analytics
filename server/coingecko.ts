@@ -4,6 +4,8 @@ import { LRUCache } from 'lru-cache';
 /** The single entry point to CoinGecko. The browser never calls CoinGecko and the key never leaves the server. */
 export const solana = '/onchain/networks/solana';
 const publicBase = 'https://api.geckoterminal.com/api/v2';
+const solanaPath = /^\/onchain\/networks\/solana(?:\/[A-Za-z0-9_,\-]+)+$/;
+const walletBalancesPath = /^\/onchain\/wallets\/[1-9A-HJ-NP-Za-km-z]{32,44}\/balances$/;
 
 type Query = Record<string, string | number | boolean | undefined>;
 
@@ -37,7 +39,8 @@ function pace() {
 
 function enqueue(path: string, query: Query) {
   const lane = sourceMode() === 'pro' ? nextLane++ % lanes.length : 0;
-  const task = lanes[lane].then(() => request(path, query)).catch((error: unknown) => {
+  const params = { ...query };
+  const task = lanes[lane].then(() => request(path, params)).catch((error: unknown) => {
     if (error instanceof CoinGeckoError) throw error;
     const status = error instanceof Coingecko.APIError ? error.status : undefined;
     throw new CoinGeckoError(status ?? 502, 'CoinGecko request failed.');
@@ -55,17 +58,28 @@ export class CoinGeckoError extends Error {
 }
 
 async function request(path: string, query: Query): Promise<unknown> {
+  const scoped = solanaPath.test(path);
+  const filtered = path === '/onchain/pools/megafilter' || walletBalancesPath.test(path);
+  if ((!scoped && !filtered && path !== '/key')
+    || (filtered && query.networks !== 'solana')
+    || Object.entries(query).some(([name, value]) => value !== undefined
+      && (!/^[a-z_][a-z_0-9]*$/.test(name)
+        || (/^networks?$/.test(name) && (name !== 'networks' || value !== 'solana' || path === '/key'))))) {
+    throw new CoinGeckoError(400, 'CoinGecko market requests must be scoped to Solana.');
+  }
+  if (!scoped && sourceMode() === 'public') {
+    throw new CoinGeckoError(403, 'This endpoint needs COINGECKO_API.');
+  }
   for (let attempt = 0; ; attempt++) {
     await pace();
     try {
       if (sourceMode() === 'pro') {
-        client ??= new Coingecko({ proAPIKey: key(), environment: 'pro', timeout: 15000, maxRetries: 0 });
+        client ??= new Coingecko({ proAPIKey: key(), environment: 'pro', timeout: 15000, maxRetries: 0, fetchOptions: { redirect: 'error' } });
         return await client.get(path, { query });
       }
-      if (!path.startsWith('/onchain/')) throw new CoinGeckoError(403, 'This endpoint needs COINGECKO_API.');
       const url = new URL(publicBase + path.slice('/onchain'.length));
       for (const [name, value] of Object.entries(query)) if (value !== undefined) url.searchParams.set(name, String(value));
-      const response = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+      const response = await fetch(url, { redirect: 'error', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
       if (response.status === 429 && attempt < 4) {
         await wait(Number(response.headers.get('retry-after') ?? 0) * 1000 || 15000 * (attempt + 1));
         continue;

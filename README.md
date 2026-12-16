@@ -183,6 +183,8 @@ Run `pnpm validate:proof` to rerun the test suite and regenerate the [JSON evide
 
 The [calculation map](docs/MATH_SPEC.md) traces these inputs to the published findings and the [validation matrix](docs/MATH_SPEC_VALIDATION.md) lists the checks. The [server client](server/coingecko.ts) uses the official TypeScript SDK with an Analyst key, or public GeckoTerminal endpoints without one. The browser calls only Hono. Upstream responses sit in a **server-side in-memory LRU** (2,000 entries, keyed by API mode, path and normalized query). Identical concurrent reads share one promise. The Analyst client overlaps up to four calls with starts paced at 150 ms or more apart. Public calls run one at a time, at least 2.6 seconds apart. **Persistent snapshots** (observations, transitions and reports) live in Postgres. Paths use `{solana}` for `/onchain/networks/solana`.
 
+The shared client accepts market data only for Solana. Pool Megafilter and wallet balances require `networks=solana`. The Analyst quota command uses `/key` for account usage.
+
 | Endpoint | Data · TTL | Product use and user value | Organizer goal |
 | --- | --- | --- | --- |
 | `{solana}/trending_pools`, `{solana}/new_pools` | Ranks, creation times, reserves, trades · 5 min | The tokens each snapshot classifies | Daily market insight |

@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { address, createSolanaRpc, getAddressEncoder, getProgramDerivedAddress } from '@solana/kit';
 import { LRUCache } from 'lru-cache';
 import { coingeckoImage } from '../shared/icons.ts';
-import { cg } from './coingecko.ts';
+import { cg, solana } from './coingecko.ts';
 import { db } from './db/client.ts';
 import { tokens } from './db/schema.ts';
 
@@ -175,7 +175,7 @@ async function lookup(mint: string): Promise<Icon | null> {
   const stored = safeIconUrl(row?.image);
   if (stored) return { redirect: stored };
   try {
-    const token = await cg(`/onchain/networks/solana/tokens/${mint}`, {}, 24 * 3600000);
+    const token = await cg(`${solana}/tokens/${mint}`, {}, 24 * 3600000);
     const found = safeIconUrl(token?.data?.attributes?.image_url);
     if (found) {
       if (row) await database.update(tokens).set({ image: found }).where(eq(tokens.mint, mint));
