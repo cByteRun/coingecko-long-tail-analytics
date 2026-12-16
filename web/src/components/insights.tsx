@@ -6,7 +6,7 @@ import {
 import type { Autopsy, FlowRow } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { useAutopsy, useLiquidity, usePulse } from '@/lib/api';
-import { Marked, StateBadge, TokenAvatar } from '@/components/common';
+import { Marked, screenQuestion, StateBadge, TokenAvatar } from '@/components/common';
 import { FlowBadge } from '@/components/liquidity';
 import { count, dateTime, usd } from '@/lib/format';
 import { useSavedDrafts, useWatchlist } from '@/lib/saved';
@@ -66,23 +66,21 @@ const exitTone: Record<'High' | 'Medium' | 'Low', string> = {
   Low: 'border-zombie/40 bg-zombie/10 text-zombie',
 };
 
-/**
- * A token's route through Token Autopsy, in the order of the page: the four answers of the decision strip, the two
- * pictures behind them, then the evidence. The same for every token, so a reader learns it once.
- */
-function TokenRoute({ here, data }: { here: (hash: string) => string; data?: Autopsy }) {
-  const run = data?.story.since ? `${count(data.story.since.snapshots)} later snapshots · ${data.story.since.hours}h` : undefined;
-  const steps = [
-    { hash: '#who-trades', title: 'Who trades it', hint: 'Volume by wallet group, 24h sides' },
-    { hash: '#liquidity-pulse', title: 'Liquidity', hint: 'Reserve in or out, hour by hour' },
-    { hash: '#state-outcome', title: data ? `${data.outcome.hours}h after reading ${data.token.state}` : 'Historical state outcomes', hint: 'Where observed tokens stood after their first reading' },
-    { hash: '#state-hold', title: 'Does the state hold?', hint: run ?? 'Run, last snapshots, what would change it' },
-    { hash: '#pool-depth', title: 'Pool depth', hint: data ? `${data.depth.launchpad} → ${data.depth.pools.length || 1} pool${(data.depth.pools.length || 1) === 1 ? '' : 's'}, positions vs reserve` : 'Where it launched, pools, positions vs reserve' },
-    { hash: '#category-map', title: data ? `Where does it sit among ${data.category.name} tokens?` : 'Category map', hint: data ? `${data.category.name}: depth rank ${data.category.rank ?? '—'} of ${data.category.n}` : 'Depth against tokens of the same sector' },
-    { hash: '#evidence', title: 'Evidence', hint: 'Wallets, rule audit, the move, Solscan' },
-  ];
-  return steps.map((step, index) => <RailLink key={step.hash} step={index + 1} to={here(step.hash)} title={step.title} hint={step.hint} />);
+function tokenSteps(data?: Autopsy) {
+  const run = data?.story.since;
+  const pools = data?.depth.pools.length || 1;
+  return [
+    { id: 'who-trades', label: 'Who trades it', hint: 'Volume by wallet group, 24h sides' },
+    { id: 'liquidity-pulse', label: 'Liquidity', hint: 'Reserve in or out, hour by hour' },
+    { id: 'state-outcome', label: data ? `${data.outcome.hours}h after reading ${data.token.state}` : 'Historical state outcomes', hint: 'Where observed tokens stood after their first reading' },
+    { id: 'state-hold', label: 'Does the state hold?', hint: run ? `${count(run.snapshots)} later snapshots · ${run.hours}h` : 'Run, last snapshots, what would change it' },
+    { id: 'pool-depth', label: 'Pool depth', hint: data ? `${data.depth.launchpad} → ${pools} pool${pools === 1 ? '' : 's'}, positions vs reserve` : 'Where it launched, pools, positions vs reserve' },
+    { id: 'category-map', label: data ? `Where does it sit among ${data.category.name} tokens?` : 'Category map', hint: data ? `${data.category.name}: depth rank ${data.category.rank ?? '—'} of ${data.category.n}` : 'Depth against tokens of the same sector' },
+    { id: 'evidence', label: 'Evidence', hint: 'Wallets, rule audit, the move, Solscan' },
+  ].map((step, index) => ({ ...step, number: index + 1 }));
 }
+
+const questions: Partial<Record<string, string>> = screenQuestion;
 
 const leaderKind = {
   hot: { label: 'Hot by liquidity', icon: Flame, tone: '#ff8a3d', hash: '#hot', title: 'Most heat signals on a pool that is not losing liquidity' },
@@ -127,17 +125,15 @@ export function InsightRail({ inDrawer = false, sectionNav, currentSection }: { 
   const counts = pulse.data?.watch;
   const watchlist = useWatchlist();
   const drafts = useSavedDrafts();
-  const onToken = location.pathname.startsWith('/autopsy/');
-  const here = (hash: string) => `${location.pathname}${location.search}${hash}`;
-  // Off a token the three steps open the snapshot read on Market Pulse; on a token TokenRoute opens its own sections.
+  const [, screen, mint] = location.pathname.split('/');
+  const onToken = screen === 'autopsy' && !!mint;
+  const params = new URLSearchParams(location.search);
+  const autopsy = useAutopsy(onToken && !inDrawer ? mint : undefined, params.get('snapshot') || undefined, params.get('move') || undefined);
+  const question = questions[screen];
   const steps = { what: '/pulse#daily-brief', why: '/pulse#the-read-why', position: '/pulse#outcomes' };
   const insight = pulse.data?.insight;
   const read = pulse.data?.read;
   const probe = usd(methodology.positionProbeUsd);
-  // On a token the rail reads the same Autopsy query the screen already loaded, so it adds no request.
-  const tokenMint = onToken ? location.pathname.split('/')[2] : undefined;
-  const params = new URLSearchParams(location.search);
-  const tokenView = useAutopsy(tokenMint, params.get('snapshot') || undefined, params.get('move') || undefined);
   const liquidity = useLiquidity(snapshot, !snapshot);
   const flow = liquidity.data;
   const flowQuery = flow?.snapshotId == null ? '' : `snapshot=${flow.snapshotId}`;
@@ -178,20 +174,34 @@ export function InsightRail({ inDrawer = false, sectionNav, currentSection }: { 
       <ReadingSection.Provider value={currentSection ? `#${currentSection}` : undefined}>
         <div className="min-h-0 flex-1 overflow-y-auto pb-3 scrollbar-thin">
           <nav aria-label="Key insights" className="flex flex-col gap-3 pb-3">
+            {onToken && <section aria-labelledby="token-over-time-title" className="grid gap-0.5">
+              <p id="token-over-time-title" className={group}>This token over time</p>
+              {tokenSteps(autopsy.data).map(({ id, label, hint, number }) => (
+                <Link key={id} to={location.pathname + location.search + '#' + id}
+                  className="rail-item flex items-start gap-2.5 px-3 py-1.5">
+                  <span aria-hidden="true" className="rail-step">{number}</span>
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-medium leading-5">{label}</span>
+                    <span className="block text-[11px] leading-snug text-muted-foreground">{hint}</span>
+                  </span>
+                </Link>
+              ))}
+            </section>}
+            {!onToken && question && <section aria-labelledby="rail-question-title" className="grid gap-0.5">
+              <p id="rail-question-title" className={group}>The question</p>
+              {onPulse ? <>
+                <RailLink step={1} to={steps.what} title="Which tokens moved" hint={<Marked text={read?.tags.what ?? 'Moves between states'} />} badge={pulse.data?.brief?.moved} />
+                <RailLink step={2} to={steps.why} title="Which rule fired" hint={<Marked text={read?.tags.why ?? 'Signals, wallets and metrics at the move'} />} />
+                <RailLink step={3} to={steps.position} title="Did past signals hold" hint={<Marked text={read?.answers?.held ?? 'Confirmation and controls'} />} badge={!pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
+              </> : <p className="px-3 text-[13px] leading-snug text-foreground/85">{question}</p>}
+            </section>}
+
             <p className={group}>Methodology</p>
             <Link to="/guide" className={cn('flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-[13px] font-semibold text-primary transition-colors hover:bg-primary/20',
               location.pathname === '/guide' && 'bg-primary/20')}>
               <Compass className="size-4 shrink-0" /><span className="min-w-0 flex-1">How to use Token Pulse</span><ArrowRight className="size-3.5 shrink-0" />
             </Link>
             <Link to="/proof" aria-current={location.pathname === "/proof" ? "page" : undefined} className="rounded-lg border px-3 py-2 text-[13px] font-semibold hover:bg-primary/10 aria-[current=page]:border-primary/40 aria-[current=page]:text-primary">Why trust Token Pulse?</Link>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
-              <p className={group}>{onToken ? 'This token over time' : 'The question'}</p>
-              {onToken ? <TokenRoute here={here} data={tokenView.data} /> : <>
-                <RailLink step={1} to={steps.what} title="Which tokens moved" hint={<Marked text={read?.tags.what ?? 'Moves between states'} />} badge={pulse.data?.brief?.moved} />
-                <RailLink step={2} to={steps.why} title="Which rule fired" hint={<Marked text={read?.tags.why ?? 'Signals, wallets and metrics at the move'} />} />
-                <RailLink step={3} to={steps.position} title="Did past signals hold" hint={<Marked text={read?.answers?.held ?? 'Confirmation and controls'} />} badge={!pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
-              </>}
-            </div>
 
             {liquidityLeaders}
 

@@ -23,8 +23,8 @@ const sectionLabels: Record<string, Record<string, string>> = {
     'dex-map': 'Liquidity by DEX', 'screener-results': 'Tokens',
   },
   autopsy: {
-    'who-trades': 'Trades', 'liquidity-pulse': 'Liquidity', 'state-outcome': 'State outcomes', 'state-hold': 'State',
-    'wallet-map': 'Wallet map', 'status-timeline': 'Lifecycle story', 'pool-depth': 'Pool', 'category-map': 'Rank',
+    'who-trades': 'Who trades it', 'liquidity-pulse': 'Liquidity', 'state-outcome': 'Historical state outcomes', 'state-hold': 'Does the state hold?',
+    'wallet-map': 'Wallet map', 'status-timeline': 'Lifecycle story', 'pool-depth': 'Pool depth', 'category-map': 'Category map',
     evidence: 'Evidence', 'top-traders': 'Trade window', 'token-evidence': 'Rule audit', 'watch-grade': 'Watch grade',
     'move-evidence': 'Move and market', 'trading-evidence': 'Trading structure and pools', 'exit-capacity': 'Exit Capacity', 'evidence-log': 'Evidence log',
   },
@@ -67,8 +67,8 @@ export function useSectionIndex(content: React.RefObject<HTMLDivElement | null>)
       const positions = targets.filter(({ element }) => element.getClientRects().length > 0)
         .map(({ section, element }) => ({ section, top: element.getBoundingClientRect().top }));
       const bottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-      const linked = followHash && positions.find(({ section, top }) =>
-        '#' + section.id === hash && top < window.innerHeight && (Math.abs(top - inset) <= 12 || bottom && top >= threshold));
+      // Keep the chosen section active during the anchor jump and any subsequent layout settling.
+      const linked = followHash && positions.find(({ section }) => '#' + section.id === hash);
       // On a multi-column row, keep its first section until the reader reaches another row or follows a link.
       const read = positions.reduce((active, position) =>
         position.top <= threshold && (!active || position.top > active.top + 1) ? position : active,
@@ -103,7 +103,7 @@ export function useSectionIndex(content: React.RefObject<HTMLDivElement | null>)
     resize.observe(root);
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
-    const gestures = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
+    const gestures = ['wheel', 'touchstart', 'keydown', 'mousedown'] as const;
     gestures.forEach((event) => window.addEventListener(event, byReader, { passive: true }));
     collect();
     return () => {
@@ -152,8 +152,9 @@ export function SectionNav({ index, mobile = false }: { index: Index; mobile?: b
       aria-current={id === index.current ? 'location' : undefined}
       className={mobile
         ? 'flex min-h-10 shrink-0 items-center rounded-full border px-3 text-xs whitespace-nowrap text-muted-foreground aria-[current=location]:border-primary/60 aria-[current=location]:bg-primary/10 aria-[current=location]:text-primary'
-        : 'rail-item flex items-center gap-2 px-3 py-1.5 text-[13px] leading-5 aria-[current=location]:bg-primary/10 aria-[current=location]:text-primary'}>
-      {!mobile && <Footprints aria-hidden="true" className="size-4 shrink-0" />}{label}
+        : 'rail-item flex items-start gap-2 px-3 py-1.5 text-[13px] leading-5 aria-[current=location]:bg-primary/10 aria-[current=location]:text-primary'}>
+      {!mobile && <Footprints aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
+      {label}
     </Link>
   ));
   return mobile ? (
@@ -166,7 +167,8 @@ export function SectionNav({ index, mobile = false }: { index: Index; mobile?: b
       <p className="flex items-center gap-1.5 px-3 pb-1 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
         <ListTree aria-hidden="true" className="size-3" /> On this screen
       </p>
-      <nav ref={nav} aria-label="On this screen" data-section-nav="desktop" className="max-h-[min(12rem,35vh)] overflow-y-auto scrollbar-thin">
+      <nav ref={nav} aria-label="On this screen" data-section-nav="desktop"
+        className="max-h-[min(12rem,35vh)] overflow-y-auto scrollbar-thin">
         {links}
       </nav>
     </div>

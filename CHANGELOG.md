@@ -47,6 +47,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Fixed
 
+- **Token Autopsy navigation and source links** — the desktop rail shows seven numbered steps in **This token over time** and highlights the active section in **On this screen**. Other research screens show their own question in a separate **The question** block. Section links keep their highlight while the page scrolls to the chosen card. The token summary shows labeled GeckoTerminal and Solscan buttons with their logos on desktop and phones.
+
 - **Screen navigation after a release** — if a screen module fails to download, Token Pulse retries the requested URL once and offers a reload action if the failure persists. The built-in server returns 404 for missing bundled assets.
 
 - **Snapshot database outages** — API reads return HTTP 503 when hosted database startup fails. Once connectivity returns, a later request can reconnect without a server restart.

@@ -219,7 +219,7 @@ try {
           feed: ['#feed-lanes', '#feed-all-moves'],
           screener: ['#screener-segment-moves', '#screener-state-distribution', '#dex-map'],
           autopsy: ['#move-evidence', '#trading-evidence', '#exit-capacity'],
-          wallet: ['#holdings', '#wallet-regime'],
+          wallet: hashes.includes('#holdings') ? ['#holdings', '#wallet-regime'] : ['#wallet-start'],
           survival: ['#launchpads', '#survival-curve', '#cohort-flow', '#cohort-breakdown'],
           research: ['#edition-evidence', '#launchpad-survival', '#library'],
           watchlist: ['#watchlist-check'],
@@ -275,9 +275,38 @@ try {
             await screenshot(`scroll-${section.slice(1)}`);
           }
         }
-        if (route === 'feed') {
-          const marks = `document.querySelector('.feed-tile:has(a[href*="geckoterminal.com/solana/pools/"]):has(a[href*="solscan.io/token/"])')`;
-          await until(() => evaluate(`!!${marks}`), 'No Feed card with both provider links');
+        if (layout === 'desktop' && ['feed', 'screener', 'wallet', 'survival', 'research', 'watchlist'].includes(route)) {
+          await until(() => evaluate(`(() => {
+            const question = document.querySelector('aside section[aria-labelledby="rail-question-title"]');
+            const header = document.querySelector('main .screen-question');
+            return question && header && !${nav}.contains(question)
+              && question.lastElementChild.textContent === header.lastElementChild.textContent;
+          })()`), 'The screen question did not appear in its own sidebar block');
+        }
+        if (route === 'autopsy' && layout === 'desktop') {
+          await until(() => evaluate(`(() => {
+            const rail = document.querySelector('aside section[aria-labelledby="token-over-time-title"]');
+            const steps = [...rail.querySelectorAll('.rail-step')];
+            return !${nav}.contains(rail) && !${nav}.querySelector('.rail-step')
+              && steps.map(step => step.textContent).join(',') === '1,2,3,4,5,6,7'
+              && rail.querySelector('a[href$="#state-outcome"]').textContent.includes('h after reading ')
+              && rail.querySelector('a[href$="#pool-depth"]').textContent.includes('→')
+              && rail.querySelector('a[href$="#category-map"]').textContent.includes('depth rank');
+          })()`), 'Desktop Autopsy did not show the seven steps with observation context');
+          const answer = '#who-trades';
+          const step = `document.querySelector('aside section[aria-labelledby="token-over-time-title"] a[href$="${answer}"]')`;
+          await evaluate(`${step}.click()`);
+          await until(() => evaluate(`${active}?.hash === '${answer}' && !${step}.hasAttribute('aria-current') && ${visible}`),
+            'Desktop Autopsy answer did not activate in the section index');
+          await evaluate(`${overview}.click()`);
+          await until(() => evaluate('scrollY <= 1'), 'Overview did not return from the Autopsy answer');
+        }
+        if (route === 'feed' || route === 'autopsy') {
+          const marks = route === 'feed'
+            ? `document.querySelector('.feed-tile:has(a[href*="geckoterminal.com/solana/pools/"]):has(a[href*="solscan.io/token/"])')`
+            : `document.querySelector('main [aria-label="Token"]')`;
+          await until(() => evaluate(`!!${marks}?.querySelector('a[href*="geckoterminal.com/solana/pools/"]')`),
+            'No card with a GeckoTerminal link');
           await evaluate(`${marks}.querySelector('a[href*="geckoterminal.com/solana/pools/"]').scrollIntoView({block: 'center'})`);
           await until(() => evaluate(`(() => {
             const card = ${marks};
@@ -289,7 +318,7 @@ try {
                   && link.target === '_blank' && link.textContent.trim() === label
                   && link.querySelector('img')?.getAttribute('src') === icon && link.querySelector('img').naturalWidth > 0;
               });
-          })()`), 'Feed integrations did not show the labeled 40px provider buttons');
+          })()`), 'The card did not show the labeled 40px provider buttons');
           await screenshot('provider-buttons');
         }
         entry.interactions = { sections: hashes, verifiedLinks: targets, afterScroll: current };

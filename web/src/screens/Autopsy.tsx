@@ -1,5 +1,5 @@
 import { LoadingPanel } from '@/components/loading';
-import { ExternalButtons, ExternalIcons, SolscanText } from '@/components/external';
+import { ExternalButtons, SolscanText } from '@/components/external';
 import { solscanAccount } from '@shared/links';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { useState } from 'react';
@@ -119,8 +119,7 @@ function TokenStrip({ data, onShare, watching, onWatch }: { data: AutopsyData; o
             <Button className="max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs" aria-pressed={watching} aria-label={watching ? 'Remove from Watchlist' : 'Add to Watchlist'} variant="outline" onClick={onWatch}><Star className={cn(watching && 'fill-current text-[#f5c84c]')} /> <span className="sm:hidden">{watching ? 'Watching' : 'Watchlist'}</span><span className="hidden sm:inline">{watching ? 'Watching' : 'Add to Watchlist'}</span></Button>
             {onShare && <Button className="max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs" aria-label="Share Token Card" onClick={onShare}><Share2 /><span className="sm:hidden">Token Card</span><span className="hidden sm:inline">Share Token Card</span></Button>}
           </div>
-          <ExternalButtons mint={token.mint} pool={token.pool} coingeckoId={data.info.coingeckoId} className="hidden sm:flex sm:justify-end" />
-          <ExternalIcons mint={token.mint} pool={token.pool} coingeckoId={data.info.coingeckoId} className="gap-2 sm:hidden" />
+          <ExternalButtons mint={token.mint} pool={token.pool} coingeckoId={data.info.coingeckoId} branded className="max-w-full sm:justify-end" />
           <div className="hidden h-[64px] w-[190px] 2xl:block">
             <p className="text-[12px] text-foreground/80">Price (7D)</p>
             <ResponsiveContainer width="100%" height={50}>
