@@ -1,7 +1,7 @@
 import { CoinGeckoAttribution } from './coingecko-attribution';
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronUp, Crown, Database, FileText, Pause, Play, Skull, Sparkles, Star } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronUp, Crown, Database, FileText, Skull, Sparkles, Star } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useLiquidity, usePulse, useTokenIndex } from '@/lib/api';
 import { methodology } from '@shared/methodology';
@@ -56,7 +56,6 @@ function TokenItem({ row, children, to = findingPath(row.mint) }: { row: { mint:
  * Text comes from the API or is a count; the ticker draws no conclusion of its own.
  */
 export function InsightTicker() {
-  const [paused, setPaused] = useState(false);
   const pulse = usePulse('7');
   const watchlist = useWatchlist();
   const data = pulse.data;
@@ -200,7 +199,7 @@ export function InsightTicker() {
 
       <div className="mobile-ticker flex h-full min-w-0 flex-1 items-center gap-1 sm:hidden">
         <CoinGeckoAttribution compact className="h-full px-2" />
-        <div className="ticker-viewport min-w-0 flex-1" data-paused={paused}>
+        <div className="ticker-viewport min-w-0 flex-1">
           {mobileItems.length > 0 ? (
             <div className="ticker-track" style={{ ['--ticker-duration' as string]: `${mobileItems.length * 6}s` }}>
               <div className="flex shrink-0">{mobileItems}</div>
@@ -208,9 +207,6 @@ export function InsightTicker() {
             </div>
           ) : <p className="truncate text-xs text-muted-foreground">{pulse.isPending ? 'Loading snapshot…' : 'No recent moves or flows'}</p>}
         </div>
-        {mobileItems.length > 0 && <button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Resume ticker' : 'Pause ticker'} className="ticker-pause grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent">
-          {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
-        </button>}
       </div>
 
       <div className="ticker-viewport hidden min-w-0 flex-1 sm:block">

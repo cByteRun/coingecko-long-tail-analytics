@@ -111,16 +111,28 @@ function FlowList({ title, rows, level, snapshotId }: { title: string; rows: Flo
       <p className={cn('mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold', level === 'Inflow' ? 'text-inflow' : 'text-outflow')}><Icon className="size-3.5" />{title}</p>
       {rows.length === 0 ? <p className="rounded-lg border border-dashed px-3 py-4 text-center text-[12px] text-muted-foreground">No token in this snapshot.</p>
         : <ul className="grid gap-1.5">{rows.map((row) => (
-          <li key={row.mint} className="flex min-w-0 items-center gap-1.5 rounded-lg border bg-background/50 pr-1.5 hover:border-primary/50">
-            <Link to={`/autopsy/${row.mint}${snapshotId == null ? '' : `?snapshot=${snapshotId}`}`} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5">
-              <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} />
-              <span className="min-w-0 flex-1 leading-tight">
-                <span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{row.symbol.toUpperCase()}</span><StateBadge state={row.state} className="px-1.5 py-0 text-[10.5px]" />{row.golden && row.golden !== 'candidate' && <span className="text-[10px] font-semibold text-golden">{row.golden === 'confirmed' ? 'Golden' : row.golden === 'setup' ? 'Setup' : 'Lost Golden'}</span>}</span>
-                <span className="block truncate text-[10.5px] text-muted-foreground">{row.dex}{row.trending ? ' · trending' : ''} · {usd(row.flow.reserveBefore)} → {usd(row.flow.reserveNow)}{row.wallets24h != null ? ` · ${count(row.wallets24h)} wallets 24h` : ''}</span>
+          <li key={row.mint} className="min-w-0 rounded-lg border bg-background/50 hover:border-primary/50">
+            <Link to={`/autopsy/${row.mint}${snapshotId == null ? '' : `?snapshot=${snapshotId}`}`} className="block rounded-lg px-3 pt-2.5 pb-2">
+              <span className="flex items-start gap-2">
+                <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} />
+                <span className="min-w-0 pt-0.5 text-sm font-semibold wrap-anywhere">{row.symbol.toUpperCase()}</span>
               </span>
-              <span className="flex shrink-0 flex-col items-end gap-0.5"><FlowBadge flow={row.flow} /><LpChip lp={row.flow.lp} /></span>
+              <span className="mt-2 flex flex-wrap items-center gap-1.5">
+                <StateBadge state={row.state} className="px-1.5 py-0 text-[11px]" />
+                {row.golden && row.golden !== 'candidate' && <span className="text-[11px] font-semibold text-golden">{row.golden === 'confirmed' ? 'Golden' : row.golden === 'setup' ? 'Setup' : 'Lost Golden'}</span>}
+                <FlowBadge flow={row.flow} />
+                <LpChip lp={row.flow.lp} />
+              </span>
+              <span className="mt-2 block text-xs font-medium num">
+                {usd(row.flow.reserveBefore)} → {usd(row.flow.reserveNow)}
+              </span>
             </Link>
-            <ExternalIcons mint={row.mint} pool={row.pool} className="shrink-0" />
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t px-3 py-1.5">
+              <span className="min-w-0 text-xs text-muted-foreground wrap-anywhere">
+                {[row.dex, row.trending ? 'Trending' : null, row.wallets24h == null ? null : `${count(row.wallets24h)} wallets · 24h`].filter(Boolean).join(' · ')}
+              </span>
+              <ExternalIcons mint={row.mint} pool={row.pool} className="shrink-0" />
+            </div>
           </li>
         ))}</ul>}
     </div>

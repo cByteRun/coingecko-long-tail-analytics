@@ -602,7 +602,7 @@
   .screen-jump svg, .signal-card { transition: none; }
   .ticker-track { animation: none; }
   .ticker-viewport { overflow-x: auto; mask-image: none; }
-  .ticker-copy, .ticker-pause { display: none; }
+  .ticker-copy { display: none; }
   .screen-jump:hover svg { transform: none; }
 }
 
@@ -635,7 +635,6 @@
   .mobile-ticker .ticker-item b { max-width: 5.5rem; overflow: hidden; text-overflow: ellipsis; }
   .mobile-ticker .ticker-item button { min-width: 40px; min-height: 44px; }
   .mobile-ticker .ticker-viewport { mask-image: none; }
-  .mobile-ticker .ticker-viewport[data-paused='true'] .ticker-track { animation-play-state: paused; }
   /* Clip the viewport only; a scroll container around main would break its sticky navigation. */
   html { overflow-x: hidden; }
   body, .workspace-shell { overflow-x: clip; }
