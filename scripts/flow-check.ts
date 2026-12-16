@@ -6,7 +6,7 @@
  * For each anchor snapshot (every `--step` hours, oldest first) the flow is the reserve against the snapshot nearest
  * `liquidityFlow.hours` earlier, and the outcome is the state in the snapshot nearest `--outcome` hours later. The same
  * functions as the screens (server/lifecycle/liquidity.ts). A token is counted at each anchor it was read at, so the
- * rows are token-readings, not tokens. See docs/VALIDATION.md#liquidity-flow-track-record.
+ * rows are token-readings, not tokens. See docs/VALIDATION_OBSERVATIONS.md#liquidity-flow-track-record.
  */
 import { parseArgs } from 'node:util';
 import { methodology as m } from '../shared/methodology.ts';

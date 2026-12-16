@@ -63,6 +63,6 @@ A trader wants to know whether volume comes from wallets that buy and hold or fr
 
 ## What it is not
 
-Not a trading terminal, not a signal service and not a point-in-time scanner. No trading, signing, alerts, forecasts or probabilities. Hot by liquidity and Liquidity Flow move no state; in one day of history tokens with an Inflow faded about as often as those with an Outflow ([Liquidity Flow track record](VALIDATION.md#liquidity-flow-track-record)), so an Inflow is a reading to check, not a reason to enter. Exit Capacity is an estimate by reserve, not an execution simulation.
+Not a trading terminal, not a signal service and not a point-in-time scanner. No trading, signing, alerts, forecasts or probabilities. Hot by liquidity and Liquidity Flow move no state; in one day of history tokens with an Inflow faded about as often as those with an Outflow ([Liquidity Flow track record](VALIDATION_OBSERVATIONS.md#liquidity-flow-track-record)), so an Inflow is a reading to check, not a reason to enter. Exit Capacity is an estimate by reserve, not an execution simulation.
 
 [Concept and MVP scope](CONCEPT.md#workflows-and-mvp-scope) · [Methodology](METHODOLOGY.md) · [Validation ledger](VALIDATION.md) · [Reading guide](READING_GUIDE.md)

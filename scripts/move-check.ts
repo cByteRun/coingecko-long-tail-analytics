@@ -3,7 +3,7 @@
  *
  *   PGLITE_DIR=<copy of data/pglite> node scripts/move-check.ts
  *
- * States as recorded, so a methodology change inside the history is not reapplied. See docs/VALIDATION.md#move-confirmation.
+ * States as recorded, so a methodology change inside the history is not reapplied. See docs/VALIDATION_OBSERVATIONS.md#move-confirmation.
  */
 import { sql } from 'drizzle-orm';
 import { db } from '../server/db/client.ts';

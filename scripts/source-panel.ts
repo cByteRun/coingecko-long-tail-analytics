@@ -1,6 +1,6 @@
 // Freeze upstream replies for the audit panel. This collector never opens the application database.
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { cgUncached, CoinGeckoError, solana, sourceMode } from '../server/coingecko.ts';
 
 type Query = Record<string, number | string>;
@@ -41,7 +41,15 @@ const requestsFor = (pools: { mint: string; pool: string }[]) => [
   ]),
 ];
 
-const lockName = process.argv[2];
+const caseBaseline = process.argv[2] === '--cases';
+const lockName = caseBaseline ? undefined : process.argv[2];
+const caseDirectory = new URL('../validation/cases/', import.meta.url);
+const caseInputs = caseBaseline ? readdirSync(caseDirectory).filter((name) => name.endsWith('.json')).sort().map((file) => {
+  const bytes = readFileSync(new URL(file, caseDirectory));
+  const { token: { mint, pool } } = JSON.parse(bytes.toString()) as { token: { mint: string; pool: string } };
+  return { file, digest: sha256(bytes), mint, pool };
+}) : [];
+const casePools = [...new Map(caseInputs.map(({ mint, pool }) => [pool, { mint, pool }])).values()];
 const horizon = Number(process.argv[3]);
 const windows: Record<number, number> = { 5: 2, 24: 12, 48: 12 };
 let lock;
@@ -65,7 +73,11 @@ const deadline = due === null ? null : due + lock.windows[horizon] * 3600000;
 if (due !== null && (Date.parse(startedAt) < due || Date.parse(startedAt) > deadline!)) {
   throw new Error(`Horizon window is ${new Date(due).toISOString()} to ${new Date(deadline!).toISOString()}.`);
 }
-const requests: RequestSpec[] = lock?.requests ?? requestsFor(previous.pools);
+const pools = caseBaseline ? casePools : previous.pools;
+const requests: RequestSpec[] = lock?.requests ?? (caseBaseline
+  ? Array.from({ length: Math.ceil(pools.length / 5) }, (_, index) =>
+      spec(`pinned/${index + 1}`, `${solana}/pools/multi/${pools.slice(index * 5, index * 5 + 5).map(({ pool }) => pool).join(',')}`, { include }))
+  : requestsFor(pools));
 if (requests.some(({ path }) => !path.startsWith(`${solana}/`) && path !== '/onchain/pools/megafilter')) {
   throw new Error('The panel accepts public Solana market endpoints only.');
 }
@@ -92,7 +104,8 @@ console.log(batch);
 if (!lock) {
   const protocol = 'panel-protocol.json';
   console.log(freeze('panel-lock', {
-    schema: 1, mode: sourceMode(), asOf, baseline: batch, windows, pools: previous.pools, requests,
+    schema: 1, mode: sourceMode(), asOf, baseline: batch, windows, pools, requests,
+    ...(caseBaseline ? { caseInputs } : {}),
     protocol: { file: protocol, digest: sha256(read(protocol)) },
   }));
 }

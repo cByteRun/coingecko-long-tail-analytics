@@ -98,4 +98,4 @@ Open **How to use Token Pulse** and select **Find the pool**, **Read the state**
 
 In **Why trust Token Pulse?**, choose the same calculation ID. The spec map shows its input, calculation, interpretation, delivery path and tests. Use **Inspect fixture JSON** to see the inputs and expected result of a P0 case. For real outcomes, choose a locked horizon and read the state and age denominators. Download the results CSV or the original lock JSON and compare its SHA-256 with the lock ledger. The ledger records the lock time and SHA-256 digest.
 
-[ELON frozen case](../validation/cases/10-elon.json) · [Math spec](MATH_SPEC.md) · [Math spec validation](MATH_SPEC_VALIDATION.md) · [Locks and grades](VALIDATION.md#locks-and-grades)
+[ELON frozen case](../validation/cases/10-elon.json) · [Math spec](MATH_SPEC.md) · [Math spec validation](MATH_SPEC_VALIDATION.md) · [Locks and grades](VALIDATION_FORWARD.md#locks-and-grades)

@@ -397,7 +397,7 @@ export interface TransitionMatrixRow {
   unread: number;
 }
 
-/** A graded forward-test lock: locked state against the outcome read after `hours`. See docs/VALIDATION.md#forward-test. */
+/** A graded forward-test lock: locked state against the outcome read after `hours`. See docs/VALIDATION_FORWARD.md#forward-test. */
 export interface ForwardSummary {
   lock: string;
   snapshotAsOf: string;
@@ -620,7 +620,7 @@ export interface Pulse {
     /** State then (rows) against state now, with tokens not re-read counted apart. Stored states, as recorded. */
     matrix: TransitionMatrixRow[];
   } | null;
-  /** Pre-registered deep-market controls (docs/VALIDATION.md#controls): the newest stored result and its reading. */
+  /** Pre-registered deep-market controls (docs/VALIDATION_OBSERVATIONS.md#controls): the newest stored result and its reading. */
   controls: { recordedAt: string; methodology: string; passed: number; total: number;
     results: { symbol: string; mint: string; state: State; probeExit: ExitLevel; pass: boolean }[]; text: string[] } | null;
   /** Moves in the brief window checked against the next observation. See docs/METHODOLOGY.md#move-confirmation. */

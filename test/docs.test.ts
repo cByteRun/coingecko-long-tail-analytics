@@ -12,6 +12,7 @@ const read = (path: string) => readFileSync(path, 'utf8');
 const methodologyDoc = read('docs/METHODOLOGY.md');
 const textDoc = read('docs/GENERATED_TEXT.md');
 const validationDoc = read('docs/VALIDATION.md');
+const labelsDoc = read('docs/VALIDATION_LABELS.md');
 
 /** Rows of the first Markdown table after a heading, as arrays of trimmed cells. */
 function table(doc: string, heading: string) {
@@ -77,7 +78,7 @@ describe('Methodology version', () => {
   });
 
   it('the Scoreboard has a row for the current version', () => {
-    expect(table(validationDoc, '## Scoreboard').some((row) => row[0] === methodology.version)).toBe(true);
+    expect(table(labelsDoc, '## Scoreboard').some((row) => row[0] === methodology.version)).toBe(true);
   });
 });
 
@@ -111,7 +112,7 @@ describe('Text generation tables', () => {
 describe('Validation ledger', () => {
   it('labels.csv has exactly the documented columns', () => {
     const header = read('validation/labels.csv').split('\n')[0].trim().split(',');
-    const documented = table(validationDoc, '### labels.csv columns').flatMap(([cell]) => codes(cell));
+    const documented = table(labelsDoc, '### labels.csv columns').flatMap(([cell]) => codes(cell));
     expect(new Set(header)).toEqual(new Set(documented));
   });
 

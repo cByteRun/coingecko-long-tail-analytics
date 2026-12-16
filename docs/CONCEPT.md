@@ -65,10 +65,10 @@ The MVP is read-only Solana research. Trading, transaction signing, other chains
 | Question | Planned check |
 | --- | --- |
 | Is triage faster? | Give 3–5 token hunters the same list of new tokens and compare completion time and opened tabs with and without Screener |
-| Are states accurate? | Manually label 30–50 tokens from trades and wallets. Store labels in `validation/labels.csv` and publish agreement by state in the [validation ledger](VALIDATION.md#scoreboard) |
+| Are states accurate? | Manually label 30–50 tokens from trades and wallets. Store labels in `validation/labels.csv` and publish agreement by state in the [validation ledger](VALIDATION_LABELS.md#scoreboard) |
 | Do states hold up over time? | Reclassify snapshot history and measure persistence or recovery after a horizon, seven days for labels and frozen cases, including Zombie, Dormant and Reviving. Implemented as `pnpm validate:persistence` |
-| Does a liquidity reading come before fading? | Read Liquidity Flow markers against the state 6h and 12h later with `pnpm validate:flows`; Outflow and Inflow are also locked forward under rules F2. [Liquidity Flow track record](VALIDATION.md#liquidity-flow-track-record) |
-| Does a state tell what comes next? | Lock a snapshot's states in the repository, then read the same pools after 24h and 48h: do Zombie and Declining pools fade more often than Alive ones? Rules written before the first lock. Implemented as `pnpm forward:lock` and `pnpm forward:grade`, first lock 2026-12-13 14:21 UTC. [Forward test](VALIDATION.md#forward-test) |
+| Does a liquidity reading come before fading? | Read Liquidity Flow markers against the state 6h and 12h later with `pnpm validate:flows`; Outflow and Inflow are also locked forward under rules F2. [Liquidity Flow track record](VALIDATION_OBSERVATIONS.md#liquidity-flow-track-record) |
+| Does a state tell what comes next? | Lock a snapshot's states in the repository, then read the same pools after 24h and 48h: do Zombie and Declining pools fade more often than Alive ones? Rules written before the first lock. Implemented as `pnpm forward:lock` and `pnpm forward:grade`, first lock 2026-12-13 14:21 UTC. [Forward test](VALIDATION_FORWARD.md#forward-test) |
 | Is research shared? | Measure saves, reposts and link clicks on Daily Research posts |
 | Do users return? | Measure repeat visits to Market Pulse and Autopsy on a later snapshot |
 

@@ -59,7 +59,7 @@ Use emoji as navigation in this guide. Analytical cards use chart marks, state c
 
 ### Verified card examples
 
-These exports use the **2026-12-15 14:56 UTC** CoinGecko snapshot. The PENGUIN trading cards show a supplemental sample through **15:25 UTC**. [Format check](VALIDATION.md#format-check)
+These exports use the **2026-12-15 14:56 UTC** CoinGecko snapshot. The PENGUIN trading cards show a supplemental sample through **15:25 UTC**. [Format check](VALIDATION_CASES.md#format-check)
 
 | Why send it | PNG | Example X draft excerpt |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ These exports use the **2026-12-15 14:56 UTC** CoinGecko snapshot. The PENGUIN t
 
 #### Wallet Check, Daily Research and Survival Study
 
-These PNGs were exported from the app at the **2026-12-15 14:56 UTC** CoinGecko snapshot. Select an image to inspect the full card. [Format check](VALIDATION.md#format-check)
+These PNGs were exported from the app at the **2026-12-15 14:56 UTC** CoinGecko snapshot. Select an image to inspect the full card. [Format check](VALIDATION_CASES.md#format-check)
 
 | When to send it | PNG | Evidence to check |
 | --- | --- | --- |
@@ -146,7 +146,7 @@ Cards highlight marked values and carry CoinGecko attribution and snapshot time.
 1. **Name the reader and their next action.** For example, a writer wants a denominator for a cohort claim, or an analyst wants a colleague to rerun the reserve comparison. If an existing card answers the same question, add the entry point to its row.
 2. **Add one catalog row.** Fill the export/topic, exact UI entry point, reader's question, PNG visual and required context, and evidence destination. Update the screen summary when what people can share changes. Put proposals below as planned until the full path ships.
 3. **Trace the claim.** Name its server model and input in Methodology when the reading changes. Add analytical wording to [templates.ts](../server/copy/templates.ts). Pin the observation or report and the move when one is named. Preserve study filters. Document any supplemental read or archive limitation.
-4. **Verify the handoff.** Open the share action from its normal screen, inspect the actual PNG at preview size, and compare the draft, chart and linked evidence. Check the draft with the footer and public URL included. Check the public preview where supported and record the result in [Format check](VALIDATION.md#format-check).
+4. **Verify the handoff.** Open the share action from its normal screen, inspect the actual PNG at preview size, and compare the draft, chart and linked evidence. Check the draft with the footer and public URL included. Check the public preview where supported and record the result in [Format check](VALIDATION_CASES.md#format-check).
 
 Use this row when adding a distinct export:
 

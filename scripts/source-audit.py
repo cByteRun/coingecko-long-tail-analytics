@@ -182,6 +182,27 @@ def expected_flow(case):
             "price": price, "depth": depth, "lp": lp}
 
 
+def expected_backing(metrics, flow):
+    reserve = decimal(metrics["reserveUsd"])
+    volume = decimal(metrics.get("volume", {}).get("h24"))
+    price_led = flow["depth"] is not None and abs(flow["depth"]) < Decimal(".05")
+    if flow["lp"] == "removed":
+        verdict, code = "LP removed", "BACK_LP_REMOVED"
+    elif flow["level"] == "Outflow":
+        verdict, code = "Draining", "BACK_OUTFLOW_PRICE" if price_led else "BACK_OUTFLOW"
+    elif reserve and volume is not None and volume >= 10 * reserve:
+        verdict, code = "Thin for its volume", "BACK_THIN"
+    elif flow["level"] == "Unknown":
+        verdict, code = "Not read", "BACK_UNREAD"
+    elif flow["lp"] == "added" or (flow["level"] == "Inflow" and not price_led):
+        verdict, code = "Filling", "BACK_INFLOW"
+    elif flow["level"] == "Inflow":
+        verdict, code = "Price-led", "BACK_INFLOW_PRICE"
+    else:
+        verdict, code = "Steady", "BACK_STEADY"
+    return {"verdict": verdict, "code": code}
+
+
 def control_outcomes(paths):
     lock_path = "validation/source-audit/control-lock.json"
     if lock_path not in paths:
@@ -261,6 +282,7 @@ def control_outcomes(paths):
 def panel_evidence(catalog):
     reports = []
     flow_pairs = []
+    case_reserves = []
     for path in sorted(AUDIT.glob("panel-lock-*.json")):
         lock = checked_artifact(path)
         protocol = checked_artifact(AUDIT / lock["protocol"]["file"], lock["protocol"]["digest"])
@@ -270,6 +292,21 @@ def panel_evidence(catalog):
         if baseline["asOf"] != lock["asOf"]:
             raise ValueError("Panel lock and baseline times differ")
         failures = panel_capture(lock, baseline)
+        case_inputs = lock.get("caseInputs", [])
+        baseline_pools = pinned_pools(baseline) if case_inputs else {}
+        frozen_cases = []
+        for entry in case_inputs:
+            if not re.fullmatch(r"\d{2}-[a-z0-9-]+\.json", entry["file"]):
+                raise ValueError("Invalid frozen case filename")
+            case = checked_artifact(ROOT / "validation/cases" / entry["file"], entry["digest"])
+            if (entry["mint"], entry["pool"]) != (case["token"]["mint"], case["token"]["pool"]):
+                raise ValueError("Case identity disagrees with panel lock")
+            frozen_cases.append(case)
+        if frozen_cases and set((entry["mint"], entry["pool"]) for entry in case_inputs) != {
+                (entry["mint"], entry["pool"]) for entry in lock["pools"]}:
+            raise ValueError("Case panel pool coverage disagrees with its lock")
+        if frozen_cases:
+            case_reserves.extend(case_panel_reserves(frozen_cases, baseline_pools, baseline, path.name, 0))
         horizons = []
         for key, grace in lock["windows"].items():
             horizon = int(key)
@@ -285,6 +322,8 @@ def panel_evidence(catalog):
                 ):
                     raise ValueError("Panel capture outside the registered window")
                 failed = panel_capture(lock, batch)
+                if frozen_cases:
+                    case_reserves.extend(case_panel_reserves(frozen_cases, baseline_pools, batch, path.name, horizon))
                 pair_count = None
                 if horizon == 5:
                     pairs = paired_pool_flows(lock, baseline, batch)
@@ -297,36 +336,62 @@ def panel_evidence(catalog):
                              "captures": matched, "status": "captured" if matched else
                              "missed" if datetime.now(timezone.utc) > closes else "pending"})
         reports.append({"lock": path.name, "baselineFailedRequests": failures, "horizons": horizons})
-    return reports, flow_pairs
+    return reports, flow_pairs, case_reserves
+
+
+def pinned_pools(batch):
+    result = {}
+    for capture in batch["results"]:
+        if capture["id"].split("/")[0] != "pinned":
+            continue
+        for row in capture.get("body", {}).get("data", []):
+            address = row["attributes"]["address"]
+            mint = row["relationships"]["base_token"]["data"]["id"]
+            key = (mint, address)
+            if key in result or row["id"] != "solana_" + address:
+                raise ValueError("Inconsistent pinned pool identity")
+            result[key] = (row, capture["receivedAt"])
+    return result
+
+
+def case_panel_reserves(cases, baseline, capture, lock, horizon):
+    current = pinned_pools(capture)
+    results = []
+    for case in cases:
+        key = ("solana_" + case["token"]["mint"], case["token"]["pool"])
+        before = baseline.get(key)
+        after = current.get(key)
+        position = expected_case_exit(case)["holder"]["holderValueUsd"]
+        results.append({"id": case["id"], "lock": lock, "horizon": horizon,
+                        "before": before[0]["attributes"].get("reserve_in_usd") if before else None,
+                        "beforeAt": before[1] if before else None,
+                        "now": after[0]["attributes"].get("reserve_in_usd") if after else None,
+                        "position": float(position) if position is not None else None})
+    return results
 
 
 def paired_pool_flows(lock, baseline, later):
-    def pinned(batch):
-        capture = next(result for result in batch["results"] if result["id"] == "pinned")
-        rows = {(item["relationships"]["base_token"]["data"]["id"], item["attributes"]["address"]): item
-                for item in capture.get("body", {}).get("data", [])}
-        return rows, capture["receivedAt"]
-
-    old, old_at = pinned(baseline)
-    new, new_at = pinned(later)
-    elapsed = (datetime.fromisoformat(new_at) - datetime.fromisoformat(old_at)).total_seconds() / 3600
-    if not 5 <= elapsed <= 7:
-        return []
+    old, new = pinned_pools(baseline), pinned_pools(later)
     pairs = []
     for row in lock["pools"]:
         mint, pool = row["mint"], row["pool"]
         key = ("solana_" + mint, pool)
         if key not in old or key not in new:
             continue
+        old_row, old_at = old[key]
+        new_row, new_at = new[key]
+        elapsed = (datetime.fromisoformat(new_at) - datetime.fromisoformat(old_at)).total_seconds() / 3600
+        if not 5 <= elapsed <= 7:
+            continue
         before, current = [
             {"pool": pool, "reserveUsd": float(reserve) if reserve is not None else None,
              "priceUsd": float(price) if price is not None else None}
-            for item in (old[key], new[key])
+            for item in (old_row, new_row)
             for reserve, price in [(decimal(item["attributes"].get("reserve_in_usd")),
                                     decimal(item["attributes"].get("base_token_price_usd")))]
         ]
-        dex = new[key]["relationships"]["dex"]["data"]["id"]
-        if dex != old[key]["relationships"]["dex"]["data"]["id"] or not (before["reserveUsd"] or 0) > 0 or current["reserveUsd"] is None:
+        dex = new_row["relationships"]["dex"]["data"]["id"]
+        if dex != old_row["relationships"]["dex"]["data"]["id"] or not (before["reserveUsd"] or 0) > 0 or current["reserveUsd"] is None:
             continue
         pairs.append({"id": f"panel/{mint}/{new_at}", "token": {"mint": mint, "pool": pool, "dex": dex},
                       "snapshot": {"asOf": new_at}, "metrics": current,
@@ -359,19 +424,24 @@ def panel_capture(lock, batch):
 
 
 def expected_trade_sample(body):
+    return expected_sample({"wallet": attrs.get("tx_from_address"), "usd": attrs.get("volume_in_usd"),
+                            "kind": attrs["kind"], "at": attrs["block_timestamp"]}
+                           for row in body["data"] for attrs in [row["attributes"]])
+
+
+def expected_sample(trades):
     totals = {}
     times = []
-    for item in body["data"]:
-        attrs = item["attributes"]
-        wallet = attrs.get("tx_from_address")
-        usd = decimal(attrs.get("volume_in_usd"))
+    for trade in trades:
+        wallet = trade["wallet"]
+        usd = decimal(trade["usd"])
         if not wallet or usd is None or usd <= 0:
             continue
-        kind = attrs["kind"]
+        kind = trade["kind"]
         if kind not in ("buy", "sell"):
             raise ValueError(f"Unexpected CoinGecko trade direction: {kind}")
         totals.setdefault(wallet, Counter())[kind] += usd
-        times.append(datetime.fromisoformat(attrs["block_timestamp"]))
+        times.append(datetime.fromisoformat(trade["at"]))
     if not times:
         return {"window": None, "rows": []}
     volume = sum(counter.total() for counter in totals.values())
@@ -399,6 +469,93 @@ def sample_matches(expected, actual):
     return expected == actual
 
 
+def exit_position(position, reserve):
+    share = position / reserve if position is not None and reserve is not None and reserve > 0 else None
+    level = ("Unknown" if share is None or share < 0 else "High" if share <= Decimal(".10")
+             else "Medium" if share <= Decimal(".35") else "Low")
+    return share, level
+
+
+def expected_case_exit(case):
+    reserve = decimal(case["metrics"]["reserveUsd"])
+    holders = case["holders"]
+    cap = decimal(holders["marketCapUsd"] if holders["marketCapUsd"] is not None else holders["fdvUsd"])
+    position = None
+    for row in holders["top"] or []:
+        if re.search(r"\b(lp|pool|liquidity|amm|bonding curve|vault)\b", row["label"] or "", re.I):
+            continue
+        position = decimal(row["value"])
+        if position is None and row["percentage"] is not None and cap:
+            position = cap * decimal(row["percentage"]) / 100
+        break
+    if position is None and holders["top10Percent"] is not None and cap:
+        position = cap * decimal(holders["top10Percent"]) / 1000
+    share, level = exit_position(position, reserve)
+    probe = Decimal(1000)
+    probe_share, probe_level = exit_position(probe, reserve)
+    previous = case.get("previous")
+    comparison = None
+    if previous and case["metrics"].get("pool") and previous["metrics"].get("pool") == case["metrics"]["pool"]:
+        earlier = decimal(previous["metrics"]["reserveUsd"])
+        if earlier and earlier > 0 and reserve and reserve > 0:
+            holder_basis = position is not None and position > 0
+            size = position if holder_basis else probe
+            def side(value):
+                fraction, band = exit_position(size, value)
+                return {"reserveUsd": value, "share": fraction, "level": band}
+            comparison = {"basis": "holder" if holder_basis else "reference", "positionUsd": size,
+                          "before": side(earlier), "now": side(reserve)}
+    return {"reference": {"usd": probe, "share": probe_share, "level": probe_level},
+            "holder": {"level": level, "holderValueUsd": position, "shareOfReserve": share},
+            "comparison": comparison}
+
+
+def expected_margins(case):
+    state = case["stored"]["state"]
+    metrics = case["metrics"]
+    volume6 = decimal(metrics["volume"]["h6"])
+    volume24 = decimal(metrics["volume"]["h24"])
+    reserve = decimal(metrics["reserveUsd"])
+    high = decimal((case.get("previous") or {}).get("reserveHigh"))
+    ratio = 4 * volume6 / volume24 if volume6 is not None and volume24 else None
+    drop = reserve / high - 1 if high and reserve is not None else None
+    volume_earlier = volume24 - volume6 if volume6 is not None and volume24 is not None else None
+    rise = 3 * volume6 / volume_earlier if volume_earlier and volume_earlier > 0 else None
+    wallets6, wallets24 = (decimal(metrics["wallets"][window]) for window in ("h6", "h24"))
+    breadth = wallets6 / wallets24 if wallets6 is not None and wallets24 else None
+    definitions = {
+        "decay": (ratio, ".5"), "drop": (drop, "-.3"), "zombie": (case["stored"]["score"], "3"),
+        "trades": (metrics["trades"]["h24"], "10"), "reserve": (reserve, "1000"),
+        "recover": (ratio, ".75"), "rise": (rise, "2"), "wallets": (breadth, ".4"),
+    }
+    groups = {
+        "Alive": ("decay", "drop", "zombie", "trades", "reserve"),
+        "Declining": ("recover", "drop", "zombie", "trades"),
+        "Reviving": ("rise", "wallets", "zombie", "trades"),
+    }
+    groups["Golden"] = groups["Alive"]
+    displayed = {".5": "0.50×", "-.3": "−30%", "3": "3", "10": "10", "1000": "$1K",
+                 ".75": "0.75×", "2": "2.0×", ".4": "40%"}
+    rows = {}
+    for key in groups.get(state, ()):
+        value, raw_cutoff = definitions[key]
+        cutoff = Decimal(raw_cutoff)
+        room = (decimal(value) - cutoff) / abs(cutoff) if value is not None else None
+        if room is not None and key == "zombie":
+            room = -room
+        past = room is not None and (room < 0 or (room == 0 and key in {"decay", "drop", "zombie"}))
+        rows[key] = {"key": key, "cutoff": displayed[raw_cutoff], "room": room, "past": past, "nearest": False}
+    readable = {key: row for key, row in rows.items() if row["room"] is not None}
+    if state == "Declining":
+        nearest = "drop" if readable.get("drop", {}).get("past") else "recover"
+    else:
+        eligible = [key for key in readable if state != "Reviving" or key in {"rise", "wallets"}]
+        nearest = min(eligible, key=lambda key: readable[key]["room"], default=None)
+    if nearest in readable:
+        readable[nearest]["nearest"] = True
+    return list(rows.values())
+
+
 def audit():
     paths = verify()
     catalog = set(re.findall(r'<a id="([a-z]+-\d+)">', (ROOT / "docs/MATH_SPEC.md").read_text()))
@@ -406,9 +563,9 @@ def audit():
     if set(coverage) != {key.upper() for key in catalog}:
         raise ValueError("Audit coverage registry and MATH_SPEC IDs differ")
     panel_paths = verify(AUDIT / "panel.sha256")
-    panel, flow_pairs = panel_evidence(catalog)
-    if not {f"validation/source-audit/{entry['lock']}" for entry in panel}.intersection(panel_paths):
-        raise ValueError("No trusted panel lock in the panel manifest")
+    panel, flow_pairs, case_reserves = panel_evidence(catalog)
+    if not panel or any(f"validation/source-audit/{entry['lock']}" not in panel_paths for entry in panel):
+        raise ValueError("A panel lock is absent from the trusted manifest")
     responses = []
     trade_samples = []
     for entry in panel:
@@ -449,11 +606,16 @@ def audit():
               for path in sorted(paths) if "/forward/grades/" in path for grade in [read(path)]]
     if not responses or not grades:
         raise ValueError("Audit requires both source captures and graded horizons")
-    flows = [read(path) for path in sorted(paths) if "/cases/" in path] + flow_pairs
+    case_dir = ROOT / "validation/cases"
+    case_paths = sorted(str(path.relative_to(ROOT)) for path in case_dir.glob("*.json"))
+    if not case_paths or not set(case_paths) <= paths:
+        raise ValueError("Every frozen case must be in the SHA-256 manifest")
+    cases = [read(path) for path in case_paths]
+    flows = [case for case in cases if case.get("flowBefore")] + flow_pairs
     if not flows:
         raise ValueError("Audit requires frozen liquidity pairs")
     adapter = subprocess.run(["node", "scripts/source-observed.ts"], input=json.dumps(
-        {"responses": responses, "grades": grades, "flows": flows, "tradeSamples": trade_samples}), text=True, capture_output=True, cwd=ROOT, check=True)
+        {"responses": responses, "grades": grades, "flows": flows, "tradeSamples": trade_samples, "cases": cases, "caseReserves": case_reserves}), text=True, capture_output=True, cwd=ROOT, check=True)
     observed = json.loads(adapter.stdout)
     checks = Counter()
     unread = Counter()
@@ -505,6 +667,11 @@ def audit():
                     continue
                 failures.append(f"{key} {case['id']} {field}: expected {a}, received {b}")
 
+        if case["metrics"].get("volume") is not None:
+            checks["LIQ-04"] += 1
+            if expected_backing(case["metrics"], expected) != actual["backing"]:
+                failures.append(f"LIQ-04 {case['id']}: estimated backing verdict")
+
     for index, (source, actual) in enumerate(zip(trade_samples, observed["tradeSamples"], strict=True)):
         expected = expected_trade_sample(source)
         if expected["window"] is None:
@@ -514,6 +681,65 @@ def audit():
         if not sample_matches(expected, actual):
             failures.append(f"TRADE-02 recent sample {index}")
 
+    case_replay = []
+    for case, actual in zip(cases, observed["cases"], strict=True):
+        exit_checks = expected_case_exit(case)
+        outcomes = {}
+        for field, expected in exit_checks.items():
+            if field == "comparison" and expected is None and actual[field] is None:
+                outcomes[field] = "unread"
+                continue
+            ok = sample_matches(expected, actual[field])
+            outcomes[field] = "pass" if ok else "fail"
+            if not ok:
+                failures.append(f"EXIT-01 case {case['id']}: {field}")
+        checks["EXIT-01"] += 1
+        margins = expected_margins(case)
+        if not margins and not actual["margins"]:
+            unread["STATE-03"] += 1
+            outcomes["margins"] = "unread"
+        else:
+            checks["STATE-03"] += 1
+            ok = sample_matches(margins, actual["margins"])
+            outcomes["margins"] = "pass" if ok else "fail"
+            if not ok:
+                failures.append(f"STATE-03 case {case['id']}: applicable rule margins")
+        trade_expected = expected_sample((case.get("tradeSample") or {}).get("trades", []))
+        if trade_expected["window"] is None and actual["sample"]["window"] is None:
+            unread["TRADE-02"] += 1
+            outcomes["tradeSample"] = "unread"
+        else:
+            checks["TRADE-02"] += 1
+            ok = sample_matches(trade_expected, actual["sample"])
+            outcomes["tradeSample"] = "pass" if ok else "fail"
+            if not ok:
+                failures.append(f"TRADE-02 case {case['id']}: sampled rankings")
+        case_replay.append({"id": case["id"], "symbol": case["token"]["symbol"],
+                            "asOf": case["snapshot"]["asOf"], **outcomes})
+    case_panel = []
+    for record, actual in zip(case_reserves, observed["caseReserves"], strict=True):
+        now, before, holder = (decimal(record[field]) for field in ("now", "before", "position"))
+        outcomes = {"id": record["id"], "lock": record["lock"], "horizon": record["horizon"]}
+        if now is None:
+            unread["EXIT-01"] += 1
+            outcomes["status"] = "unread"
+        else:
+            reference_share, reference_level = exit_position(Decimal(1000), now)
+            position = holder if holder is not None and holder > 0 else Decimal(1000)
+            share, level = exit_position(position, now)
+            prior_share, prior_level = exit_position(position, before)
+            expected = {"reference": {"usd": Decimal(1000), "share": reference_share, "level": reference_level},
+                        "comparison": {"before": {"reserveUsd": before, "share": prior_share, "level": prior_level},
+                                       "now": {"reserveUsd": now, "share": share, "level": level}}
+                                      if record["horizon"] and prior_share is not None and share is not None else None}
+            checks["EXIT-01"] += 1
+            ok = sample_matches(expected, actual)
+            outcomes.update(status="pass" if ok else "fail", reserveUsd=float(now),
+                            positionUsd=float(position), positionLevel=level, referenceLevel=reference_level,
+                            priorPositionLevel=prior_level if prior_share is not None else None)
+            if not ok:
+                failures.append(f"EXIT-01 case panel {record['id']} h{record['horizon']}")
+        case_panel.append(outcomes)
     forward_replay = []
     for pair, actual in zip(grades, observed["grades"], strict=True):
         grade = pair["grade"]
@@ -545,7 +771,7 @@ def audit():
             failures.append(f"VAL-01 {grade['lock']} h{grade['horizon']}: hypothesis IDs")
         forward_replay.append({"lock": grade["lock"], "horizon": grade["horizon"], "tests": tests})
     print(json.dumps({"checks": checks, "unread": unread, "failures": failures,
-                      "forwardReplay": forward_replay, "controlForward": control_outcomes(paths), "panel": panel,
+                      "caseReplay": case_replay, "casePanel": case_panel, "forwardReplay": forward_replay, "controlForward": control_outcomes(paths), "panel": panel,
                       "coverage": {key: {"comparisons": checks[key], "initialScope": value}
                                    for key, value in coverage.items()}}, indent=2))
     return bool(failures)

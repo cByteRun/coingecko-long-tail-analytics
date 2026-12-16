@@ -645,7 +645,7 @@ export const templates: Template[] = [
     'Of {{read}} moves of {{scope}} since {{since}} read again at a later snapshot, {{held}} held, {{reverted}} went back to the state they left and {{onward}} moved on.'),
   t('CONF_WEAKEST', 'pulse_confirm', '{{from}} → {{to}} is the least stable move among {{scope}} since {{since}}: {{held}} of {{read}} held.'),
   t('COV_CONF_PENDING', 'pulse_confirm', '{{pending}} moves have no later reading yet.'),
-  // Controls C1, docs/VALIDATION.md#controls: deep markets with expectations written before scoring.
+  // Controls C1, docs/VALIDATION_OBSERVATIONS.md#controls: deep markets with expectations written before scoring.
   t('CTRL_SUMMARY', 'pulse_controls',
     '{{passed}} of {{total}} deep Solana markets read as expected on {{at}}: Alive, with a {{probe_usd}} position at Exit Capacity High. The expectations were written before scoring.'),
   t('CTRL_MISS', 'pulse_controls', '{{symbol}} missed: it read {{state}} on a single live read.'),
@@ -707,7 +707,7 @@ export const templates: Template[] = [
   t('LIQ_MARKER_LOW', 'liquidity_track', 'Tokens marked {{marker}} faded least often: {{faded}} of {{read}}.'),
   t('LIQ_TRACK_NONE', 'liquidity_track', 'No snapshot about {{outcome_hours}} hours old with a reading before it yet, so earlier flows are not graded.'),
   t('NOTE_LIQUIDITY', 'notice', 'Liquidity Flow compares two reserve readings: where USD entered or left a pool, not why'),
-  // Forward test, docs/VALIDATION.md#forward-test: states locked in the repository before their outcome, graded later.
+  // Forward test, docs/VALIDATION_FORWARD.md#forward-test: states locked in the repository before their outcome, graded later.
   t('FWD_RESULT', 'pulse_forward',
     '{{id}}: {{k}} of {{n}} tokens locked {{state}} at {{then}} had faded {{hours}}h later, against {{base_k}} of {{base_n}} tokens locked Alive.'),
   t('FWD_SUPPORTED', 'pulse_forward', 'The gap meets the test registered before the lock.'),

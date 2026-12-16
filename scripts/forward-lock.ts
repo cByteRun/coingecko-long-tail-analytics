@@ -5,7 +5,7 @@
  *
  * Writes validation/forward/locks/<id>.json with every classified token of the snapshot, and appends the file's
  * SHA-256 to validation/forward/ledger.csv. Commit and push both at once: the push time is the public proof that the
- * lock existed before its grade. The rules are in docs/VALIDATION.md#forward-test and were written before the first lock.
+ * lock existed before its grade. The rules are in docs/VALIDATION_FORWARD.md#forward-test and were written before the first lock.
  */
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';

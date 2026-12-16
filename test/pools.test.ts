@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { methodology } from '../shared/methodology.ts';
 import { mainPool, type PoolObservation } from '../server/universe/pools.ts';
 
-// Synthetic pools, illustrative values from the Wallet Check review (docs/VALIDATION.md#discrepancies, 17 and 19).
+// Synthetic pools, illustrative values from the Wallet Check review (docs/VALIDATION_CASES.md#discrepancies, 17 and 19).
 const pool = (name: string, reserveUsd: number, h24: number) => ({ pool: name, metrics: { reserveUsd, trades: { h24 } } }) as unknown as PoolObservation;
 
 describe('mainPool', () => {

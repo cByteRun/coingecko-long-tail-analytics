@@ -11,7 +11,7 @@
  *    and passes the wording checks.
  * 4. Extremes. The most Zombie, most dead, most Golden, most declining and most reviving tokens with their evidence.
  *    --live reads each one's pool again through the CoinGecko client and reports how far the snapshot has drifted.
- * Exit code 1 when a check fails. Record the result in docs/VALIDATION.md#snapshot-audit.
+ * Exit code 1 when a check fails. Record the result in docs/VALIDATION_OBSERVATIONS.md#snapshot-audit.
  */
 import { sql } from 'drizzle-orm';
 import { methodology as m, states } from '../shared/methodology.ts';

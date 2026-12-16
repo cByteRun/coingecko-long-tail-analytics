@@ -5,7 +5,7 @@ import { methodology as m } from '../shared/methodology.ts';
 import { controlsDir, readExpected, scoreControl } from '../server/controls.ts';
 
 /**
- * Controls C1, docs/VALIDATION.md#controls. Expectations were written and hashed before any control was scored; every
+ * Controls C1, docs/VALIDATION_OBSERVATIONS.md#controls. Expectations were written and hashed before any control was scored; every
  * recorded CoinGecko response replays here without a network against the verdicts stored for the current methodology version;
  * a version that moves a verdict needs `--replay --write` and a ledger line. Results of older versions stay as they were.
  */

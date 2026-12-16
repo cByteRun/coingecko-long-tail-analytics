@@ -91,7 +91,7 @@ Snapshot 2084, 2026-12-14 03:07 UTC, `v0.11`. Trade samples read at about 03:21 
 ## Next
 
 - **Where tokens in this state went.** The State Transition Matrix of Market Pulse (`track.matrix`) as a second How often line, with its own scope and horizon.
-- **Forward test by state.** Once graded, the result for the token's state from [Locks and grades](VALIDATION.md#locks-and-grades).
+- **Forward test by state.** Once graded, the result for the token's state from [Locks and grades](VALIDATION_FORWARD.md#locks-and-grades).
 - **Frozen cases.** One frozen real case per verdict where real data has it, replayed by `pnpm test`.
 
 ## Share the evidence

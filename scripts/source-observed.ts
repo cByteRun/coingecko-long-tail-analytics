@@ -2,18 +2,25 @@
 import { readFileSync } from 'node:fs';
 import { mainPool, normalizeList } from '../server/universe/pools.ts';
 import { methodology } from '../shared/methodology.ts';
+import { num } from '../server/coingecko.ts';
 import { poolDepth } from '../server/lifecycle/depth.ts';
 import { tradeRow } from '../server/lifecycle/flow.ts';
 import { topTraders } from '../server/lifecycle/traders.ts';
+import { backingVerdict } from '../server/lifecycle/backing.ts';
+import { stateMargins } from '../server/lifecycle/margins.ts';
 import { classify } from '../server/lifecycle/classify.ts';
-import { probeExit } from '../server/exit.ts';
+import { exitEstimate, exitTrend, probeExit, type HolderInput } from '../server/exit.ts';
 import { walletSides } from '../shared/participants.ts';
 import { flowWindowOk, liquidityFlow } from '../server/lifecycle/liquidity.ts';
 import { summarize, type Grade, type Lock } from '../server/forward.ts';
-import type { Metrics } from '../shared/types.ts';
+import type { Metrics, State, Trade } from '../shared/types.ts';
 
 const input: {
   responses: { mint: string; body: unknown; asOf: string }[];
+  caseReserves: { now: string | null; before: string | null; beforeAt: string | null; position: number | null; horizon: number }[];
+  cases: { metrics: Metrics; holders: HolderInput; previous: { asOf: string; metrics: Metrics; reserveHigh?: number } | null;
+    stored: { state: State; score: number };
+    tradeSample: { trades: Trade[] } | null }[];
   tradeSamples: { data: unknown[] }[];
   grades: { lock: Lock; grade: Grade }[];
   flows: {
@@ -52,11 +59,34 @@ const flows = input.flows.map(({ token, snapshot, metrics, flowBefore }) => {
   const asOf = new Date(snapshot.asOf);
   const before = new Date(flowBefore.asOf);
   const result = liquidityFlow({ ...token, metrics }, { ...token, metrics: flowBefore.metrics, asOf: before }, asOf, token.mint);
-  return { ...result, window: flowWindowOk(asOf, before) };
+  const traders = topTraders({ trades: [], holders: null, read: null, seed: '' });
+  const backing = backingVerdict({ ticker: '', flow: result, metrics, removedEvent: false, probe: null, traders, seed: '' });
+  return { ...result, window: flowWindowOk(asOf, before), backing };
 });
-const tradeSamples = input.tradeSamples.map(({ data }) => {
-  const trades = data.map(tradeRow).filter((trade) => !!trade.wallet && trade.usd > 0);
-  const { window, rows } = topTraders({ trades, holders: null, read: { source: 'sample', complete: false }, seed: '' });
+function sample(trades: Trade[]) {
+  const eligible = trades.filter((trade) => !!trade.wallet && trade.usd > 0);
+  const { window, rows } = topTraders({ trades: eligible, holders: null, read: { source: 'sample', complete: false }, seed: '' });
   return { window, rows: rows.map(({ wallet, boughtUsd, soldUsd, share, side }) => ({ wallet, boughtUsd, soldUsd, share, side })) };
+}
+const tradeSamples = input.tradeSamples.map(({ data }) => sample(data.map(tradeRow)));
+const cases = input.cases.map(({ holders, metrics, previous, stored, tradeSample }) => {
+  const { level, holderValueUsd, shareOfReserve } = exitEstimate(holders, metrics.reserveUsd, '');
+  const before = metrics.pool && previous?.metrics.pool === metrics.pool
+    ? { at: previous.asOf, reserveUsd: previous.metrics.reserveUsd }
+    : null;
+  const trend = exitTrend(holderValueUsd, before, metrics.reserveUsd, '');
+  const margins = stateMargins({ ...stored, metrics, reserveHigh: previous?.reserveHigh ?? null, seed: '' });
+  return {
+    margins: margins.rows.map(({ key, cutoff, room, past, nearest }) => ({ key, cutoff, room, past, nearest })),
+    reference: probeExit(metrics.reserveUsd),
+    holder: { level, holderValueUsd, shareOfReserve },
+    comparison: trend && { basis: trend.basis, positionUsd: trend.positionUsd, before: trend.before, now: trend.now },
+    sample: sample(tradeSample?.trades ?? []),
+  };
 });
-console.log(JSON.stringify({ pools, grades, flows, tradeSamples }));
+const caseReserves = input.caseReserves.map(({ now, before, beforeAt, position, horizon }) => {
+  const reserve = num(now);
+  const trend = exitTrend(position, beforeAt && horizon ? { at: beforeAt, reserveUsd: num(before) } : null, reserve, '');
+  return { reference: probeExit(reserve), comparison: trend && { before: trend.before, now: trend.now } };
+});
+console.log(JSON.stringify({ pools, grades, flows, tradeSamples, cases, caseReserves }));
