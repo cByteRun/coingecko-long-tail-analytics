@@ -1,8 +1,8 @@
 import { LoadingPanel } from '@/components/loading';
-import { ExternalButtons, SolscanText } from '@/components/external';
+import { ExternalButtons, ExternalIcons, SolscanText } from '@/components/external';
 import { solscanAccount } from '@shared/links';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { Pin, Activity, ArrowUpRight, BarChart3, Copy, Droplet, Repeat, Star, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
@@ -38,7 +38,7 @@ function Metric({ label, value, change, suffix }: { label: string; value: string
   return (
     <div className="min-w-0 [overflow-wrap:anywhere]">
       <p className="text-[12px] text-foreground/75">{label}</p>
-      <p className="mt-0.5 text-[18px] leading-tight font-bold num">{value}</p>
+      <p className="mt-0.5 whitespace-nowrap text-base leading-tight font-bold tabular-nums num sm:text-lg">{value}</p>
       <p className={cn('mt-0.5 text-[12.5px] num', change == null ? 'text-muted-foreground' : change >= 0 ? 'text-alive' : 'text-zombie')}>
         {change == null ? '—' : `${change >= 0 ? '▲ ' : '▼ '}${pct(Math.abs(change))}`} {suffix && <span className="text-[11px]">{suffix}</span>}
       </p>
@@ -87,12 +87,12 @@ function TokenStrip({ data, onShare, watching, onWatch }: { data: AutopsyData; o
   return (
     <section aria-label="Token" className="panel-glow relative overflow-hidden px-4 py-4">
       <span aria-hidden className="pointer-events-none absolute -top-16 -left-16 size-56 rounded-full opacity-25 blur-3xl" style={{ background: stateColor[token.state] }} />
-      <div className="relative flex flex-wrap items-start gap-x-5 gap-y-3">
+      <div className="relative flex flex-wrap items-start gap-x-3 gap-y-3 sm:gap-x-5">
         <GradedAvatar image={token.image} mint={token.mint} symbol={token.symbol} grade={data.watch?.grade ?? (token.state === 'Golden' ? 'Golden' : null)} size={64} />
-        <div className="min-w-0 flex-1 basis-[260px]">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="truncate text-[26px] leading-tight font-bold" title={token.name}>{token.name.slice(0, 28)}</span>
-            <button type="button" className="flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[14px] font-semibold cursor-pointer" title="Copy mint address" onClick={async () => { await navigator.clipboard.writeText(token.mint); setCopied(true); setTimeout(() => setCopied(false), 1200); }}>
-              ${token.symbol.toUpperCase()} <Copy className="size-3.5" />{copied && <span className="text-[11px] text-primary">copied</span>}
+        <div className="min-w-0 flex-1 basis-[calc(100%-4.75rem)] sm:basis-[260px]">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="truncate text-xl leading-tight font-bold sm:text-[26px]" title={token.name}>{token.name.slice(0, 28)}</span>
+            <button type="button" className="flex items-center min-w-0 gap-1.5 rounded-md border px-2 py-0.5 text-[14px] font-semibold cursor-pointer" title="Copy mint address" onClick={async () => { await navigator.clipboard.writeText(token.mint); setCopied(true); setTimeout(() => setCopied(false), 1200); }}>
+              <span className="truncate">${token.symbol.toUpperCase()}</span> <Copy className="size-3.5" />{copied && <span className="text-[11px] text-primary">copied</span>}
             </button></p>
           <p className="mt-1 text-[12.5px] text-foreground/75">{token.sector === 'Unclassified' ? 'Token' : token.sector === 'Meme' ? 'Memecoin' : token.sector} · Launched {date(token.poolCreatedAt)} ({age(token.poolCreatedAt).split(' ')[0]} ago) · {token.launchpad}</p>
           {/* The lifecycle marks first: state, Golden stage, liquidity, exit and durability, each with its own evidence below. */}
@@ -113,13 +113,14 @@ function TokenStrip({ data, onShare, watching, onWatch }: { data: AutopsyData; o
             <span className="num">{token.signals.filter((signal) => signal.hit).length} of {methodology.signalCount} Zombie signals · Zombie at {methodology.zombieScore}</span>
           </Link>
         </div>
-        <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:flex-col sm:items-end">
           {/* Act on the read here: keep the token, share the card, or check it on the source terminal and onchain. */}
           <div className="flex flex-wrap gap-2 sm:justify-end">
-            <Button variant="outline" aria-pressed={watching} onClick={onWatch}><Star className={cn(watching && 'fill-current text-[#f5c84c]')} /> {watching ? 'Watching' : 'Add to Watchlist'}</Button>
-            {onShare && <Button onClick={onShare}><Share2 /> Share Token Card</Button>}
+            <Button className="max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs" aria-pressed={watching} aria-label={watching ? 'Remove from Watchlist' : 'Add to Watchlist'} variant="outline" onClick={onWatch}><Star className={cn(watching && 'fill-current text-[#f5c84c]')} /> <span className="sm:hidden">{watching ? 'Watching' : 'Watchlist'}</span><span className="hidden sm:inline">{watching ? 'Watching' : 'Add to Watchlist'}</span></Button>
+            {onShare && <Button className="max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs" aria-label="Share Token Card" onClick={onShare}><Share2 /><span className="sm:hidden">Token Card</span><span className="hidden sm:inline">Share Token Card</span></Button>}
           </div>
-          <ExternalButtons mint={token.mint} pool={token.pool} coingeckoId={data.info.coingeckoId} className="sm:justify-end" />
+          <ExternalButtons mint={token.mint} pool={token.pool} coingeckoId={data.info.coingeckoId} className="hidden sm:flex sm:justify-end" />
+          <ExternalIcons mint={token.mint} pool={token.pool} coingeckoId={data.info.coingeckoId} className="gap-2 sm:hidden" />
           <div className="hidden h-[64px] w-[190px] 2xl:block">
             <p className="text-[12px] text-foreground/80">Price (7D)</p>
             <ResponsiveContainer width="100%" height={50}>
@@ -132,7 +133,7 @@ function TokenStrip({ data, onShare, watching, onWatch }: { data: AutopsyData; o
           </div>
         </div>
       </div>
-      <div className="relative mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/10 pt-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div aria-label="Token metrics" className="relative mt-4 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-3 xl:grid-cols-6">
         <Metric label="Price" value={price(token.metrics.priceUsd)} change={data.priceChange7d} suffix="(7D)" />
         <Metric label="Market Cap" value={usd(token.metrics.marketCapUsd ?? token.metrics.fdvUsd)} change={data.marketCapChange7d} suffix="(7D)" />
         <Metric label="24h Volume" value={usd(token.metrics.volume.h24)} change={data.volumeChange} suffix={data.volumePrior24h == null ? undefined : `vs ${usd(data.volumePrior24h)} prev. 24h`} />
@@ -420,6 +421,69 @@ function EvidenceLog({ data }: { data: AutopsyData }) {
   );
 }
 
+const tokenSections = [
+  ['who-trades', 'Trades'], ['liquidity-pulse', 'Liquidity'], ['state-outcome', ''],
+  ['state-hold', 'State'], ['wallet-map', 'Wallet map'], ['status-timeline', 'Lifecycle story'],
+  ['pool-depth', 'Pool'], ['category-map', 'Rank'], ['evidence', 'Evidence'],
+  ['token-evidence', 'Rule audit'], ['watch-grade', 'Watch grade'], ['exit-capacity', 'Exit Capacity'],
+] as const;
+
+function TokenSectionNav({ hours, state, hasWatch }: { hours: number; state: string; hasWatch: boolean }) {
+  const nav = useRef<HTMLElement>(null);
+  const { hash } = useLocation();
+  const [current, setCurrent] = useState<string>(tokenSections[0][0]);
+  useEffect(() => {
+    const bar = nav.current;
+    if (!bar) return;
+    const update = () => {
+      const threshold = bar.getBoundingClientRect().bottom + 16;
+      // Near the document end, a linked section can be fully visible without reaching the sticky bar.
+      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      if (atBottom) {
+        const linked = tokenSections.find(([id]) => hash === `#${id}`);
+        const top = linked ? document.getElementById(linked[0])?.getBoundingClientRect().top : undefined;
+        if (linked && top !== undefined && top > threshold && top < window.innerHeight) {
+          setCurrent(linked[0]);
+          return;
+        }
+      }
+      const active = tokenSections.findLast(([id]) => {
+        const section = document.getElementById(id);
+        return section?.getClientRects().length && section.getBoundingClientRect().top <= threshold;
+      });
+      setCurrent(active?.[0] ?? tokenSections[0][0]);
+    };
+    window.addEventListener('scroll', update, { passive: true });
+    const resize = new ResizeObserver(update);
+    if (bar.parentElement) resize.observe(bar.parentElement);
+    update();
+    return () => {
+      window.removeEventListener('scroll', update);
+      resize.disconnect();
+    };
+  }, [hasWatch, hash]);
+  useEffect(() => {
+    const bar = nav.current;
+    const active = bar?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!bar || !active) return;
+    const bounds = bar.getBoundingClientRect();
+    const item = active.getBoundingClientRect();
+    if (item.left < bounds.left || item.right > bounds.right) {
+      bar.scrollLeft += item.left - bounds.left - 12;
+    }
+  }, [current]);
+  return (
+    <nav ref={nav} aria-label="This token over time" className="token-section-nav sticky z-20 -mx-3 flex gap-2 overflow-x-auto border-b bg-background px-3 py-1 [scrollbar-width:none] sm:-mx-5 sm:px-5 lg:hidden">
+      {tokenSections.filter(([id]) => id !== 'watch-grade' || hasWatch).map(([id, label]) => (
+        <Link key={id} to={`#${id}`} aria-current={id === current ? 'location' : undefined}
+          className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full border px-3 text-xs whitespace-nowrap text-muted-foreground aria-[current=location]:border-primary/60 aria-[current=location]:bg-primary/10 aria-[current=location]:text-primary">
+          {label || `${hours}h ${state}`}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export function Autopsy() {
   const { mint } = useParams();
   const [params] = useSearchParams();
@@ -439,7 +503,8 @@ export function Autopsy() {
     return <Empty className="mt-10 h-[300px]">No trending tokens in the snapshot yet.</Empty>;
   }
   return (
-    <div className="flex flex-col gap-3">
+    <div className="autopsy-layout flex min-w-0 flex-col gap-3">
+      {data && <TokenSectionNav key={mint} hours={data.outcome.hours} state={data.token.state} hasWatch={!!data.watch} />}
       <PageHeader question={screenQuestion.autopsy} art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace one token’s move to the rule that fired, the wallets that traded around it and the reserve behind an exit."
         jump={data ? { to: '#evidence', label: 'See the evidence' } : undefined}>
         {snapshot && !data?.pin && data?.meta.snapshotId !== undefined && <Button variant="outline" asChild><Link to={`/autopsy/${mint}`}>Open latest observation</Link></Button>}
@@ -488,7 +553,7 @@ export function Autopsy() {
             <Repeating data={data} />
           </MoreSection>
           <MoreSection title="Liquidity, depth and exit" hint="Liquidity Flow · volume against the reserve · Exit Capacity · holders" anchors={['#liquidity-flow', '#exit-capacity', '#holders']}>
-            <div id="liquidity-flow" className="grid scroll-mt-16 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+            <div id="liquidity-flow" className="grid scroll-mt-16 grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
               <FlowDetail flow={data.liquidityFlow} className="panel border-0 p-4" />
               <VolumeLiquidity data={data} />
             </div>

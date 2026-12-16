@@ -5,6 +5,7 @@ import { etag } from 'hono/etag';
 import { timing } from 'hono/timing';
 import { z } from 'zod';
 import { CoinGeckoError } from './coingecko.ts';
+import { DatabaseUnavailable } from './db/client.ts';
 import { dexMapShare, editionFindingShare, marketShare, moveConfirmationShare, researchCard, researchPost, researchThread, survivalAgeShare, survivalShare, tokenShare } from './media/card.ts';
 import { marketShareTopics, researchPng, researchShareTopics, tokenShareTopics, type MarketShareTopic, type ResearchShareTopic, type TokenShareTopic } from '../shared/share.ts';
 import { createReport, editionLaunchpads, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
@@ -461,8 +462,13 @@ app.onError((error, c) => {
   if (error instanceof z.ZodError) return c.json({ error: 'Invalid Solana address or id.' }, 400);
   if (error instanceof NotFound) return c.json({ error: error.message }, 404);
   if (error instanceof WalletUnavailable) return c.json({ error: error.message }, error.status as 429 | 502 | 503);
-  const status = error instanceof CoinGeckoError ? error.status : (error as { status?: number }).status;
   console.error(error);
-  if (status === 429) return c.json({ error: 'CoinGecko rate limit reached. Try again in a minute.' }, 429);
-  return c.json({ error: 'Unable to retrieve CoinGecko data. Try again shortly.' }, 502);
+  if (error instanceof DatabaseUnavailable) {
+    return c.json({ error: 'Snapshot database is temporarily unavailable. Try again shortly.' }, 503);
+  }
+  if (error instanceof CoinGeckoError) {
+    if (error.status === 429) return c.json({ error: 'CoinGecko rate limit reached. Try again in a minute.' }, 429);
+    return c.json({ error: 'Unable to retrieve CoinGecko data. Try again shortly.' }, 502);
+  }
+  return c.json({ error: 'Unable to complete this request. Try again shortly.' }, 500);
 });

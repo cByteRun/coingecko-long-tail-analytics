@@ -201,7 +201,7 @@ function LiveUpdate({ update }: { update: ResearchUpdate }) {
             <div key={label} className="rounded-lg border bg-background/55 p-2.5">
               <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">{label}<b className={cn('text-sm num', tone)}>{count(tokens.length)}</b></p>
               {tokens.length > 0 && (
-                <ul className="mt-1.5 grid max-h-40 gap-1 overflow-y-auto scrollbar-thin">
+                <ul className="mt-1.5 grid gap-2 sm:max-h-40 sm:overflow-y-auto scrollbar-thin">
                   {tokens.map((token) => {
                     const symbol = token.symbol || token.mint.slice(0, 6);
                     const name = token.name?.toLowerCase() !== symbol.toLowerCase() ? token.name : undefined;
@@ -243,11 +243,13 @@ function Library({ items, current }: { items: ResearchSummary[]; current: string
       <p className="px-4 text-[12.5px] text-foreground/80">Published editions. A new one is written every {methodology.reportEditionHours}h of snapshots; each stays as published.</p>
       <CardContent className="mt-2 flex flex-col divide-y divide-border/60">
         {items.map((item, index) => (
-          <Link key={item.id} to={`/research/${item.id}`} className={cn('flex items-center gap-3 py-2.5 text-[13px] hover:text-primary', item.id === current && 'text-primary')}>
+          <Link key={item.id} to={`/research/${item.id}`} className={cn('grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-2.5 text-[13px] hover:text-primary sm:flex sm:items-center', item.id === current && 'text-primary')}>
             <FileText className="size-5 shrink-0" />
-            <span className="min-w-0 flex-1 truncate font-medium"><Marked text={item.title} /></span>
-            <span className={cn('rounded px-1.5 py-0.5 text-[11px]', index === 0 ? 'bg-alive/20 text-alive' : 'bg-secondary')}>{index === 0 ? 'Latest' : 'Published'}</span>
-            <span className="w-[104px] text-right text-[12px] text-foreground/80">{dateTime(item.asOf)}</span>
+            <span className="min-w-0 flex-1 font-medium sm:truncate"><Marked text={item.title} /></span>
+            <span className="col-start-2 flex flex-wrap items-center gap-2">
+              <span className={cn('rounded px-1.5 py-0.5 text-[11px]', index === 0 ? 'bg-alive/20 text-alive' : 'bg-secondary')}>{index === 0 ? 'Latest' : 'Published'}</span>
+              <span className="text-[12px] text-foreground/80 sm:w-[104px] sm:text-right">{dateTime(item.asOf)}</span>
+            </span>
           </Link>
         ))}
       </CardContent>

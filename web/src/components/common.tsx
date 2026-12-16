@@ -1,3 +1,4 @@
+import { useChartWidth } from '@/lib/chart-width';
 import { ArrowRight, ArrowUp, ArrowDown, Info, Skull, TrendingUp, Moon, Activity, RefreshCw, HelpCircle, Sparkles, AlertTriangle, ShieldQuestion, Crown } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isMarked, plain, segments } from '@shared/marks';
@@ -69,7 +70,7 @@ export function TokenAvatar({ image, symbol, mint, size = 28, className }: { ima
       className={cn('shrink-0 rounded-full bg-muted object-cover ring-1 ring-white/10', className)} style={{ width: size, height: size }} />
   ) : (
     <span className={cn('grid shrink-0 place-items-center rounded-full font-bold ring-1 ring-white/10', className)}
-      style={{ width: size, height: size, fontSize: size * 0.38, background: `${color}22`, color }}>
+      style={{ width: size, height: size, fontSize: `max(${size * 0.38}px, var(--avatar-font-min, 0px))`, background: `${color}22`, color }}>
       {symbol.slice(0, 2).toUpperCase()}
     </span>
   );
@@ -118,18 +119,22 @@ export function InfoTip({ children }: { children: ReactNode }) {
 }
 
 export function Sparkline({ values, color, width = 64, height = 22, className }: { values: (number | null)[]; color: string; width?: number; height?: number; className?: string }) {
+  const [container, measured] = useChartWidth<HTMLSpanElement>(width);
+  const chartWidth = Math.min(width, measured);
   const points = values.map((value, index) => [index, value] as const).filter((point): point is readonly [number, number] => point[1] != null);
   if (points.length < 2) return <span className="text-muted-foreground text-xs">—</span>;
   const ys = points.map(([, y]) => y);
   const min = Math.min(...ys);
   const max = Math.max(...ys);
-  const x = (index: number) => (index / (values.length - 1)) * (width - 2) + 1;
+  const x = (index: number) => (index / (values.length - 1)) * (chartWidth - 2) + 1;
   const y = (value: number) => (max === min ? height / 2 : height - 2 - ((value - min) / (max - min)) * (height - 4));
   const d = points.map(([index, value], i) => `${i ? 'L' : 'M'}${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
   return (
-    <svg width={width} height={height} className={className} viewBox={`0 0 ${width} ${height}`}>
-      <path d={d} fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
+    <span ref={container} className={cn('inline-block max-w-full', className)} style={{ width }}>
+      <svg width={chartWidth} height={height} viewBox={`0 0 ${chartWidth} ${height}`} aria-hidden="true">
+        <path d={d} fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />
+      </svg>
+    </span>
   );
 }
 
@@ -189,7 +194,7 @@ export function PageHeader({ title, description, children, jump, art, question }
       <InsightArt from={art?.from} to={art?.to} />
       <div className="relative min-w-0 flex-1 basis-[min(100%,560px)]">
         <h1 className="screen-title">{title}</h1>
-        {question && <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/35 bg-primary/[0.07] px-2.5 py-0.5 text-[12.5px] text-foreground/90"><HelpCircle className="size-3.5 shrink-0 text-primary" /><span className="shrink-0 whitespace-nowrap text-muted-foreground">This screen answers:</span> <span>{question}</span></p>}
+        {question && <p className="screen-question mt-2 inline-flex max-w-full items-start gap-2 border-l-2 border-primary/35 bg-primary/[0.07] px-2.5 py-1.5 sm:items-center sm:rounded-full sm:border sm:py-0.5 text-[12.5px] text-foreground/90"><HelpCircle className="mt-0.5 size-3.5 shrink-0 text-primary sm:mt-0" /><span className="hidden shrink-0 whitespace-nowrap text-muted-foreground sm:inline">This screen answers:</span> <span>{question}</span></p>}
         <p className="mt-2 max-w-[62ch] text-[14px] leading-relaxed text-muted-foreground">{description}</p>
         {jump && <Link to={jump.to.startsWith('#') ? { search, hash: jump.to } : jump.to} className="screen-jump mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary">{jump.label}<ArrowRight aria-hidden="true" className="size-4" /></Link>}
       </div>
@@ -320,11 +325,11 @@ const sourceTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '
 export function SourceTag({ kind, at, detail, className }: { kind: 'snapshot' | 'live' | 'kept'; at?: string | null; detail?: string; className?: string }) {
   const time = at ? sourceTime.format(new Date(at)) : null;
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded border px-1.5 py-[1px] text-[10.5px] font-medium whitespace-nowrap',
+    <span className={cn('inline-flex max-w-full items-center gap-1 rounded border px-1.5 py-[1px] text-[10.5px] font-medium whitespace-normal sm:whitespace-nowrap',
       kind === 'snapshot' ? 'border-primary/40 text-primary' : 'border-[#4fb8ff]/45 text-[#4fb8ff]', className)}
       title={kind === 'snapshot' ? 'Stored at the snapshot: decides the state' : kind === 'kept' ? 'First read from CoinGecko after this move and kept with it: not part of the stored state'
         : 'Read from CoinGecko when the page opened: trading now, not part of the stored state'}>
-      <span className="size-1.5 rounded-full" style={{ background: 'currentColor' }} />
+      <span className="size-1.5 shrink-0 rounded-full" style={{ background: 'currentColor' }} />
       {kind === 'snapshot' ? 'At snapshot' : kind === 'kept' ? 'Kept with move, read' : 'Read on open'}{time ? ` ${time} UTC` : ''}{detail ? ` · ${detail}` : ''}
     </span>
   );
@@ -351,12 +356,12 @@ export function MoreSection({ title, hint, anchors, id, defaultOpen = false, chi
   }, [hash, inside]);
   return (
     <details id={id} open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="group scroll-mt-16 rounded-xl border bg-card/40">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 text-[14px] font-semibold">
+      <summary className="flex min-h-10 cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 text-[14px] font-semibold">
         <span>{title} <span className="ml-1 text-[12.5px] font-normal text-muted-foreground">{hint}</span></span>
         <span className="text-[12px] font-normal text-primary group-open:hidden">Show</span>
         <span className="hidden text-[12px] font-normal text-primary group-open:inline">Hide</span>
       </summary>
-      {open && <div className="grid gap-3 px-3 pb-3">{children}</div>}
+      {open && <div className="grid min-w-0 grid-cols-1 gap-3 px-3 pb-3">{children}</div>}
     </details>
   );
 }

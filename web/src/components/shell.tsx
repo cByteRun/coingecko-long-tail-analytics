@@ -5,7 +5,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import {
   Activity, BarChart3, Bell, Bookmark, Boxes, ChevronDown, Compass, FileText, Menu, Search, Star, Wallet,
 } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -17,6 +17,7 @@ import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
 import { useWatchlist } from '@/lib/saved';
 import { SolanaMark, StateBadge, TokenAvatar, Transition } from './common';
 import { InsightRail } from './insights';
+import { CoinGeckoAttribution } from './coingecko-attribution';
 import { InsightTicker } from './ticker';
 import { PulseBar } from './pulsebar';
 
@@ -105,10 +106,11 @@ function Brand() {
   return (
     <Link to="/pulse" aria-label="Token Pulse home" className="flex shrink-0 items-center gap-2.5 lg:w-[220px]">
       <PulseLogo className="size-10" />
-      <span className="hidden leading-none min-[420px]:block">
-        <span className="block text-[19px] font-bold tracking-tight">Token <span className="brand-gradient">Pulse</span></span>
+      <span className="block min-w-0 leading-none">
+        <span className="block text-sm font-bold sm:text-[19px] tracking-tight">Token <span className="brand-gradient">Pulse</span></span>
+        <span className="mt-1 block text-xs text-muted-foreground sm:hidden">Solana</span>
         <span className="mt-1 hidden items-center gap-1.5 whitespace-nowrap text-[11px] text-foreground/75 sm:flex">
-          {asOf ? <><span className="live-dot" aria-hidden="true" /> Snapshot {time(asOf)} UTC · {ago(asOf, now)}</> : 'Solana token lifecycle research'}
+          {asOf ? <><span className="live-dot shrink-0" aria-hidden="true" /><span className="truncate" title={`Snapshot ${time(asOf)} UTC · ${ago(asOf, now)}`}>Snapshot {time(asOf)} UTC · {ago(asOf, now)}</span></> : 'Solana token lifecycle research'}
         </span>
       </span>
     </Link>
@@ -130,6 +132,48 @@ function Ecosystem() {
   );
 }
 
+function MobileNavigation() {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const links = [
+    ...screens,
+    { to: '/saved', label: 'Saved drafts', icon: Bookmark },
+    { to: '/guide', label: 'How to use', icon: Compass },
+    { to: '/proof', label: 'Why trust Token Pulse?', icon: Compass },
+  ];
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="icon" variant="ghost" className="lg:hidden" aria-label="Open navigation"><Menu /></Button>
+      </DialogTrigger>
+      <DialogContent onClick={(event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (event.target instanceof Element && event.target.closest('a[href]')) setOpen(false);
+      }} className="top-0 bottom-0 left-0 flex w-[min(320px,90vw)] max-w-none translate-none flex-col overflow-y-auto rounded-none p-4">
+        <DialogHeader><DialogTitle className="pr-12">Token Pulse</DialogTitle><DialogDescription>{pathname === '/pulse' ? 'Market liquidity and research screens' : 'Solana research screens'}</DialogDescription></DialogHeader>
+        {pathname === '/pulse' && <InsightRail inDrawer />}
+        <nav aria-label="Screens" className="grid gap-2">
+          {links.map(({ to, label, icon: Icon }) => {
+            const active = pathname === to || pathname.startsWith(to + '/');
+            return <Link key={to} to={to} onClick={() => setOpen(false)} aria-current={active ? 'page' : undefined}
+              className={cn('flex min-h-10 items-center gap-3 rounded-md px-3 text-sm hover:bg-accent', active && 'bg-accent text-primary')}><Icon className="size-4" />{label}</Link>;
+          })}
+        </nav>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function MobileAttribution() {
+  const asOf = usePulse('7').data?.meta.asOf;
+  return (
+    <footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-3 py-3 text-xs text-muted-foreground sm:hidden">
+      <CoinGeckoAttribution className="min-h-10" />
+      <span>{asOf ? `Snapshot ${time(asOf)} UTC · ${ago(asOf)}` : 'Waiting for the first snapshot'}</span>
+    </footer>
+  );
+}
+
 function TopBar({ onSearch }: { onSearch: () => void }) {
   const pulse = usePulse('7');
   const moves = pulse.data?.transitions ?? [];
@@ -140,36 +184,25 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
   };
   return (
     <header className="app-header sticky top-0 z-40 flex h-[60px] items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md sm:gap-3 sm:px-4">
+      <MobileNavigation />
       <Brand />
       <Ecosystem />
-      <nav aria-label="Screens" className="hidden h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] sm:flex">
+      <nav aria-label="Screens" className="hidden h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] lg:flex">
         {screens.slice(0, primaryScreens).map((item) => <ScreenTab key={item.to} {...item} badge={badges[item.to]} />)}
-        <span className="hidden min-[1440px]:contents">{screens.slice(primaryScreens).map((item) => <ScreenTab key={item.to} {...item} badge={badges[item.to]} />)}</span>
+        <span className="hidden min-[2240px]:contents">{screens.slice(primaryScreens).map((item) => <ScreenTab key={item.to} {...item} badge={badges[item.to]} />)}</span>
         <MoreScreens />
       </nav>
-      <div className="mr-auto sm:hidden">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label="Open navigation"><Menu /></Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuLabel>Screens</DropdownMenuLabel>
-            {screens.map(({ to, label, icon: Icon }) => <DropdownMenuItem key={to} asChild><Link to={to}><Icon />{label}</Link></DropdownMenuItem>)}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild><Link to="/saved"><Bookmark />Saved drafts</Link></DropdownMenuItem>
-            <DropdownMenuItem asChild><Link to="/guide"><Compass />How to use</Link></DropdownMenuItem>
-            <DropdownMenuItem asChild><Link to="/proof"><Compass />Why trust Token Pulse?</Link></DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      <CoinGeckoAttribution compact className="h-10 min-w-10 justify-center rounded-lg border bg-card/60 px-2 hover:border-primary/40 sm:h-9 sm:min-w-9 min-[1920px]:px-2.5" />
       <button type="button" onClick={onSearch}
         aria-label="Search tokens"
-        className="flex h-9 shrink-0 items-center gap-2 rounded-lg border bg-card/60 px-2 text-left text-[13px] text-muted-foreground hover:border-primary/40 min-[1800px]:w-[220px] min-[1800px]:px-3 cursor-pointer">
+        className="flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border bg-card/60 px-2 text-left text-[13px] text-muted-foreground hover:border-primary/40 min-[1800px]:w-[220px] min-[1800px]:px-3 cursor-pointer">
         <Search className="size-4 text-foreground/80" />
         <span className="hidden min-[1800px]:inline">Search token or mint</span>
         <kbd className="ml-auto hidden min-[1800px]:inline rounded border bg-background px-1.5 py-0.5 font-mono text-[10.5px]">⌘ K</kbd>
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" className="relative grid size-9 place-items-center rounded-lg hover:bg-accent cursor-pointer" aria-label="State change alerts">
+          <button type="button" className="relative hidden size-9 sm:grid place-items-center rounded-lg hover:bg-accent cursor-pointer" aria-label="State change alerts">
             <Bell className="size-5" />
             {moves.length > 0 && <span className="absolute top-1.5 right-2 size-2 rounded-full bg-primary shadow-[0_0_8px_#27e38a]" />}
           </button>
@@ -204,7 +237,7 @@ function MoreScreens() {
   const more = screens.slice(primaryScreens);
   const current = more.find(({ to }) => pathname === to || pathname.startsWith(to + '/'));
   return (
-    <div className="flex min-[1440px]:hidden">
+    <div className="flex min-[2240px]:hidden">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button type="button" aria-current={current ? 'page' : undefined}
@@ -288,6 +321,8 @@ function scrollToHash(id: string, samePage: boolean) {
   let marked: Element | null = null;
   let frame = 0;
   const align = () => {
+    // Radix holds the page scroll lock until the drawer finishes closing.
+    if (document.body.hasAttribute('data-scroll-locked')) return false;
     const target = document.getElementById(decodeURIComponent(id));
     if (!target) return false;
     // Clear the sticky top bar and status strip: the page's scroll padding, or the card's own margin when larger.
@@ -315,6 +350,7 @@ function scrollToHash(id: string, samePage: boolean) {
   const main = document.querySelector('main');
   const observer = new MutationObserver(check);
   if (main) observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+  observer.observe(document.body, { attributes: true, attributeFilter: ['data-scroll-locked'] });
   const resize = new ResizeObserver(check);
   if (main) resize.observe(main);
   const giveUp = window.setTimeout(() => stop(), waitMs);
@@ -341,6 +377,7 @@ export function Shell() {
   const [search, setSearch] = useState(false);
   const { hash, pathname, search: routeSearch } = useLocation();
   const watchlist = pathname === '/screener' && new URLSearchParams(routeSearch).has('watch');
+  const anchorSearch = hash ? routeSearch : '';
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearch(true); }
@@ -354,7 +391,7 @@ export function Shell() {
     lastPath.current = pathname;
     if (!hash) { window.scrollTo({ top: 0 }); return; }
     return scrollToHash(hash.slice(1), samePage);
-  }, [hash, pathname, watchlist]);
+  }, [hash, pathname, watchlist, anchorSearch]);
   return (
     // On Token Autopsy the moving market ticker would compete with the token's evidence, so it is left out.
     <div className="workspace-shell min-h-screen" style={pathname.startsWith('/autopsy') ? { '--ticker-h': '0px' } as React.CSSProperties : undefined}>
@@ -365,6 +402,7 @@ export function Shell() {
         <main data-screen={pathname.split('/')[1]} className="relative min-w-0 flex-1 px-3 pt-4 pb-[calc(var(--ticker-h)+2rem)] sm:px-5"><PulseBar /><Outlet /></main>
       </div>
       {!pathname.startsWith('/autopsy') && <InsightTicker />}
+      <MobileAttribution />
       <SearchDialog open={search} onOpenChange={setSearch} />
     </div>
   );

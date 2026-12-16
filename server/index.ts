@@ -22,7 +22,9 @@ app.use('/*', async (c, next) => {
 app.use('/*', serveStatic({ root: dist }));
 app.get('*', async (c) => {
   try {
-    return c.html(await readFile(`${dist}/index.html`, 'utf8'));
+    const path = c.req.path;
+    if (path.startsWith('/assets/') || path.startsWith('/fonts/')) return c.notFound();
+    return c.html(await readFile(`${dist}/index.html`, 'utf8'), 200, { 'Cache-Control': 'no-cache' });
   } catch {
     return c.text('Run `pnpm build` or open the Vite dev server.', 404);
   }

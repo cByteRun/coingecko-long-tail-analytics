@@ -1,6 +1,7 @@
+import { useChartWidth } from '@/lib/chart-width';
 import { LaunchpadMark, SegmentGlyph } from '@/components/launchpad';
 import { LoadingPanel } from '@/components/loading';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Activity, CalendarDays, Clock, ExternalLink, FileText, Grid2x2, Info, Layers, Rocket, Share2, Sparkles, Target, TrendingUp, Boxes } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
@@ -223,25 +224,12 @@ function LaunchpadComparison({ data, age, filters, onShare }: { data: SurvivalSt
 
 type FlowBox = { name: string; count: number; x: number; y: number; w: number; h: number };
 
-/** Width of an element in CSS pixels, so SVG text keeps its real font size at any card width. */
-function useWidth<T extends HTMLElement>(fallback: number) {
-  const ref = useRef<T>(null);
-  const [width, setWidth] = useState(fallback);
-  useEffect(() => {
-    if (!ref.current) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
-
 function Flow({ data }: { data: SurvivalStudy }) {
   const { launchpads, dexes, states, links, total } = data.flow;
-  const [box, measured] = useWidth<HTMLDivElement>(640);
+  const [box, measured] = useChartWidth<HTMLDivElement>(640);
   const title = <CardTitle><Activity className="size-5 text-primary" /> Cohort Flow: Launchpad → DEX → Lifecycle State <InfoTip>Launchpad of each cohort token, the DEX of its main pool now and its current state. Alive includes Reviving and Declining.</InfoTip></CardTitle>;
   if (!total) return <Card className="h-full"><CardHeader>{title}</CardHeader><CardContent><Empty className="h-[220px]">No launch cohort yet.</Empty></CardContent></Card>;
-  const W = Math.max(520, measured);
+  const W = measured;
   const top = 26;
   const gap = 7;
   const minH = 42;
@@ -295,7 +283,23 @@ function Flow({ data }: { data: SurvivalStudy }) {
     <Card className="h-full">
       <CardHeader className="flex-col items-start gap-0">{title}<CardDescription>Token cohort flow from launchpads to DEXs and current lifecycle states.</CardDescription></CardHeader>
       <CardContent className="mt-3">
-        <div ref={box} className="w-full overflow-x-auto scrollbar-thin">
+        <div ref={box} className="w-full min-w-0">
+        {W < 520 ? (
+          <div className="grid gap-3">
+            {(['Launchpad → DEX', 'DEX → Lifecycle state'] as const).map((label, layer) => (
+              <details key={label} className="rounded-md border px-3">
+                <summary className="cursor-pointer py-2 text-sm font-semibold">{label}</summary>
+                <ul className="grid gap-2 border-t py-3 text-xs">
+                  {links.filter((link) => link.layer === layer).map((link) => (
+                    <li key={`${link.from}:${link.to}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                      <span>{link.from} → {link.to}</span><span className="num">{count(link.count)} ({pct(link.count / total)})</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </div>
+        ) : (
         <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-none" role="img" aria-label="Cohort flow from launchpad to DEX to lifecycle state">
           {columns.map((column) => <text key={column.label} x={column.x + nodeW / 2} y={12} textAnchor="middle" fill="#cfdcd5" fontSize={12.5} fontWeight={600}>{column.label}</text>)}
           {ribbons}
@@ -314,6 +318,7 @@ function Flow({ data }: { data: SurvivalStudy }) {
             );
           }))}
         </svg>
+        )}
         </div>
       </CardContent>
     </Card>

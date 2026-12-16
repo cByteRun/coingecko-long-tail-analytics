@@ -8,6 +8,12 @@ export type Db = NodePgDatabase<typeof schema>;
 const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));
 let ready: Promise<Db> | undefined;
 
+export class DatabaseUnavailable extends Error {
+  constructor(cause: unknown) {
+    super('Could not initialize the hosted snapshot database.', { cause });
+  }
+}
+
 /**
  * One process per PGlite directory. PGlite has no lock of its own: a second process that opens a directory in use
  * recovers the WAL and writes a checkpoint that the first process then overwrites, and the next start finds no valid
@@ -41,22 +47,24 @@ function alive(pid: number) {
   try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM'; }
 }
 
-/** Whether the hosted database already has the newest migration of the journal. Any doubt reads as no. */
+/** Only a missing migration journal indicates an uninitialized schema. */
 async function migrated(pool: { query: (text: string) => Promise<{ rows: { last: string | null }[] }> }) {
   try {
     const journal = JSON.parse(readFileSync(`${migrationsFolder}/meta/_journal.json`, 'utf8')) as { entries: { when: number }[] };
     const newest = Math.max(...journal.entries.map((entry) => entry.when));
     const { rows } = await pool.query('select max(created_at)::text as last from drizzle.__drizzle_migrations');
     return rows[0]?.last != null && Number(rows[0].last) >= newest;
-  } catch {
-    return false;
+  } catch (error) {
+    const code = (error as { code?: string })?.code;
+    if (code === '42P01' || code === '3F000') return false;
+    throw error;
   }
 }
 
 /** Neon Postgres when DATABASE_URL is set, otherwise an embedded Postgres (PGlite) in data/pglite. */
 export function db(): Promise<Db> {
+  const url = process.env.DATABASE_URL?.trim();
   ready ??= (async () => {
-    const url = process.env.DATABASE_URL?.trim();
     if (url) {
       const { default: pg } = await import('pg');
       const { drizzle } = await import('drizzle-orm/node-postgres');
@@ -66,8 +74,13 @@ export function db(): Promise<Db> {
       const instance = drizzle(pool, { schema });
       // Every cold serverless instance opens the database. One query tells whether the newest migration is applied;
       // only then is the migrator (several statements and round trips) skipped.
-      if (!(await migrated(pool))) await migrate(instance, { migrationsFolder });
-      return instance;
+      try {
+        if (!(await migrated(pool))) await migrate(instance, { migrationsFolder });
+        return instance;
+      } catch (error) {
+        await pool.end().catch(() => undefined);
+        throw error;
+      }
     }
     const { PGlite } = await import('@electric-sql/pglite');
     const { drizzle } = await import('drizzle-orm/pglite');
@@ -85,6 +98,10 @@ export function db(): Promise<Db> {
     const instance = drizzle(client, { schema });
     await migrate(instance, { migrationsFolder });
     return instance as unknown as Db;
-  })();
+  })().catch((error: unknown) => {
+    if (!url) throw error;
+    ready = undefined;
+    throw new DatabaseUnavailable(error);
+  });
   return ready;
 }

@@ -1,3 +1,4 @@
+import { CoinGeckoAttribution } from './coingecko-attribution';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronUp, Crown, Database, FileText, Skull, Sparkles, Star } from 'lucide-react';
@@ -168,16 +169,11 @@ export function InsightTicker() {
   const duration = `${Math.max(45, (moves.length + watch.length + golden.length + inflow.length + outflow.length + watched.length + 4) * 6)}s`;
 
   return (
-    <footer aria-label="Snapshot insights" className="insight-ticker fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t bg-background/95 pr-2">
-      <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer"
-        title={asOf ? `Data from the CoinGecko API, snapshot ${dateTime(asOf)} UTC` : 'Data from the CoinGecko API'}
-        className="ticker-source flex h-full shrink-0 items-center gap-2 border-r pr-3 pl-3 text-[11.5px] leading-tight">
-        <span className="live-dot" aria-hidden="true" />
-        <span>
-          <span className="block font-semibold">Powered by CoinGecko API</span>
-          <span className="hidden text-[10.5px] text-muted-foreground sm:block num">{asOf ? `Snapshot ${dateTime(asOf)} UTC` : 'Waiting for the first snapshot'}</span>
-        </span>
-      </a>
+    <footer aria-label="Snapshot insights" className="insight-ticker fixed inset-x-0 bottom-0 z-40 hidden items-center gap-2 border-t sm:flex bg-background/95 pr-2">
+      <CoinGeckoAttribution
+        snapshot={asOf ? `Snapshot ${dateTime(asOf)} UTC` : 'Waiting for the first snapshot'}
+        className="ticker-source h-full border-r px-3 text-[11.5px] leading-tight"
+      />
 
       <div className="ticker-viewport min-w-0 flex-1">
         {groups.length

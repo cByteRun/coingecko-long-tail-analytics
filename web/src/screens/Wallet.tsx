@@ -68,7 +68,7 @@ function AddressForm({ onAddress, pending }: { onAddress: (address: string) => v
   const submit = (event: FormEvent) => { event.preventDefault(); if (text.trim()) onAddress(text.trim()); };
   return (
     <form onSubmit={submit} className="flex w-full flex-col gap-2 sm:flex-row">
-      <Input value={text} onChange={(event) => setText(event.target.value)} placeholder="Wallet address or explorer link" aria-label="Solana wallet address or explorer link"
+      <Input value={text} onChange={(event) => setText(event.target.value)} placeholder="Address or explorer link" aria-label="Solana wallet address or explorer link"
         className="h-10 min-w-0 flex-1 font-mono text-[13px]" autoComplete="off" spellCheck={false} />
       <Button type="submit" size="lg" disabled={pending || !text.trim()}>{pending ? <Loader2 className="motion-safe:animate-spin" /> : <ShieldCheck />} {pending ? 'Checking wallet…' : 'Check wallet'}</Button>
     </form>
@@ -386,20 +386,20 @@ function WalletLiquidity({ data, onSelect }: { data: WalletCheck; onSelect: (min
       )}
       <ul className="mt-2.5 space-y-1 text-[12.5px] leading-relaxed">{risk.text.map((line) => <li key={line}><Marked text={line} /></li>)}</ul>
       {shown.length > 0 && (
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
+        <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-3">
           {shown.map((row) => (
             <li key={row.mint}>
-              <button type="button" onClick={() => onSelect(row.mint)} className={cn('flex w-full cursor-pointer items-center gap-2.5 rounded-lg border bg-background/50 px-2.5 py-2 text-left hover:border-primary/50', riskTone[row.risk])}>
+              <button type="button" onClick={() => onSelect(row.mint)} className={cn('grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-1.5 rounded-lg border bg-background/50 px-2.5 py-2 text-left hover:border-primary/50 sm:flex sm:items-center', riskTone[row.risk])}>
                 <GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={null} size={30} />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="flex items-center gap-1.5"><b className="truncate text-[13px]">${row.symbol.toUpperCase()}</b><span className="text-[10.5px] font-semibold text-muted-foreground">{riskLabel[row.risk]}</span></span>
-                  <span className="block truncate text-[11px] text-muted-foreground num">{usd(row.valueUsd)} · {pct(row.share)} of value · pool {usd(row.flow.reserveBefore)} → {usd(row.flow.reserveNow)}</span>
-                  <span className="block truncate text-[11px] num" title={row.text}>
+                  <span className="block text-[11px] text-muted-foreground num sm:truncate">{usd(row.valueUsd)} · {pct(row.share)} of value · pool {usd(row.flow.reserveBefore)} → {usd(row.flow.reserveNow)}</span>
+                  <span className="block text-[11px] num sm:truncate" title={row.text}>
                     <span className="text-muted-foreground">Exit </span><b className={exitText[row.exitBefore]}>{row.exitBefore}</b><span className="text-muted-foreground"> → </span><b className={exitText[row.exitNow]}>{row.exitNow}</b>
                     <span className="text-muted-foreground"> · {pct(row.positionBefore)} → {pct(row.positionNow)} of pool</span>
                   </span>
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-0.5"><FlowBadge flow={row.flow} /><LpChip lp={row.flow.lp} /></span>
+                <span className="col-start-2 flex shrink-0 flex-wrap items-start gap-1 sm:flex-col sm:items-end"><FlowBadge flow={row.flow} /><LpChip lp={row.flow.lp} /></span>
               </button>
             </li>
           ))}
@@ -464,10 +464,10 @@ function WalletRegime({ data, onSelect }: { data: WalletCheck; onSelect: (mint: 
                   <ul className="grid gap-1">
                     {list.slice(0, 5).map((holding) => (
                       <li key={holding.mint}>
-                        <button type="button" onClick={() => onSelect(holding.mint)} className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-md px-1 py-0.5 text-left text-[12px] hover:bg-white/5">
+                        <button type="button" onClick={() => onSelect(holding.mint)} className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-md px-1 py-0.5 text-left text-[12px] hover:bg-white/5">
                           <span className="flex min-w-0 items-center gap-1.5 truncate font-semibold">{holding.state && <span className="size-2 shrink-0 rounded-full" style={{ background: stateColor[holding.state] }} />}${holding.symbol.toUpperCase()}</span>
-                          <ReadDots reads={holding.reads!} verdict={false} />
-                          <span className="w-16 text-right num">{usd(holding.valueUsd)}</span>
+                          <ReadDots reads={holding.reads!} verdict={false} className="max-sm:col-span-2 max-sm:row-start-2" />
+                          <span className="col-start-2 row-start-1 w-16 text-right num sm:col-start-3">{usd(holding.valueUsd)}</span>
                         </button>
                       </li>
                     ))}
@@ -500,7 +500,7 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
       <CardHeader className="flex-col items-start gap-2 px-4 pt-4">
         <div className="flex w-full flex-wrap items-center gap-2">
           <CardTitle className="mr-auto">Holdings risk <InfoTip>{flowDefinition} Exit Capacity is an estimate by reserve. Zombie signals count heuristics. Large entries measure observed buying and selling in a complete Golden trade window.</InfoTip></CardTitle>
-          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Filter by grade">
+          <div className="flex flex-wrap gap-2 sm:gap-1" role="tablist" aria-label="Filter by grade">
             {(['all', 'risk', 'watch', 'ok', 'unread'] as const).map((key) => {
               const n = key === 'all' ? data.holdings.length : data.holdings.filter((holding) => holding.grade === key).length;
               return (
@@ -515,9 +515,9 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
         </div>
         <CardDescription>Open a holding for its grade reasons and pool evidence.</CardDescription>
       </CardHeader>
-      <div className="mt-2 overflow-x-auto">
-        <Table className="text-[12px]">
-          <TableHeader>
+      <div className="mt-2">
+        <Table className="wallet-holdings text-xs" aria-label="Holdings and observed risks">
+          <TableHeader className="hidden sm:table-header-group">
             <TableRow>
               {([['Token', 'pl-4'], ['Grade · observed risks'], ['Lifecycle · last move'], [`Liquidity (~${methodology.liquidityFlow.hours}h)`], ['Exit · estimate by reserve'], ['Trading evidence'], ['Value · weight', 'pr-4']] as [string, string?][])
                 .map(([label, extra]) => <TableHead key={label} className={cn('h-9 text-[11px] leading-tight', extra)}>{label}</TableHead>)}
@@ -530,7 +530,7 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
               const liquidity = liquidityByMint.get(holding.mint);
               return (
                 <TableRow key={holding.mint} onClick={() => onSelect(holding.mint)} data-state={selected === holding.mint ? 'selected' : undefined}
-                  className={cn('cursor-pointer', holding.state === 'Golden' && 'bg-golden/[0.05]')}
+                  className={cn('cursor-pointer max-sm:grid max-sm:grid-cols-2 max-sm:gap-2 max-sm:p-3.5 max-sm:[&>td]:min-w-0 max-sm:[&>td]:whitespace-normal max-sm:[&>td]:p-0', holding.state === 'Golden' && 'bg-golden/[0.05]')}
                   style={{ boxShadow: `inset 3px 0 0 ${gradeMeta[holding.grade].color}` }}>
                   <TableCell className="pl-4">
                     <span className="flex items-center gap-2.5">
@@ -542,19 +542,21 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
                       </span></span>
                     </span>
                   </TableCell>
-                  <TableCell className="min-w-[200px] max-w-[300px] whitespace-normal">
+                  <TableCell className="min-w-[200px] max-w-[300px] whitespace-normal max-sm:col-span-2 max-sm:max-w-full">
                     <GradeBadge grade={holding.grade} />
                     <ul className="mt-1 grid gap-1 text-[11.5px] leading-snug text-foreground/80">
                       {reasons.map((flag) => <li key={flag.key}><Marked text={flag.key === 'WFLAG_DECLINING' ? holding.reason : flag.text} /></li>)}
                     </ul>
                   </TableCell>
                   <TableCell>
+                    <span className="mb-1 block text-xs text-muted-foreground sm:hidden">Lifecycle</span>
                     {holding.state && <StateBadge state={holding.state} icon />}
                     {holding.move && <span className="mt-1 block text-[11px] text-muted-foreground">{holding.move.from} → {holding.move.to} · {ago(holding.move.at)}</span>}
                     <span className="mt-1 block"><ReadTrust holding={holding} /></span>
                   </TableCell>
-                  <TableCell><FlowCell flow={holding.liquidity} showEntries={false} /></TableCell>
+                  <TableCell><span className="mb-1 block text-xs text-muted-foreground sm:hidden">Liquidity ({methodology.liquidityFlow.hours}h)</span><FlowCell flow={holding.liquidity} showEntries={false} /></TableCell>
                   <TableCell>
+                    <span className="mb-1 block text-xs text-muted-foreground sm:hidden">Exit Capacity</span>
                     <ExitMeter holding={holding} compact />
                     {liquidity?.positionBefore != null && liquidity.positionNow != null && (
                       <span className="mt-1 block text-[11px] text-muted-foreground num" title="Current position value divided by the earlier and current pool reserves">
@@ -565,8 +567,8 @@ function Holdings({ data, selected, onSelect, filter, setFilter }: {
                   <TableCell className="min-w-[150px] whitespace-normal">
                     <TradingEvidence mint={holding.mint} score={holding.score} signals={holding.signals ?? []} entries={holding.largeEntries} />
                   </TableCell>
-                  <TableCell className="pr-4">
-                    <span className="block font-semibold num">{usd(holding.valueUsd)}</span>
+                  <TableCell className="pr-4 max-sm:col-start-2 max-sm:row-start-1 max-sm:text-right">
+                    <span className="block font-semibold num max-sm:text-base">{usd(holding.valueUsd)}</span>
                     <span className="text-[11px] text-muted-foreground num">{pct(holding.share)} of checked</span>
                   </TableCell>
                 </TableRow>
@@ -623,9 +625,9 @@ function HoldingPreview({ holding, snapshotId, onClose }: { holding: WalletHoldi
             {holding.signals?.filter((signal) => signal.hit && signal.evidence).map((signal) => <li key={signal.key}><Marked text={signal.evidence} /></li>)}
           </ul>
         </section>
-        <section aria-label="Your position" className="grid grid-cols-3 gap-1.5 text-center">
+        <section aria-label="Your position" className="grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
           {([['Value', usd(holding.valueUsd)], ['Of checked', pct(holding.share)], ['24h', holding.priceChange24h == null ? '—' : signedPct(holding.priceChange24h / 100)]] as const).map(([label, value]) => (
-            <div key={label} className="rounded-lg border bg-background/50 px-1.5 py-1.5"><p className="text-[10.5px] text-muted-foreground">{label}</p><p className="text-[14px] font-semibold num">{value}</p></div>
+            <div key={label} className="rounded-lg border bg-background/50 px-1.5 py-1.5"><p className="text-[10.5px] text-muted-foreground">{label}</p><p className="text-base font-semibold tabular-nums num">{value}</p></div>
           ))}
         </section>
         <section aria-label="Exit Capacity" className="rounded-lg border p-3">

@@ -1,3 +1,4 @@
+import { useChartWidth } from '@/lib/chart-width';
 import { Link } from 'react-router';
 import { ArrowDownRight, CalendarClock, Droplets, ShieldCheck, Users } from 'lucide-react';
 import { CartesianGrid, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip as ChartTooltip, XAxis, YAxis, ZAxis, Cell } from 'recharts';
@@ -111,6 +112,7 @@ function WhoCard({ data }: { data: Autopsy }) {
  * now. CoinGecko liquidity events in the window are marked above. Drawn from stored snapshot readings.
  */
 function ReserveWaterfall({ data }: { data: Autopsy }) {
+  const [chart, W] = useChartWidth<SVGSVGElement>(300);
   const flow = data.liquidityFlow;
   if (!flow.from || flow.change == null || !data.meta.asOf) return null;
   const start = Date.parse(flow.from);
@@ -120,14 +122,14 @@ function ReserveWaterfall({ data }: { data: Autopsy }) {
   const values = points.map(({ reserve }) => reserve);
   const lo = Math.min(...values) * 0.97;
   const hi = Math.max(...values) * 1.01;
-  const W = 300; const H = 96; const top = 14; const bottom = 18; const left = 30; const right = 30;
+  const H = 96; const top = 14; const bottom = 18; const left = 53; const right = 53;
   const y = (value: number) => top + (1 - (value - lo) / Math.max(1e-9, hi - lo)) * (H - top - bottom);
   const events = data.liquiditySource === 'coingecko' ? data.liquidity.filter((event) => Date.parse(event.at) >= start && Date.parse(event.at) <= end) : [];
   const x = (t: number) => left + ((t - start) / Math.max(1, end - start)) * (W - left - right);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Reserve ${usd(values[0])} ${dateTime(start)} UTC to ${usd(values.at(-1))} at ${dateTime(end)} UTC`}>
+    <svg ref={chart} width="100%" height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={`Reserve ${usd(values[0])} ${dateTime(start)} UTC to ${usd(values.at(-1))} at ${dateTime(end)} UTC`}>
       <line x1={left - 4} x2={left + 4} y1={y(values[0])} y2={y(values[0])} stroke="currentColor" strokeOpacity={0.6} strokeWidth={2} />
-      <text x={left - 6} y={y(values[0]) + 3} textAnchor="end" className="fill-muted-foreground text-[8px] num">{usd(values[0], 0)}</text>
+      <text x={left - 6} y={y(values[0]) + 3} textAnchor="end" className="fill-muted-foreground text-xs num">{usd(values[0], 0)}</text>
       {values.slice(1).map((value, index) => {
         const before = values[index];
         const up = value >= before;
@@ -145,13 +147,13 @@ function ReserveWaterfall({ data }: { data: Autopsy }) {
         );
       })}
       <line x1={W - right - 4} x2={W - right + 4} y1={y(values.at(-1)!)} y2={y(values.at(-1)!)} stroke="currentColor" strokeWidth={2} />
-      <text x={W - right + 6} y={y(values.at(-1)!) + 3} className="fill-foreground text-[8px] font-semibold num">{usd(values.at(-1), 0)}</text>
+      <text x={W - right + 6} y={y(values.at(-1)!) + 3} className="fill-foreground text-xs font-semibold num">{usd(values.at(-1), 0)}</text>
       {events.map((event) => (
         <path key={`${event.at}${event.tx}`} d={event.kind === 'add' ? `M${x(Date.parse(event.at))} 3 l3.5 6 h-7 z` : `M${x(Date.parse(event.at))} 9 l3.5 -6 h-7 z`}
           fill={event.kind === 'add' ? 'var(--inflow)' : 'var(--outflow)'}><title>{`${dateTime(event.at)} UTC · LP ${event.kind === 'add' ? 'add' : 'remove'} ${usd(Math.abs(event.usd))}`}</title></path>
       ))}
-      <text x={left} y={H - 4} className="fill-muted-foreground text-[8px]">{dateTime(start)} UTC</text>
-      <text x={W - right} y={H - 4} textAnchor="end" className="fill-muted-foreground text-[8px]">{dateTime(end)} UTC</text>
+      <text x={left} y={H - 4} className="fill-muted-foreground text-xs">{W >= 430 ? dateTime(start) : time(start)} UTC</text>
+      <text x={W - right} y={H - 4} textAnchor="end" className="fill-muted-foreground text-xs">{W >= 430 ? dateTime(end) : time(end)} UTC</text>
     </svg>
   );
 }

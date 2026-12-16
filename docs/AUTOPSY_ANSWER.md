@@ -4,6 +4,8 @@ Token Autopsy explains which rule recorded the state or move, whether pool liqui
 
 The first answer cards were implemented in [answer.ts](../server/lifecycle/answer.ts), [backing.ts](../server/lifecycle/backing.ts) and [answer.tsx](../web/src/components/answer.tsx). The design notes and case study below describe that earlier layout.
 
+On phones the sticky section index below the snapshot metrics follows the current section as you scroll and links directly to the wallet map, lifecycle story, rule audit, watch grade when available and Exit Capacity. The token summary places price, market cap, 24h volume, liquidity, Liquidity Flow and holders in two columns. The four answer cards follow in one column. In a narrow **How deep is its pool?** card, position rows show reserve shares and Exit bands, including the holder-sized position when available.
+
 ## The three questions
 
 | Card | Question | Answers with | Reads from |

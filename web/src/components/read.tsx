@@ -182,7 +182,7 @@ function PoolsVisual({ pools }: { pools: NonNullable<ReadVisual['pools']> }) {
           </span>
         ))}
       </div>
-      <p className="mt-1.5 flex gap-3 text-[10.5px] text-muted-foreground">
+      <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-muted-foreground">
         {(['High', 'Medium', 'Low'] as ExitLevel[]).map((level) => <span key={level} className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: levelColor[level] }} />{level}</span>)}
         <span>one dot per Zombie pool, ${pools.probeUsd.toLocaleString('en-US')} position</span>
       </p>
@@ -210,7 +210,7 @@ export function LifecycleReadCard({ read, title = 'The read', question, classNam
         <p className="read-eyebrow"><Sparkles aria-hidden="true" className="size-3.5" />{title}</p>
         {question && !compact && <p className="text-[13px] text-muted-foreground">{question}</p>}
       </header>
-      <ol className={cn('mt-3 grid gap-3', !compact && 'lg:grid-cols-3')}>
+      <ol className={cn('mt-3 grid grid-cols-1 gap-3', !compact && 'lg:grid-cols-3')}>
         <li id={id && `${id}-what`} className="read-step scroll-mt-20">
           <span className="read-step-n">1</span>
           <p className="read-step-title">What happened <StepTag text={read.tags.what} /></p>

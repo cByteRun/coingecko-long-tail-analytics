@@ -77,7 +77,7 @@ function DailyBrief({ data, onShare, snapshot }: { data: Pulse; onShare: () => v
           <span className="text-muted-foreground">{date(data.meta.asOf!)} · {time(data.meta.asOf!)} UTC · CoinGecko {watchScope ? 'snapshot watchlist' : data.scope === 'trending' ? 'trending' : 'observed'} tokens</span>
           {data.research && <Button className="ml-auto" variant="outline" size="sm" onClick={onShare}><Share2 /> Share Daily Research</Button>}
         </p>
-        <p className="mt-2 inline-flex w-fit max-w-full items-center gap-1.5 rounded-full border border-primary/35 bg-primary/[0.07] px-2.5 py-0.5 text-[12.5px] text-foreground/90"><HelpCircle className="size-3.5 shrink-0 text-primary" /><span className="text-muted-foreground">This screen answers:</span> {screenQuestion.pulse}</p>
+        <p className="mt-2 inline-flex w-fit max-w-full items-start gap-2 border-l-2 border-primary/35 bg-primary/[0.07] px-2.5 py-1.5 sm:items-center sm:rounded-full sm:border sm:py-0.5 text-[12.5px] text-foreground/90"><HelpCircle className="mt-0.5 size-3.5 shrink-0 text-primary sm:mt-0" /><span className="hidden shrink-0 text-muted-foreground sm:inline">This screen answers:</span><span>{screenQuestion.pulse}</span></p>
         {watchScope ? <h1 id="daily-brief" className="brief-title mt-3">Snapshot Watchlist</h1> : (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div>
@@ -253,15 +253,15 @@ function SegmentMovesCard({ data }: { data: Pulse }) {
         {finding && <Finding kind={metric === 'held' ? 'change' : 'finding'}><Marked text={finding} /></Finding>}
         {rows.length === 0 ? <Empty className="h-[160px]">{tab === 'sector' ? 'Sectors appear as CoinGecko token categories are read (a few tokens per snapshot).' : 'No launchpad in this view yet.'}</Empty> : (
           <div className="grid gap-1.5">
-            <div className="grid grid-cols-[minmax(0,11rem)_minmax(0,1.3fr)_minmax(0,1fr)] gap-3 px-2 text-[11px] text-muted-foreground">
+            <div className="hidden grid-cols-[minmax(0,11rem)_minmax(0,1.3fr)_minmax(0,1fr)] gap-3 px-2 sm:grid text-[11px] text-muted-foreground">
               <span>{tab === 'sector' ? 'Sector' : 'Launchpad'} · tokens</span><span>Moved, by state reached</span><span>Moves held when read again</span>
             </div>
             {rows.map((row) => {
               const read = readOf(row);
               return (
                 <Link key={row.name} to={open(row.name)} title={eligible(row) ? `Open the ${row.name} tokens that moved in Token Screener` : 'Too few to compare: shown for coverage'}
-                  className={cn('grid grid-cols-[minmax(0,11rem)_minmax(0,1.3fr)_minmax(0,1fr)] items-center gap-3 rounded-lg border bg-background/40 px-2 py-1.5 text-[12.5px] hover:border-primary/50', !eligible(row) && 'opacity-50')}>
-                  <span className="flex min-w-0 items-center gap-2">
+                  className={cn('grid grid-cols-2 sm:grid-cols-[minmax(0,11rem)_minmax(0,1.3fr)_minmax(0,1fr)] items-center gap-3 rounded-lg border bg-background/40 px-2 py-1.5 text-[12.5px] hover:border-primary/50', !eligible(row) && 'opacity-50')}>
+                  <span className="col-span-2 flex min-w-0 items-center gap-2 sm:col-span-1">
                     <SegmentGlyph kind={tab} name={row.name} />
                     <span className="min-w-0 truncate font-medium">{row.name}</span>
                     <span className="ml-auto text-[11px] text-muted-foreground num">{count(row.tokens)}</span>

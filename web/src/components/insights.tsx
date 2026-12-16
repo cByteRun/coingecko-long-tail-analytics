@@ -23,7 +23,7 @@ export function isCurrent(to: string, location: Location) {
   return [...target.searchParams].every(([key, value]) => here.get(key) === value) && !location.hash;
 }
 
-const group = 'px-3 pb-1 text-[10.5px] font-semibold tracking-[0.09em] text-muted-foreground uppercase';
+const group = 'px-3 pb-1 text-[11px] font-semibold tracking-[0.09em] text-muted-foreground uppercase';
 
 function RailLink({ to, icon: Icon, title, hint, badge, children, step }: {
   to: string; icon?: typeof Activity; title: ReactNode; hint?: ReactNode; badge?: ReactNode; children?: ReactNode; step?: number;
@@ -113,7 +113,7 @@ function TokenRoute({ here, data }: { here: (hash: string) => string; data?: Aut
 }
 
 const leaderKind = {
-  hot: { label: 'Hottest backed pool', icon: Flame, tone: '#ff8a3d', hash: '#hot', title: 'Most heat signals on a pool that is not losing liquidity' },
+  hot: { label: 'Hot by liquidity', icon: Flame, tone: '#ff8a3d', hash: '#hot', title: 'Most heat signals on a pool that is not losing liquidity' },
   added: { label: 'Most USD added', icon: ArrowUpRight, tone: 'var(--inflow)', hash: '#liquidity-pulse', title: 'Largest reserve gain in USD over the Liquidity Flow window' },
   lost: { label: 'Most USD lost', icon: ArrowDownRight, tone: 'var(--outflow)', hash: '#liquidity-pulse', title: 'Largest reserve loss in USD over the Liquidity Flow window' },
 } as const;
@@ -128,15 +128,15 @@ function LeaderLink({ row, kind, snapshotId }: { row: FlowRow; kind: keyof typeo
     <Link to={kind === 'hot' ? `/pulse${snapshot}${info.hash}` : `/autopsy/${row.mint}${snapshot}${info.hash}`} title={info.title}
       className="rail-item mx-1 grid gap-1 rounded-lg border px-2.5 py-2 text-[11.5px] leading-snug hover:border-primary/45"
       style={{ borderColor: `color-mix(in srgb, ${info.tone} 40%, transparent)` }}>
-      <span className="flex items-center gap-1 text-[10px] font-semibold tracking-wide uppercase" style={{ color: info.tone }}><Icon className="size-3" />{info.label}</span>
+      <span className="flex items-center gap-1 text-[11px] font-semibold tracking-wide uppercase" style={{ color: info.tone }}><Icon className="size-3" />{info.label}</span>
       <span className="flex min-w-0 items-center gap-1.5">
         <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={18} />
         <span className="truncate font-semibold">{row.symbol.toUpperCase()}</span>
-        <StateBadge state={row.state} className="ml-auto px-1 py-0 text-[9.5px]" />
+        <StateBadge state={row.state} className="ml-auto px-1 py-0 text-[11px]" />
       </span>
       <span className="flex items-center justify-between gap-1 num">
         <span className="text-muted-foreground">{delta == null ? '—' : `${delta >= 0 ? '+' : '−'}${usd(Math.abs(delta))}`} · {usd(row.flow.reserveNow)}</span>
-        <FlowBadge flow={row.flow} className="px-1 text-[10px]" />
+        <FlowBadge flow={row.flow} className="px-1 text-[11px]" />
       </span>
     </Link>
   );
@@ -147,7 +147,7 @@ function LeaderLink({ row, kind, snapshotId }: { row: FlowRow; kind: keyof typeo
  * (what happened, why, what it means for a position) and the lenses that answer the organizer's goal:
  * lifecycle state, why a token was flagged, a position against the reserve, tokens to watch and the evidence.
  */
-export function InsightRail() {
+export function InsightRail({ inDrawer = false }: { inDrawer?: boolean }) {
   const location = useLocation();
   const onPulse = location.pathname === '/pulse';
   const snapshot = onPulse ? new URLSearchParams(location.search).get('snapshot') ?? undefined : undefined;
@@ -171,6 +171,36 @@ export function InsightRail() {
   const flow = liquidity.data;
   const flowQuery = flow?.snapshotId == null ? '' : `snapshot=${flow.snapshotId}`;
   const flowDate = flow?.meta.asOf && flow.snapshotId !== pulse.data?.meta.snapshotId ? ` · ${dateTime(flow.meta.asOf)} UTC` : '';
+  const liquidityLeaders = !onToken && flow?.leaders && flow.hot && (flow.leaders.added || flow.leaders.lost || flow.hot.rows[0]) && (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-1 border-t pt-2.5">
+      <p className={group}>Liquidity leaders · {flow.hours}h{flowDate}</p>
+      {flow.hot.rows[0] && <LeaderLink row={flow.hot.rows[0]} kind="hot" snapshotId={flow.snapshotId} />}
+      {flow.leaders.added && <LeaderLink row={flow.leaders.added} kind="added" snapshotId={flow.snapshotId} />}
+      {flow.leaders.lost && <LeaderLink row={flow.leaders.lost} kind="lost" snapshotId={flow.snapshotId} />}
+    </div>
+  );
+  const liquidityFlow = !onToken && (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
+      <p className={group}>Liquidity · {methodology.liquidityFlow.hours}h{flowDate}</p>
+      <RailLink to={`/pulse${flowQuery ? `?${flowQuery}` : ''}#liquidity-map`} icon={Droplet} title="Liquidity Flow" hint={<Marked text={flow?.text[0] ?? 'Reserve now against the same pool earlier'} />}>
+        {flow && flow.read > 0 && (['Inflow', 'Outflow'] as const).map((level) => (
+          <MiniChip key={level} to={`/screener?flow=${level}&sort=${level === 'Inflow' ? 'flow' : 'outflow'}${flowQuery ? `&${flowQuery}` : ''}`} label={level} value={flow.counts[level]}
+            tone={level === 'Inflow' ? 'border-inflow/45 text-inflow' : 'border-outflow/45 text-outflow'} title={`Classified tokens with liquidity ${level} over ${flow.hours}h`} />
+        ))}
+        {flow && flow.removed.length > 0 && <MiniChip to={`/screener?lp=removed&sort=outflow${flowQuery ? `&${flowQuery}` : ''}`} label="LP removed" value={flow.removed.length} tone="border-zombie/45 text-zombie" title="Constant-product pools where depth fell beyond the price move" />}
+      </RailLink>
+      <RailLink to={`/survival${flowQuery ? `?${flowQuery}` : ''}#liquidity-pools`} icon={Layers} title="Liquidity between pools" />
+      <RailLink to="/survival#markers" icon={Skull} title="Signals before fading" hint={flow?.track ? <Marked text={flow.track.text.at(-1) ?? flow.track.text[0] ?? ''} /> : 'Flows, Golden and exit, read again later'} />
+    </div>
+  );
+  if (inDrawer) {
+    return (
+      <section aria-label="Market liquidity insights" className="grid shrink-0 gap-2">
+        {liquidityLeaders}
+        {liquidityFlow}
+      </section>
+    );
+  }
   return (
     <aside className="insight-rail sticky top-[60px] hidden h-[calc(100vh-60px-var(--ticker-h))] w-[232px] shrink-0 flex-col overflow-y-auto border-r bg-background/90 px-2 py-3 scrollbar-thin lg:flex">
       <nav aria-label="Key insights" className="flex flex-col gap-3 pb-3">
@@ -189,16 +219,7 @@ export function InsightRail() {
           </>}
         </div>
 
-        {/* Market-wide insights belong to the overview screens; on a token the rail keeps only its route. */}
-        {/* Liquidity leaders: the largest reserve gain and loss in USD, and the hottest backed pool. */}
-        {!onToken && flow?.leaders && flow.hot && (flow.leaders.added || flow.leaders.lost || flow.hot.rows[0]) && (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-1 border-t pt-2.5">
-            <p className={group}>Liquidity leaders · {flow.hours}h{flowDate}</p>
-            {flow.hot.rows[0] && <LeaderLink row={flow.hot.rows[0]} kind="hot" snapshotId={flow.snapshotId} />}
-            {flow.leaders.added && <LeaderLink row={flow.leaders.added} kind="added" snapshotId={flow.snapshotId} />}
-            {flow.leaders.lost && <LeaderLink row={flow.leaders.lost} kind="lost" snapshotId={flow.snapshotId} />}
-          </div>
-        )}
+        {liquidityLeaders}
 
         {!onToken && <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
           <p className={group}>Key insights</p>
@@ -215,18 +236,7 @@ export function InsightRail() {
           </RailLink>
         </div>}
 
-        {!onToken && <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
-          <p className={group}>Liquidity · {methodology.liquidityFlow.hours}h{flowDate}</p>
-          <RailLink to={`/pulse${flowQuery ? `?${flowQuery}` : ''}#liquidity-map`} icon={Droplet} title="Liquidity Flow" hint={<Marked text={flow?.text[0] ?? 'Reserve now against the same pool earlier'} />}>
-            {flow && flow.read > 0 && (['Inflow', 'Outflow'] as const).map((level) => (
-              <MiniChip key={level} to={`/screener?flow=${level}&sort=${level === 'Inflow' ? 'flow' : 'outflow'}${flowQuery ? `&${flowQuery}` : ''}`} label={level} value={flow.counts[level]}
-                tone={level === 'Inflow' ? 'border-inflow/45 text-inflow' : 'border-outflow/45 text-outflow'} title={`Classified tokens with liquidity ${level} over ${flow.hours}h`} />
-            ))}
-            {flow && flow.removed.length > 0 && <MiniChip to={`/screener?lp=removed&sort=outflow${flowQuery ? `&${flowQuery}` : ''}`} label="LP removed" value={flow.removed.length} tone="border-zombie/45 text-zombie" title="Constant-product pools where depth fell beyond the price move" />}
-          </RailLink>
-          <RailLink to={`/survival${flowQuery ? `?${flowQuery}` : ''}#liquidity-pools`} icon={Layers} title="Liquidity between pools" />
-          <RailLink to="/survival#markers" icon={Skull} title="Signals before fading" hint={flow?.track ? <Marked text={flow.track.text.at(-1) ?? flow.track.text[0] ?? ''} /> : 'Flows, Golden and exit, read again later'} />
-        </div>}
+        {liquidityFlow}
 
         {anchors.length > 0 && (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">

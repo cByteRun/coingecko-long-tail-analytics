@@ -230,7 +230,7 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
             </span>
           ))}
         </div>
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => setParams(new URLSearchParams(params.has('watch') ? { watch: '1' } : {}))} className="text-[12.5px] text-foreground/80 underline underline-offset-2 hover:text-primary cursor-pointer">Clear All</button>
           <Button variant="outline" size="sm" onClick={onSave} aria-pressed={querySaved} className={querySaved ? 'border-primary/45 text-primary' : undefined}>
             {querySaved ? <Check className="signal-enter" /> : <Bookmark />}{querySaved ? 'Query saved' : 'Save Query'}
@@ -867,15 +867,16 @@ export function Screener() {
               )}
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px]">
                 <span>Showing {rows.length ? (current - 1) * perPage + 1 : 0}–{Math.min(current * perPage, rows.length)} of {count(rows.length)} tokens</span>
-                <span className="flex items-center gap-1">
-                  <Button variant="outline" size="icon" className="size-8" disabled={current === 1} onClick={() => setPage(current - 1)}><ChevronLeft /></Button>
+                <span className="flex items-center gap-2 sm:gap-1">
+                  <Button variant="outline" size="icon" aria-label="Previous page" className="size-8" disabled={current === 1} onClick={() => setPage(current - 1)}><ChevronLeft /></Button>
+                  <span className="text-xs tabular-nums sm:hidden">Page {current} of {pages}</span>
                   {[...new Set([1, 2, 3, 4, 5, pages].filter((value) => value <= pages))].map((value, index, list) => (
-                    <span key={value} className="flex items-center">
+                    <span key={value} className="hidden items-center sm:flex">
                       {index > 0 && value - list[index - 1] > 1 && <span className="px-1">…</span>}
                       <button type="button" onClick={() => setPage(value)} className={cn('grid size-8 place-items-center rounded-md cursor-pointer num', value === current ? 'bg-primary font-semibold text-primary-foreground' : 'hover:bg-accent')}>{value}</button>
                     </span>
                   ))}
-                  <Button variant="outline" size="icon" className="size-8" disabled={current === pages} onClick={() => setPage(current + 1)}><ChevronRight /></Button>
+                  <Button variant="outline" size="icon" aria-label="Next page" className="size-8" disabled={current === pages} onClick={() => setPage(current + 1)}><ChevronRight /></Button>
                 </span>
               </div>
             </Card>

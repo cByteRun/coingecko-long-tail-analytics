@@ -37,7 +37,11 @@ function pace() {
 
 function enqueue(path: string, query: Query) {
   const lane = sourceMode() === 'pro' ? nextLane++ % lanes.length : 0;
-  const task = lanes[lane].then(() => request(path, query));
+  const task = lanes[lane].then(() => request(path, query)).catch((error: unknown) => {
+    if (error instanceof CoinGeckoError) throw error;
+    const status = error instanceof Coingecko.APIError ? error.status : undefined;
+    throw new CoinGeckoError(status ?? 502, 'CoinGecko request failed.');
+  });
   lanes[lane] = task.catch(() => undefined);
   return task;
 }

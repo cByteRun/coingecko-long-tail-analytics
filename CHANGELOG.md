@@ -17,6 +17,10 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Market Pulse on narrow screens** — the left drawer includes Hot by liquidity, Liquidity leaders and Liquidity Flow from the same snapshot as the desktop rail. The header and footer link to CoinGecko API with its logo. The header keeps extra screen links in More where space is limited.
+
+- **Mobile research screens** — a navigation drawer, snapshot metrics with swipe and arrow navigation and a static CoinGecko footer make room for the evidence. Token Autopsy adds a sticky section index and two-column metrics. Wallet Check stacks each holding’s evidence at narrow widths. The narrow pool-depth card uses rows for position sizes and reserve shares, Daily Research wraps edition titles, and Survival Study exposes the cohort connections in expandable rows at narrow widths.
+
 - **Daily Research edition PNG** — the card leads with publication reserve, 24h volume and prior-day changes, with a reserve chart and the evidence behind the Zombie headline.
 
 - **Market Pulse and How to use Token Pulse** — Market Pulse shows the elapsed Track Record interval. Forward grades live in Proof & Trust. The guide follows a frozen ELON observation and links each step to its calculation and tests.
@@ -30,6 +34,10 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **Neon startup** — an up-to-date database checks the latest applied migration with one SQL statement at startup. Previously Drizzle issued five statements, including two DDL checks and an empty transaction. A fresh or older schema still runs the migrations.
 
 ### Fixed
+
+- **Screen navigation after a release** — if a screen module fails to download, Token Pulse retries the requested URL once and offers a reload action if the failure persists. The built-in server returns 404 for missing bundled assets.
+
+- **Snapshot database outages** — API reads return HTTP 503 when hosted database startup fails. Once connectivity returns, a later request can reconnect without a server restart.
 
 - **Liquidity navigation** — Liquidity Flow and Liquidity between pools stay visible in the sidebar. When the latest snapshot lacks comparable reserves, Market Pulse and the sidebar show the last readable Liquidity map, Liquidity leaders and Hot by liquidity with their source timestamp and pinned token links.
 - **Hourly snapshot recovery** — GitHub Actions has a second scheduled slot and retries transient HTTP failures. Scheduled calls skip collection if a snapshot was taken less than 50 minutes earlier. After collection, the workflow logs the snapshot's Liquidity Flow coverage and warns if no reserve pairs could be verified.

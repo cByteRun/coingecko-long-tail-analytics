@@ -29,13 +29,13 @@ function Lane({ title, rule, icon: Icon, tone, rows, empty, more, render, snapsh
       <p className="mt-0.5 text-[11.5px] text-muted-foreground">{rule}</p>
       {rows.length === 0 ? <p className="mt-3 flex-1 rounded-lg border border-dashed px-3 py-4 text-center text-[12px] text-muted-foreground">{empty}</p>
         : <ul className="mt-2.5 grid flex-1 content-start gap-1.5">{rows.map((row) => (
-          <li key={row.mint} className="flex items-center gap-1.5 rounded-lg border bg-background/50 pr-1.5 hover:border-primary/50" style={{ borderLeft: `3px solid ${stateColor[row.state]}` }}>
-            <Link to={`/autopsy/${row.mint}`} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5">
+          <li key={row.mint} className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border bg-background/50 pr-1.5 hover:border-primary/50" style={{ borderLeft: `3px solid ${stateColor[row.state]}` }}>
+            <Link to={`/autopsy/${row.mint}`} className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-2 px-2 py-1.5 sm:basis-auto sm:flex-nowrap">
               <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={24} />
               <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{row.symbol.toUpperCase()}</span><StateBadge state={row.state} className="px-1.5 py-0 text-[10.5px]" /></span></span>
               <span className="flex shrink-0 flex-col items-end gap-0.5 text-[11px]">{render(row)}</span>
             </Link>
-            <ExternalIcons mint={row.mint} pool={row.pool} className="shrink-0 flex-col gap-0.5" />
+            <ExternalIcons mint={row.mint} pool={row.pool} className="shrink-0 gap-2 sm:flex-col sm:gap-0.5" />
             {(topic !== 'liquidity' || row.liquidity?.level !== 'Unknown') &&
               <TokenFindingShare compact mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} topic={topic} label={`Share ${row.symbol} ${shareLabel}`} />}
           </li>

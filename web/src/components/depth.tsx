@@ -1,3 +1,4 @@
+import { useChartWidth } from '@/lib/chart-width';
 import { Link, useNavigate } from 'react-router';
 import { peerSpan } from '@shared/peer-map';
 import { ArrowDownRight, ArrowRight, Layers3, Waves } from 'lucide-react';
@@ -41,15 +42,24 @@ function Shell({ id, icon: Icon, title, tip, children, links, base = '', compact
   );
 }
 
+function holderPosition(depth: PoolDepth) {
+  if (!depth.mainReserve || !depth.holderUsd || depth.holderUsd <= 0) return null;
+  const share = depth.holderUsd / depth.mainReserve;
+  const level: ExitLevel = share <= methodology.exit.high ? 'High' : share <= methodology.exit.medium ? 'Medium' : 'Low';
+  return { usd: depth.holderUsd, share, level, holder: true };
+}
+
 /** Position sizes on a log axis against the main reserve: green within Exit High, amber within Medium, red beyond. */
 function PositionLadder({ depth }: { depth: PoolDepth }) {
-  const { bands, mainReserve, ladder, holderUsd } = depth;
+  const [chart, W] = useChartWidth<SVGSVGElement>(560);
+  const { bands, mainReserve, ladder } = depth;
   if (!bands || !mainReserve) return null;
+  const holder = holderPosition(depth);
   const marks = [...ladder.map((rung) => ({ usd: rung.usd, share: rung.share, level: rung.level, holder: false })),
-    ...(holderUsd && holderUsd > 0 ? [{ usd: holderUsd, share: holderUsd / mainReserve, level: (holderUsd / mainReserve <= methodology.exit.high ? 'High' : holderUsd / mainReserve <= methodology.exit.medium ? 'Medium' : 'Low') as ExitLevel, holder: true }] : [])];
+    ...(holder ? [holder] : [])];
   const lo = Math.log10(Math.min(10, ...marks.map((mark) => mark.usd)) );
   const hi = Math.log10(Math.max(mainReserve * 1.6, ...marks.map((mark) => mark.usd * 1.6)));
-  const W = 560, H = 132, padX = 14, axisY = 80;
+  const H = 132, padX = 14, axisY = 80;
   const x = (usdValue: number) => padX + ((Math.log10(Math.max(usdValue, 1)) - lo) / (hi - lo)) * (W - 2 * padX);
   const zones = [
     { from: 10 ** lo, to: bands.highUsd, color: bandColor.High, label: 'Exit High' },
@@ -57,7 +67,7 @@ function PositionLadder({ depth }: { depth: PoolDepth }) {
     { from: bands.mediumUsd, to: 10 ** hi, color: bandColor.Low, label: 'Low' },
   ];
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Positions against the ${usd(mainReserve)} main pool reserve: up to ${usd(bands.highUsd)} Exit High, up to ${usd(bands.mediumUsd)} Medium`}>
+    <svg ref={chart} width="100%" height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={`Positions against the ${usd(mainReserve)} main pool reserve: up to ${usd(bands.highUsd)} Exit High, up to ${usd(bands.mediumUsd)} Medium`}>
       {zones.map((zone) => (
         <g key={zone.label}>
           <rect x={x(zone.from)} y={axisY - 9} width={Math.max(0, x(zone.to) - x(zone.from))} height={18} fill={zone.color} opacity={0.22} />
@@ -66,13 +76,13 @@ function PositionLadder({ depth }: { depth: PoolDepth }) {
       ))}
       {/* The whole main reserve: a position this size would be the pool. */}
       <line x1={x(mainReserve)} x2={x(mainReserve)} y1={axisY - 22} y2={axisY + 40} stroke="currentColor" strokeDasharray="3 3" opacity={0.6} />
-      <text x={x(mainReserve)} y={axisY + 50} textAnchor="middle" fontSize={10} fill="currentColor" opacity={0.75}>reserve {usd(mainReserve)}</text>
+      <text x={Math.min(W - 58, Math.max(58, x(mainReserve)))} y={axisY + 48} textAnchor="middle" fontSize={10} fill="currentColor" opacity={0.75}>reserve {usd(mainReserve)}</text>
       {marks.map((mark, index) => {
         const cx = x(mark.usd);
         // Rungs alternate above and below the axis; the holder-sized position has its own lane at the top.
         const up = mark.holder || index % 2 === 0;
         const cy = mark.holder ? axisY - 54 : up ? axisY - 28 : axisY + 30;
-        const right = cx > W - 110;
+        const right = cx > W / 2;
         return (
           <g key={`${mark.usd}-${mark.holder}`}>
             <line x1={cx} x2={cx} y1={axisY + (up ? -9 : 9)} y2={cy + (up ? 9 : -9)} stroke={bandColor[mark.level]} opacity={0.7} />
@@ -88,13 +98,15 @@ function PositionLadder({ depth }: { depth: PoolDepth }) {
 }
 
 /** The same positions as rows with a bar of their share of the main reserve, for a narrow panel. */
-function LadderRows({ depth }: { depth: PoolDepth }) {
+function LadderRows({ depth, includeHolder = false }: { depth: PoolDepth; includeHolder?: boolean }) {
   if (!depth.mainReserve) return null;
+  const holder = includeHolder ? holderPosition(depth) : null;
+  const rows = [...depth.ladder.map((rung) => ({ ...rung, holder: false })), ...(holder ? [holder] : [])];
   return (
     <ul className="grid gap-1" aria-label="Positions against the main pool reserve">
-      {depth.ladder.map((rung) => (
-        <li key={rung.usd} className="grid grid-cols-[3.2rem_minmax(0,1fr)_4.6rem] items-center gap-2 text-[11.5px]">
-          <span className="font-semibold num">{usd(rung.usd, 0)}</span>
+      {rows.map((rung) => (
+        <li key={rung.holder ? 'holder' : rung.usd} className="grid grid-cols-[4rem_minmax(0,1fr)_5.5rem] items-center gap-2 text-[11.5px]">
+          <span className="font-semibold num">{rung.holder && <span className="block font-normal text-muted-foreground">Holder size</span>}{usd(rung.usd, 0)}</span>
           <span className="relative h-2 overflow-hidden rounded-full bg-muted">
             <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(1, rung.share ?? 0) * 100}%`, background: bandColor[rung.level] }} />
             <span className="absolute inset-y-0 border-l border-dashed border-white/50" style={{ left: `${methodology.exit.high * 100}%` }} />
@@ -135,7 +147,12 @@ export function PoolDepthCard({ depth, mint, compact, action }: { depth: PoolDep
           </ul>
         </div>
       )}
-      {compact ? <LadderRows depth={depth} /> : <PositionLadder depth={depth} />}
+      {compact ? <LadderRows depth={depth} /> : (
+        <div className="@container">
+          <div className="hidden @min-[32rem]:block"><PositionLadder depth={depth} /></div>
+          <div className="@min-[32rem]:hidden"><LadderRows depth={depth} includeHolder /></div>
+        </div>
+      )}
       {depth.bands ? (
         <dl className="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">
           <div><dt>Exit High limit</dt><dd className="num font-semibold text-foreground">{usd(depth.bands.highUsd)}</dd></div>
@@ -154,6 +171,7 @@ const activeStates = new Set<State>(['Golden', 'Alive', 'Reviving']);
  */
 function PeerScatter({ category, onPick }: { category: CategoryMap; onPick?: (mint: string) => void }) {
   const navigate = useNavigate();
+  const [chart, W] = useChartWidth<SVGSVGElement>(560);
   const points = category.points.filter((point) => point.reserveUsd > 0);
   if (points.length < 2) return <p className="py-10 text-center text-[13px] text-muted-foreground">Too few tokens of this category to map.</p>;
   const turn = (point: (typeof points)[number]) => Math.max(point.volumeUsd / point.reserveUsd, 0.001);
@@ -162,7 +180,7 @@ function PeerScatter({ category, onPick }: { category: CategoryMap; onPick?: (mi
   // Axes span the 2nd to 98th percentile so a few extreme pools do not squeeze the rest; points beyond sit on the edge.
   const [x0, x1] = peerSpan(xs, 0.15);
   const [y0, y1] = peerSpan(ys, 0.2);
-  const W = 560, H = 280, pad = { l: 44, r: 12, t: 10, b: 30 };
+  const H = 280, pad = { l: 53, r: 28, t: 18, b: 30 };
   const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
   const x = (reserve: number) => pad.l + clamp((Math.log10(reserve) - x0) / (x1 - x0), 0, 1) * (W - pad.l - pad.r);
   const y = (value: number) => pad.t + (1 - clamp((Math.log10(value) - y0) / (y1 - y0), 0, 1)) * (H - pad.t - pad.b);
@@ -176,10 +194,10 @@ function PeerScatter({ category, onPick }: { category: CategoryMap; onPick?: (mi
   const xTicks = [1e3, 1e4, 1e5, 1e6, 1e7, 1e8].filter((tick) => Math.log10(tick) >= x0 && Math.log10(tick) <= x1);
   const yTicks = [0.01, 0.1, 1, 10, 100].filter((tick) => Math.log10(tick) >= y0 && Math.log10(tick) <= y1);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${category.name} tokens by pool reserve and turnover`}>
+    <svg ref={chart} width="100%" height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={`${category.name} tokens by pool reserve and turnover`}>
       {xTicks.map((tick) => <g key={tick}><line x1={x(tick)} x2={x(tick)} y1={pad.t} y2={H - pad.b} stroke="currentColor" opacity={0.07} /><text x={x(tick)} y={H - pad.b + 13} textAnchor="middle" fontSize={10} fill="currentColor" opacity={0.55}>{usd(tick, 0)}</text></g>)}
       {yTicks.map((tick) => <g key={tick}><line x1={pad.l} x2={W - pad.r} y1={y(tick)} y2={y(tick)} stroke="currentColor" opacity={0.07} /><text x={pad.l - 5} y={y(tick) + 3} textAnchor="end" fontSize={10} fill="currentColor" opacity={0.55}>{tick >= 1 ? `${tick}×` : `${tick * 100}%`}</text></g>)}
-      {lines.map((line, index) => <g key={line.label}><line x1={x(line.reserve)} x2={x(line.reserve)} y1={pad.t} y2={H - pad.b} stroke={line.color} strokeDasharray="4 3" opacity={0.6} /><text x={x(line.reserve) + 3} y={pad.t + 10 + index * 12} fontSize={9.5} fill={line.color}>{line.label}</text></g>)}
+      {lines.map((line, index) => <g key={line.label}><line x1={x(line.reserve)} x2={x(line.reserve)} y1={pad.t} y2={H - pad.b} stroke={line.color} strokeDasharray="4 3" opacity={0.6} /><text x={Math.min(x(line.reserve) + 3, W - 126)} y={pad.t + 10 + index * 12} fontSize={9.5} fill={line.color}>{line.label}</text></g>)}
       <text x={(pad.l + W - pad.r) / 2} y={H - 3} textAnchor="middle" fontSize={10.5} fill="currentColor" opacity={0.7}>Main pool reserve → deeper</text>
       <text x={11} y={(pad.t + H - pad.b) / 2} textAnchor="middle" fontSize={10.5} fill="currentColor" opacity={0.7} transform={`rotate(-90 11 ${(pad.t + H - pad.b) / 2})`}>24h volume ÷ reserve</text>
       {points.filter((point) => !point.self).map((point) => (
@@ -193,7 +211,7 @@ function PeerScatter({ category, onPick }: { category: CategoryMap; onPick?: (mi
         <g>
           <circle cx={x(self.reserveUsd)} cy={y(turn(self))} r={15} fill="none" stroke="var(--primary)" strokeWidth={2} />
           <foreignObject x={x(self.reserveUsd) - 12} y={y(turn(self)) - 12} width={24} height={24}><TokenAvatar image={self.image} symbol={self.symbol} mint={self.mint} size={24} /></foreignObject>
-          <text x={x(self.reserveUsd) + 18} y={y(turn(self)) + 4} fontSize={11} fontWeight={700} fill="var(--primary)">${self.symbol.toUpperCase()}</text>
+          <text x={x(self.reserveUsd) + (x(self.reserveUsd) > W / 2 ? -18 : 18)} textAnchor={x(self.reserveUsd) > W / 2 ? 'end' : 'start'} y={y(turn(self)) + 4} fontSize={11} fontWeight={700} fill="var(--primary)">${self.symbol.toUpperCase().slice(0, 12)}</text>
         </g>
       )}
     </svg>

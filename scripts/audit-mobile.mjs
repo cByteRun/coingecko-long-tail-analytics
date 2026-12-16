@@ -1,0 +1,357 @@
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const base = process.env.MOBILE_AUDIT_URL ?? 'http://127.0.0.1:8794';
+const output = process.env.MOBILE_AUDIT_OUTPUT ?? '.audit/mobile-after';
+const routes = process.env.MOBILE_AUDIT_ROUTES?.split(',') ?? ['pulse', 'feed', 'screener', 'autopsy', 'wallet', 'survival', 'research', 'watchlist', 'saved', 'guide', 'proof'];
+const sizes = process.env.MOBILE_AUDIT_SIZES?.split(',').map((size) => size.split('x').map(Number)) ?? [[360, 800], [390, 844]];
+const profile = await mkdtemp(join(tmpdir(), 'token-pulse-mobile-'));
+const chrome = spawn(process.env.CHROME_BIN ?? 'google-chrome', [
+  '--headless', '--disable-gpu', '--no-first-run', '--disable-background-networking',
+  '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank',
+], { stdio: 'ignore' });
+let socket;
+
+async function until(read, message) {
+  for (let i = 0; i < 120; i++) {
+    const value = await read();
+    if (value) return value;
+    await sleep(250);
+  }
+  throw new Error(message);
+}
+
+function inspect() {
+  const clipping = [];
+  const small = [];
+  const fixed = [];
+  const wide = [];
+  const verticalScroll = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const styles = new Map();
+  function style(element) {
+    if (!styles.has(element)) styles.set(element, getComputedStyle(element));
+    return styles.get(element);
+  }
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const value = node.textContent.trim();
+    if (!value) continue;
+    const element = node.parentElement;
+    if (element.closest('script,style,title,desc,[aria-hidden="true"],.sr-only')) continue;
+    if (style(element).visibility !== 'visible') continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const boxes = [...range.getClientRects()].filter(({ width, height }) => width > 1 && height > 1);
+    if (!boxes.length) continue;
+    let contained = false;
+    let clippedText = false;
+    for (let ancestor = element; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
+      const computed = style(ancestor);
+      if (['auto', 'scroll'].includes(computed.overflowX) && ancestor.scrollWidth > ancestor.clientWidth) {
+        const bounds = ancestor.getBoundingClientRect();
+        contained ||= bounds.left >= -1 && bounds.right <= innerWidth + 1;
+      }
+      if (computed.textOverflow === 'ellipsis' || (parseInt(computed.webkitLineClamp, 10) > 0)) clippedText = true;
+    }
+    const label = { text: value.slice(0, 80), element: element.className.baseVal ?? element.className };
+    const svg = element.closest('svg');
+    const matrix = svg && element instanceof SVGGraphicsElement ? element.getScreenCTM() : null;
+    const scale = matrix ? Math.hypot(matrix.c, matrix.d) : 1;
+    const font = parseFloat(style(element).fontSize) * scale;
+    if (font < 10.95) small.push({ ...label, font: Math.round(font * 10) / 10 });
+    if (!contained && !clippedText && boxes.some(({ left, right }) => left < -1 || right > innerWidth + 1)) clipping.push(label);
+  }
+  for (const element of document.querySelectorAll('body *')) {
+    const computed = style(element);
+    const bounds = element.getBoundingClientRect();
+    if (bounds.width && bounds.right > innerWidth + 1 && !element.closest('nav, [data-slot=table-container], .overflow-x-auto, [aria-hidden=true]')) {
+      wide.push({ class: element.className.baseVal ?? element.className, right: Math.round(bounds.right), text: element.textContent.trim().slice(0, 55) });
+    }
+    if (element.closest('main') && ['auto', 'scroll'].includes(computed.overflowY) && element.scrollHeight > element.clientHeight + 1 && bounds.width && bounds.height) {
+      verticalScroll.push({ class: element.className.baseVal ?? element.className, text: element.textContent.trim().slice(0, 55) });
+    }
+    if (computed.position !== 'fixed' || computed.bottom === 'auto') continue;
+    const rect = element.getBoundingClientRect();
+    if (rect.width && rect.height && rect.top >= innerHeight / 2 && rect.bottom >= innerHeight - 2) fixed.push(element.className);
+  }
+  return { width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
+    clippingCount: clipping.length, smallCount: small.length, clipping: clipping.slice(0, 15), small: small.slice(0, 12), wide: wide.slice(0, 12), fixed, verticalScroll };
+}
+
+try {
+  const active = await until(() => readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => null), 'Chrome did not start');
+  const port = active.split('\n')[0];
+  const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then((response) => response.json());
+  socket = new WebSocket(targets.find((entry) => entry.type === 'page').webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  const pending = new Map();
+  let id = 0;
+  let onRequestPaused;
+  socket.onmessage = ({ data }) => {
+    const response = JSON.parse(data);
+    if (response.method === 'Fetch.requestPaused') {
+      if (onRequestPaused) void onRequestPaused(response.params);
+      return;
+    }
+    const callbacks = pending.get(response.id);
+    if (!callbacks) return;
+    pending.delete(response.id);
+    if (response.error) callbacks.reject(new Error(response.error.message));
+    else callbacks.resolve(response.result);
+  };
+  const cdp = (method, params = {}) => new Promise((resolve, reject) => {
+    pending.set(++id, { resolve, reject });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+  async function evaluate(expression) {
+    const { result, exceptionDetails } = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? expression);
+    return result.value;
+  }
+  await mkdir(output, { recursive: true });
+  await cdp('Page.enable');
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  const report = [];
+  for (const route of routes) {
+    for (const [width, height] of sizes) {
+      await cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: width < 1024, deviceScaleFactor: 1 });
+      const url = route === 'autopsy' && process.env.MOBILE_AUDIT_AUTOPSY
+        ? new URL(process.env.MOBILE_AUDIT_AUTOPSY, base).href : `${base}/${route}`;
+      const navigation = await cdp('Page.navigate', { url });
+      if (navigation.errorText) throw new Error(navigation.errorText);
+      const ready = {
+        autopsy: 'main [aria-label="Token"]',
+        pulse: '#daily-brief',
+        feed: '#lifecycle-feed [aria-label="Feed scope"]',
+        screener: '#token-filters',
+        survival: '#launchpads',
+        research: '#library',
+      }[route] ?? 'main h1';
+      const routeMatches = `location.pathname.split('/')[1] === ${JSON.stringify(route)}`;
+      const loaded = await until(async () => {
+        try {
+          return await evaluate(`${routeMatches} && !!document.querySelector(${JSON.stringify(ready)}) && !document.querySelector('main [aria-busy=true]') && !/Loading the newest moves/.test(document.querySelector('main').innerText)`);
+        } catch { return false; }
+      }, `Screen did not load: ${url}`).catch(async (error) => {
+        console.error(await evaluate('document.querySelector("main")?.innerText.slice(0, 1200)'));
+        return error.message;
+      });
+      if (route === 'wallet' && process.env.MOBILE_AUDIT_SAMPLE_WALLET === '1') {
+        await evaluate(`[...document.querySelectorAll('main button')].find((item) => item.textContent.includes('Try the public Pump.fun multisig')).click()`);
+        await until(() => evaluate("!!document.querySelector('#holdings')"), 'Public sample wallet holdings did not load');
+      }
+      await evaluate('Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 2500))]).then(() => true)');
+      await sleep(750);
+      await evaluate(`document.querySelectorAll('.feed-tile').forEach((tile) => { tile.style.contentVisibility = 'visible' }); true`);
+      const result = await evaluate(`(${inspect})()`);
+      const entry = { route, viewport: `${width}x${height}`, ...(loaded === true ? {} : { loadError: loaded }), ...result };
+      const interactions = [];
+      async function screenshot(suffix) {
+        if (process.env.MOBILE_AUDIT_DOM_ONLY) return;
+        const shot = await cdp('Page.captureScreenshot', { format: 'png' });
+        await writeFile(join(output, `${route}-${entry.viewport}-${suffix}.png`), Buffer.from(shot.data, 'base64'));
+      }
+      if (loaded === true && route === 'pulse' && width < 640) {
+        const controls = await evaluate(`[...document.querySelectorAll('.app-header button')].filter(button => button.getBoundingClientRect().width).length`);
+        if (controls !== 3) throw new Error(`Expected three header buttons, got ${controls}`);
+        const header = await evaluate(`(() => {
+          const badge = document.querySelector('header a[href="https://www.coingecko.com/en/api"]');
+          return badge?.target === '_blank' && badge.querySelector('img').naturalWidth > 0;
+        })()`);
+        if (!header) throw new Error('CoinGecko header badge is missing its link or icon');
+        const footer = await evaluate(`(() => {
+          const link = [...document.querySelectorAll('footer a')].find(item => item.textContent === 'Powered by CoinGecko API');
+          return !!link && getComputedStyle(link.closest('footer')).position === 'static' &&
+            link.getBoundingClientRect().top >= document.querySelector('main').getBoundingClientRect().bottom;
+        })()`);
+        if (!footer) throw new Error('CoinGecko attribution must follow main content in document flow');
+        await evaluate('scrollTo(0, document.documentElement.scrollHeight)');
+        await screenshot('footer');
+        await evaluate('scrollTo(0, 0)');
+        const next = '.pulse-bar button[aria-label="Show more snapshot metrics"]';
+        const back = '.pulse-bar button[aria-label="Back to first snapshot metrics"]';
+        await evaluate(`document.querySelector(${JSON.stringify(next)}).click()`);
+        await until(() => evaluate("document.querySelector('.pulse-bar nav').scrollLeft > 0"), 'Snapshot metrics did not scroll');
+        for (let i = 0; i < 8 && !await evaluate(`!!document.querySelector(${JSON.stringify(back)})`); i++) {
+          await evaluate(`document.querySelector(${JSON.stringify(next)})?.click()`);
+          await sleep(50);
+        }
+        await screenshot('snapshot-end');
+        await evaluate(`document.querySelector(${JSON.stringify(back)}).click()`);
+        await until(() => evaluate("document.querySelector('.pulse-bar nav').scrollLeft === 0"), 'Snapshot metrics did not return to start');
+        interactions.push('CoinGecko footer in flow', 'Three header buttons', 'Snapshot metrics scroll and reset');
+        for (const [label, expected] of [['Open navigation', 'Token Pulse'], ['Search tokens', 'Search tokens']]) {
+          await evaluate(`document.querySelector('header button[aria-label="${label}"]').click()`);
+          await until(() => evaluate(`document.querySelector('[role="dialog"] [data-slot="dialog-title"]')?.textContent === ${JSON.stringify(expected)}`), `${label} did not open`);
+          const dialog = await evaluate(`(() => {
+            const box = document.querySelector('[role="dialog"]').getBoundingClientRect();
+            return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: innerWidth, height: innerHeight };
+          })()`);
+          if (dialog.left < -1 || dialog.top < -1 || dialog.right > width + 1 || dialog.bottom > height + 1) throw new Error(`${label} exceeds the viewport`);
+          if (label === 'Open navigation') {
+            await until(() => evaluate(`(() => {
+              const insights = document.querySelector('[aria-label="Market liquidity insights"]');
+              return ['#hot', '#liquidity-map'].every(hash =>
+                insights?.querySelector('a[href*="snapshot="][href$="' + hash + '"]'));
+            })()`), 'The drawer is missing the pinned Hot by liquidity or Liquidity Flow link');
+          }
+          await sleep(250);
+          await screenshot(label === 'Open navigation' ? 'navigation' : 'search');
+          await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+          await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+          await until(() => evaluate("!document.querySelector('[role=dialog]')"), `${label} did not close`);
+          interactions.push(label);
+        }
+      }
+      if (loaded === true && route === 'pulse' && width < 640) {
+        await evaluate(`document.querySelector('header button[aria-label="Open navigation"]').click()`);
+        await until(() => evaluate(`!!document.querySelector('[aria-label="Market liquidity insights"] a[href$="#hot"]')`), 'Hot by liquidity link did not open');
+        await evaluate(`document.querySelector('[aria-label="Market liquidity insights"] a[href$="#hot"]').click()`);
+        await until(() => evaluate(`location.hash === '#hot' && new URLSearchParams(location.search).has('snapshot') && !document.querySelector('[role="dialog"]')`), 'The drawer did not close and navigate to the pinned hot section');
+        await until(() => evaluate(`(() => {
+          const top = document.querySelector('#hot')?.getBoundingClientRect().top;
+          return top >= 0 && top < innerHeight / 2;
+        })()`), 'Pinned Hot by liquidity evidence did not scroll into view');
+        await screenshot('hot-link');
+        await evaluate(`document.querySelector('header button[aria-label="Open navigation"]').click()`);
+        await until(() => evaluate(`!!document.querySelector('[aria-label="Market liquidity insights"] a[href$="#liquidity-map"]')`), 'Liquidity Flow link did not open');
+        await evaluate(`document.querySelector('[aria-label="Market liquidity insights"] a[href$="#liquidity-map"]').click()`);
+        await until(() => evaluate(`location.hash === '#liquidity-map' && !document.querySelector('[role="dialog"]')`), 'The drawer did not close and navigate to Liquidity Flow');
+        await until(() => evaluate(`(() => {
+          const top = document.querySelector('#liquidity-map')?.getBoundingClientRect().top;
+          return top >= 0 && top < innerHeight / 2;
+        })()`), 'Pinned Liquidity Flow evidence did not scroll into view');
+        await screenshot('flow-link');
+        await cdp('Page.navigate', { url });
+        await until(() => evaluate("!location.hash && !!document.querySelector('#daily-brief')"), 'Market Pulse did not return to its default view');
+        interactions.push('CoinGecko header badge', 'Pinned Hot by liquidity drawer link and dismissal', 'Pinned Liquidity Flow drawer link');
+      }
+      if (loaded === true && route === 'pulse' && width === 1920) {
+        const desktop = await evaluate(`(() => {
+          const nav = document.querySelector('header nav');
+          const badges = [document.querySelector('header'), document.querySelector('.insight-ticker')];
+          return nav.scrollWidth <= nav.clientWidth + 1 && badges.every(region =>
+            region?.querySelector('a[href="https://www.coingecko.com/en/api"] img')?.naturalWidth > 0);
+        })()`);
+        if (!desktop) throw new Error('Desktop tabs or CoinGecko attribution do not fit');
+        interactions.push('Desktop tabs fit with More', 'Desktop CoinGecko header and ticker badges');
+      }
+      if (loaded === true && route === 'autopsy' && width < 1024) {
+        const metricsFit = await evaluate(`(() => {
+          const grid = document.querySelector('[aria-label="Token metrics"]');
+          return grid.children.length === 6 && getComputedStyle(grid).gridTemplateColumns.split(' ').length === 2
+            && [...grid.children].every(cell => {
+              const value = cell.children[1];
+              return value.scrollWidth <= value.clientWidth + 1 && getComputedStyle(value).whiteSpace === 'nowrap';
+            });
+        })()`);
+        if (!metricsFit) throw new Error('Token Autopsy metrics do not fit the two-column grid');
+        await evaluate(`(() => {
+          const grid = document.querySelector('[aria-label="Token metrics"]');
+          scrollTo(0, scrollY + grid.getBoundingClientRect().top - innerHeight / 2);
+        })()`);
+        await screenshot('metrics');
+        await evaluate(`document.querySelector('.token-section-nav a[href$="#pool-depth"]').click()`);
+        await until(() => evaluate(`(() => {
+          const nav = document.querySelector('.token-section-nav');
+          const card = document.querySelector('#pool-depth');
+          return nav.querySelector('[aria-current="location"]')?.hash === '#pool-depth'
+            && card.getBoundingClientRect().top >= nav.getBoundingClientRect().bottom - 2
+            && card.getBoundingClientRect().top < nav.getBoundingClientRect().bottom + 35;
+        })()`), 'Token Autopsy anchor did not scroll below the sticky navigation');
+        interactions.push('Autopsy anchor and scroll highlight', 'Six non-wrapping metrics in two columns');
+        await screenshot('anchor');
+        await evaluate(`document.querySelector('.token-section-nav a[href$="#exit-capacity"]').click()`);
+        await until(() => evaluate(`(() => {
+          const target = document.querySelector('#exit-capacity');
+          const nav = document.querySelector('.token-section-nav');
+          if (!target || !nav) return false;
+          const top = target.getBoundingClientRect().top;
+          return target.closest('details').open && nav.querySelector('[aria-current="location"]')?.hash === '#exit-capacity'
+            && top >= nav.getBoundingClientRect().bottom - 2
+            && (top < nav.getBoundingClientRect().bottom + 35 ||
+              (scrollY + innerHeight >= document.documentElement.scrollHeight - 2 && top < innerHeight));
+        })()`), 'Exit Capacity anchor did not open and align its evidence section').catch(async (error) => {
+          const state = await evaluate(`(() => {
+            const target = document.querySelector('#exit-capacity');
+            const nav = document.querySelector('.token-section-nav');
+            return { top: target?.getBoundingClientRect().top, navBottom: nav.getBoundingClientRect().bottom,
+              active: nav.querySelector('[aria-current="location"]')?.hash,
+              scrollY, maxScroll: document.documentElement.scrollHeight - innerHeight };
+          })()`);
+          throw new Error(`${error.message}: ${JSON.stringify(state)}`);
+        });
+        await sleep(300);
+        interactions.push('Exit Capacity anchor opens collapsed evidence');
+        await screenshot('exit-anchor');
+        if (width < 640) {
+          await evaluate(`document.querySelectorAll('main details:not([open]) > summary').forEach(summary => summary.click())`);
+          await sleep(500);
+          entry.expandedEvidence = await evaluate(`(${inspect})()`);
+        }
+        await evaluate("scrollTo(0, 0); true");
+      }
+      entry.interactions = interactions;
+      report.push(entry);
+      await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+      console.log(route, entry.viewport, { loadError: entry.loadError, width: result.scrollWidth, clipping: result.clippingCount, wide: result.scrollWidth > width ? result.wide.slice(0, 4) : undefined, small: result.smallCount, fixed: result.fixed.length });
+      if (!process.env.MOBILE_AUDIT_DOM_ONLY) {
+        const name = join(output, `${route}-${entry.viewport}`);
+        const viewport = await cdp('Page.captureScreenshot', { format: 'png' });
+        await writeFile(`${name}-viewport.png`, Buffer.from(viewport.data, 'base64'));
+        const { cssContentSize } = await cdp('Page.getLayoutMetrics');
+        const full = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true,
+          clip: { x: 0, y: 0, width, height: Math.ceil(cssContentSize.height), scale: 1 } });
+        await writeFile(`${name}-full.png`, Buffer.from(full.data, 'base64'));
+      }
+    }
+  }
+  if (process.env.MOBILE_AUDIT_CHUNK_FAILURE === '1') {
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, mobile: true, deviceScaleFactor: 1 });
+    await cdp('Network.enable');
+    await cdp('Network.setCacheDisabled', { cacheDisabled: true });
+    for (const persistent of [false, true]) {
+      await cdp('Page.navigate', { url: `${base}/pulse` });
+      await until(() => evaluate("location.pathname === '/pulse' && !!document.querySelector('#daily-brief')"), 'Market Pulse did not load before the chunk check');
+      await evaluate("sessionStorage.removeItem('token-pulse:route-reload')");
+      let requests = 0;
+      onRequestPaused = ({ requestId }) => {
+        requests++;
+        return persistent || requests === 1
+          ? cdp('Fetch.fulfillRequest', { requestId, responseCode: 404, body: '' })
+          : cdp('Fetch.continueRequest', { requestId });
+      };
+      await cdp('Fetch.enable', { patterns: [{ urlPattern: '*/assets/Feed-*.js' }] });
+      await evaluate(`document.querySelector('header button[aria-label="Open navigation"]').click()`);
+      await until(() => evaluate(`!!document.querySelector('[role="dialog"] nav a[href="/feed"]')`), 'Lifecycle Feed link is unavailable');
+      await evaluate(`document.querySelector('[role="dialog"] nav a[href="/feed"]').click()`);
+      const ready = persistent ? '[role=alert] a[href="/feed"]' : '#lifecycle-feed';
+      await until(() => requests >= 2 && evaluate(`location.pathname === '/feed' && !!sessionStorage.getItem('token-pulse:route-reload') && !!document.querySelector(${JSON.stringify(ready)})`), 'Failed screen module did not trigger a bounded reload');
+      if (persistent) {
+        await until(() => evaluate("document.querySelector('[role=alert] h1')?.textContent.includes('couldn’t load')"), 'Missing reload action after a persistent failure');
+        await sleep(750);
+        if (requests !== 2) throw new Error(`Expected two requests for the persistent failure, got ${requests}`);
+      }
+      const shot = await cdp('Page.captureScreenshot', { format: 'png' });
+      await writeFile(join(output, persistent ? 'feed-390x844-reload-action.png' : 'feed-390x844-recovered.png'), Buffer.from(shot.data, 'base64'));
+      await cdp('Fetch.disable');
+      if (persistent) {
+        await evaluate("document.querySelector('[role=alert] a').click()");
+        await until(() => evaluate("!!document.querySelector('#lifecycle-feed')"), 'The manual reload did not recover Lifecycle Feed');
+      }
+      console.log('Feed module failure', persistent ? 'bounded with manual recovery' : 'recovered automatically');
+    }
+  }
+  await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+  const failsLayout = (entry) => entry.scrollWidth > entry.width || entry.clippingCount ||
+    (entry.width < 640 && (entry.smallCount || entry.fixed.length || entry.verticalScroll.length || entry.wide.length));
+  if (report.some((entry) => entry.loadError || failsLayout(entry) || (entry.expandedEvidence && failsLayout(entry.expandedEvidence)))) process.exitCode = 1;
+} finally {
+  socket?.close();
+  if (chrome.kill()) await new Promise((resolve) => chrome.once('exit', resolve));
+  await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+}

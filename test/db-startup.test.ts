@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { query, migrate, instance, Pool } = vi.hoisted(() => ({
+const { query, end, migrate, instance, Pool } = vi.hoisted(() => ({
   query: vi.fn(),
+  end: vi.fn(),
   migrate: vi.fn(),
   instance: {},
   Pool: vi.fn(),
@@ -22,7 +23,8 @@ beforeEach(() => {
   vi.resetModules();
   vi.resetAllMocks();
   vi.stubEnv('DATABASE_URL', 'postgres://localhost/token-pulse-test');
-  Pool.mockImplementation(function () { return { query }; });
+  Pool.mockImplementation(function () { return { query, end }; });
+  end.mockResolvedValue(undefined);
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -59,5 +61,22 @@ describe('hosted database startup', () => {
 
     expect(await db()).toBe(instance);
     expect(migrate).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves a quota error, skips DDL and reconnects when the hosted database recovers', async () => {
+    const quota = new Error('Your account or project has exceeded the quota.');
+    query.mockRejectedValueOnce(quota).mockResolvedValueOnce({ rows: [{ last: String(newest) }] });
+    const { db, DatabaseUnavailable } = await import('../server/db/client.ts');
+
+    const failed = db();
+    expect(db()).toBe(failed);
+    await expect(failed).rejects.toBeInstanceOf(DatabaseUnavailable);
+    await expect(failed).rejects.toHaveProperty('cause', quota);
+    expect(migrate).not.toHaveBeenCalled();
+    expect(end).toHaveBeenCalledTimes(1);
+
+    await expect(db()).resolves.toBe(instance);
+    expect(Pool).toHaveBeenCalledTimes(2);
+    expect(end).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ArrowDownRight, ArrowUpRight, CheckCircle2, Crown, History, Skull, Unplug } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Crown, History, Skull, Unplug } from 'lucide-react';
 import { methodology } from '@shared/methodology';
 import { useLiquidity, usePulse, useTokenIndex } from '@/lib/api';
 import { count, dateTime, pct } from '@/lib/format';
@@ -14,6 +14,9 @@ export function PulseBar() {
   const pulse = usePulse('7');
   const liquidity = useLiquidity();
   const tokens = useTokenIndex();
+  const nav = useRef<HTMLElement>(null);
+  const navId = useId();
+  const [atEnd, setAtEnd] = useState(false);
   const data = pulse.data;
   if (!data?.meta.asOf) return null;
   const confirm = data.confirm;
@@ -26,14 +29,18 @@ export function PulseBar() {
   const moves = data.brief?.moved ?? data.transitions?.length ?? 0;
 
   return (
-    <nav aria-label="Snapshot memory" className="pulse-bar sticky top-[60px] z-30 -mx-3 -mt-4 mb-4 flex h-[41px] items-stretch gap-1.5 overflow-x-auto border-b px-3 py-1.5 [scrollbar-width:none] sm:-mx-5 sm:px-5">
+    <div className="pulse-bar sticky top-[60px] z-30 -mx-3 -mt-4 mb-4 flex border-b sm:-mx-5">
+    <nav id={navId} ref={nav} aria-label="Snapshot memory" onScroll={(event) => {
+      const { scrollLeft, clientWidth, scrollWidth } = event.currentTarget;
+      setAtEnd(scrollLeft + clientWidth >= scrollWidth - 1);
+    }} className="flex h-[49px] min-w-0 flex-1 items-stretch gap-2 overflow-x-auto overscroll-x-contain px-3 py-1 [scrollbar-width:none] sm:h-10 sm:gap-1.5 sm:px-5 sm:py-1.5">
       <Chip to="/feed" icon={<History className="size-3.5" />} tone="text-primary" label="Moved 24h" title="Trending tokens that moved between classified states in the 24h before the snapshot">
         <b className="num">{count(moves)}</b>
       </Chip>
       {read > 0 && (
         <Chip to="/pulse#outcomes" icon={<CheckCircle2 className="size-3.5" />} tone="text-primary" label="Held" title={`Moves since ${dateTime(confirm!.since)} UTC read again at the next snapshot`}>
           <b className="num">{count(confirm!.held)}</b><span className="text-muted-foreground"> of {count(read)}</span>
-          <span className="ml-1 inline-block h-1.5 w-10 overflow-hidden rounded-full bg-muted align-middle"><span className="block h-full bg-primary" style={{ width: `${(confirm!.held / read) * 100}%` }} /></span>
+          <span className="ml-1 hidden h-1.5 w-10 overflow-hidden rounded-full bg-muted align-middle sm:inline-block"><span className="block h-full bg-primary" style={{ width: `${(confirm!.held / read) * 100}%` }} /></span>
         </Chip>
       )}
       {flows && (
@@ -62,6 +69,15 @@ export function PulseBar() {
         </Chip>
       )}
     </nav>
+    <button type="button" aria-controls={navId} aria-label={atEnd ? 'Back to first snapshot metrics' : 'Show more snapshot metrics'}
+      className="grid w-10 shrink-0 cursor-pointer place-items-center border-l text-primary sm:hidden"
+      onClick={() => {
+        const strip = nav.current;
+        if (strip) strip.scrollTo({ left: atEnd ? 0 : strip.scrollLeft + strip.clientWidth - 40 });
+      }}>
+      {atEnd ? <ChevronLeft aria-hidden="true" className="size-5" /> : <ChevronRight aria-hidden="true" className="size-5" />}
+    </button>
+    </div>
   );
 }
 

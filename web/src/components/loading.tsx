@@ -24,7 +24,7 @@ export function LoadingPanel({ title, detail, wait, compact, className }: {
         <div aria-hidden="true" className="mb-1 flex h-10 items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-3">
           {bars.map((bar) => <span key={bar} className={cn('w-1 rounded-full bg-primary motion-safe:animate-pulse', bar)} />)}
         </div>
-        <div role="status">
+        <div role="status" aria-busy="true">
           <p className="text-sm font-medium text-foreground">{title}</p>
           {detail && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{detail}</p>}
         </div>

@@ -1,3 +1,4 @@
+import { useChartWidth } from '@/lib/chart-width';
 import { Link } from 'react-router';
 import { CalendarClock, Droplets, ShieldCheck, Users } from 'lucide-react';
 import { methodology, states } from '@shared/methodology';
@@ -188,17 +189,18 @@ export interface RegimePoint { mint: string; symbol: string; weight: number; flo
  * Lower right is where depth grew and the base rate is low; upper left, where depth fell and most faded.
  */
 export function RegimeMap({ points, onSelect, height = 280, sizeLabel = 'value' }: { points: RegimePoint[]; onSelect?: (mint: string) => void; height?: number; sizeLabel?: string }) {
+  const [chart, W] = useChartWidth<SVGSVGElement>(520);
   const placed = points.filter((point) => point.flow != null && point.faded != null);
   if (!placed.length) return <p className="grid place-items-center text-[12px] text-muted-foreground" style={{ height }}>No token has both a Liquidity Flow reading and a counted base rate yet.</p>;
   const clamp = (value: number) => Math.max(-1, Math.min(1, value));
   const maxW = Math.max(...placed.map((point) => point.weight), 1);
-  const W = 520, H = height, pad = { l: 40, r: 12, t: 12, b: 32 };
+  const H = height, pad = { l: 46, r: 27, t: 12, b: 32 };
   const x = (flow: number) => pad.l + ((clamp(flow) + 1) / 2) * (W - pad.l - pad.r);
   const y = (faded: number) => pad.t + (1 - faded) * (H - pad.t - pad.b);
   const move = methodology.liquidityFlow.move;
   return (
     <div className="grid gap-1.5">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Regime map of ${placed.length} tokens`}>
+      <svg ref={chart} width="100%" height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={`Regime map of ${placed.length} tokens`}>
         <rect x={x(-move)} y={pad.t} width={x(move) - x(-move)} height={H - pad.t - pad.b} fill="currentColor" opacity={0.04} />
         <rect x={pad.l} y={y(1)} width={W - pad.l - pad.r} height={y(methodology.regime.fadeHigh) - y(1)} fill="var(--zombie)" opacity={0.06} />
         <rect x={pad.l} y={y(methodology.regime.fadeLow)} width={W - pad.l - pad.r} height={y(0) - y(methodology.regime.fadeLow)} fill="var(--alive)" opacity={0.05} />
@@ -212,7 +214,7 @@ export function RegimeMap({ points, onSelect, height = 280, sizeLabel = 'value' 
               <circle cx={x(point.flow!)} cy={y(point.faded!)} r={r} fill={verdictInfo[point.reads.verdict].color} fillOpacity={0.35} stroke={verdictInfo[point.reads.verdict].color} strokeWidth={1.2}>
                 <title>{`$${point.symbol.toUpperCase()} · ${verdictInfo[point.reads.verdict].label}\nLiquidity ${signedPct(point.flow)} · ${pct(point.faded, 0)} of its state and depth faded a day later\n${sizeLabel} ${usd(point.weight)}`}</title>
               </circle>
-              {r > 9 && <text x={x(point.flow!)} y={y(point.faded!) + 3} textAnchor="middle" fontSize={9.5} fill="currentColor" pointerEvents="none">{point.symbol.slice(0, 6).toUpperCase()}</text>}
+              {W >= 500 && r > 13 && <text x={x(point.flow!)} y={y(point.faded!) + 3} textAnchor="middle" fontSize={9.5} fill="currentColor" pointerEvents="none">{point.symbol.slice(0, 6).toUpperCase()}</text>}
             </g>
           );
         })}

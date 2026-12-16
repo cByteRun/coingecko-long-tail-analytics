@@ -1,3 +1,4 @@
+import { useChartWidth } from '@/lib/chart-width';
 import { ArrowDownRight, ArrowUpRight, Network } from 'lucide-react';
 import { methodology } from '@shared/methodology';
 import type { State } from '@shared/types';
@@ -14,11 +15,12 @@ import { cn } from '@/lib/utils';
  */
 
 export function DexLiquidityMap({ rows, selected, onPick, onDex, action }: { rows: DexMapRow[]; selected?: DexMapRow; onPick: (mint: string) => void; onDex: (dex: string) => void; action?: React.ReactNode }) {
+  const [chart, W] = useChartWidth<SVGSVGElement>(520);
   const reading = dexMapReading(rows);
   if (!reading) return null;
   const { pooled, ranked, lanes, total, min: x0, max: x1 } = reading;
-  const W = 520, H = 30;
-  const x = (reserve: number) => 6 + ((Math.log10(reserve) - x0) / (x1 - x0 || 1)) * (W - 12);
+  const H = 30;
+  const x = (reserve: number) => 22 + ((Math.log10(reserve) - x0) / (x1 - x0 || 1)) * (W - 44);
   const thresholds = [
     { reserve: methodology.positionProbeUsd / methodology.exit.high, color: 'var(--alive)', label: `${usd(methodology.positionProbeUsd, 0)} Exit High` },
     { reserve: methodology.positionProbeUsd / methodology.exit.medium, color: '#f5c84c', label: 'Medium' },
@@ -36,10 +38,10 @@ export function DexLiquidityMap({ rows, selected, onPick, onDex, action }: { row
       </header>
       <p className="mt-0.5 text-[12.5px] text-muted-foreground">Which DEX pools hold this view’s liquidity, how deep its tokens sit there, and where reserve entered or left in {methodology.liquidityFlow.hours}h.</p>
       <div className="mt-3 grid gap-1">
-        <div className="grid grid-cols-[8.5rem_minmax(0,1fr)_10.5rem] items-end gap-3 text-[10.5px] text-muted-foreground">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[8.5rem_minmax(0,1fr)_10.5rem] items-end gap-3 text-[10.5px] text-muted-foreground">
           <span>DEX · tokens · share</span>
-          <svg viewBox={`0 0 ${W} 14`} className="w-full" aria-hidden="true">
-            {ticks.map((tick) => <text key={tick} x={x(tick)} y={10} textAnchor="middle" fontSize={10} fill="currentColor">{usd(tick, 0)}</text>)}
+          <svg ref={chart} width="100%" height={16} viewBox={`0 0 ${W} 16`} className="max-sm:col-span-2 max-sm:row-start-2" role="img" aria-label="Pool reserve scale">
+            {ticks.filter((tick, index) => W >= 400 || index % 2 === 0).map((tick) => <text key={tick} x={x(tick)} y={12} textAnchor="middle" fontSize={10} fill="currentColor">{usd(tick, 0)}</text>)}
           </svg>
           <span className="text-right">Reserve · {methodology.liquidityFlow.hours}h net</span>
         </div>
@@ -48,13 +50,13 @@ export function DexLiquidityMap({ rows, selected, onPick, onDex, action }: { row
           const maxVolume = Math.max(1, ...lane.list.map((row) => row.metrics.volume.h24 ?? 0));
           const here = lane.name === selectedLane;
           return (
-            <div key={lane.name} className={cn('grid grid-cols-[8.5rem_minmax(0,1fr)_10.5rem] items-center gap-3 rounded-md px-1 py-0.5', here && 'bg-primary/[0.07] ring-1 ring-primary/30')}>
+            <div key={lane.name} className={cn('grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[8.5rem_minmax(0,1fr)_10.5rem] items-center gap-x-3 gap-y-1 rounded-md px-1 py-0.5', here && 'bg-primary/[0.07] ring-1 ring-primary/30')}>
               <button type="button" disabled={lane.name === 'Other'} onClick={() => onDex(lane.name)} className="min-w-0 text-left enabled:cursor-pointer enabled:hover:text-primary" title={lane.name === 'Other' ? undefined : `Filter by ${lane.name}`}>
                 <span className="block truncate text-[13px] font-semibold">{lane.name}</span>
                 <span className="flex items-center gap-1.5 text-[10.5px] text-muted-foreground num">{count(lane.list.length)} · {pct(lane.reserve / total, 0)}
                   <span className="h-1 w-10 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-primary" style={{ width: `${(lane.reserve / total) * 100}%` }} /></span></span>
               </button>
-              <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible" role="img" aria-label={`${lane.name}: ${lane.list.length} tokens by pool reserve`}>
+              <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="max-sm:col-span-2 max-sm:row-start-2" role="img" aria-label={`${lane.name}: ${lane.list.length} tokens by pool reserve`}>
                 <line x1={0} x2={W} y1={H / 2} y2={H / 2} stroke="currentColor" opacity={0.08} />
                 {thresholds.map((line) => <line key={line.label} x1={x(line.reserve)} x2={x(line.reserve)} y1={0} y2={H} stroke={line.color} strokeDasharray="3 3" opacity={0.55} />)}
                 {lane.list.filter((row) => row.mint !== selected?.mint).map((row) => (
