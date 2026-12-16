@@ -378,12 +378,7 @@
   /* Footer ticker with the snapshot's findings. */
   .insight-ticker { height: var(--ticker-h); }
   /* Off-screen feed tiles skip style, layout and paint until they scroll near the viewport. */
-  .feed-tile {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 440px;
-    box-shadow: inset 2px 0 0 var(--feed-state);
-    background-image: radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--feed-state) 11%, transparent), transparent 70%);
-  }
+  .feed-tile { content-visibility: auto; contain-intrinsic-size: auto 230px; }
   .ticker-source { background: linear-gradient(90deg, #14f19514, transparent); }
   .ticker-viewport {
     overflow: hidden;

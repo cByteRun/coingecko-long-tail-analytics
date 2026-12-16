@@ -383,6 +383,7 @@ export function Shell() {
   const [search, setSearch] = useState(false);
   const { hash, key, pathname, search: routeSearch } = useLocation();
   const watchlist = pathname === '/screener' && new URLSearchParams(routeSearch).has('watch');
+  const onFeed = pathname === '/feed';
   const anchorSearch = hash ? routeSearch : '';
   const anchorKey = hash ? key : '';
   const content = useRef<HTMLDivElement>(null);
@@ -407,10 +408,10 @@ export function Shell() {
       <div aria-hidden="true" className="workspace-ambient" />
       <TopBar onSearch={() => setSearch(true)} />
       <div className="flex">
-        <InsightRail currentSection={sectionIndex.current} sectionNav={<SectionNav index={sectionIndex} />} />
+        <InsightRail currentSection={onFeed ? undefined : sectionIndex.current} sectionNav={onFeed ? undefined : <SectionNav index={sectionIndex} />} />
         <main data-screen={pathname.split('/')[1]} className="relative min-w-0 flex-1 px-3 pt-4 pb-[calc(var(--ticker-h)+2rem)] sm:px-5">
           <PulseBar />
-          <SectionNav index={sectionIndex} mobile />
+          {!onFeed && <SectionNav index={sectionIndex} mobile />}
           <div ref={content}><Outlet /></div>
         </main>
       </div>

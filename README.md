@@ -132,7 +132,7 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`, serves `web/dist`
 
 ## 🎬 Three-minute demo
 
-On phones, open the screen menu in the sticky header and swipe the snapshot metrics or use their arrow button. On this screen highlights the section you’re reading and links to the other sections. Find it below the snapshot metrics on phones and at the top of the left rail on desktop.
+On phones, open the screen menu in the sticky header and swipe the snapshot metrics or use their arrow button. On screens with a section index, On this screen highlights the section you’re reading and links to the other sections. Find it below the snapshot metrics on phones and at the top of the left rail on desktop.
 
 The demo runs on the [live app](https://token-pulse-blue.vercel.app/pulse). It follows the featured move of the newest snapshot, so the token changes with the market; at 2026-12-15 09:45 UTC it was $BASILISK, Alive → Zombie on 3 of 5 Zombie signals, held at the next snapshot. Open Wallet Check once before recording: the first read of a wallet fetches its holdings live.
 

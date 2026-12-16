@@ -74,8 +74,7 @@ export async function researchNow(): Promise<ResearchNow | null> {
   return {
     asOf: at, snapshotId: snapshot.id, lead,
     window: { since: since.toISOString(), hours: m.feed.hours, moves: scoped.length, tally: t },
-    top, zombies, snapshot: delta,
-    evidence: evidence.map(({ moveEvidence: _moveEvidence, ...event }) => event),
+    top, zombies, snapshot: delta, evidence,
     text: { headline: lines.filter((line): line is string => !!line), market: market ?? null, change: change ?? null },
   };
 }

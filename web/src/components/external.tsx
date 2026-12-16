@@ -32,24 +32,25 @@ const disabled = 'cursor-not-allowed border-dashed border-border/70 text-muted-f
 
 const providerMarks: Record<LinkKey, string> = { gt: '/geckoterminal.ico', solscan: '/solscan.ico', cg: '/coingecko.ico' };
 
-function ProviderMark({ provider }: { provider: LinkKey }) {
-  return <img src={providerMarks[provider]} alt="" width="18" height="18" className="size-[18px] shrink-0" />;
+function ProviderMark({ provider, compact = false }: { provider: LinkKey; compact?: boolean }) {
+  const size = compact ? 14 : 18;
+  return <img src={providerMarks[provider]} alt="" width={size} height={size} className="shrink-0" />;
 }
 
 /** Icon links for a table row: stopPropagation keeps the row's own click (open the preview) from firing. */
-export function ExternalIcons({ mint, pool, coingeckoId, className, branded = false }: { mint: string; pool?: string | null; coingeckoId?: string | null; className?: string; branded?: boolean }) {
-  const size = branded ? 'size-10' : 'size-6';
+export function ExternalIcons({ mint, pool, coingeckoId, className, branded = false }: { mint: string; pool?: string | null; coingeckoId?: string | null; className?: string; branded?: boolean | 'compact' }) {
+  const size = branded === true ? 'size-10' : 'size-6';
   return (
     <span className={cn('inline-flex shrink-0 items-center gap-1', className)}>
       {externalLinks(mint, pool, coingeckoId).map(({ key, href, title, missing, icon: Icon, tone }) => href ? (
         <a key={key} href={href} target="_blank" rel="noreferrer" title={title} aria-label={title} onClick={(event) => event.stopPropagation()}
           className={cn('grid place-items-center rounded-md border bg-background/40 transition-colors', size, tone)}>
-          {branded ? <ProviderMark provider={key} /> : <Icon className="size-3.5" />}
+          {branded ? <ProviderMark provider={key} compact={branded === 'compact'} /> : <Icon className="size-3.5" />}
         </a>
       ) : (
         <span key={key} role="link" aria-disabled="true" title={`${title}. ${missing}`} aria-label={`${title}. ${missing}`} data-link={key}
           onClick={(event) => event.stopPropagation()} className={cn('grid place-items-center rounded-md border bg-background/40', size, disabled)}>
-          {branded ? <ProviderMark provider={key} /> : <Icon className="size-3.5" />}
+          {branded ? <ProviderMark provider={key} compact={branded === 'compact'} /> : <Icon className="size-3.5" />}
         </span>
       ))}
     </span>

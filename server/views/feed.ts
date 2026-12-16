@@ -19,7 +19,7 @@ const snapshotEvents = readCache<Awaited<ReturnType<typeof loadMoveEvents>>>(4, 
 async function loadMoveEvents(snapshot: SnapshotRef) {
   const since = new Date(snapshot.asOf.getTime() - m.feed.hours * 3600000);
   const [moves, checks, rows, history] = await Promise.all([
-    recentTransitions(m.feed.scan, since, undefined, snapshot.asOf, true, true),
+    recentTransitions(m.feed.scan, since, undefined, snapshot.asOf, true),
     // The moves are read from `since` inclusive; the checks query excludes its start, so it opens a millisecond earlier.
     moveChecks(new Date(since.getTime() - 1), snapshot.asOf),
     rowsOf(snapshot.id, snapshot.asOf),

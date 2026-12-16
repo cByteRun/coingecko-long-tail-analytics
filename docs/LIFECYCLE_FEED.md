@@ -25,12 +25,6 @@ The event list opens on **CoinGecko trending**. **All observed** expands the sco
 
 Events are built once, in `moveEvents` ([feed.ts](../server/views/feed.ts)), and read by both the feed and the Daily Research [current read](DAILY_RESEARCH.md#the-current-read).
 
-## Reading a move card
-
-**At the move** answers whether participation broadened and whether trading had more or less reserve behind it. It compares pool reserve in USD, unique trading wallets over each observation’s rolling 24h window, and 24h USD volume divided by the pool reserve. Both readings name their UTC snapshot. The paired bars share a scale within each measure and show two readings. They compare the prior stored token observation and the move only if both name the same main pool. A switch or missing pool identity leaves the before column blank. Missing counts and zero denominators stay blank. See [FEED-01](MATH_SPEC.md#feed-01).
-
-**Zombie Detector** expands the readable checks stored at the move, with their recorded readings and fired status. Missing inputs are excluded from the displayed denominator. A qualifying complete Golden read can add the count of stored large entries still holding, with the setup time and time through which they were checked. Wallet concentration and holder history remain available in pinned Token Autopsy when its trade and holder sources cover the move. **Next observation** shows confirmation with its own timestamp. **More evidence and sharing** carries the latest Liquidity Flow separately from the historical comparison and opens the existing exports.
-
 ## Since your last read
 
 A returning reader first sees what is new for them ([feed.ts](../server/views/feed.ts) `sinceRead`). The last read is the newest snapshot this browser showed on the feed. It is kept in the browser (`token-pulse-feed-read`), sent as `read` with the request, and never stored on the server. It is read once per visit, so the block keeps counting from the same point while new snapshots arrive.
@@ -77,6 +71,6 @@ New events carry **New in this snapshot**. An event read again shows **read agai
 
 ## Links to evidence
 
-The primary link opens the pinned Move verdict in Token Autopsy. The evidence path links to **Who traded** (Trading Structure, with Solscan transactions), **Which pool** (Pool Migration) and **Did it hold** (State Durability). Each move card has labeled GeckoTerminal and Solscan buttons. GeckoTerminal opens the stored pool at the move when available. Older events without a stored pool use the latest indexed pool. The header links to the State Transition Matrix on Market Pulse and to Daily Research. When the app shell sees a new snapshot, the feed refetches with the other open screens.
+Each event opens Token Autopsy (State Durability) and its evidence path: **Who traded** (Trading Structure, with Solscan transactions), **Which pool** (Pool Migration) and **Did it hold** (State Durability). The header links to the State Transition Matrix on Market Pulse and to Daily Research. When the app shell sees a new snapshot, the feed refetches with the other open screens.
 
 **Share move** exports the recorded rule and the before/at readings from the tile, pinned to the feed snapshot and event time. **Share trading** compares the trade samples before and after when coverage allows, with one sample or stored aggregate measures as fallbacks. A tile with a reserve reading can also share pool depth as supporting context. Each lane keeps its own share action. The Market context block offers token liquidity leaders and paired reserve changes by DEX. [Sharing catalog](SHARING.md#export-catalog)

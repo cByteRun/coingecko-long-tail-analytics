@@ -35,7 +35,7 @@ function Lane({ title, rule, icon: Icon, tone, rows, empty, more, render, snapsh
               <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{row.symbol.toUpperCase()}</span><StateBadge state={row.state} className="px-1.5 py-0 text-[10.5px]" /></span></span>
               <span className="flex shrink-0 flex-col items-end gap-0.5 text-[11px]">{render(row)}</span>
             </Link>
-            <ExternalIcons mint={row.mint} pool={row.pool} className="shrink-0 gap-2 sm:flex-col sm:gap-0.5" />
+            <ExternalIcons branded="compact" mint={row.mint} pool={row.pool} className="shrink-0 gap-2 sm:flex-col sm:gap-0.5" />
             {(topic !== 'liquidity' || row.liquidity?.level !== 'Unknown') &&
               <TokenFindingShare compact mint={row.mint} symbol={row.symbol} snapshotId={snapshotId} topic={topic} label={`Share ${row.symbol} ${shareLabel}`} />}
           </li>
@@ -58,7 +58,7 @@ export function FeedLanes({ className }: { className?: string }) {
     && (row.liquidity?.level === 'Outflow' || row.liquidity?.lp === 'removed'))
     .sort((a, b) => (a.liquidity!.change ?? 0) - (b.liquidity!.change ?? 0)).slice(0, limit);
   return (
-    <div id="feed-lanes" className={cn('grid gap-3 lg:grid-cols-3', className)} aria-label="Lanes of the newest snapshot">
+    <div className={cn('grid gap-3 lg:grid-cols-3', className)} aria-label="Lanes of the newest snapshot">
       <Lane title="Where large entries hold" icon={Users} tone="text-golden" rows={entries} snapshotId={data.snapshotId} topic="golden" shareLabel="Golden checks"
         rule={`Wallets that each bought ≥ ${(methodology.golden.entryShare * 100).toFixed(1)}% of the reserve in ${methodology.golden.flowHours}h and kept ≥ ${Math.round(methodology.golden.holdConviction * 100)}% (Golden read)`}
         empty="No Golden read with a holding large entry in this snapshot." more="/screener?golden=candidate&sort=golden"

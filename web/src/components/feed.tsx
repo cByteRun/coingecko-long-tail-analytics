@@ -1,17 +1,16 @@
 import { EvidencePath, findingPath } from '@/components/path';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Activity, ArrowUpRight } from 'lucide-react';
+import { Activity } from 'lucide-react';
 import { methodology } from '@shared/methodology';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, Findings, InfoTip, Marked, StateBadge, TokenAvatar, stateColor } from '@/components/common';
-import { ExternalButtons, usePoolOf } from '@/components/external';
+import { ExternalIcons, usePoolOf } from '@/components/external';
 import { useFeed } from '@/lib/api';
 import { readFeedRead, useWatchlist, writeFeedRead } from '@/lib/saved';
 import { ago, count, dateTime, time } from '@/lib/format';
 import type { MoveEvent, MoveOutcome, MoveTally } from '@shared/types';
 import { cn } from '@/lib/utils';
-import { FeedMoveDetector, FeedMoveMeasures } from '@/components/feed-evidence';
 import { FlowStrip, useFlowMap } from '@/components/liquidity';
 import type { LiquidityFlow } from '@shared/types';
 import { TokenFindingShare } from '@/screens/ShareDialog';
@@ -58,14 +57,13 @@ type Filter = 'trending' | 'all' | 'watch';
  */
 function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?: number; now: number; flow?: LiquidityFlow }) {
   const poolOf = usePoolOf();
-  const evidence = item.moveEvidence;
-  const atMove = (hash: string) => findingPath(item.mint, snapshotId, item.at, hash);
+  const changes = (item.changes ?? []).filter((pair) => pair.before !== pair.after).slice(0, 3);
   return (
-    <li className={cn('feed-tile flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3 transition-colors hover:border-primary/40',
+    <li className={cn('feed-tile flex min-w-0 flex-col gap-2 rounded-xl border bg-background/55 p-3 transition-colors hover:border-primary/40',
       item.sinceRead === 'move' && 'border-primary/50', item.sinceRead === 'outcome' && 'border-[#a78bfa]/50')}
-      style={{ '--feed-state': stateColor[item.to] } as React.CSSProperties}>
+      style={{ boxShadow: `inset 3px 0 0 ${stateColor[item.to]}` }}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <Link to={atMove('#move-verdict')} className="flex min-w-0 items-center gap-2.5 hover:text-primary">
+        <Link to={findingPath(item.mint, snapshotId, item.at, '#state-hold')} className="flex min-w-0 items-center gap-2.5 hover:text-primary">
           <TokenAvatar image={item.image} mint={item.mint} symbol={item.symbol} size={32} />
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-[15px] font-bold">{item.symbol}</span>
@@ -79,41 +77,26 @@ function FeedRow({ item, snapshotId, now, flow }: { item: MoveEvent; snapshotId?
           {!item.sinceRead && item.isNew && <span className="rounded border border-primary/50 px-1 text-[10px] font-semibold text-primary">New in this snapshot</span>}
         </span>
       </div>
-      <p className="text-[13px] leading-relaxed text-foreground/90"><Marked text={item.reason} /></p>
-      {evidence ? <FeedMoveMeasures evidence={evidence} at={item.at} /> : (
-        <div className="grid gap-1 text-xs text-muted-foreground">
-          {item.changes?.filter(({ before, after }) => before !== after).slice(0, 3).map(({ label, before, after }) => (
-            <p key={label}>{label} <span className="num">{before} → {after}</span></p>
-          ))}
-        </div>
+      <p className="sm:line-clamp-3 text-[12.5px] leading-snug text-foreground/85"><Marked text={item.reason} /></p>
+      {changes.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5 text-[11px] num">
+          {changes.map((pair) => <li key={pair.label} className="rounded-md border bg-white/[0.02] px-1.5 py-0.5"><span className="text-muted-foreground">{pair.label}</span> {pair.before} → <b>{pair.after}</b></li>)}
+        </ul>
       )}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-medium text-muted-foreground">Next observation</span>
         <span className={cn(item.sinceRead === 'outcome' && 'rounded-md ring-1 ring-[#a78bfa]/70 ring-offset-2 ring-offset-background')}><OutcomeChip check={item.check} at={item.checkedAt} inline /></span>
         {item.stateNow && item.stateNow !== item.to && <span className="flex items-center gap-1 text-[11px] text-muted-foreground">now <StateBadge state={item.stateNow} className="px-1.5 py-0 text-[10.5px]" /></span>}
       </div>
-      {evidence && <FeedMoveDetector signals={evidence.signals} href={atMove('#token-evidence')} />}
-      <div className="mt-auto grid gap-2 border-t pt-2">
-        <Link to={atMove('#move-verdict')} className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-lg border border-primary/35 bg-primary/10 px-2.5 text-xs font-semibold text-primary hover:bg-primary/20">
-          Read the move in Token Autopsy <ArrowUpRight aria-hidden="true" className="size-3.5" />
-        </Link>
-        <ExternalButtons mint={item.mint} pool={evidence?.pool ?? poolOf.get(item.mint)} branded />
-        <details className="text-xs">
-          <summary className="min-h-10 cursor-pointer py-2 text-muted-foreground hover:text-foreground">More evidence and sharing</summary>
-          <div className="grid gap-2 pb-1">
-            <EvidencePath mint={item.mint} snapshot={snapshotId} move={item.at} className="text-[11.5px]" />
-            {flow && <div className="grid gap-1">
-              <p className="text-[11px] text-muted-foreground">Latest Liquidity Flow</p>
-              <FlowStrip flow={flow} />
-            </div>}
-            <div className="flex flex-wrap gap-2">
-              <TokenFindingShare label="Share move" topic="move-metrics" mint={item.mint} symbol={item.symbol} snapshotId={snapshotId} move={item.at} />
-              <TokenFindingShare label="Share trading" topic="move-trading" mint={item.mint} symbol={item.symbol} snapshotId={snapshotId} move={item.at} />
-              {flow?.reserveNow != null && flow.reserveNow > 0 && <TokenFindingShare label="Pool depth" topic="depth"
-                mint={item.mint} symbol={item.symbol} snapshotId={snapshotId} move={item.at} />}
-            </div>
-          </div>
-        </details>
+      <FlowStrip flow={flow} />
+      <div className="mt-auto flex flex-wrap gap-2 border-t pt-2">
+        <TokenFindingShare label="Share move" topic="move-metrics" mint={item.mint} symbol={item.symbol} snapshotId={snapshotId} move={item.at} />
+        <TokenFindingShare label="Share trading" topic="move-trading" mint={item.mint} symbol={item.symbol} snapshotId={snapshotId} move={item.at} />
+        {flow?.reserveNow != null && flow.reserveNow > 0 && <TokenFindingShare label="Pool depth" topic="depth"
+          mint={item.mint} symbol={item.symbol} snapshotId={snapshotId} move={item.at} />}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <EvidencePath mint={item.mint} snapshot={snapshotId} move={item.at} className="text-[11.5px]" />
+        <ExternalIcons branded="compact" mint={item.mint} pool={poolOf.get(item.mint)} />
       </div>
     </li>
   );
@@ -166,7 +149,7 @@ export function LifecycleFeed() {
         {filter === 'watch' && !watch.length && <Empty className="h-[120px]">Add tokens to your Watchlist from Token Screener or Token Autopsy.</Empty>}
 
         {fresh && (
-          <section id="feed-since-read" aria-labelledby="since-read" className="grid gap-2.5 rounded-xl border border-primary/35 bg-primary/[0.04] p-3.5">
+          <section aria-labelledby="since-read" className="grid gap-2.5 rounded-xl border border-primary/35 bg-primary/[0.04] p-3.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 id="since-read" className="text-[15px] font-semibold">Since your last read <span className="font-normal text-muted-foreground num">· {dateTime(fresh.readAt)} UTC</span></h3>
               <span className="flex flex-wrap gap-x-4 text-[12px] text-muted-foreground">
@@ -181,7 +164,7 @@ export function LifecycleFeed() {
         )}
 
         {data && (
-          <div id="feed-all-moves" className="grid gap-2">
+          <div className="grid gap-2">
             <h3 className="mt-1 text-[13px] font-semibold text-muted-foreground">All moves · last {methodology.feed.hours}h</h3>
             <Findings lines={data.text} kinds={['finding', 'change']} />
           </div>

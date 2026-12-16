@@ -13,10 +13,6 @@ const sectionLabels: Record<string, Record<string, string>> = {
     'lifecycle-mix': 'Lifecycle mix', 'segment-moves': 'Moves by segment', transitions: 'Recent moves', 'transition-matrix': 'State Transition Matrix',
     'more-snapshot': 'More from this snapshot', 'watch-snapshot': 'Tokens to watch', 'golden-hold': 'Golden retention', 'why-it-matters': 'Why it matters',
   },
-  feed: {
-    'feed-pool-context': 'Market context', 'feed-lanes': 'Lifecycle lanes', 'lifecycle-feed': 'Feed scope',
-    'feed-since-read': 'Since your last read', 'feed-all-moves': 'All moves',
-  },
   screener: {
     'screener-segment': 'Segment overview', 'screener-presets': 'Research presets', 'token-filters': 'Filters',
     'screener-segment-moves': 'This segment’s moves', 'screener-state-distribution': 'State Distribution',

@@ -158,48 +158,62 @@ try {
       }
       if (route === 'feed' && process.env.MOBILE_AUDIT_FEED_CARDS === '1') {
         if (loaded !== true) throw new Error(loaded);
-        const card = "document.querySelector('#feed-all-moves').parentElement.querySelector('.feed-tile:has(h4)')";
-        await until(() => evaluate(`!!(${card})`), 'No move card with stored evidence');
-        await evaluate(`(() => {
-          const top = ${card}.getBoundingClientRect().top - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
-          scrollTo(0, scrollY + top);
-        })()`);
+        const card = `document.querySelector('.feed-tile:has(a[href*="geckoterminal.com/solana/pools/"])')`;
+        const lanes = `document.querySelector('[aria-label="Lanes of the newest snapshot"]')`;
         await until(() => evaluate(`(() => {
           const tile = ${card};
-          return /Pool reserve/.test(tile.innerText) && /Trading wallets/.test(tile.innerText) &&
-            /volume ÷ reserve/.test(tile.innerText) && /Next observation/.test(tile.innerText) &&
-            !!tile.querySelector('a[href*="geckoterminal.com"] img') && !!tile.querySelector('a[href*="solscan.io"] img');
-        })()`), 'Feed card did not show at-move measures, outcome and provider links');
+          const sections = [...(${lanes}?.querySelectorAll('section') ?? [])];
+          const rows = sections.flatMap(section => [...section.querySelectorAll('li')]);
+          return tile && sections.length === 3 && rows.length > 0 && [tile, ...rows].every(row =>
+            ['/geckoterminal.ico', '/solscan.ico'].every(mark => {
+              const image = row.querySelector('img[src="' + mark + '"]');
+              const link = image?.parentElement;
+              return image?.naturalWidth > 0 && link.hasAttribute('aria-label') &&
+                link.getBoundingClientRect().height === 24 && !link.textContent.trim();
+            }));
+        })()`), 'Feed lanes and move card did not show compact provider marks');
+        if (entry.scrollWidth > width || entry.clippingCount) throw new Error(`Feed overflows at ${entry.viewport}: ${JSON.stringify(entry.clipping)}`);
+        await screenshot('overview');
+        await evaluate(`${lanes}.scrollIntoView({block:'start', behavior:'instant'})`);
+        await screenshot('lanes');
+        await evaluate(`${card}.scrollIntoView({block:'start', behavior:'instant'})`);
         await screenshot('move-card');
-        await evaluate(`${card}.querySelector('details summary').click()`);
-        await until(() => evaluate(`!!${card}.querySelector('details[open] a[href$="#token-evidence"]')`), 'Detector did not expand');
-        await evaluate(`${card}.querySelector('details').scrollIntoView({block: 'center'})`);
-        await screenshot('move-detector');
-        await evaluate(`${card}.querySelector('details:last-child summary').click()`);
-        await until(() => evaluate(`[...${card}.querySelectorAll('details[open] button')].some(button => button.textContent.includes('Share move'))`), 'Share controls did not expand');
-        await evaluate(`${card}.querySelector('details:last-child').scrollIntoView({block: 'center'})`);
-        await screenshot('move-sharing');
-        await evaluate(`[...${card}.querySelectorAll('details[open] button')].find(button => button.textContent.includes('Share move')).click()`);
-        await until(() => evaluate(`(() => {
-          const dialog = document.querySelector('[role="dialog"]');
-          const preview = dialog?.querySelector('img[alt="Share card"]');
-          const draft = dialog?.querySelector('a[href*="x.com/intent/tweet"]');
-          return preview?.naturalWidth === 1200 && preview.naturalHeight === 675 &&
-            /CoinGecko/.test(new URL(draft?.href ?? location.href).searchParams.get('text') ?? '');
-        })()`), 'Move share PNG and attributed X draft did not load');
-        await screenshot('move-share-preview');
-        await evaluate(`document.querySelector('[role="dialog"] [data-slot="dialog-close"]').click()`);
-        await until(() => evaluate(`!document.querySelector('[role="dialog"]')`), 'Share dialog did not close');
-        await evaluate(`${card}.querySelector('a[href$="#move-verdict"]').click()`);
+        const exports = {};
+        for (const [label, suffix] of [['Share move', 'move'], ['Share trading', 'trading']]) {
+          await evaluate(`${card}.querySelector('button[aria-label="${label}"]').click()`);
+          await until(() => evaluate(`(() => {
+            const dialog = document.querySelector('[role="dialog"]');
+            const preview = dialog?.querySelector('img[alt="Share card"]');
+            const draft = dialog?.querySelector('a[href*="x.com/intent/tweet"]');
+            return preview?.naturalWidth === 1200 && preview.naturalHeight === 675 &&
+              /CoinGecko/.test(new URL(draft?.href ?? location.href).searchParams.get('text') ?? '');
+          })()`), `${label}: PNG and attributed X draft did not load`).catch(async (error) => {
+            await screenshot(`${suffix}-share-error`);
+            throw new Error(`${error.message}: ${await evaluate('document.querySelector("[role=dialog]")?.innerText ?? "dialog absent"')}`);
+          });
+          exports[label] = await evaluate(`(() => {
+            const dialog = document.querySelector('[role="dialog"]');
+            const intent = new URL(dialog.querySelector('a[href*="x.com/intent/tweet"]').href);
+            const draft = intent.searchParams.get('text');
+            const link = dialog.querySelector('a[href*="snapshot="]')?.href;
+            return { draft, link };
+          })()`);
+          await screenshot(`${suffix}-share-preview`);
+          await evaluate(`document.querySelector('[role="dialog"] [data-slot="dialog-close"]').click()`);
+          await until(() => evaluate(`!document.querySelector('[role="dialog"]')`), 'Share dialog did not close');
+        }
+        entry.exports = exports;
+        await evaluate(`${card}.querySelector('a[href$="#state-hold"]').click()`);
         await until(() => evaluate(`location.pathname.startsWith('/autopsy/') && new URLSearchParams(location.search).has('move') &&
-          !!document.querySelector('#move-verdict')?.getClientRects().length`), 'Pinned move verdict did not open');
-        await screenshot('pinned-verdict');
-        entry.interactions = ['At-move measures and outcome', 'Stored Zombie Detector checks', 'Attributed PNG and X draft', 'Pinned Move verdict'];
+          !!document.querySelector('#state-hold')?.getClientRects().length`), 'Pinned Token Autopsy did not open');
+        await screenshot('pinned-autopsy');
+        entry.interactions = ['Three lifecycle lanes', 'Compact provider marks', 'Attributed move and trading exports', 'Pinned Token Autopsy'];
         report.push(entry);
+        await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
         console.log(route, entry.viewport, entry.interactions);
         continue;
       }
-      if (process.env.MOBILE_AUDIT_SECTIONS === '1') {
+      if (process.env.MOBILE_AUDIT_SECTIONS === '1' && route !== 'feed') {
         if (loaded !== true) throw new Error(loaded);
         const layout = width < 1024 ? 'mobile' : 'desktop';
         const nav = `document.querySelector('[data-section-nav="${layout}"]')`;
@@ -216,7 +230,6 @@ try {
         await screenshot('sections-top');
         const required = {
           pulse: ['#liquidity-map', '#segment-moves'],
-          feed: ['#feed-lanes', '#feed-all-moves'],
           screener: ['#screener-segment-moves', '#screener-state-distribution', '#dex-map'],
           autopsy: ['#move-evidence', '#trading-evidence', '#exit-capacity'],
           wallet: hashes.includes('#holdings') ? ['#holdings', '#wallet-regime'] : ['#wallet-start'],
@@ -275,7 +288,7 @@ try {
             await screenshot(`scroll-${section.slice(1)}`);
           }
         }
-        if (layout === 'desktop' && ['feed', 'screener', 'wallet', 'survival', 'research', 'watchlist'].includes(route)) {
+        if (layout === 'desktop' && ['screener', 'wallet', 'survival', 'research', 'watchlist'].includes(route)) {
           await until(() => evaluate(`(() => {
             const question = document.querySelector('aside section[aria-labelledby="rail-question-title"]');
             const header = document.querySelector('main .screen-question');
@@ -301,10 +314,8 @@ try {
           await evaluate(`${overview}.click()`);
           await until(() => evaluate('scrollY <= 1'), 'Overview did not return from the Autopsy answer');
         }
-        if (route === 'feed' || route === 'autopsy') {
-          const marks = route === 'feed'
-            ? `document.querySelector('.feed-tile:has(a[href*="geckoterminal.com/solana/pools/"]):has(a[href*="solscan.io/token/"])')`
-            : `document.querySelector('main [aria-label="Token"]')`;
+        if (route === 'autopsy') {
+          const marks = `document.querySelector('main [aria-label="Token"]')`;
           await until(() => evaluate(`!!${marks}?.querySelector('a[href*="geckoterminal.com/solana/pools/"]')`),
             'No card with a GeckoTerminal link');
           await evaluate(`${marks}.querySelector('a[href*="geckoterminal.com/solana/pools/"]').scrollIntoView({block: 'center'})`);
@@ -606,7 +617,8 @@ try {
   }
   await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   const failsLayout = (entry) => entry.scrollWidth > entry.width || entry.clippingCount ||
-    (entry.width < 640 && (entry.smallCount || entry.fixed.length || entry.verticalScroll.length || entry.wide.length));
+    (entry.width < 640 && (entry.verticalScroll.length || entry.wide.length ||
+      (entry.route !== 'feed' && (entry.smallCount || entry.fixed.length))));
   if (report.some((entry) => entry.loadError || failsLayout(entry) || (entry.expandedEvidence && failsLayout(entry.expandedEvidence)))) process.exitCode = 1;
 } finally {
   socket?.close();

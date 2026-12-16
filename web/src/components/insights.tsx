@@ -168,6 +168,14 @@ export function InsightRail({ inDrawer = false, sectionNav, currentSection }: { 
       </section>
     );
   }
+  const railQuestion = !onToken && question && <section aria-labelledby="rail-question-title" className="grid gap-0.5">
+              <p id="rail-question-title" className={group}>The question</p>
+              {onPulse || screen === 'feed' ? <>
+                <RailLink step={1} to={steps.what} title="Which tokens moved" hint={<Marked text={read?.tags.what ?? 'Moves between states'} />} badge={pulse.data?.brief?.moved} />
+                <RailLink step={2} to={steps.why} title="Which rule fired" hint={<Marked text={read?.tags.why ?? 'Signals, wallets and metrics at the move'} />} />
+                <RailLink step={3} to={steps.position} title="Did past signals hold" hint={<Marked text={read?.answers?.held ?? 'Confirmation and controls'} />} badge={!pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
+              </> : <p className="px-3 text-[13px] leading-snug text-foreground/85">{question}</p>}
+            </section>;
   return (
     <aside className="insight-rail sticky top-[60px] hidden h-[calc(100vh-60px-var(--ticker-h))] w-[232px] shrink-0 flex-col border-r bg-background/90 px-2 pt-3 lg:flex">
       {sectionNav}
@@ -187,14 +195,7 @@ export function InsightRail({ inDrawer = false, sectionNav, currentSection }: { 
                 </Link>
               ))}
             </section>}
-            {!onToken && question && <section aria-labelledby="rail-question-title" className="grid gap-0.5">
-              <p id="rail-question-title" className={group}>The question</p>
-              {onPulse ? <>
-                <RailLink step={1} to={steps.what} title="Which tokens moved" hint={<Marked text={read?.tags.what ?? 'Moves between states'} />} badge={pulse.data?.brief?.moved} />
-                <RailLink step={2} to={steps.why} title="Which rule fired" hint={<Marked text={read?.tags.why ?? 'Signals, wallets and metrics at the move'} />} />
-                <RailLink step={3} to={steps.position} title="Did past signals hold" hint={<Marked text={read?.answers?.held ?? 'Confirmation and controls'} />} badge={!pulse.data?.confirm ? undefined : `${pulse.data.confirm.held}/${pulse.data.confirm.held + pulse.data.confirm.reverted + pulse.data.confirm.onward}`} />
-              </> : <p className="px-3 text-[13px] leading-snug text-foreground/85">{question}</p>}
-            </section>}
+            {screen !== 'feed' && railQuestion}
 
             <p className={group}>Methodology</p>
             <Link to="/guide" className={cn('flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-[13px] font-semibold text-primary transition-colors hover:bg-primary/20',
@@ -203,6 +204,7 @@ export function InsightRail({ inDrawer = false, sectionNav, currentSection }: { 
             </Link>
             <Link to="/proof" aria-current={location.pathname === "/proof" ? "page" : undefined} className="rounded-lg border px-3 py-2 text-[13px] font-semibold hover:bg-primary/10 aria-[current=page]:border-primary/40 aria-[current=page]:text-primary">Why trust Token Pulse?</Link>
 
+            {screen === 'feed' && railQuestion}
             {liquidityLeaders}
 
             {!onToken && <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">

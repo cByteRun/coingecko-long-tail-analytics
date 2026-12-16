@@ -155,8 +155,6 @@ Liquid-reference false alarms, v0.1: Zombie 0 of 2, Exit Low 2 of 2 (BOME, ZEC).
 
 ### Format check
 
-On the 2026-12-15 23:16 UTC snapshot, Headless Chrome opened CLANKER’s Lifecycle Feed move card at 390 × 844 and 1920 × 1080. The before/at reserve comparison and stored detector checks were readable in the card. **More evidence and sharing** opened the 1200 × 675 move PNG and an X draft with CoinGecko attribution, and the primary link loaded the pinned Move verdict in Token Autopsy. Agent verification.
-
 On 2026-12-16, the [mobile Chrome audit](../scripts/audit-mobile.mjs) verified Token Screener at 320 × 700, 360 × 800 and 390 × 844. The scrolled FRONTIER tile showed GeckoTerminal and Solscan marks, Share rendered the snapshot PNG preview and a 232-of-280-character X draft with CoinGecko attribution for the 2026-12-15 23:16 UTC snapshot, and Open Autopsy loaded the token evidence. On the same viewports, a holding from the public Pump.fun multisig opened a scrollable Wallet Check dialog, and closing it restored the list position and focus.
 
 On the local production build, the pinned Doodles move from the 2026-12-15 09:37 UTC snapshot and the Daily Research edition from 08:52 UTC rendered their generated PNG previews in Chrome. The edition preview was 1,200 px wide and its X draft used 230 of 280 characters, including CoinGecko attribution. The PNG preview uses a browser object URL allowed by the image Content Security Policy. Agent verification.
