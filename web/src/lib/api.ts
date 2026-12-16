@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { Autopsy, Candle, LifecycleFeed, LifecycleRead, LiquidityMap, PoolFlowMap, Pulse, PulseScope, ResearchNow, ResearchReport, ResearchSummary, ScreenerPage, SurvivalStudy, TokenDepth, TokenIndex, WalletCheck } from '@shared/types';
 
-class ApiError extends Error {
+export class ApiError extends Error {
   readonly status: number;
 
   constructor(message: string, status: number) {

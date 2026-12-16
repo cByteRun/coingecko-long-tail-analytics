@@ -10,7 +10,7 @@ let ready: Promise<Db> | undefined;
 
 export class DatabaseUnavailable extends Error {
   constructor(cause: unknown) {
-    super('Could not initialize the hosted snapshot database.', { cause });
+    super('Could not initialize the snapshot database.', { cause });
   }
 }
 
@@ -27,6 +27,7 @@ export function lockDirectory(directory: string, pid = process.pid) {
       writeSync(fd, String(pid));
       closeSync(fd);
       const release = () => {
+        process.removeListener('exit', release);
         try { if (readFileSync(path, 'utf8').trim() === String(pid)) rmSync(path); } catch { /* already gone */ }
       };
       process.once('exit', release);
@@ -88,18 +89,26 @@ export function db(): Promise<Db> {
     // PGLITE_DIR points scripts at a copy of the database, so they never share files with a running server.
     const directory = process.env.PGLITE_DIR?.trim() || fileURLToPath(new URL('../../data/pglite', import.meta.url));
     mkdirSync(directory, { recursive: true });
-    lockDirectory(directory);
-    const client = new PGlite(directory);
+    const release = lockDirectory(directory);
+    let client: InstanceType<typeof PGlite> | undefined;
+    let instance;
+    try {
+      client = new PGlite(directory);
+      instance = drizzle(client, { schema });
+      await migrate(instance, { migrationsFolder });
+    } catch (error) {
+      await client?.close().catch(() => undefined);
+      release();
+      throw error;
+    }
+    const opened = client;
     // A clean shutdown writes a checkpoint, so the next start needs no recovery.
     for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => {
       setTimeout(() => process.exit(0), 5000).unref();
-      void client.close().finally(() => process.exit(0));
+      void opened.close().finally(() => process.exit(0));
     });
-    const instance = drizzle(client, { schema });
-    await migrate(instance, { migrationsFolder });
     return instance as unknown as Db;
   })().catch((error: unknown) => {
-    if (!url) throw error;
     ready = undefined;
     throw new DatabaseUnavailable(error);
   });

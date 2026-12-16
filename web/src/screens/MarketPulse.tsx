@@ -16,7 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { screenQuestion, MoreSection, Attribution, Emphasis, MarkLegend, Empty, Finding, Findings, InfoTip, InsightArt, PageHeader, SolanaMark, StateBadge, TokenAvatar, stateColor, stateIcon, Marked } from '@/components/common';
 import { methodology } from '@shared/methodology';
-import { useLiquidity, useMarketPulse } from '@/lib/api';
+import { ApiError, useLiquidity, useMarketPulse } from '@/lib/api';
 import { FlowBadge, LiquidityMapPanel, useFlowMap } from '@/components/liquidity';
 import { readLastVisit, writeLastVisit } from '@/lib/saved';
 import { cn } from '@/lib/utils';
@@ -548,12 +548,15 @@ export function MarketPulse() {
       {data?.meta.asOf && data.insight.total > 0 && <DailyBrief data={data} onShare={() => setShare(true)} snapshot={snapshot} />}
       {loading && <LoadingPanel className="min-h-[320px]" title="Loading Market Pulse…"
         detail={failureCount ? 'Reconnecting to the snapshot API.' : 'Reading the CoinGecko snapshot and recorded lifecycle transitions.'} />}
-      {!loading && (error || isPaused) && (
+      {!loading && (error || isPaused || (scope !== 'watch' && liquidity.isError)) && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
-          <p>{isPaused ? 'Waiting for a connection to the snapshot API.' : data?.meta.asOf
-            ? 'Showing the last loaded snapshot. Market Pulse will retry automatically.'
-            : 'The snapshot API did not respond. Market Pulse will retry automatically.'}</p>
-          <Button size="sm" variant="outline" disabled={isFetching || isPaused} onClick={() => void refetch()}>Retry Market Pulse</Button>
+          <p>{isPaused ? 'Waiting for a connection to the snapshot API.' : error instanceof ApiError
+            ? error.message : error ? 'Could not load Market Pulse from the snapshot API.'
+              : 'Could not load liquidity evidence for this snapshot.'}</p>
+          <Button size="sm" variant="outline" disabled={isFetching || isPaused || (!error && liquidity.isFetching)} onClick={() => {
+            if (error) void refetch();
+            if (scope !== 'watch' && liquidity.isError) void liquidity.refetch();
+          }}>Retry Market Pulse</Button>
         </div>
       )}
       {!loading && data && !data.meta.asOf && <Empty className="h-[300px]">The first snapshot is being collected from CoinGecko.</Empty>}

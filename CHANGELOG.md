@@ -53,6 +53,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Fixed
 
+- **Retry Market Pulse** — the API can reconnect after a temporary local database startup failure. The screen shows the API error and retries failed liquidity evidence for the selected snapshot.
+
 - **Lifecycle Feed section navigation** — On this screen returns to the desktop rail and mobile section bar and links to the market context, lanes and move lists that are visible.
 
 - **Provider icons** — official CoinGecko, GeckoTerminal and Solscan marks are bundled with the interface and load when navigating back to Market Pulse.
