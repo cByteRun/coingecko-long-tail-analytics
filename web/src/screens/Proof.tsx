@@ -16,7 +16,7 @@ const repo = 'https://github.com/cByteRun/coingecko-long-tail-analytics/blob/mai
 const forwardApi = '/api/proof/forward';
 type Seal = {
   id: string; snapshotAsOf: string; lockedAt: string; methodology: string; rules: string;
-  tokens: number; sha256: string; hashMatches: boolean; timestampReceipt: boolean;
+  tokens: number; sha256: string; hashMatches: boolean;
 };
 
 
@@ -58,7 +58,6 @@ function LockedEvidence() {
             catch { setCopyStatus(seal.sha256); }
           }}>{seal.sha256.slice(0, 12)}… Copy SHA-256</button>
           <span aria-live="polite" className="break-all">{copyStatus}</span>
-          {seal.timestampReceipt && <a className="text-primary underline" href={`${forwardApi}/${seal.id}/ots`}>OpenTimestamps receipt (.ots) · verify independently</a>}
         </div>}
       </Card>
       {query.data && <ForwardTest forward={query.data.forward} />}

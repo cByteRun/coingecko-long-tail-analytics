@@ -6,7 +6,9 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
-- **Proof & Trust** — `/proof` shows the locked forward grades, hash and timestamp receipts, CSV and JSON downloads, the calculation map and documented test fixtures. `pnpm validate:proof` regenerates the evidence from both specs and a full Vitest run.
+- **CoinGecko source audit** — `pnpm validate:source` checks SHA-256 inputs and independently replays pool selection, reference Exit Capacity, wallet sides, liquidity changes first-read states, detector signals, trade samples, pool depth and F1 forward grades. A frozen source panel records later reads of the same eight pools and reports gaps in CoinGecko coverage.
+
+- **Proof & Trust** — `/proof` shows the locked forward grades, SHA-256 verification against the lock ledger, CSV and JSON downloads, the calculation map and documented test fixtures. `pnpm validate:proof` regenerates the evidence from both specs and a full Vitest run.
 
 - **Focused share cards** — Wallet Check shares public token and reserve evidence from the checked snapshot, Daily Research shares its published trending Zombie count, and Survival Study exports the selected minimum-age launchpad comparison with a pinned evidence link.
 
@@ -96,6 +98,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 ### Removed
 
 - **Breaking:** `GET /api/tokens/:mint` dropped the Autopsy `narrative` and `summary` fields. The recorded reason is available as `token.why`, the move reason as `lastMove.reason` and rule distances as `margins`.
+
+- **Breaking:** Proof & Trust retired the `/api/proof/forward/:id/ots` download and the `timestampReceipt` field. The Solana forward evidence still includes the original JSON, ledger and SHA-256 verification.
 
 ## 2026-12-15
 

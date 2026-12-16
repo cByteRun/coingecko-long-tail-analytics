@@ -203,11 +203,11 @@ describe('published forward artifacts', () => {
     expect(response.status).toBe(200);
     const manifest = await response.json();
     const seal = manifest.seals.find(({ id }: { id: string }) => id === '2026-12-13T1421Z');
-    expect(seal).toMatchObject({ hashMatches: true, timestampReceipt: true, tokens: 727 });
+    expect(seal).toMatchObject({ hashMatches: true, tokens: 727 });
     const download = await app.request(`/api/proof/forward/${seal.id}/json`);
     expect(download.headers.get('content-disposition')).toContain('attachment');
     expect(createHash('sha256').update(new Uint8Array(await download.arrayBuffer())).digest('hex')).toBe(seal.sha256);
-    expect((await app.request(`/api/proof/forward/${seal.id}/ots`)).status).toBe(200);
+    expect((await app.request(`/api/proof/forward/${seal.id}/ots`)).status).toBe(404);
     expect((await app.request('/api/proof/forward/ledger/json')).status).toBe(404);
   });
 

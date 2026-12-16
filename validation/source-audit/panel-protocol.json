@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "methodology": "v0.14",
+  "population": "Fixed control mints and pools for paired reads. Discovery pages are a rolling sample and are reported separately.",
+  "missing": "Report missing or failed endpoints and incomplete windows as unread. Preserve the locked denominator.",
+  "rules": {
+    "POOL-01": "Page scope and mint before capture. Compare the selected pool against source reserve and activity on the next capture. Re-read the pinned address separately from any new selection.",
+    "LIQ-01": "Lock mint and pool at baseline. Collect the raw pair 5\u20137h apart and recompute change and both ranks over the frozen universe. For predictive validation use the prospective Outflow/Inflow versus Steady cohorts in F2.",
+    "LIQ-02": "Lock pool type and baseline reserve and price. At the second read compare depth to a matched liquidity event window when available. Use F3 for the distinct claim about whether previously depleted pools fade.",
+    "LIQ-03": "Lock the raw pairs, state inputs and full exposure set before testing backed coverage and hot ranks. Report fresh reserve outcomes by locked marker only after registering denominators and the comparator.",
+    "EXIT-01": "Freeze the position basis and pool reserve. Re-read the same pool and recompute the share and band. The eight-pool control lock covers the fixed position.",
+    "POOL-02": "Freeze competing pool addresses and split time. Collect complete equal OHLCV windows and compare independent per-pool volume share shifts.",
+    "POOL-03": "Freeze the selected pool and public peer scope. Re-read reserves for each address, recalculate totals, missing coverage and the position ladder.",
+    "LIQ-04": "Freeze rule precedence, same-pool baselines and scope for event and trade reads. Check the verdict on the next complete reading, preserving estimated and recorded evidence types.",
+    "STATE-01": "Freeze the source fields and per-signal thresholds. Apply independent signal tests to the next untouched observation and check evidence codes and unread inputs.",
+    "STATE-02": "Freeze state and reasons before a subsequent CoinGecko reading per F1/F2. Independently classify the original state when the raw preceding inputs are available.",
+    "TRADE-01": "Freeze buyer, seller and unique wallet rules. Run the independent union and overlap check on the next pool read.",
+    "TRADE-02": "Freeze pool, UTC bounds and pagination contract. Sum returned trade USD by public address and check independent rank, coverage and final denominator after window close.",
+    "TRADE-03": "Freeze the qualifying window and entries. Fetch the next complete trade and holders readings and check the same entries against held-size and reserve requirements.",
+    "TRADE-04": "Freeze move time, pool and matched nonoverlapping windows. Independently compare totals and aligned address activity after both windows close.",
+    "STATE-03": "Freeze the applicable threshold, prior values and margin. Check the margin separately from whether the next reading met the condition for a move.",
+    "HIST-01": "Freeze eligible moves. Score each against its first subsequent observation under the inclusion rules for unread outcomes.",
+    "HIST-02": "Freeze previous states, scope and eligible depth group. Build the transition matrix from the later observations and check denominator conservation.",
+    "WALLET-01": "Use a public control portfolio with authorized publication or a private local artifact. Freeze mint, position and basis. Re-read pool evidence and compare grade and checked-value weights.",
+    "WALLET-02": "Freeze a public audit list of mints before collection. Compare matched, missing and flagged counts on the next captured token list.",
+    "COHORT-01": "Freeze observed launch membership, attribution and age rules. Re-read the same member set and count eligible Active and classified mints per age and launchpad.",
+    "COHORT-02": "Freeze Trending membership, publication date and earlier comparator. Recompute the edition counts and preserve the original observation time through later retrieval and export.",
+    "VAL-01": "Freeze outcome fields, window, hypotheses and thresholds. Verify SHA-256 and independently grade the later read. F1 counts and probabilities replay.",
+    "HIST-03": "Freeze prior markers, state and matched cohort. Count later Active, faded and unread observations. The existing F2/F3 comparisons register separate outcome rules.",
+    "COHORT-03": "Freeze segment metadata, move window and Trending membership. Check denominators and watch ranks on a later held-out snapshot under that scope."
+  }
+}

@@ -26,6 +26,10 @@
     "validate:flows": "node scripts/flow-check.ts",
     "validate:controls": "node --env-file-if-exists=.env scripts/controls.ts",
     "validate:links": "node --env-file-if-exists=.env scripts/link-check.ts",
+    "validate:source": "python3 scripts/source-audit.py",
+    "validate:source:capture": "node --env-file-if-exists=.env scripts/source-capture.ts",
+    "validate:source:follow-up": "node --env-file-if-exists=.env scripts/source-follow-up.ts",
+    "validate:source:panel": "node --env-file-if-exists=.env scripts/source-panel.ts",
     "validate:proof": "node scripts/export-proof.ts"
   },
   "dependencies": {

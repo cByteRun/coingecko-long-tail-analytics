@@ -31,6 +31,10 @@ Run `pnpm test` for the full suite or `pnpm exec vitest run --root . test/math-s
 | [HIST-03](MATH_SPEC.md#hist-03) · Earlier flow/Golden/Exit markers and later state | The fade denominator includes only read outcomes. The UI reports unread separately and scales segments by the read denominator. | [Flow outcomes](../server/lifecycle/liquidity.ts), [Golden retention](../server/lifecycle/retention.ts) | [FlowTrackBars](../web/src/components/liquidity.tsx), [GoldenHoldCard](../web/src/components/golden.tsx) | UI · [math-spec-evidence](../test/math-spec-evidence.test.tsx) checks both bar widths and the visible denominator. Logic · [liquidity](../test/liquidity.test.ts), [retention](../test/retention.test.ts). |
 | [COHORT-03](MATH_SPEC.md#cohort-03) · Scoped transitions and trending metrics | Segment move comparisons use the corresponding view denominator. Watch ranks preserve snapshot scope and sample evidence. | [Segment view](../server/views/segments.ts), [watch ranks](../server/copy/watch.ts) | [Market Pulse segments](../web/src/screens/MarketPulse.tsx), [WatchCard](../web/src/screens/Screener.tsx) | Logic · [segments](../test/segments.test.ts), [watch](../test/watch.test.ts), [analytics-invariants](../test/analytics-invariants.test.ts). |
 
+## Independent source evidence
+
+[CoinGecko source audit](SOURCE_AUDIT.md) tracks independent replay and prospective evidence for every calculation ID. Run `pnpm validate:source` to verify the frozen SHA-256 inputs and compare the reference with the production calculation. The results distinguish source-field replay, normalized observation replay and later market outcomes.
+
 ## Four or five business invariants per calculation
 
 Each link names an executable case. The calculation and rule determine what the assertion measures. The user question determines which misleading interpretation the fixture should expose, such as treating a price-driven reserve move as an LP event or counting unread tokens as fades. The delivery matrix above records the evidence destination and identifies which cases verify rendered or serialized evidence.

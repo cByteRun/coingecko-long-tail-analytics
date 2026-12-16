@@ -1,0 +1,70 @@
+{
+  "rules": "CG-C1-forward-v1",
+  "sourceFile": "2026-12-16T180520.831Z-71984ff87e60ca8acd2d61726270c64bda83edcd6c87cae0c51a9dd22ea2f9de.json",
+  "sourceSha256": "71984ff87e60ca8acd2d61726270c64bda83edcd6c87cae0c51a9dd22ea2f9de",
+  "asOf": "2026-12-16T18:05:24.424Z",
+  "horizons": [
+    24,
+    48
+  ],
+  "graceHours": 12,
+  "outcome": {
+    "expected": "No re-read control pool fades; the fixed $1000 Exit level stays High.",
+    "fadeReserveFloorUsd": 1000,
+    "fadeReserveDrop": 0.5,
+    "zeroSwapsAlsoFades": true,
+    "exitHighMaxShare": 0.1,
+    "positionUsd": 1000,
+    "requiresBothSwapSidesAndReserve": true
+  },
+  "pools": [
+    {
+      "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      "pool": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+      "reserveUsd": 1224117.2068,
+      "exit": "High"
+    },
+    {
+      "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "pool": "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9",
+      "reserveUsd": 187228.7789,
+      "exit": "High"
+    },
+    {
+      "mint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+      "pool": "EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx",
+      "reserveUsd": 2978882.6194,
+      "exit": "High"
+    },
+    {
+      "mint": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+      "pool": "6UmmUiYoBjSrhakAobJw8BvkmJtDVxaeBtbt7rxWo1mg",
+      "reserveUsd": 5035634.6328,
+      "exit": "High"
+    },
+    {
+      "mint": "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
+      "pool": "9n3dSLrERZQp95dHXywft7xV8D8xnGFLaUHtEhQVaXaC",
+      "reserveUsd": 234723.5852,
+      "exit": "High"
+    },
+    {
+      "mint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
+      "pool": "G2FiE1yn9N9ZJx5e1E2LxxMnHvb1H3hCuHLPfKJ98smA",
+      "reserveUsd": 419865.7753,
+      "exit": "High"
+    },
+    {
+      "mint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+      "pool": "FRhB8L7Y9Qq41qZXYLtC2nw8An1RJfLLxRF2x9RwLLMo",
+      "reserveUsd": 1787976.4428,
+      "exit": "High"
+    },
+    {
+      "mint": "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE",
+      "pool": "2p7nYbtPBgtmY69NsE8DAW6szpRJn7tQvDnqvoEWQvjY",
+      "reserveUsd": 543511.2457,
+      "exit": "High"
+    }
+  ]
+}

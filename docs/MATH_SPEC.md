@@ -64,6 +64,8 @@ Token Screener’s selected-token preview uses the same snapshot evidence in the
 
 **Evidence boundaries.** The wallet calculations classify observed address activity. “Large entry” refers to buys scaled to pool reserve and sells in a documented window. Entropy, whale or bot identity, wash-trade attribution, free-float capture and trader PnL have no implemented calculation here. The trade window covers the trades CoinGecko lists, with a sample label when incomplete. HIST-03 compares stored liquidity outcomes and VAL-01 grades registered outcomes against fresh pool reads. COHORT-01 measures launch activity by age. HIST-02 and VAL-01 use different outcome definitions and carry their own denominators.
 
+[Independent source audit](SOURCE_AUDIT.md) records which IDs have a reference calculation on real evidence, their input digests and the prospective evidence required per ID.
+
 ## Keeping this spec current
 
 1. **Find the existing ID.** Start with the user question and the result that answers it. Update its row when the source, denominator, time window, rule, coverage, claim, API field or UI destination changes. Reuse the ID on every screen or export showing the same result. Add an ID for a distinct result with its own interpretation.

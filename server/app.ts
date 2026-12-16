@@ -94,7 +94,7 @@ app.get('/api/proof/forward/:id/:kind', (c) => {
   const { id, kind } = c.req.param();
   const path = forwardArtifact(id, kind);
   if (!path) return c.notFound();
-  c.header('content-type', kind === 'ots' ? 'application/octet-stream' : 'application/json');
+  c.header('content-type', 'application/json');
   c.header('content-disposition', `attachment; filename="${path.split('/').at(-1)}"`);
   return c.body(new Uint8Array(readFileSync(path)));
 });

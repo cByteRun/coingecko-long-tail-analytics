@@ -60,7 +60,7 @@ Who traded is counted, never named: no wallet is called a whale, a bot or an ins
 | Move Confirmation over the stored history | 1,457 of 2,131 moves held at the next snapshot. The weak move (Alive → Declining) was found and its rule fixed in v0.11: moves that went back fell from 349 to 20 on the reclassified history | Next snapshot |
 | Controls: 8 deep markets (JUP, BONK, WIF, RAY, PYTH, JTO, POPCAT, ORCA), expectations hashed before scoring | 8 of 8 read Alive with Exit High (fresh recording 2026-12-13 16:04 UTC); none Zombie or Dormant | One snapshot |
 | Snapshot audit | 1,338 of 1,338 states on the 2026-12-13 14:03 UTC snapshot match the Methodology oracle, with every count and text | One snapshot |
-| Forward Test | 727 states locked 2026-12-13 14:21 UTC with SHA-256 and an OpenTimestamps proof. Both grades re-read 727 of 727 pools. Neither hypothesis was supported at 24.5h or 48.2h. Select either horizon in **Proof & Trust**. [Results](docs/VALIDATION.md#locks-and-grades) | 24h, 48h |
+| Forward Test | 727 states locked 2026-12-13 14:21 UTC with SHA-256 recorded in the lock ledger. Both grades re-read 727 of 727 pools. Neither hypothesis was supported at 24.5h or 48.2h. Select either horizon in **Proof & Trust**. [Results](docs/VALIDATION.md#locks-and-grades) | 24h, 48h |
 
 Known limit: a reserve hovering near the 30% drop cutoff can flip a token between Alive and Declining. See [Moves that flip](docs/READING_GUIDE.md#moves-that-flip).
 
