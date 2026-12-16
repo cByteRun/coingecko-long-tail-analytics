@@ -250,6 +250,17 @@ export interface Transition {
   poolCreatedAt: string | null;
   /** Metric pairs from the observation before the move and the one at it, formatted on the server. */
   changes?: { label: string; before: string; after: string }[];
+  /** Historical pool evidence requested by Lifecycle Feed. */
+  moveEvidence?: FeedMoveEvidence;
+}
+
+export interface FeedMoveEvidence {
+  beforeAt: string | null;
+  pool: string | null;
+  comparison: 'same-pool' | 'pool-changed' | 'unavailable';
+  measures: { key: 'reserve' | 'wallets' | 'turnover'; before: number | null; at: number | null }[];
+  signals: Signal[];
+  largeEntries: { held: number; of: number; setupAt: string; through: string } | null;
 }
 
 /** GET /api/feed: newest moves between classified states with the reason recorded at the move and the next snapshot's outcome. */

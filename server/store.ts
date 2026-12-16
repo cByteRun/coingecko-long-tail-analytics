@@ -1,9 +1,10 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { methodology } from '../shared/methodology.ts';
-import type { ExitLevel, Meta, Metrics, OutcomeTable, Sector, Signal, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
+import type { ExitLevel, FeedMoveEvidence, Meta, Metrics, OutcomeTable, Sector, Signal, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
 import { cleanArchivedEvidence, legacyCode, stateReason, stateShort, transitionDetail } from './copy/narratives.ts';
 import { format, slot, type Slot } from './copy/render.ts';
 import { poolAge, zombieSignals } from './detectors/zombie.ts';
+import { entryHolds } from './lifecycle/flow.ts';
 import { moveCheck, type MoveCheck } from './lifecycle/confirm.ts';
 import type { HoldPick } from './lifecycle/retention.ts';
 import { sourceMode } from './coingecko.ts';
@@ -196,20 +197,45 @@ function metricPairs(before: Metrics, after: Metrics, beforeScore: number, after
     .map(([label, a, b]) => ({ label, before: format(a), after: format(b) }));
 }
 
+export function feedMoveEvidence(before: Metrics | null, at: Metrics, beforeAt: string | null, signals: Signal[]): FeedMoveEvidence {
+  const comparison = before?.pool && at.pool ? before.pool === at.pool ? 'same-pool' : 'pool-changed' : 'unavailable';
+  const earlier = comparison === 'same-pool' ? before : null;
+  const turnover = (metrics: Metrics | null) => metrics?.reserveUsd && metrics.reserveUsd > 0 && metrics.volume.h24 != null
+    ? metrics.volume.h24 / metrics.reserveUsd : null;
+  const golden = at.golden;
+  return {
+    beforeAt,
+    pool: at.pool ?? null,
+    comparison,
+    measures: [
+      { key: 'reserve', before: earlier?.reserveUsd ?? null, at: at.reserveUsd },
+      { key: 'wallets', before: earlier?.wallets.h24 ?? null, at: at.wallets.h24 },
+      { key: 'turnover', before: turnover(earlier), at: turnover(at) },
+    ],
+    signals,
+    largeEntries: golden?.complete && golden.entries.length ? {
+      held: golden.entries.filter(entryHolds).length,
+      of: golden.entries.length,
+      setupAt: golden.setupAt,
+      through: golden.to,
+    } : null,
+  };
+}
+
 /** `classified` keeps moves between two classified states: a first classification out of Unknown, or a fall into it, is a data gap, not a lifecycle move. */
-export async function recentTransitions(limit: number, since?: Date, mint?: string, until?: Date, classified = false): Promise<Transition[]> {
+export async function recentTransitions(limit: number, since?: Date, mint?: string, until?: Date, classified = false, includeFeedEvidence = false): Promise<Transition[]> {
   const database = await db();
   const result = await database.execute<{
     mint: string; from_state: State; to_state: State; as_of: string; reason: string;
     symbol: string; name: string; image: string | null; pool_created_at: string | null;
-    metrics: Metrics | null; score: number | null;
+    metrics: Metrics | null; score: number | null; signals: Signal[] | null;
     before_at: string | null; before_metrics: Metrics | null; before_score: number | null;
   }>(sql`
     select tr.mint, tr.from_state, tr.to_state, tr.as_of, tr.reason, t.symbol, t.name, t.image, t.pool_created_at,
-      current.metrics, current.score, previous.as_of as before_at, previous.metrics as before_metrics, previous.score as before_score
+      current.metrics, current.score, current.signals, previous.as_of as before_at, previous.metrics as before_metrics, previous.score as before_score
     from transitions tr join tokens t on t.mint = tr.mint
     left join lateral (
-      select metrics, score from token_states s where s.mint = tr.mint and s.as_of = tr.as_of limit 1
+      select metrics, score, ${includeFeedEvidence ? sql`signals` : sql`null::jsonb as signals`} from token_states s where s.mint = tr.mint and s.as_of = tr.as_of limit 1
     ) current on true
     left join lateral (
       select as_of, metrics, score from token_states s where s.mint = tr.mint and s.as_of < tr.as_of order by s.as_of desc limit 1
@@ -227,6 +253,10 @@ export async function recentTransitions(limit: number, since?: Date, mint?: stri
       row.metrics && row.score != null ? { metrics: row.metrics, score: row.score } : null),
     marketCapUsd: row.metrics?.marketCapUsd ?? row.metrics?.fdvUsd ?? null, volume24h: row.metrics?.volume?.h24 ?? null,
     poolCreatedAt: row.pool_created_at ? new Date(row.pool_created_at).toISOString() : null,
+    ...(includeFeedEvidence && row.metrics ? {
+      moveEvidence: feedMoveEvidence(row.before_metrics, row.metrics, row.before_at ? new Date(row.before_at).toISOString() : null,
+        (row.signals ?? []).map((signal) => ({ ...signal, evidence: cleanArchivedEvidence(signal.evidence) }))),
+    } : {}),
     changes: row.before_metrics && row.metrics && row.before_score != null && row.score != null
       ? metricPairs(row.before_metrics, row.metrics, row.before_score, row.score) : [],
   }));

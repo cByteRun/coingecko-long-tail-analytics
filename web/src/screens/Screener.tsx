@@ -278,7 +278,7 @@ function Distribution({ rows }: { rows: TokenRow[] }) {
   const other = counts.slice(3).reduce((sum, row) => sum + row.value, 0);
   const legend = [...top.map((row) => ({ label: row.state, value: row.value, color: stateColor[row.state] })), ...(other ? [{ label: 'Other', value: other, color: '#7d8c85' }] : [])];
   return (
-    <Card className="h-full">
+    <Card id="screener-state-distribution" className="h-full">
       <CardHeader><CardTitle className="text-[15px]"><Activity className="size-4 text-primary" /> State Distribution <span className="font-normal text-foreground/80">(Filtered Set)</span> <InfoTip>Lifecycle states of the tokens that pass the active filters.</InfoTip></CardTitle></CardHeader>
       <CardContent className="mt-3 flex flex-1 flex-wrap items-center gap-x-5 gap-y-3">
         <div className="relative h-[120px] w-[120px] shrink-0">
@@ -302,7 +302,7 @@ function SegmentHeader({ params, asOf }: { params: URLSearchParams; asOf: string
     .filter(Boolean).join(' · ') || (params.get('movedTo') ? `Moves to ${params.get('movedTo')}` : 'Lifecycle moves');
   const scope = params.get('trending') === 'watch' ? 'Tokens to watch' : params.get('trending') ? 'CoinGecko Trending' : 'All observed tokens';
   return (
-    <section aria-label="Segment" className="panel-glow flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-3.5">
+    <section id="screener-segment" aria-label="Segment" className="panel-glow flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-3.5">
       <h2 className="text-[20px] leading-tight font-semibold">{name}</h2>
       <p className="text-[12.5px] text-muted-foreground">
         {scope} · snapshot {dateTime(asOf)} UTC · {since ? `moves since ${dateTime(since)} UTC` : 'moves in the 24h before the snapshot'}
@@ -333,7 +333,7 @@ function SegmentSummary({ rows }: { rows: TokenRow[] }) {
   const held = list.reduce((total, pair) => total + pair.held, 0);
   const single = list.length === 1 ? list[0] : null;
   return (
-    <Card className="h-full">
+    <Card id="screener-segment-moves" className="h-full">
       <CardHeader className="flex-col items-start gap-0">
         <CardTitle className="text-[15px]"><ArrowRightLeft className="size-4 text-primary" /> This segment&apos;s moves <InfoTip>Tokens in the current view whose state moved in the 24h before the snapshot, the moves a later snapshot read again, and those that kept the new state there (Move confirmation). Counts the newest move per token.</InfoTip></CardTitle>
         <CardDescription>{single ? <>{single.from} → {single.to} in this view</> : 'Moves between states in this view, last 24h'}</CardDescription>
@@ -775,7 +775,7 @@ export function Screener() {
             {segment && rows.length > 1 && <DexLiquidityMap rows={rows} selected={active} onPick={inspect}
               action={data.snapshotId != null && !watching && <DexMapShareButton snapshot={data.snapshotId} mints={rows.map((row) => row.mint)} query={params.toString()} />}
               onDex={(dex) => { const next = new URLSearchParams(params); next.set('dex', dex); update(next); }} />}
-            {!segment && <section className="rounded-xl border bg-card p-3" aria-label="Research presets">
+            {!segment && <section id="screener-presets" className="rounded-xl border bg-card p-3" aria-label="Research presets">
               <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Research presets <span className="font-normal text-muted-foreground">· tokens in this snapshot</span></h2>
               {/* Columns follow the section's own width, which the side panel narrows, not the window's. */}
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15.5rem),1fr))] gap-3">
@@ -812,7 +812,7 @@ export function Screener() {
               <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12.5px] text-muted-foreground hover:text-foreground"><ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Whole Solana market context, not this segment</summary>
               <div className="mt-2"><MarketContext data={data} rows={rows} /></div>
             </details>
-            <Card className="min-w-0">
+            <Card id="screener-results" className="min-w-0">
               <CardHeader className="pb-2">
                 <CardTitle>Tokens <span className="font-normal num">({count(rows.length)})</span> <InfoTip>Anomaly Score counts zombie signals out of 5. Exit Capacity is the level of a {usd(methodology.positionProbeUsd)} position against the main pool reserve: High up to {Math.round(methodology.exit.high * 100)}%, Medium up to {Math.round(methodology.exit.medium * 100)}%, Low above. Estimate by reserve, not an execution simulation. {flowDefinition}</InfoTip></CardTitle>
                 <div className="flex flex-wrap items-center gap-2">

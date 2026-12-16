@@ -79,7 +79,7 @@ function AddressForm({ onAddress, pending }: { onAddress: (address: string) => v
 
 function Start({ onAddress, pending, error }: { onAddress: (address: string) => void; pending: boolean; error: string | null }) {
   return (
-    <section className="panel-glow grid gap-6 px-4 py-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <section id="wallet-start" className="panel-glow grid gap-6 px-4 py-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-[14px] font-semibold text-primary"><WalletIcon className="size-4" /> Check a Solana wallet</p>
         <h2 className="mt-1.5 text-[26px] leading-[1.15] font-bold tracking-tight">Which of your tokens are still trading, and how large is each position against its pool?</h2>
@@ -148,7 +148,7 @@ function Summary({ data, address, onReset, onSelect, onFilter }: { data: WalletC
   const byMint = new Map(data.holdings.map((holding) => [holding.mint, holding]));
   const pick = (mints: string[]) => mints.map((mint) => byMint.get(mint)!).filter(Boolean);
   return (
-    <section className="panel-glow grid gap-5 px-4 py-5 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,560px)]">
+    <section id="wallet-summary" className="panel-glow grid gap-5 px-4 py-5 sm:px-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,560px)]">
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-primary">
           <Sparkles className="size-4" /> Wallet {addressLabel(address)}
@@ -211,7 +211,7 @@ function ReadDetails({ data }: { data: WalletCheck }) {
   const points = data.narrative.points;
   if (!points.length) return null;
   return (
-    <section className="panel px-4 py-3">
+    <section id="wallet-reads" className="panel px-4 py-3">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full cursor-pointer items-center gap-2 text-left text-[13px] font-semibold">
         <Info className="size-4 text-primary" /> What the check read <span className="text-[12px] font-normal text-muted-foreground">{points.length} findings · moves, state mix, largest position and what was left out</span>
         <ChevronDown className={cn('ml-auto size-4 transition', open && 'rotate-180')} />
@@ -286,7 +286,7 @@ function Mixes({ data }: { data: WalletCheck }) {
   const moved = data.holdings.filter((holding) => holding.move && data.meta.asOf
     && Date.parse(data.meta.asOf) - Date.parse(holding.move.at) <= methodology.wallet.movedHours * 3600000);
   return (
-    <div className="grid gap-3 lg:grid-cols-3">
+    <div id="wallet-mix" className="grid gap-3 lg:grid-cols-3">
       <Card className={cn(moved.length > 0 && 'border-[#f5c84c]/45')}>
         <CardHeader className="flex-col items-start gap-0">
           <CardTitle>Changed State <InfoTip>Holdings whose token moved between lifecycle states in the {methodology.wallet.movedHours}h before the snapshot, with the share of the checked value they hold. Live reads have no history and never count.</InfoTip></CardTitle>
@@ -678,7 +678,7 @@ function HoldingPreview({ holding, snapshotId, onClose, modal }: { holding: Wall
 
 function Notes({ data }: { data: WalletCheck }) {
   return (
-    <Card>
+    <Card id="wallet-notes">
       <CardHeader><CardTitle className="text-[16px]"><Info className="size-4 text-primary" /> How to read this</CardTitle></CardHeader>
       <CardContent className="mt-2 grid gap-3 md:grid-cols-3">
         {data.narrative.notes.map(({ label, text }) => <p key={label} className="text-[13px] leading-snug"><b>{label}</b> <Marked text={text} /></p>)}

@@ -378,7 +378,12 @@
   /* Footer ticker with the snapshot's findings. */
   .insight-ticker { height: var(--ticker-h); }
   /* Off-screen feed tiles skip style, layout and paint until they scroll near the viewport. */
-  .feed-tile { content-visibility: auto; contain-intrinsic-size: auto 230px; }
+  .feed-tile {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 440px;
+    box-shadow: inset 2px 0 0 var(--feed-state);
+    background-image: radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--feed-state) 11%, transparent), transparent 70%);
+  }
   .ticker-source { background: linear-gradient(90deg, #14f19514, transparent); }
   .ticker-viewport {
     overflow: hidden;
@@ -614,10 +619,14 @@
 }
 @media (prefers-reduced-motion: reduce) { .hash-target { animation: none; outline: 2px solid var(--primary); outline-offset: 2px; } }
 
-.token-section-nav { top: var(--chrome-h); }
+.token-section-nav { top: var(--section-nav-top); }
 
 @media (width < 64rem) {
-  html:has(.token-section-nav) { scroll-padding-top: calc(var(--chrome-h) + 58px); }
+  html:has(.token-section-nav) {
+    --section-nav-top: var(--header-h);
+    scroll-padding-top: calc(var(--section-nav-top) + 58px);
+  }
+  html:has(.pulse-bar) { --section-nav-top: var(--chrome-h); }
 }
 
 @media (width < 80rem) {

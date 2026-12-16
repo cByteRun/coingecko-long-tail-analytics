@@ -17,6 +17,12 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Lifecycle Feed move cards** — compare wallets, pool reserve and 24h turnover at the move, review the stored detector checks, and open the pinned verdict. The next observation and latest Liquidity Flow have their own labels.
+
+- **Section navigation and Feed integrations** — the index includes more of each screen’s evidence, including This segment’s moves, State Distribution and Liquidity by DEX in Token Screener. Lifecycle Feed uses labeled GeckoTerminal and Solscan buttons with their provider marks.
+
+- **On this screen** — every screen highlights the current section as readers scroll. The section links stay in the desktop left rail and in a swipeable bar below the snapshot metrics on phones.
+
 - **Token Screener preview** — on narrow screens, token cards put labeled GeckoTerminal and Solscan links with their logos below the token name, and give Share and Open Autopsy dedicated buttons. Tapping the card opens a scrollable evidence dialog. Wide screens keep the side panel.
 
 - **Wallet Check holding detail** — tapping a holding opens its grade reasons, reserve and lifecycle evidence in a scrollable dialog on narrow screens. Closing it returns to the same place in the holdings list.

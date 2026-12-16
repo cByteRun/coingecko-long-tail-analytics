@@ -22,9 +22,9 @@ export function Feed() {
         <Button variant="outline" asChild><Link to="/pulse#liquidity-map"><Droplets /> Liquidity map</Link></Button>
         <Button variant="outline" asChild><Link to="/research"><FileText /> Daily Research</Link></Button>
       </PageHeader>
-      {liquidity?.read ? <section className="panel flex flex-wrap items-center justify-between gap-2 px-4 py-3" aria-labelledby="feed-pool-context">
+      {liquidity?.read ? <section id="feed-pool-context" className="panel flex flex-wrap items-center justify-between gap-2 px-4 py-3" aria-labelledby="feed-pool-context-title">
         <div>
-          <h2 id="feed-pool-context" className="text-sm font-semibold">Market context for these moves</h2>
+          <h2 id="feed-pool-context-title" className="text-sm font-semibold">Market context for these moves</h2>
           <p className="text-xs text-muted-foreground">Reserve changes across observed Solana pools · {liquidity.hours}h window</p>
         </div>
         <div className="flex flex-wrap gap-2">

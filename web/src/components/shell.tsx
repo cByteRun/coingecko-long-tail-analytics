@@ -1,3 +1,4 @@
+import { SectionNav, useSectionIndex } from '@/components/section-nav';
 import { findingPath } from '@/components/path';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -380,9 +381,12 @@ function scrollToHash(id: string, samePage: boolean) {
 
 export function Shell() {
   const [search, setSearch] = useState(false);
-  const { hash, pathname, search: routeSearch } = useLocation();
+  const { hash, key, pathname, search: routeSearch } = useLocation();
   const watchlist = pathname === '/screener' && new URLSearchParams(routeSearch).has('watch');
   const anchorSearch = hash ? routeSearch : '';
+  const anchorKey = hash ? key : '';
+  const content = useRef<HTMLDivElement>(null);
+  const sectionIndex = useSectionIndex(content);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearch(true); }
@@ -396,15 +400,19 @@ export function Shell() {
     lastPath.current = pathname;
     if (!hash) { window.scrollTo({ top: 0 }); return; }
     return scrollToHash(hash.slice(1), samePage);
-  }, [hash, pathname, watchlist, anchorSearch]);
+  }, [hash, pathname, watchlist, anchorSearch, anchorKey]);
   return (
     // On Token Autopsy the moving market ticker would compete with the token's evidence, so it is left out.
     <div className="workspace-shell min-h-screen" style={pathname.startsWith('/autopsy') ? { '--ticker-h': '0px' } as React.CSSProperties : undefined}>
       <div aria-hidden="true" className="workspace-ambient" />
       <TopBar onSearch={() => setSearch(true)} />
       <div className="flex">
-        <InsightRail />
-        <main data-screen={pathname.split('/')[1]} className="relative min-w-0 flex-1 px-3 pt-4 pb-[calc(var(--ticker-h)+2rem)] sm:px-5"><PulseBar /><Outlet /></main>
+        <InsightRail currentSection={sectionIndex.current} sectionNav={<SectionNav index={sectionIndex} />} />
+        <main data-screen={pathname.split('/')[1]} className="relative min-w-0 flex-1 px-3 pt-4 pb-[calc(var(--ticker-h)+2rem)] sm:px-5">
+          <PulseBar />
+          <SectionNav index={sectionIndex} mobile />
+          <div ref={content}><Outlet /></div>
+        </main>
       </div>
       {!pathname.startsWith('/autopsy') && <InsightTicker />}
       <MobileAttribution />

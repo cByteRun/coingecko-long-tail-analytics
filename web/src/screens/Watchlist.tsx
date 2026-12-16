@@ -26,7 +26,7 @@ function WatchlistCheck() {
   const tokens = useTokens(undefined, undefined, undefined, watch.length > 0);
   if (!watch.length) {
     return (
-      <Card><CardHeader className="flex-col items-start gap-0"><CardTitle className="flex items-center gap-2"><Star className="size-4 text-primary" /> Your watchlist</CardTitle>
+      <Card id="watchlist-check"><CardHeader className="flex-col items-start gap-0"><CardTitle className="flex items-center gap-2"><Star className="size-4 text-primary" /> Your watchlist</CardTitle>
         <CardDescription>Star tokens in Token Screener or Token Autopsy and this check reads them from every new snapshot: state, last move and a {usd(methodology.positionProbeUsd)} position against the pool.</CardDescription></CardHeader>
         <CardContent className="mt-2"><Link to="/screener" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">Open Token Screener <ArrowUpRight className="size-3.5" /></Link></CardContent>
       </Card>

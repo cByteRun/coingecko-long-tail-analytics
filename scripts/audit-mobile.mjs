@@ -120,7 +120,8 @@ try {
     for (const [width, height] of sizes) {
       await cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile: width < 1024, deviceScaleFactor: 1 });
       const url = route === 'autopsy' && process.env.MOBILE_AUDIT_AUTOPSY
-        ? new URL(process.env.MOBILE_AUDIT_AUTOPSY, base).href : `${base}/${route}`;
+        ? new URL(process.env.MOBILE_AUDIT_AUTOPSY, base).href
+        : `${base}/${route}${route === 'screener' ? process.env.MOBILE_AUDIT_SCREENER_QUERY ?? '' : ''}`;
       const navigation = await cdp('Page.navigate', { url });
       if (navigation.errorText) throw new Error(navigation.errorText);
       const ready = {
@@ -154,6 +155,148 @@ try {
         if (process.env.MOBILE_AUDIT_DOM_ONLY) return;
         const shot = await cdp('Page.captureScreenshot', { format: 'png' });
         await writeFile(join(output, `${route}-${entry.viewport}-${suffix}.png`), Buffer.from(shot.data, 'base64'));
+      }
+      if (route === 'feed' && process.env.MOBILE_AUDIT_FEED_CARDS === '1') {
+        if (loaded !== true) throw new Error(loaded);
+        const card = "document.querySelector('#feed-all-moves').parentElement.querySelector('.feed-tile:has(h4)')";
+        await until(() => evaluate(`!!(${card})`), 'No move card with stored evidence');
+        await evaluate(`(() => {
+          const top = ${card}.getBoundingClientRect().top - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+          scrollTo(0, scrollY + top);
+        })()`);
+        await until(() => evaluate(`(() => {
+          const tile = ${card};
+          return /Pool reserve/.test(tile.innerText) && /Trading wallets/.test(tile.innerText) &&
+            /volume ÷ reserve/.test(tile.innerText) && /Next observation/.test(tile.innerText) &&
+            !!tile.querySelector('a[href*="geckoterminal.com"] img') && !!tile.querySelector('a[href*="solscan.io"] img');
+        })()`), 'Feed card did not show at-move measures, outcome and provider links');
+        await screenshot('move-card');
+        await evaluate(`${card}.querySelector('details summary').click()`);
+        await until(() => evaluate(`!!${card}.querySelector('details[open] a[href$="#token-evidence"]')`), 'Detector did not expand');
+        await evaluate(`${card}.querySelector('details').scrollIntoView({block: 'center'})`);
+        await screenshot('move-detector');
+        await evaluate(`${card}.querySelector('details:last-child summary').click()`);
+        await until(() => evaluate(`[...${card}.querySelectorAll('details[open] button')].some(button => button.textContent.includes('Share move'))`), 'Share controls did not expand');
+        await evaluate(`${card}.querySelector('details:last-child').scrollIntoView({block: 'center'})`);
+        await screenshot('move-sharing');
+        await evaluate(`[...${card}.querySelectorAll('details[open] button')].find(button => button.textContent.includes('Share move')).click()`);
+        await until(() => evaluate(`(() => {
+          const dialog = document.querySelector('[role="dialog"]');
+          const preview = dialog?.querySelector('img[alt="Share card"]');
+          const draft = dialog?.querySelector('a[href*="x.com/intent/tweet"]');
+          return preview?.naturalWidth === 1200 && preview.naturalHeight === 675 &&
+            /CoinGecko/.test(new URL(draft?.href ?? location.href).searchParams.get('text') ?? '');
+        })()`), 'Move share PNG and attributed X draft did not load');
+        await screenshot('move-share-preview');
+        await evaluate(`document.querySelector('[role="dialog"] [data-slot="dialog-close"]').click()`);
+        await until(() => evaluate(`!document.querySelector('[role="dialog"]')`), 'Share dialog did not close');
+        await evaluate(`${card}.querySelector('a[href$="#move-verdict"]').click()`);
+        await until(() => evaluate(`location.pathname.startsWith('/autopsy/') && new URLSearchParams(location.search).has('move') &&
+          !!document.querySelector('#move-verdict')?.getClientRects().length`), 'Pinned move verdict did not open');
+        await screenshot('pinned-verdict');
+        entry.interactions = ['At-move measures and outcome', 'Stored Zombie Detector checks', 'Attributed PNG and X draft', 'Pinned Move verdict'];
+        report.push(entry);
+        console.log(route, entry.viewport, entry.interactions);
+        continue;
+      }
+      if (process.env.MOBILE_AUDIT_SECTIONS === '1') {
+        if (loaded !== true) throw new Error(loaded);
+        const layout = width < 1024 ? 'mobile' : 'desktop';
+        const nav = `document.querySelector('[data-section-nav="${layout}"]')`;
+        const active = `${nav}.querySelector('[aria-current="location"]')`;
+        const visible = `(() => {
+          const bar = ${nav}.getBoundingClientRect();
+          const item = ${active}.getBoundingClientRect();
+          return bar.width > 0 && item.left >= bar.left - 1 && item.right <= bar.right + 1 &&
+            item.top >= Math.max(0, bar.top - 1) && item.bottom <= Math.min(innerHeight, bar.bottom + 1);
+        })()`;
+        const hashes = await evaluate(`[...${nav}.querySelectorAll('a')].map(link => link.hash)`);
+        if (hashes.length < 2) throw new Error(`No sections registered for ${route}`);
+        await until(() => evaluate(visible), 'Initial current section is hidden');
+        await screenshot('sections-top');
+        const required = {
+          pulse: ['#liquidity-map', '#segment-moves'],
+          feed: ['#feed-lanes', '#feed-all-moves'],
+          screener: ['#screener-segment-moves', '#screener-state-distribution', '#dex-map'],
+          autopsy: ['#move-evidence', '#trading-evidence', '#exit-capacity'],
+          wallet: ['#holdings', '#wallet-regime'],
+          survival: ['#launchpads', '#survival-curve', '#cohort-flow', '#cohort-breakdown'],
+          research: ['#edition-evidence', '#launchpad-survival', '#library'],
+          watchlist: ['#watchlist-check'],
+          saved: ['#saved-drafts'],
+          guide: ['#routine', '#states'],
+          proof: ['#forward-test', '#spec-map'],
+        }[route] ?? [];
+        const targets = required.length ? required : [hashes[Math.floor(hashes.length / 2)]];
+        for (const target of targets) {
+          if (!hashes.includes(target)) throw new Error(`Missing section ${target} on ${route}`);
+          await evaluate(`[...${nav}.querySelectorAll('a')].find(link => link.hash === ${JSON.stringify(target)}).click()`);
+          await until(() => evaluate(`${active}?.hash === ${JSON.stringify(target)} &&
+            !!document.querySelector(${JSON.stringify(target)})?.getClientRects().length && ${visible}`),
+          `Section link did not activate ${target}`);
+          await screenshot(`section-${target.slice(1)}`);
+        }
+        const target = targets.at(-1);
+        const scrolled = await evaluate(`(() => {
+          const start = scrollY;
+          dispatchEvent(new WheelEvent('wheel'));
+          scrollTo(0, start > 0 ? 0 : document.documentElement.scrollHeight);
+          return start;
+        })()`);
+        const canScroll = await evaluate('document.documentElement.scrollHeight > innerHeight + 2');
+        if (canScroll) {
+          await until(() => evaluate(`${active}?.hash !== ${JSON.stringify(target)} && ${visible}`),
+          'Scrolling away did not update the current section');
+          if (scrolled > 0) {
+            await evaluate("scrollTo(0, document.documentElement.scrollHeight)");
+            await until(() => evaluate(`${active}?.hash !== '' && ${visible}`), 'Scrolling down did not select a section');
+          }
+          await screenshot('sections-scrolled');
+        }
+        const current = await evaluate(`${active}.textContent.trim()`);
+        const overview = `${nav}.querySelector('a')`;
+        await evaluate(`${overview}.click()`);
+        await until(() => evaluate(`!location.hash && scrollY <= 1`), 'Overview did not return to the top');
+        if (canScroll) {
+          await evaluate(`scrollTo(0, document.documentElement.scrollHeight)`);
+          await until(() => evaluate('scrollY > 0'), 'Page did not scroll with a clean URL');
+          await evaluate(`${overview}.click()`);
+          await until(() => evaluate('scrollY <= 1'), 'Overview did not return to the top again');
+        }
+        if (route === 'screener' && layout === 'mobile') {
+          for (const section of targets) {
+            await evaluate(`(() => {
+              const inset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+              const top = document.querySelector(${JSON.stringify(section)}).getBoundingClientRect().top;
+              scrollTo(0, scrollY + top - inset);
+            })()`);
+            await until(() => evaluate(`!location.hash && ${active}?.hash === ${JSON.stringify(section)} && ${visible}`),
+              `Page scrolling did not select ${section}`);
+            await screenshot(`scroll-${section.slice(1)}`);
+          }
+        }
+        if (route === 'feed') {
+          const marks = `document.querySelector('.feed-tile:has(a[href*="geckoterminal.com/solana/pools/"]):has(a[href*="solscan.io/token/"])')`;
+          await until(() => evaluate(`!!${marks}`), 'No Feed card with both provider links');
+          await evaluate(`${marks}.querySelector('a[href*="geckoterminal.com/solana/pools/"]').scrollIntoView({block: 'center'})`);
+          await until(() => evaluate(`(() => {
+            const card = ${marks};
+            return [['GeckoTerminal', 'geckoterminal.com/solana/pools/', '/geckoterminal.ico'], ['Solscan', 'solscan.io/token/', '/solscan.ico']]
+              .every(([label, path, icon]) => {
+                const link = card.querySelector('a[href*="' + path + '"]');
+                const { top, bottom, left, right, height } = link.getBoundingClientRect();
+                return height >= 40 && top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth
+                  && link.target === '_blank' && link.textContent.trim() === label
+                  && link.querySelector('img')?.getAttribute('src') === icon && link.querySelector('img').naturalWidth > 0;
+              });
+          })()`), 'Feed integrations did not show the labeled 40px provider buttons');
+          await screenshot('provider-buttons');
+        }
+        entry.interactions = { sections: hashes, verifiedLinks: targets, afterScroll: current };
+        report.push(entry);
+        await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+        console.log(route, entry.viewport, entry.interactions);
+        continue;
       }
       if (loaded === true && process.env.MOBILE_AUDIT_TOKEN_ACTIONS === '1' && width < 640) {
         const dialog = '[role="dialog"][data-slot="dialog-content"]';

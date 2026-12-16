@@ -611,7 +611,7 @@ export function MarketPulse() {
           {data.scope === 'watch'
             ? data.watch && <WatchSnapshot watch={data.watch} snapshot={snapshot} />
             : (data.watch || data.goldenHold || data.narrative.notes.length > 0) && (
-              <MoreSection title="More from this snapshot" hint="Tokens to watch · Does Golden hold Alive? · Why it matters" anchors={['#watch-snapshot', '#watch-track', '#golden-hold', '#why-it-matters']}>
+              <MoreSection id="more-snapshot" title="More from this snapshot" hint="Tokens to watch · Does Golden hold Alive? · Why it matters" anchors={['#watch-snapshot', '#watch-track', '#golden-hold', '#why-it-matters']}>
                 {data.watch && <WatchSnapshot watch={data.watch} snapshot={snapshot} />}
                 {data.goldenHold && <div id="golden-hold" className="scroll-mt-20"><GoldenHoldCard hold={data.goldenHold} /></div>}
                 {data.narrative.notes.length > 0 && <WhyItMatters data={data} />}

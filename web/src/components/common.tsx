@@ -345,7 +345,7 @@ export function EvidenceTag({ sources, of, moveAt, detail, className }: { source
  * A closed section of secondary reads, so a screen leads with its question. Following an anchor that lives
  * inside it (from the Key insights rail or a link) opens it first and scrolls to the anchor.
  */
-export function MoreSection({ title, hint, anchors, id, defaultOpen = false, children }: { title: string; hint: string; anchors: string[]; id?: string; defaultOpen?: boolean; children: ReactNode }) {
+export function MoreSection({ title, hint, anchors, id, sectionTarget, defaultOpen = false, children }: { title: string; hint: string; anchors: string[]; id?: string; sectionTarget?: string; defaultOpen?: boolean; children: ReactNode }) {
   const { hash } = useLocation();
   const inside = anchors.includes(hash);
   const [open, setOpen] = useState(inside || defaultOpen);
@@ -355,7 +355,7 @@ export function MoreSection({ title, hint, anchors, id, defaultOpen = false, chi
     setOpen(true);
   }, [hash, inside]);
   return (
-    <details id={id} open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="group scroll-mt-16 rounded-xl border bg-card/40">
+    <details id={id} data-section-target={sectionTarget} open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="group scroll-mt-16 rounded-xl border bg-card/40">
       <summary className="flex min-h-10 cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 text-[14px] font-semibold">
         <span>{title} <span className="ml-1 text-[12.5px] font-normal text-muted-foreground">{hint}</span></span>
         <span className="text-[12px] font-normal text-primary group-open:hidden">Show</span>

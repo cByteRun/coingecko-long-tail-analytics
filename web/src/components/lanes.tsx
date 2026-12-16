@@ -58,7 +58,7 @@ export function FeedLanes({ className }: { className?: string }) {
     && (row.liquidity?.level === 'Outflow' || row.liquidity?.lp === 'removed'))
     .sort((a, b) => (a.liquidity!.change ?? 0) - (b.liquidity!.change ?? 0)).slice(0, limit);
   return (
-    <div className={cn('grid gap-3 lg:grid-cols-3', className)} aria-label="Lanes of the newest snapshot">
+    <div id="feed-lanes" className={cn('grid gap-3 lg:grid-cols-3', className)} aria-label="Lanes of the newest snapshot">
       <Lane title="Where large entries hold" icon={Users} tone="text-golden" rows={entries} snapshotId={data.snapshotId} topic="golden" shareLabel="Golden checks"
         rule={`Wallets that each bought ≥ ${(methodology.golden.entryShare * 100).toFixed(1)}% of the reserve in ${methodology.golden.flowHours}h and kept ≥ ${Math.round(methodology.golden.holdConviction * 100)}% (Golden read)`}
         empty="No Golden read with a holding large entry in this snapshot." more="/screener?golden=candidate&sort=golden"

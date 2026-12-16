@@ -2,7 +2,7 @@ import { LoadingPanel } from '@/components/loading';
 import { ExternalButtons, ExternalIcons, SolscanText } from '@/components/external';
 import { solscanAccount } from '@shared/links';
 import { toggleWatch, useWatchlist } from '@/lib/saved';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { Pin, Activity, ArrowUpRight, BarChart3, Copy, Droplet, Repeat, Star, Users } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
@@ -421,69 +421,6 @@ function EvidenceLog({ data }: { data: AutopsyData }) {
   );
 }
 
-const tokenSections = [
-  ['who-trades', 'Trades'], ['liquidity-pulse', 'Liquidity'], ['state-outcome', ''],
-  ['state-hold', 'State'], ['wallet-map', 'Wallet map'], ['status-timeline', 'Lifecycle story'],
-  ['pool-depth', 'Pool'], ['category-map', 'Rank'], ['evidence', 'Evidence'],
-  ['token-evidence', 'Rule audit'], ['watch-grade', 'Watch grade'], ['exit-capacity', 'Exit Capacity'],
-] as const;
-
-function TokenSectionNav({ hours, state, hasWatch }: { hours: number; state: string; hasWatch: boolean }) {
-  const nav = useRef<HTMLElement>(null);
-  const { hash } = useLocation();
-  const [current, setCurrent] = useState<string>(tokenSections[0][0]);
-  useEffect(() => {
-    const bar = nav.current;
-    if (!bar) return;
-    const update = () => {
-      const threshold = bar.getBoundingClientRect().bottom + 16;
-      // Near the document end, a linked section can be fully visible without reaching the sticky bar.
-      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-      if (atBottom) {
-        const linked = tokenSections.find(([id]) => hash === `#${id}`);
-        const top = linked ? document.getElementById(linked[0])?.getBoundingClientRect().top : undefined;
-        if (linked && top !== undefined && top > threshold && top < window.innerHeight) {
-          setCurrent(linked[0]);
-          return;
-        }
-      }
-      const active = tokenSections.findLast(([id]) => {
-        const section = document.getElementById(id);
-        return section?.getClientRects().length && section.getBoundingClientRect().top <= threshold;
-      });
-      setCurrent(active?.[0] ?? tokenSections[0][0]);
-    };
-    window.addEventListener('scroll', update, { passive: true });
-    const resize = new ResizeObserver(update);
-    if (bar.parentElement) resize.observe(bar.parentElement);
-    update();
-    return () => {
-      window.removeEventListener('scroll', update);
-      resize.disconnect();
-    };
-  }, [hasWatch, hash]);
-  useEffect(() => {
-    const bar = nav.current;
-    const active = bar?.querySelector<HTMLElement>('[aria-current="location"]');
-    if (!bar || !active) return;
-    const bounds = bar.getBoundingClientRect();
-    const item = active.getBoundingClientRect();
-    if (item.left < bounds.left || item.right > bounds.right) {
-      bar.scrollLeft += item.left - bounds.left - 12;
-    }
-  }, [current]);
-  return (
-    <nav ref={nav} aria-label="This token over time" className="token-section-nav sticky z-20 -mx-3 flex gap-2 overflow-x-auto border-b bg-background px-3 py-1 [scrollbar-width:none] sm:-mx-5 sm:px-5 lg:hidden">
-      {tokenSections.filter(([id]) => id !== 'watch-grade' || hasWatch).map(([id, label]) => (
-        <Link key={id} to={`#${id}`} aria-current={id === current ? 'location' : undefined}
-          className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full border px-3 text-xs whitespace-nowrap text-muted-foreground aria-[current=location]:border-primary/60 aria-[current=location]:bg-primary/10 aria-[current=location]:text-primary">
-          {label || `${hours}h ${state}`}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
 export function Autopsy() {
   const { mint } = useParams();
   const [params] = useSearchParams();
@@ -504,7 +441,6 @@ export function Autopsy() {
   }
   return (
     <div className="autopsy-layout flex min-w-0 flex-col gap-3">
-      {data && <TokenSectionNav key={mint} hours={data.outcome.hours} state={data.token.state} hasWatch={!!data.watch} />}
       <PageHeader question={screenQuestion.autopsy} art={{ from: 'Pool & trades', to: 'Why this state' }} title="Token Autopsy" description="Trace one token’s move to the rule that fired, the wallets that traded around it and the reserve behind an exit."
         jump={data ? { to: '#evidence', label: 'See the evidence' } : undefined}>
         {snapshot && !data?.pin && data?.meta.snapshotId !== undefined && <Button variant="outline" asChild><Link to={`/autopsy/${mint}`}>Open latest observation</Link></Button>}
@@ -527,10 +463,10 @@ export function Autopsy() {
             <CategoryMapCard category={data.category} />
           </div>
           <h2 id="evidence" className="scroll-mt-16 px-1 pt-2 text-[15px] font-semibold">Evidence</h2>
-          <MoreSection title="Wallets of the trade window" hint="Bought, sold, net and holder rank of the busiest wallets" anchors={['#top-traders']} defaultOpen>
+          <MoreSection sectionTarget="top-traders" title="Wallets of the trade window" hint="Bought, sold, net and holder rank of the busiest wallets" anchors={['#top-traders']} defaultOpen>
             <TopTradersCard key={mint} data={data} />
           </MoreSection>
-          <MoreSection title={`Rule audit: why ${data.token.state}`} hint="Signals against cutoffs · distance to the next state · Golden checks" anchors={['#token-evidence', '#margins', '#state-margins', '#golden-stage', '#golden-over-time', '#watch-grade']} defaultOpen>
+          <MoreSection sectionTarget="token-evidence" title={`Rule audit: why ${data.token.state}`} hint="Signals against cutoffs · distance to the next state · Golden checks" anchors={['#token-evidence', '#margins', '#state-margins', '#golden-stage', '#golden-over-time', '#watch-grade']} defaultOpen>
             <RuleAudit key={mint} data={data} />
             <MarginsCard margins={data.margins} />
             {data.golden && <div id="golden-stage" className="scroll-mt-16">
@@ -540,19 +476,19 @@ export function Autopsy() {
             </div>}
             <WatchPanel data={data} />
           </MoreSection>
-          <MoreSection title={data.lastMove ? 'The move and the market around it' : 'The state and its sources'} hint={data.lastMove ? 'The rule that fired · before, at and after · what changed in the market' : 'Sources of this reading'} anchors={['#move-verdict', '#move-questions', '#market-change']}>
+          <MoreSection id="move-evidence" title={data.lastMove ? 'The move and the market around it' : 'The state and its sources'} hint={data.lastMove ? 'The rule that fired · before, at and after · what changed in the market' : 'Sources of this reading'} anchors={['#move-verdict', '#move-questions', '#market-change']}>
             <MoveVerdict data={data} onShare={() => setTokenShareMint(mint)} />
             <SourcesBar data={data} />
             {data.questions && <MoveQuestions data={data} />}
           </MoreSection>
-          <MoreSection title="Trading structure, pools and durability" hint="Who made the volume before and after · which pool · how long the state held · repeated trades" anchors={['#trading-structure', '#pool-migration', '#state-durability']}>
+          <MoreSection id="trading-evidence" title="Trading structure, pools and durability" hint="Who made the volume before and after · which pool · how long the state held · repeated trades" anchors={['#trading-structure', '#pool-migration', '#state-durability']}>
             {poolsMatter(data.poolActivity)
               ? <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><PoolMigration activity={data.poolActivity} sources={data.sources} /><TradingStructure structure={data.structure} signals={data.token.signals} sample={data.sample?.signals} sources={data.sources} moved={!!data.lastMove} /></div>
               : <><TradingStructure structure={data.structure} signals={data.token.signals} sample={data.sample?.signals} sources={data.sources} moved={!!data.lastMove} /><PoolStatus activity={data.poolActivity} pool={data.token.pool} /></>}
             <DurabilityCard durability={data.durability} />
             <Repeating data={data} />
           </MoreSection>
-          <MoreSection title="Liquidity, depth and exit" hint="Liquidity Flow · volume against the reserve · Exit Capacity · holders" anchors={['#liquidity-flow', '#exit-capacity', '#holders']}>
+          <MoreSection sectionTarget="exit-capacity" title="Liquidity, depth and exit" hint="Liquidity Flow · volume against the reserve · Exit Capacity · holders" anchors={['#liquidity-flow', '#exit-capacity', '#holders']}>
             <div id="liquidity-flow" className="grid scroll-mt-16 grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
               <FlowDetail flow={data.liquidityFlow} className="panel border-0 p-4" />
               <VolumeLiquidity data={data} />

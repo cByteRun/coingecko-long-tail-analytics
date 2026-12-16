@@ -56,7 +56,7 @@ function Filters({ value, onApply, options }: { value: Record<string, string>; o
     ['age', 'Age Bucket', Clock, [['all', 'All Ages'], ['d0', 'D0'], ['d1', 'D1–D6'], ['d7', 'D7–D29'], ['d30', 'D30–D89'], ['d90', 'D90+']]],
   ];
   return (
-    <section className="panel grid items-center gap-3 px-4 py-3 min-[640px]:grid-cols-2 min-[768px]:grid-cols-3 min-[1024px]:grid-cols-6 min-[1400px]:grid-cols-[minmax(190px,auto)_repeat(5,minmax(0,1fr))_auto]">
+    <section id="survival-filters" className="panel grid items-center gap-3 px-4 py-3 min-[640px]:grid-cols-2 min-[768px]:grid-cols-3 min-[1024px]:grid-cols-6 min-[1400px]:grid-cols-[minmax(190px,auto)_repeat(5,minmax(0,1fr))_auto]">
       <div className="col-span-full flex items-center gap-3 min-[1400px]:col-span-1">
         <Target className="size-8 shrink-0 text-primary" />
         <div className="min-w-0">
@@ -87,7 +87,7 @@ function Curve({ data }: { data: SurvivalStudy }) {
   const any = Object.values(lastIndex).some((index) => index >= 0);
   const pending = rows.filter((row) => data.curves.every((curve) => (row as Record<string, unknown>)[curve.key] == null)).map((row) => row.day);
   return (
-    <Card className="h-full">
+    <Card id="survival-curve" className="h-full">
       <CardHeader className="flex-col items-stretch gap-0">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <CardTitle><Activity className="size-5 text-primary" /> Survival Curve (Retention) <InfoTip>Share of launch-cohort tokens of at least that age that still trade organically (Golden, Alive, Reviving or Declining). A point needs {methodology.curveMin}+ tokens of that age.</InfoTip></CardTitle>
@@ -228,7 +228,7 @@ function Flow({ data }: { data: SurvivalStudy }) {
   const { launchpads, dexes, states, links, total } = data.flow;
   const [box, measured] = useChartWidth<HTMLDivElement>(640);
   const title = <CardTitle><Activity className="size-5 text-primary" /> Cohort Flow: Launchpad → DEX → Lifecycle State <InfoTip>Launchpad of each cohort token, the DEX of its main pool now and its current state. Alive includes Reviving and Declining.</InfoTip></CardTitle>;
-  if (!total) return <Card className="h-full"><CardHeader>{title}</CardHeader><CardContent><Empty className="h-[220px]">No launch cohort yet.</Empty></CardContent></Card>;
+  if (!total) return <Card id="cohort-flow" className="h-full"><CardHeader>{title}</CardHeader><CardContent><Empty className="h-[220px]">No launch cohort yet.</Empty></CardContent></Card>;
   const W = measured;
   const top = 26;
   const gap = 7;
@@ -280,7 +280,7 @@ function Flow({ data }: { data: SurvivalStudy }) {
     return <path key={`${link.layer}:${link.from}:${link.to}`} d={`M${x1} ${y1} C${mid} ${y1},${mid} ${y2},${x2} ${y2} L${x2} ${y2 + t2} C${mid} ${y2 + t2},${mid} ${y1 + t1},${x1} ${y1 + t1}Z`} fill={color} opacity={link.layer === 1 ? 0.3 : 0.17} />;
   });
   return (
-    <Card className="h-full">
+    <Card id="cohort-flow" className="h-full">
       <CardHeader className="flex-col items-start gap-0">{title}<CardDescription>Token cohort flow from launchpads to DEXs and current lifecycle states.</CardDescription></CardHeader>
       <CardContent className="mt-3">
         <div ref={box} className="w-full min-w-0">
@@ -327,7 +327,7 @@ function Flow({ data }: { data: SurvivalStudy }) {
 
 function Breakdown({ data }: { data: SurvivalStudy }) {
   return (
-    <Card className="h-full">
+    <Card id="cohort-breakdown" className="h-full">
       <CardHeader className="flex-col items-start gap-0"><CardTitle><Grid2x2 className="size-5 text-primary" /> Breakdown: Launchpad × Sector <InfoTip>Sector from GeckoTerminal token categories. Memecoin launchpad tokens without a sector category count as Meme.</InfoTip></CardTitle><CardDescription>Survival outcomes by launchpad and sector (launch cohort).</CardDescription></CardHeader>
       <CardContent className="mt-1">
         {data.breakdown.length === 0 ? <Empty className="h-[200px]">No launch cohort yet.</Empty> : (
@@ -377,7 +377,7 @@ function Week({ data }: { data: SurvivalStudy }) {
 function Methodology({ data }: { data: SurvivalStudy }) {
   const items = data.limits;
   return (
-    <Card className="h-full">
+    <Card id="survival-methodology" className="h-full">
       <CardHeader><CardTitle><Boxes className="size-5 text-primary" /> Methodology &amp; Limits <InfoTip>Thresholds are heuristics until calibrated on validation/labels.csv.</InfoTip></CardTitle></CardHeader>
       <CardContent className="mt-3 flex flex-col gap-2">{items.map((text, index) => <Finding key={index} kind="caveat" size="sm" label="Limit" delay={index * 60}>{text}</Finding>)}</CardContent>
     </Card>

@@ -16,8 +16,8 @@ export function Saved() {
     <div className="flex flex-col gap-3">
       <PageHeader art={{ from: 'Your evidence', to: 'Ready to share' }} title="Saved drafts" description="Choose a card to download its PNG or open its post on X. Drafts are stored in this browser." />
       {previousReport && <Link to={`/research/${encodeURIComponent(previousReport)}`} className="text-sm text-primary hover:underline">Open your previously bookmarked research brief</Link>}
-      {!draft ? <Empty>Save a draft from Daily Research or a share card to see it here.</Empty> : (
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      {!draft ? <div id="saved-drafts"><Empty>Save a draft from Daily Research or a share card to see it here.</Empty></div> : (
+        <div id="saved-drafts" className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <Card className="flex flex-col gap-2 self-start p-3" aria-label="Saved cards">
             {drafts.map((item) => <Button key={item.id} variant={item.id === draft.id ? 'secondary' : 'ghost'} aria-pressed={item.id === draft.id}
               className="h-auto justify-start whitespace-normal py-2 text-left" onClick={() => { setSelected(item.id); setNotice(''); }}>
