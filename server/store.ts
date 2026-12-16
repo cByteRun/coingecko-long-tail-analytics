@@ -1,10 +1,11 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, lte, sql } from 'drizzle-orm';
 import { methodology } from '../shared/methodology.ts';
-import type { ExitLevel, Meta, Metrics, OutcomeTable, Sector, Signal, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
-import { cleanArchivedEvidence, legacyCode, stateReason, stateShort, transitionDetail } from './copy/narratives.ts';
+import type { ExitLevel, Meta, Metrics, OutcomeTable, Sector, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
+import { unpackSignals } from './db/signal-storage.ts';
+import { cleanArchivedEvidence, legacyCode, stateReason, stateShort, transitionDetail, type TransitionMetrics } from './copy/narratives.ts';
 import { format, slot, type Slot } from './copy/render.ts';
 import { poolAge, zombieSignals } from './detectors/zombie.ts';
-import { moveCheck, type MoveCheck } from './lifecycle/confirm.ts';
+import { moveCheck, type MoveCheck, type MoveTally } from './lifecycle/confirm.ts';
 import type { HoldPick } from './lifecycle/retention.ts';
 import { sourceMode } from './coingecko.ts';
 import { db } from './db/client.ts';
@@ -151,27 +152,31 @@ export async function rowsOf(snapshotId: number, until?: Date): Promise<Snapshot
 
 async function loadRows(snapshotId: number, until?: Date): Promise<SnapshotRow[]> {
   const database = await db();
-  const rows = await database.select().from(tokenStates).innerJoin(tokens, eq(tokens.mint, tokenStates.mint))
+  const { info: _info, infoAt: _infoAt, ...metadata } = getTableColumns(tokens);
+  const last = database.select({ fromState: transitions.fromState, toState: transitions.toState, asOf: transitions.asOf })
+    .from(transitions)
+    .where(and(eq(transitions.mint, tokenStates.mint), until ? lte(transitions.asOf, until) : undefined))
+    .orderBy(desc(transitions.asOf)).limit(1).as('last_move');
+  const rows = await database.select({
+    state: getTableColumns(tokenStates), token: metadata,
+    change: { fromState: last.fromState, toState: last.toState, asOf: last.asOf },
+  })
+    .from(tokenStates).innerJoin(tokens, eq(tokens.mint, tokenStates.mint)).leftJoinLateral(last, sql`true`)
     .where(eq(tokenStates.snapshotId, snapshotId));
-  const last = await database.execute<{ mint: string; from_state: State; to_state: State; as_of: string }>(sql`
-    select distinct on (mint) mint, from_state, to_state, as_of from transitions
-    where ${until ? sql`as_of <= ${until}` : sql`true`} order by mint, as_of desc`);
-  const changes = new Map(last.rows.map((row) => [row.mint, row]));
-  return rows.map(({ token_states: s, tokens: t }) => {
-    const change = changes.get(t.mint);
+  return rows.map(({ state: s, token: t, change }) => {
     const row: TokenRow = {
       mint: t.mint, pool: t.pool, symbol: t.symbol, name: t.name, image: t.image, dex: t.dex, launchpad: t.launchpad,
       sector: t.sector as Sector, poolCreatedAt: t.poolCreatedAt?.toISOString() ?? null, firstSeenAt: t.firstSeenAt.toISOString(),
       sources: t.sources as Source[], trendingRank: s.trendingRank, metrics: s.metrics as Metrics, state: s.state as State,
-      previousState: change?.from_state ?? null, changedAt: change ? new Date(change.as_of).toISOString() : null,
-      score: s.score, signals: s.signals as Signal[], code: 'STATE_ALIVE', why: cleanArchivedEvidence(s.why), reason: '',
+      previousState: (change?.fromState ?? null) as State | null, changedAt: change?.asOf?.toISOString() ?? null,
+      score: s.score, signals: unpackSignals(s.signals), code: 'STATE_ALIVE', why: cleanArchivedEvidence(s.why), reason: '',
     };
     row.code = (s.code as StateCode | null) ?? legacyCode(row);
     // Rows stored before codes were persisted get their reason from the templates too.
     if (!s.code) row.signals = zombieSignals(row.metrics, undefined, poolAge(row.poolCreatedAt, s.asOf.getTime()));
     if (!s.code) row.why = stateReason({ ...row, previousState: null }, `${row.mint}|${s.asOf.toISOString()}`) || row.why;
     row.reason = stateShort(row);
-    return { ...row, transitionTo: change?.to_state ?? null };
+    return { ...row, transitionTo: (change?.toState ?? null) as State | null };
   });
 }
 
@@ -184,7 +189,7 @@ export async function latestTokenSnapshot(mint: string): Promise<SnapshotRef | n
 }
 
 /** Before-and-after values of the metrics the lifecycle rules read, for a transition. A pair with a missing side is left out. */
-function metricPairs(before: Metrics, after: Metrics, beforeScore: number, afterScore: number) {
+function metricPairs(before: TransitionMetrics, after: TransitionMetrics, beforeScore: number, afterScore: number) {
   const pairs: [string, Slot | null, Slot | null][] = [
     ['Pool reserve', slot.usd(before.reserveUsd), slot.usd(after.reserveUsd)],
     ['Volume 24h', slot.usd(before.volume.h24), slot.usd(after.volume.h24)],
@@ -202,17 +207,17 @@ export async function recentTransitions(limit: number, since?: Date, mint?: stri
   const result = await database.execute<{
     mint: string; from_state: State; to_state: State; as_of: string; reason: string;
     symbol: string; name: string; image: string | null; pool_created_at: string | null;
-    metrics: Metrics | null; score: number | null;
-    before_at: string | null; before_metrics: Metrics | null; before_score: number | null;
+    metrics: TransitionMetrics | null; score: number | null;
+    before_at: string | null; before_metrics: TransitionMetrics | null; before_score: number | null;
   }>(sql`
     select tr.mint, tr.from_state, tr.to_state, tr.as_of, tr.reason, t.symbol, t.name, t.image, t.pool_created_at,
       current.metrics, current.score, previous.as_of as before_at, previous.metrics as before_metrics, previous.score as before_score
     from transitions tr join tokens t on t.mint = tr.mint
     left join lateral (
-      select metrics, score from token_states s where s.mint = tr.mint and s.as_of = tr.as_of limit 1
+      select ${transitionMetrics} as metrics, score from token_states s where s.mint = tr.mint and s.as_of = tr.as_of limit 1
     ) current on true
     left join lateral (
-      select as_of, metrics, score from token_states s where s.mint = tr.mint and s.as_of < tr.as_of order by s.as_of desc limit 1
+      select as_of, ${transitionMetrics} as metrics, score from token_states s where s.mint = tr.mint and s.as_of < tr.as_of order by s.as_of desc limit 1
     ) previous on true
     where ${since ? sql`tr.as_of >= ${since}` : sql`true`} and ${mint ? sql`tr.mint = ${mint}` : sql`true`}
       and ${until ? sql`tr.as_of <= ${until}` : sql`true`}
@@ -232,6 +237,13 @@ export async function recentTransitions(limit: number, since?: Date, mint?: stri
   }));
 }
 
+const transitionMetrics = sql`jsonb_build_object(
+  'reserveUsd', s.metrics->'reserveUsd', 'marketCapUsd', s.metrics->'marketCapUsd', 'fdvUsd', s.metrics->'fdvUsd',
+  'volume', jsonb_build_object('h6', s.metrics->'volume'->'h6', 'h24', s.metrics->'volume'->'h24'),
+  'trades', jsonb_build_object('h24', s.metrics->'trades'->'h24'),
+  'wallets', jsonb_build_object('h6', s.metrics->'wallets'->'h6', 'h24', s.metrics->'wallets'->'h24')
+)`;
+
 export async function screenerTransitionCounts(since: Date, until?: Date) {
   const database = await db();
   const recent = database.select({
@@ -248,11 +260,13 @@ export async function screenerTransitionCounts(since: Date, until?: Date) {
 }
 
 /** The latest move per token between two classified states in a window, for the Market Pulse daily brief. */
-export async function lifecycleMoves(since: Date, until: Date) {
+export async function lifecycleMoves(since: Date, until: Date, mints?: string[]) {
+  if (mints?.length === 0) return [];
   const database = await db();
   const result = await database.execute<{ mint: string; from_state: State; to_state: State; as_of: string; reason: string }>(sql`
     select distinct on (mint) mint, from_state, to_state, as_of, reason from transitions
     where as_of > ${since} and as_of <= ${until} and from_state <> 'Unknown' and to_state <> 'Unknown'
+      ${mints ? sql`and mint in (${sql.join(mints.map((mint) => sql`${mint}`), sql`, `)})` : sql``}
     order by mint, as_of desc`);
   return result.rows.map((row) => ({ mint: row.mint, from: row.from_state, to: row.to_state, at: new Date(row.as_of).toISOString(), reason: cleanArchivedEvidence(row.reason) }));
 }
@@ -373,7 +387,8 @@ export async function trendingSeries(since: Date) {
  * Every move between classified states in a window with its confirmation: the token's next observation after the
  * move, up to `until`. See docs/METHODOLOGY.md#move-confirmation.
  */
-export async function moveChecks(since: Date, until: Date, pair?: { from: State; to: State }): Promise<{ mint: string; from: State; to: State; at: string; check: MoveCheck; nextAt: string | null }[]> {
+export async function moveChecks(since: Date, until: Date, mints?: string[]): Promise<{ mint: string; from: State; to: State; at: string; check: MoveCheck; nextAt: string | null }[]> {
+  if (mints?.length === 0) return [];
   const database = await db();
   const result = await database.execute<{ mint: string; from_state: State; to_state: State; as_of: string; next_state: State | null; next_at: string | null }>(sql`
     select tr.mint, tr.from_state, tr.to_state, tr.as_of, nxt.state as next_state, nxt.as_of as next_at from transitions tr
@@ -381,12 +396,31 @@ export async function moveChecks(since: Date, until: Date, pair?: { from: State;
       select state, as_of from token_states s where s.mint = tr.mint and s.as_of > tr.as_of and s.as_of <= ${until} order by s.as_of limit 1
     ) nxt on true
     where tr.as_of > ${since} and tr.as_of <= ${until} and tr.from_state <> 'Unknown' and tr.to_state <> 'Unknown'
-      and ${pair ? sql`tr.from_state = ${pair.from} and tr.to_state = ${pair.to}` : sql`true`}`);
+      ${mints ? sql`and tr.mint in (${sql.join(mints.map((mint) => sql`${mint}`), sql`, `)})` : sql``}`);
   return result.rows.map((row) => ({
     mint: row.mint, from: row.from_state, to: row.to_state, at: new Date(row.as_of).toISOString(), check: moveCheck(row.from_state, row.to_state, row.next_state),
     // The time of the first later observation: when the move was read again (an Unknown read leaves it pending).
     nextAt: row.next_at && row.next_state && row.next_state !== 'Unknown' ? new Date(row.next_at).toISOString() : null,
   }));
+}
+
+/** Totals for one classified move pair across the history, keeping the first reread rule. */
+export async function movePairTally(until: Date, from: State, to: State): Promise<MoveTally & { since: string | null }> {
+  const database = await db();
+  const { rows: [row] } = await database.execute<{ held: number; reverted: number; onward: number; pending: number; since: string | null }>(sql`
+    select min(tr.as_of) as since,
+      count(*) filter (where nxt.state = tr.to_state)::int as held,
+      count(*) filter (where nxt.state = tr.from_state)::int as reverted,
+      count(*) filter (where nxt.state not in ('Unknown', tr.from_state, tr.to_state))::int as onward,
+      count(*) filter (where nxt.state is null or nxt.state = 'Unknown')::int as pending
+    from transitions tr
+    left join lateral (
+      select state from token_states s where s.mint = tr.mint and s.as_of > tr.as_of and s.as_of <= ${until}
+      order by s.as_of limit 1
+    ) nxt on true
+    where tr.as_of > ${new Date(0)} and tr.as_of <= ${until}
+      and tr.from_state = ${from} and tr.to_state = ${to} and tr.from_state <> 'Unknown' and tr.to_state <> 'Unknown'`);
+  return { ...row, since: row.since ? new Date(row.since).toISOString() : null };
 }
 
 /**

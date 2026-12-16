@@ -49,8 +49,8 @@ export async function screener(snapshotId?: number, movedSince?: Date, then?: { 
   const seed = snapshot.asOf.toISOString();
   const inSnapshot = new Set(tokens.map((row) => row.mint));
   const churnSince = new Date(now - methodology.durability.churnHours * 3600000);
-  const [held, allChecks] = await Promise.all([heldSince([...inSnapshot], snapshot.asOf), moveChecks(new Date(Math.min(since.getTime(), churnSince.getTime())), snapshot.asOf)]);
-  const checks = allChecks.filter((check) => inSnapshot.has(check.mint) && Date.parse(check.at) > since.getTime());
+  const [held, allChecks] = await Promise.all([heldSince([...inSnapshot], snapshot.asOf), moveChecks(new Date(Math.min(since.getTime(), churnSince.getTime())), snapshot.asOf, [...inSnapshot])]);
+  const checks = allChecks.filter((check) => Date.parse(check.at) > since.getTime());
   const churn = new Map<string, number>();
   for (const check of allChecks) if (inChurnWindow(Date.parse(check.at), now)) churn.set(check.mint, (churn.get(check.mint) ?? 0) + 1);
   // Same rule as Token Autopsy State Durability.

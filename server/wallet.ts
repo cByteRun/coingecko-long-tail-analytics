@@ -364,7 +364,7 @@ export async function walletCheck(address: string): Promise<WalletCheck> {
   if (snapshot) {
     const mints = [...found].filter(([, hit]) => hit.source === 'snapshot').map(([mint]) => mint);
     const churnSince = new Date(snapshot.asOf.getTime() - m.durability.churnHours * 3600000);
-    const [runs, checks] = await Promise.all([heldSince(mints, snapshot.asOf), moveChecks(churnSince, snapshot.asOf)]);
+    const [runs, checks] = await Promise.all([heldSince(mints, snapshot.asOf), moveChecks(churnSince, snapshot.asOf, mints)]);
     for (const mint of mints) {
       const run = runs.get(mint);
       const hit = found.get(mint)!;

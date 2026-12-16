@@ -82,7 +82,7 @@ describe('edge cache', () => {
   });
 
   it('never keeps a read tied to one reader on the edge', async () => {
-    for (const path of ['/api/tokens?movedSince=2026-12-14T09:00:00.000Z', '/api/tokens?view=lite&since=2026-12-14T09:00:00.000Z', '/api/tokens?mints=aaa']) {
+    for (const path of ['/api/tokens?movedSince=2026-12-14T09:00:00.000Z', '/api/tokens?view=lite&since=2026-12-14T09:00:00.000Z', '/api/tokens?mints=aaa', '/api/feed?read=2026-12-14T09:00:00.000Z']) {
       const response = await app.request(`http://app.test${path}`);
       expect(response.headers.get('cdn-cache-control'), path).toBeNull();
     }

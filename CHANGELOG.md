@@ -17,6 +17,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Snapshot collection and database traffic** — collection reports CoinGecko request attempts and skips unchanged token writes. The Vercel fallback skips recent collections, scheduled GitHub runs skip screen warming, and public screen reads stay fresh on the edge for five minutes. On the 2026-12-16 snapshot copy, first-load SQL results for Market Pulse fell from 28.3 MB to 8.2 MB and a warm previous-visit read fell from 2.37 MB to 0.68 MB. New snapshots store signal evidence more compactly (70.8 MB → 58.5 MB for 32,100 states including indexes).
+
 - **Daily Research in the mobile drawer** — the desktop edition shortcut and its headline are available from the mobile menu. It opens the evidence for the edition.
 
 - **Liquidity navigation** — every screen offers Hot by liquidity, Liquidity leaders, 6h Liquidity Flow and Liquidity between pools in the desktop rail and mobile drawer. The drawer groups screen links, methodology and saved drafts.

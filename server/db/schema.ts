@@ -1,5 +1,6 @@
 import { index, integer, jsonb, pgSequence, pgTable, serial, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import type { Candle, Metrics, Signal, Source, Trade } from '../../shared/types.ts';
+import type { Candle, Metrics, Source, Trade } from '../../shared/types.ts';
+import type { StoredSignals } from './signal-storage.ts';
 
 export const tokens = pgTable('tokens', {
   mint: text('mint').primaryKey(),
@@ -33,7 +34,7 @@ export const tokenStates = pgTable('token_states', {
   state: text('state').notNull(),
   score: integer('score').notNull(),
   trendingRank: integer('trending_rank'),
-  signals: jsonb('signals').$type<Signal[]>().notNull(),
+  signals: jsonb('signals').$type<StoredSignals>().notNull(),
   metrics: jsonb('metrics').$type<Metrics>().notNull(),
   code: text('code'),
   why: text('why').notNull(),

@@ -18,7 +18,6 @@ import { poolActivity, type PoolInput } from '../lifecycle/pools.ts';
 import { stateMargins } from '../lifecycle/margins.ts';
 import { liquidityEventsRead, moveQuestions } from '../lifecycle/questions.ts';
 import { flowWindowOk, liquidityFlow } from '../lifecycle/liquidity.ts';
-import { tally } from '../lifecycle/confirm.ts';
 import { classify, reserveBaseOf } from '../lifecycle/classify.ts';
 import { tokenLens, withSample } from '../copy/watch.ts';
 import { answerCards } from '../lifecycle/answer.ts';
@@ -30,7 +29,7 @@ import { goldenStage } from '../copy/watch.ts';
 import { stateOutcome, whoTrades } from '../lifecycle/strip.ts';
 import { fourReads } from '../../shared/regime.ts';
 import { categoryMap, poolDepth } from '../lifecycle/depth.ts';
-import { latestSnapshot, latestTokenSnapshot, meta, stateOutcomes, moveChecks, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, snapshotVersion, storedEvidence, storeEvidence, tokenHistory } from '../store.ts';
+import { latestSnapshot, latestTokenSnapshot, meta, stateOutcomes, movePairTally, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, snapshotVersion, storedEvidence, storeEvidence, tokenHistory } from '../store.ts';
 import { dexName, mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
 const usd = (value: number) => '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -80,18 +79,19 @@ export type TradeRead = { source: 'window' | 'sample'; complete: boolean; from: 
  */
 async function tradesOf(pool: string, moveAt: string | null): Promise<{ trades: Trade[]; read: TradeRead }> {
   const { hours, beforeMoveHours, maxHours, pages } = methodology.tradeWindow;
-  const now = Date.now();
+  const started = Date.now();
+  const now = Math.floor(started / 60000) * 60000;
   const move = moveAt ? Date.parse(moveAt) : NaN;
   const reach = Number.isFinite(move) ? Math.max(hours * 3600000, now - move + beforeMoveHours * 3600000) : hours * 3600000;
   const from = Math.floor((now - Math.min(reach, maxHours * 3600000)) / 1000);
-  // Minute-rounded `to` lets a page be cached across opens within the same minute.
-  const to = Math.floor(now / 60000) * 60;
+  // Both bounds use the same completed minute, so identical reads share each cursor page.
+  const to = now / 1000;
   const valid = (trade: Trade) => !!trade.wallet && trade.usd > 0;
   try {
     const trades: Trade[] = [];
     let cursor: string | null = null;
     // Stop paging before the evidence wait runs out: what was read is kept and named as not complete.
-    const deadline = now + evidenceWaitMs - 1000;
+    const deadline = started + evidenceWaitMs - 1000;
     for (let page = 0; page < pages && (page === 0 || Date.now() < deadline); page++) {
       const response: any = await cg(`${solana}/pools/${pool}/trades/range`, { from, to, ...(cursor ? { cursor } : {}) }, 5 * 60000);
       trades.push(...(response?.data ?? []).map(tradeRow));
@@ -356,11 +356,10 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const lastClassified = classifiedMove(focus) ?? moves.find((move) => classifiedMove(move));
   // The run starts at the last move into the state read here, else at the first observation; snapshots taken since count gaps.
   const runStart = moves[0] && moves[0].to === token.state ? new Date(moves[0].at) : history[0]?.asOf ?? null;
-  const [baseChecks, taken] = await Promise.all([
-    lastClassified ? moveChecks(new Date(0), until, { from: lastClassified.from, to: lastClassified.to }) : [],
+  const [baseTally, taken] = await Promise.all([
+    lastClassified ? movePairTally(until, lastClassified.from, lastClassified.to) : null,
     runStart ? snapshotsTaken(runStart, until) : null,
   ]);
-  const baseTally = lastClassified ? { ...tally(baseChecks.map((row) => row.check)), since: baseChecks.map((row) => row.at).sort()[0] ?? null } : null;
   const durability = stateDurability({
     state: token.state, history: history.map((row) => ({ asOf: row.asOf, state: row.state as State })), moves,
     base: baseTally,

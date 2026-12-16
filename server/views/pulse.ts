@@ -10,10 +10,9 @@ import { confirmation } from './confirm.ts';
 import { latestControls } from '../controls.ts';
 import { fourReads } from '../../shared/regime.ts';
 import { regimeSummary } from '../lifecycle/regime.ts';
-import { outcomeTable, lifecycleMoves, meta, moveChecks, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear, tokenHistory, goldenPicks } from '../store.ts';
+import { outcomeTable, lifecycleMoves, meta, moveChecks, movePairTally, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear, tokenHistory, goldenPicks } from '../store.ts';
 import { stateDurability } from '../lifecycle/durability.ts';
 import { holdSummary } from '../lifecycle/retention.ts';
-import { tally } from '../lifecycle/confirm.ts';
 import { probeExit } from '../exit.ts';
 import { isBondingCurve } from '../universe/pools.ts';
 import { segmentFindings, segmentMoves, viewTotals } from './segments.ts';
@@ -379,7 +378,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const sinceVisit = gap >= m.briefVisit.minHours * 3600000 && gap <= m.briefVisit.maxDays * day;
   const since = sinceVisit ? visit! : new Date(now - day);
   const inView = new Set(selected.map((row) => row.mint));
-  const scoped = (await lifecycleMoves(since, snapshot.asOf)).filter((move) => inView.has(move.mint));
+  const scoped = await lifecycleMoves(since, snapshot.asOf, [...inView]);
   const into = (state: State) => scoped.filter((move) => move.to === state).length;
   const briefSlots: Slots = {
     since: slot.time(since), moved: slot.count(scoped.length),
@@ -396,18 +395,17 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const windowMoves = (await (sinceVisit ? recentTransitions(400, since, undefined, snapshot.asOf, true) : dayMoves())).filter((move) => inView.has(move.mint));
   // Latest move insight: the newest move a later snapshot has read again, so its outcome is known; else the newest.
   let latestMove: Pulse['latestMove'] = null;
-  const readAgain = await moveChecks(since, snapshot.asOf);
-  const viewChecks = readAgain.filter((check) => inView.has(check.mint));
+  const viewChecks = await moveChecks(since, snapshot.asOf, [...inView]);
   const bySector = segmentMoves(selected, scoped, viewChecks, (row) => row.sector);
   const byLaunchpad = segmentMoves(selected, scoped, viewChecks, (row) => row.launchpad);
   const segmentView = viewTotals(selected, scoped, viewChecks);
-  const outcomeOf = new Map(readAgain.map((check) => [`${check.mint}|${check.at}`, check.check]));
+  const outcomeOf = new Map(viewChecks.map((check) => [`${check.mint}|${check.at}`, check.check]));
   const pick = featuredMove(windowMoves, (move) => outcomeOf.get(`${move.mint}|${new Date(move.at).toISOString()}`) ?? 'pending',
     new Map(rows.map((row) => [row.mint, row.metrics.reserveUsd ?? 0])));
   if (pick) {
     const [history, tokenMoves, base] = await Promise.all([
       tokenHistory(pick.mint), recentTransitions(20, undefined, pick.mint, snapshot.asOf),
-      moveChecks(new Date(0), snapshot.asOf, { from: pick.from, to: pick.to }),
+      movePairTally(snapshot.asOf, pick.from, pick.to),
     ]);
     const until = history.filter((row) => row.asOf <= snapshot.asOf);
     const current = until.at(-1);
@@ -415,7 +413,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
       move: pick,
       durability: stateDurability({
         state: current.state as State, history: until.map((row) => ({ asOf: row.asOf, state: row.state as State })), moves: tokenMoves,
-        base: { ...tally(base.map((row) => row.check)), since: base.map((row) => row.at).sort()[0] ?? null },
+        base,
         asOf: snapshot.asOf.toISOString(), seed: `${pick.mint}|${snapshot.asOf.toISOString()}`,
         // The featured move is the one read, even when the token moved again after it.
         focus: { from: pick.from, to: pick.to, at: new Date(pick.at).toISOString() },

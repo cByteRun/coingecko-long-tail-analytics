@@ -13,7 +13,7 @@
   ],
   "crons": [
     {
-      "path": "/api/cron/snapshot",
+      "path": "/api/cron/snapshot?scheduled=1",
       "schedule": "37 3 * * *"
     }
   ],

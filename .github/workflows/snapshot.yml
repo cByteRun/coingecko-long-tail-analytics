@@ -1,7 +1,6 @@
 # Hourly snapshot for the hosted app. Vercel Hobby runs its own cron at most once a day, so GitHub calls
 # /api/cron/snapshot every hour instead. Repository secrets: TOKEN_PULSE_URL (https://…, no trailing slash) and CRON_SECRET.
-# After each snapshot, and after each production deployment (which starts with an empty edge cache), the shared screen
-# reads are requested so the edge and a warm serverless instance answer the first reader.
+# Shared screen reads are warmed after production deployments. Manual collection also checks Liquidity Flow.
 name: Hourly snapshot
 
 on:
@@ -46,9 +45,8 @@ jobs:
 
   warm:
     needs: snapshot
-    # After a snapshot, or after a successful production deployment of this repository.
     if: >-
-      always() && (needs.snapshot.outputs.collected == 'true' || (github.event_name == 'deployment_status'
+      always() && ((github.event_name == 'workflow_dispatch' && needs.snapshot.outputs.collected == 'true') || (github.event_name == 'deployment_status'
       && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'))
     runs-on: ubuntu-latest
     timeout-minutes: 6
@@ -68,14 +66,11 @@ jobs:
             echo "::warning::Snapshot $SNAPSHOT_ID has no verified Liquidity Flow coverage. Check the stored reserve observations 5–7 hours earlier."
           fi
       - name: Warm the edge cache
+        if: github.event_name == 'deployment_status'
         env:
           URL: ${{ secrets.TOKEN_PULSE_URL }}
-        # The first round computes each shared read (or starts the edge revalidation), the second picks up the new copy.
         run: |
-          for round in 1 2; do
-            for path in '/api/pulse?compare=7&scope=trending' '/api/liquidity?fallback=1' '/api/tokens?view=lite' '/api/tokens' \
-              '/api/feed?scope=trending' '/api/research' '/api/survival?days=90' '/api/liquidity/pools'; do
-              curl -sS -o /dev/null --max-time 90 -w "%{http_code} %{time_total}s $path\n" "$URL$path" || true
-            done
-            sleep 5
+          for path in '/api/pulse?compare=7&scope=trending' '/api/liquidity?fallback=1' '/api/tokens?view=lite' '/api/tokens' \
+            '/api/feed?scope=trending' '/api/research' '/api/survival?days=90' '/api/liquidity/pools'; do
+            curl -sS -o /dev/null --max-time 90 -w "%{http_code} %{time_total}s $path\n" "$URL$path" || true
           done

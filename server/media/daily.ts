@@ -144,7 +144,7 @@ async function editionRead(trending: TokenRow[], asOf: Date): Promise<LifecycleR
   const now = asOf.getTime();
   const mints = new Set(trending.map((row) => row.mint));
   // Counts use the latest classified move per token, as the Market Pulse brief does.
-  const counted = (await lifecycleMoves(new Date(now - day), asOf)).filter((move) => mints.has(move.mint));
+  const counted = await lifecycleMoves(new Date(now - day), asOf, [...mints]);
   const moves = (await recentTransitions(400, new Date(now - day), undefined, asOf, true)).filter((move) => mints.has(move.mint));
   const into = (state: string) => counted.filter((move) => move.to === state).length;
   const what = say(counted.length ? 'BRIEF_MOVES' : 'BRIEF_QUIET', 'pulse_brief', {

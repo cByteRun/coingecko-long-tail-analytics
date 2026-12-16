@@ -43,7 +43,9 @@ export const constants: Slots = {
 };
 
 /** Volume rates and wallet shares that the lifecycle rules read. */
-export function rates(metrics: Metrics) {
+export type RateMetrics = { volume: Pick<Metrics['volume'], 'h6' | 'h24'>; wallets: Pick<Metrics['wallets'], 'h6' | 'h24'> };
+
+export function rates(metrics: RateMetrics) {
   const { volume, wallets } = metrics;
   const rate6 = volume.h6 != null ? volume.h6 / 6 : null;
   const rate24 = volume.h24 != null ? volume.h24 / 24 : null;
@@ -59,7 +61,7 @@ export function rates(metrics: Metrics) {
 }
 
 /** The 6h hourly volume rate is at most `limit` (default `declineRate`) of the 24h rate. */
-export function volumeDecay(metrics: Metrics, limit: number = m.declineRate) {
+export function volumeDecay(metrics: RateMetrics, limit: number = m.declineRate) {
   const { rate6, rate24 } = rates(metrics);
   return !!rate24 && rate6 != null && rate6 <= limit * rate24;
 }
@@ -155,8 +157,11 @@ const observedReserve = (reserve: number | null | undefined) => reserve != null 
   ? slot.text(`$${reserve.toLocaleString('en-US', { maximumSignificantDigits: 3 })}`)
   : slot.usd(reserve);
 
+export type TransitionMetrics = Pick<Metrics, 'reserveUsd' | 'marketCapUsd' | 'fdvUsd'>
+  & Parameters<typeof rates>[0] & { trades: Pick<Metrics['trades'], 'h24'> };
+
 export function transitionDetail(from: State, to: State, at: string, reason: string,
-  before: { at: string; metrics: Metrics; score: number } | null, after: { metrics: Metrics; score: number } | null) {
+  before: { at: string; metrics: TransitionMetrics; score: number } | null, after: { metrics: TransitionMetrics; score: number } | null) {
   const line = (code: string, slots: Slots = {}) => say(code, 'transition', { ...constants, ...slots }, at);
   const compare = (code: string, before: Slot | null, after: Slot | null) => line(code, { before, after });
   const reserve = after?.metrics.reserveUsd;

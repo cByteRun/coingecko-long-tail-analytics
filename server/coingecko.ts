@@ -1,5 +1,6 @@
 import Coingecko from '@coingecko/coingecko-typescript';
 import { LRUCache } from 'lru-cache';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 /** The single entry point to CoinGecko. The browser never calls CoinGecko and the key never leaves the server. */
 export const solana = '/onchain/networks/solana';
@@ -13,6 +14,14 @@ const key = () => process.env.COINGECKO_API?.trim() || '';
 export const sourceMode = (): 'pro' | 'public' => (key() ? 'pro' : 'public');
 
 let client: Coingecko | undefined;
+const usage = new AsyncLocalStorage<{ requests: number }>();
+
+/** Count outbound attempts, including retries, for the operation that started them. */
+export function trackCoinGeckoRequests<T>(run: (counter: { requests: number }) => Promise<T>) {
+  const counter = { requests: 0 };
+  return usage.run(counter, run, counter);
+}
+
 const cache = new LRUCache<string, { value: unknown }>({ max: 2000 });
 const pending = new Map<string, Promise<unknown>>();
 
@@ -72,6 +81,8 @@ async function request(path: string, query: Query): Promise<unknown> {
   }
   for (let attempt = 0; ; attempt++) {
     await pace();
+    const counter = usage.getStore();
+    if (counter) counter.requests++;
     try {
       if (sourceMode() === 'pro') {
         client ??= new Coingecko({ proAPIKey: key(), environment: 'pro', timeout: 15000, maxRetries: 0, fetchOptions: { redirect: 'error' } });

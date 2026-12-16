@@ -8,7 +8,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
-import type { Metrics, Signal, State, StateCode, Trade } from '../shared/types.ts';
+import type { Metrics, State, StateCode, Trade } from '../shared/types.ts';
 import { cg, num, solana, sourceMode } from '../server/coingecko.ts';
 import { db } from '../server/db/client.ts';
 import { walletConcentration } from '../server/detectors/zombie.ts';
@@ -27,8 +27,8 @@ const snapshot = await one<{ id: number; as_of: string; source: string }>(snapsh
   ? sql`select id, as_of, source from snapshots where id = ${Number(snapshotArg)}`
   : sql`select s.id, s.as_of, s.source from snapshots s join token_states t on t.snapshot_id = s.id and t.mint = ${mint} order by s.as_of desc limit 1`);
 if (!snapshot) throw new Error('No snapshot with this mint.');
-const row = await one<{ state: State; code: string | null; score: number; why: string; metrics: Metrics; signals: Signal[]; trending_rank: number | null }>(
-  sql`select state, code, score, why, metrics, signals, trending_rank from token_states where snapshot_id = ${snapshot.id} and mint = ${mint}`);
+const row = await one<{ state: State; code: string | null; score: number; why: string; metrics: Metrics; trending_rank: number | null }>(
+  sql`select state, code, score, why, metrics, trending_rank from token_states where snapshot_id = ${snapshot.id} and mint = ${mint}`);
 const token = await one<{ symbol: string; name: string; pool: string; dex: string; launchpad: string; sector: string; pool_created_at: string | null; info: any }>(
   sql`select symbol, name, pool, dex, launchpad, sector, pool_created_at, info from tokens where mint = ${mint}`);
 const previous = await one<{ as_of: string; state: State; code: StateCode | null; metrics: Metrics }>(

@@ -1,10 +1,12 @@
 import { methodology as m } from '../../shared/methodology.ts';
 import type { Metrics, Signal, State, StateCode } from '../../shared/types.ts';
-import { rates, stateReason, volumeDecay } from '../copy/narratives.ts';
+import { rates, stateReason, volumeDecay, type RateMetrics } from '../copy/narratives.ts';
 import { poolAge, scoreOf, zombieSignals } from '../detectors/zombie.ts';
 import { goldenChecksOf, goldenHold } from './flow.ts';
 
 export { goldenChecksOf } from './flow.ts';
+
+export type PriorMetrics = RateMetrics & Pick<Metrics, 'reserveUsd'> & { golden?: Metrics['golden'] | null };
 
 export interface Classification {
   state: State;
@@ -37,7 +39,7 @@ export function reserveBaseOf(history: { asOf: Date; reserveUsd: number | null }
  * stored for the token over `reserveWindowHours` before this observation; without it the previous reserve stands in.
  * `seed` (mint and snapshot time) fixes the wording variant of the reason.
  */
-export function classify(metrics: Metrics, previous: { state: State; code?: StateCode | null; reserveUsd: number | null; reserveHigh?: number | null; metrics?: Metrics | null } | null,
+export function classify(metrics: Metrics, previous: { state: State; code?: StateCode | null; reserveUsd: number | null; reserveHigh?: number | null; metrics?: PriorMetrics | null } | null,
   poolCreatedAt: string | null, now = Date.now(), seed = ''): Classification {
   const signals = zombieSignals(metrics, undefined, poolAge(poolCreatedAt, now));
   const score = scoreOf(signals);

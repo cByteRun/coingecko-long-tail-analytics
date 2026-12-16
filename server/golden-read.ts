@@ -3,6 +3,7 @@ import type { GoldenEvidence, Metrics, State, StateCode, Trade } from '../shared
 import { cg, solana, sourceMode } from './coingecko.ts';
 import { goldenCandidate, holdEvidence, setupEvidence, tradeRow } from './lifecycle/flow.ts';
 import { holdersSeries } from './lifecycle/holders.ts';
+import type { PriorMetrics } from './lifecycle/classify.ts';
 
 /**
  * Reads for the Golden rule at a snapshot, docs/METHODOLOGY.md#golden-setup-and-confirmation. Analyst key only.
@@ -15,7 +16,7 @@ export interface GoldenInput {
   pool: string;
   score: number;
   metrics: Metrics;
-  previous: { state: State; code: StateCode | null; metrics: Metrics } | null;
+  previous: { state: State; code: StateCode | null; metrics: PriorMetrics } | null;
 }
 
 const minute = 60000;

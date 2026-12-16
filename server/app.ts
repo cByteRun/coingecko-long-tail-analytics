@@ -45,8 +45,8 @@ const tokenIndex = (data: ScreenerResponse): TokenIndex => {
 /** Snapshot reads the browser may keep and revalidate with an ETag; everything else stays `no-store`. */
 const revalidated = /^\/api\/(pulse|tokens|feed|survival|research|liquidity)(\/|$)/;
 /** Query keys that make a read one reader's own: it is never kept on the shared edge cache. */
-const personalQuery = ['since', 'mints', 'movedSince'];
-const edgeSeconds = 60;
+const personalQuery = ['since', 'mints', 'movedSince', 'read'];
+const edgeSeconds = 300;
 const edgeStaleSeconds = 3600;
 
 export const app = new Hono();
@@ -60,7 +60,7 @@ app.use('/api/*', async (c, next) => {
   if (c.res.headers.has('cache-control')) return;
   const snapshotRead = c.req.method === 'GET' && revalidated.test(c.req.path);
   c.header('cache-control', snapshotRead ? 'private, no-cache' : 'no-store');
-  // Shared reads (no visit time, watchlist or window of one reader) are kept on the Vercel edge for a minute and served
+  // Shared reads (no visit time, watchlist or window of one reader) are kept on the Vercel edge for five minutes and served
   // stale while the next copy is computed, so a cold serverless instance never sits in front of a reader. A snapshot
   // lands at most hourly; the browser still revalidates with the ETag.
   const query = new URL(c.req.url).searchParams;
