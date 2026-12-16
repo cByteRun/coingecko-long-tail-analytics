@@ -9,7 +9,7 @@
     <a href="#how-solana-is-used"><img alt="Solana network" src="https://img.shields.io/badge/Network-Solana-9945ff?style=flat-square&amp;labelColor=08150f"></a>
   </p>
   <p><strong><a href="https://token-pulse-blue.vercel.app/pulse">▶ Open the live app</a></strong> · <a href="https://token-pulse-blue.vercel.app/guide">How to use it</a> · <a href="https://token-pulse-blue.vercel.app/proof">Proof &amp; Trust</a></p>
-  <p><a href="#setup">5-minute quickstart</a> · <a href="#judges">For judges</a> · <a href="#demo">Demo</a> · <a href="docs/READING_GUIDE.md">Reading guide</a> · <a href="#proof--trust">Proof &amp; Trust</a> · <a href="#docs">Documentation</a></p>
+  <p><a href="#setup">5-minute quickstart</a> · <a href="#judges">For judges</a> · <a href="#demo">Demo</a> · <a href="#screens">Screens</a> · <a href="docs/READING_GUIDE.md">Reading guide</a> · <a href="#proof--trust">Proof &amp; Trust</a> · <a href="#docs">Documentation</a></p>
 </div>
 
 ## 🎯 The challenge, the user, and the product
@@ -144,34 +144,36 @@ The demo runs on the [live app](https://token-pulse-blue.vercel.app/pulse). It f
 
 The focused PNGs give an analyst a finding to send for review and give a writer a chart with its source, window and sample. A public X draft links to the underlying evidence. Share a holding’s public pool-reserve change from Wallet Check, the publication’s trending Zombie share from Daily Research, or the selected age comparison from Survival Study. **Export PNG** downloads the image for attachment. [Shareable findings by screen and PNG examples](docs/SHARING.md)
 
-These 1920 × 1080 desktop screenshots use stored CoinGecko data. The Market Pulse, Token Screener and Lifecycle Feed captures use the December 15, 2026, 16:49 UTC snapshot. **Hot by liquidity** shows 10 of 64 backed pools. Over 6h, 10 of 88 tokens with comparable reserves had Inflow and 13 had Outflow. Click any image to open the full-size PNG.
+### Screens
 
-| Market Pulse · Hot by liquidity | Market Pulse · Liquidity map |
+Four screens follow the research from market activity to a single token. The captures use stored CoinGecko data from December 15, 2026, 23:16 UTC. Token Autopsy opens the GETTR Token move recorded at 22:31 UTC. Select a preview to open its full-size PNG.
+
+#### Desktop · 1920 × 1080
+
+| Market Pulse | Lifecycle Feed |
 | --- | --- |
-| [![Market Pulse showing 10 hot pools out of 64 backed pools, with reserve changes for LAST and PIKKU](docs/screenshots/desktop-1920/market-pulse.png)](docs/screenshots/desktop-1920/market-pulse.png) | [![Liquidity map showing six-hour reserve changes by token, including FUNNY at +57% and VIBED at −43%](docs/screenshots/desktop-1920/liquidity-map.png)](docs/screenshots/desktop-1920/liquidity-map.png) |
+| [![Market Pulse with state-change counts, the featured GETTR Token move and Hot by liquidity](docs/screenshots/desktop-1920/market-pulse.png)](docs/screenshots/desktop-1920/market-pulse.png) | [![Lifecycle Feed with market context and lanes for large entries and lifecycle persistence](docs/screenshots/desktop-1920/lifecycle-feed.png)](docs/screenshots/desktop-1920/lifecycle-feed.png) |
+| See where trading heats up and whether the latest moves held. | Review recorded moves alongside reserve and trading evidence. |
 
-| Token Screener · Liquidity inflow | Lifecycle Feed |
+| Token Screener | Token Autopsy |
 | --- | --- |
-| [![Token Screener sorted by liquidity inflow, with reserve changes per token and FUNNY selected](docs/screenshots/desktop-1920/token-screener.png)](docs/screenshots/desktop-1920/token-screener.png) | [![Lifecycle Feed showing recorded state transitions and an active-token outflow lane led by BDOG at −40%](docs/screenshots/desktop-1920/lifecycle-feed.png)](docs/screenshots/desktop-1920/lifecycle-feed.png) |
-
-[Token Screener · Liquidity outflow with VIBED selected](docs/screenshots/desktop-1920/token-screener-outflow.png)
+| [![Token Screener results with lifecycle states and pool metrics](docs/screenshots/desktop-1920/token-screener.png)](docs/screenshots/desktop-1920/token-screener.png) | [![GETTR Token Autopsy with the pinned Alive to Declining transition and pool evidence](docs/screenshots/desktop-1920/token-autopsy.png)](docs/screenshots/desktop-1920/token-autopsy.png) |
+| Narrow the observed tokens by state and liquidity flow. | Trace the GETTR Token move to the rule and observation behind it. |
 
 <details>
-<summary>Token Autopsy, Wallet Check, Survival Study, Daily Research, Guide and Proof &amp; Trust</summary>
+<summary>Phone screenshots · 390 × 844</summary>
 
-[![Token Autopsy showing a pinned lifecycle transition and its supporting evidence](docs/screenshots/desktop-1920/token-autopsy.png)](docs/screenshots/desktop-1920/token-autopsy.png)
-
-| Wallet Check | Survival Study |
+| Market Pulse | Lifecycle Feed |
 | --- | --- |
-| [![Wallet Check showing holdings and reserve-based risk for the public Pump.fun example](docs/screenshots/desktop-1920/wallet-check.png)](docs/screenshots/desktop-1920/wallet-check.png) | [![Survival Study showing observed launch cohorts and their activity by age](docs/screenshots/desktop-1920/survival-study.png)](docs/screenshots/desktop-1920/survival-study.png) |
+| [![Hot by liquidity on a phone, showing ranked Solana pools and their reserve readings](docs/screenshots/mobile-390/market-pulse.png)](docs/screenshots/mobile-390/market-pulse.png) | [![Lifecycle Feed on a phone, showing the lane for large entries](docs/screenshots/mobile-390/lifecycle-feed.png)](docs/screenshots/mobile-390/lifecycle-feed.png) |
 
-| Daily Research | How to use Token Pulse |
+| Token Screener | Token Autopsy |
 | --- | --- |
-| [![Daily Research showing the latest CoinGecko-attributed edition and export actions](docs/screenshots/desktop-1920/daily-research.png)](docs/screenshots/desktop-1920/daily-research.png) | [![Guide showing the frozen ELON case and the linked calculation IDs](docs/screenshots/desktop-1920/guide.png)](docs/screenshots/desktop-1920/guide.png) |
-
-[![Proof and Trust showing the Forward Test grades and downloadable evidence](docs/screenshots/desktop-1920/proof-trust.png)](docs/screenshots/desktop-1920/proof-trust.png)
+| [![Token Screener on a phone, showing a token card with its state and fired signals](docs/screenshots/mobile-390/token-screener.png)](docs/screenshots/mobile-390/token-screener.png) | [![GETTR Token Autopsy on a phone with its lifecycle state, fired signals and Token Card action](docs/screenshots/mobile-390/token-autopsy.png)](docs/screenshots/mobile-390/token-autopsy.png) |
 
 </details>
+
+Continue the demo in [Wallet Check](https://token-pulse-blue.vercel.app/wallet) and [Daily Research](https://token-pulse-blue.vercel.app/research). Open [Survival Study](https://token-pulse-blue.vercel.app/survival) for launchpad cohorts or [Proof &amp; Trust](#proof--trust) for validation results.
 
 ## Proof & Trust
 
