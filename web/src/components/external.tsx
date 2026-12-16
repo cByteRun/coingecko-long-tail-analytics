@@ -1,3 +1,6 @@
+import coinGeckoMark from '@/assets/providers/coingecko.png?inline';
+import geckoTerminalMark from '@/assets/providers/geckoterminal.png?inline';
+import solscanMark from '@/assets/providers/solscan.png?inline';
 import { useTokenIndex } from '@/lib/api';
 import { tokenLinks, type LinkKey } from '@shared/links';
 import { cn } from '@/lib/utils';
@@ -15,7 +18,7 @@ const look: Record<LinkKey, string> = {
   cg: 'text-[#8dc63f] border-[#8dc63f]/40 hover:bg-[#8dc63f]/10',
 };
 
-const providerMarks: Record<LinkKey, string> = { gt: '/assets/providers/geckoterminal.png', solscan: '/assets/providers/solscan.png', cg: '/assets/providers/coingecko.png' };
+const providerMarks: Record<LinkKey, string> = { gt: geckoTerminalMark, solscan: solscanMark, cg: coinGeckoMark };
 
 export function ProviderMark({ provider, size = 16 }: { provider: LinkKey; size?: number }) {
   return <img src={providerMarks[provider]} alt="" width={size} height={size} className="shrink-0" />;

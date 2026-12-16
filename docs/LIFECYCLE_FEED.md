@@ -2,6 +2,8 @@
 
 Lifecycle Feed (`/feed`, `GET /api/feed`) answers: **what moved since my last read, where is liquidity leaving, and did earlier moves hold?** It is the token-level list behind the counts on Daily Research and Market Pulse. The [lifecycle model](METHODOLOGY.md#lifecycle-states) defines classified states. The [validation ledger](VALIDATION.md) records measured results.
 
+**On this screen** links to the market context, snapshot lanes, and move lists as they appear. It sits in the desktop left rail and below the snapshot metrics on phones.
+
 ## Lanes
 
 Three short lists over the newest snapshot open the screen ([lanes.tsx](../web/src/components/lanes.tsx)), each a filter of the `/api/tokens` rows with its rule in the title and a link to the same list in Token Screener:

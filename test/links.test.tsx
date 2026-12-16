@@ -122,7 +122,8 @@ describe('external link buttons', () => {
     expect(html).toContain(`href="https://solscan.io/token/${pumpMint}"`);
     expect(html).toContain('href="https://www.coingecko.com/en/coins/solana"');
     for (const [icon, label] of [['geckoterminal', 'GeckoTerminal'], ['solscan', 'Solscan'], ['coingecko', 'CoinGecko']]) {
-      expect(html).toContain(`src="/assets/providers/${icon}.png"`);
+      const png = readFileSync(new URL(`../web/src/assets/providers/${icon}.png`, import.meta.url));
+      expect(html.includes(`src="data:image/png;base64,${png.toString('base64')}"`), `${label} uses its bundled PNG`).toBe(true);
       expect(labeled).toContain(`class="hidden sm:inline">${label}</span>`);
       expect(html).not.toContain(`>${label}</span>`);
     }

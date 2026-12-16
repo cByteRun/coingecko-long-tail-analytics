@@ -149,7 +149,7 @@ export function LifecycleFeed() {
         {filter === 'watch' && !watch.length && <Empty className="h-[120px]">Add tokens to your Watchlist from Token Screener or Token Autopsy.</Empty>}
 
         {fresh && (
-          <section aria-labelledby="since-read" className="grid gap-2.5 rounded-xl border border-primary/35 bg-primary/[0.04] p-3.5">
+          <section id="feed-since-read" aria-labelledby="since-read" className="grid gap-2.5 rounded-xl border border-primary/35 bg-primary/[0.04] p-3.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 id="since-read" className="text-[15px] font-semibold">Since your last read <span className="font-normal text-muted-foreground num">· {dateTime(fresh.readAt)} UTC</span></h3>
               <span className="flex flex-wrap gap-x-4 text-[12px] text-muted-foreground">
@@ -164,7 +164,7 @@ export function LifecycleFeed() {
         )}
 
         {data && (
-          <div className="grid gap-2">
+          <div id="feed-all-moves" className="grid gap-2">
             <h3 className="mt-1 text-[13px] font-semibold text-muted-foreground">All moves · last {methodology.feed.hours}h</h3>
             <Findings lines={data.text} kinds={['finding', 'change']} />
           </div>

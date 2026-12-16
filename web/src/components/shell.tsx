@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
 import { useWatchlist } from '@/lib/saved';
 import { SolanaMark, StateBadge, TokenAvatar, Transition } from './common';
-import { InsightRail } from './insights';
+import { DailyResearchLink, InsightRail, MarketLiquidityNav } from './insights';
 import { ProviderLink } from './external';
 import { CoinGeckoAttribution } from './coingecko-attribution';
 import { InsightTicker } from './ticker';
@@ -139,11 +139,14 @@ function HeaderResources() {
 function MobileNavigation() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const links = [
-    ...screens,
-    { to: '/saved', label: 'Saved drafts', icon: Bookmark },
-    { to: '/guide', label: 'How to use', icon: Compass },
-    { to: '/proof', label: 'Why trust Token Pulse?', icon: Compass },
+  const research = usePulse('7').data?.research;
+  const groups = [
+    { title: 'Screens', links: screens.filter(({ to }) => to !== '/research') },
+    { title: 'Methodology', links: [
+      { to: '/guide', label: 'How to use Token Pulse', icon: Compass },
+      { to: '/proof', label: 'Why trust Token Pulse?', icon: FileText },
+    ] },
+    { title: 'Your desk', links: [{ to: '/saved', label: 'Saved drafts', icon: Bookmark }] },
   ];
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -154,15 +157,22 @@ function MobileNavigation() {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         if (event.target instanceof Element && event.target.closest('a[href]')) setOpen(false);
       }} className="top-0 bottom-0 left-0 flex w-[min(320px,90vw)] max-w-none translate-none flex-col overflow-y-auto rounded-none p-4">
-        <DialogHeader><DialogTitle className="pr-12">Token Pulse</DialogTitle><DialogDescription>{pathname === '/pulse' ? 'Market liquidity and research screens' : 'Solana research screens'}</DialogDescription></DialogHeader>
-        {pathname === '/pulse' && <InsightRail inDrawer />}
-        <nav aria-label="Screens" className="grid gap-2">
-          {links.map(({ to, label, icon: Icon }) => {
-            const active = pathname === to || pathname.startsWith(to + '/');
-            return <Link key={to} to={to} onClick={() => setOpen(false)} aria-current={active ? 'page' : undefined}
-              className={cn('flex min-h-10 items-center gap-3 rounded-md px-3 text-sm hover:bg-accent', active && 'bg-accent text-primary')}><Icon className="size-4" />{label}</Link>;
-          })}
-        </nav>
+        <DialogHeader>
+          <DialogTitle className="pr-12">Token Pulse</DialogTitle>
+          <DialogDescription className="sr-only">Research screens, market liquidity and methodology</DialogDescription>
+        </DialogHeader>
+        <MarketLiquidityNav />
+        <DailyResearchLink title={research?.title} />
+        {groups.map(({ title, links }) => (
+          <nav key={title} aria-label={title} className="grid shrink-0 gap-1 border-t pt-2.5">
+            <p className="px-3 pb-1 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">{title}</p>
+            {links.map(({ to, label, icon: Icon }) => {
+              const active = pathname === to || pathname.startsWith(to + '/');
+              return <Link key={to} to={to} aria-current={active ? 'page' : undefined}
+                className={cn('flex min-h-11 items-center gap-3 rounded-md px-3 text-sm hover:bg-accent', active && 'bg-accent text-primary')}><Icon className="size-4 shrink-0" />{label}</Link>;
+            })}
+          </nav>
+        ))}
       </DialogContent>
     </Dialog>
   );
@@ -380,7 +390,6 @@ export function Shell() {
   const [search, setSearch] = useState(false);
   const { hash, key, pathname, search: routeSearch } = useLocation();
   const watchlist = pathname === '/screener' && new URLSearchParams(routeSearch).has('watch');
-  const onFeed = pathname === '/feed';
   const anchorSearch = hash ? routeSearch : '';
   const anchorKey = hash ? key : '';
   const content = useRef<HTMLDivElement>(null);
@@ -405,10 +414,10 @@ export function Shell() {
       <div aria-hidden="true" className="workspace-ambient" />
       <TopBar onSearch={() => setSearch(true)} />
       <div className="flex">
-        <InsightRail currentSection={onFeed ? undefined : sectionIndex.current} sectionNav={onFeed ? undefined : <SectionNav index={sectionIndex} />} />
+        <InsightRail currentSection={sectionIndex.current} sectionNav={<SectionNav index={sectionIndex} />} />
         <main data-screen={pathname.split('/')[1]} className="relative min-w-0 flex-1 px-3 pt-4 pb-[calc(var(--ticker-h)+2rem)] sm:px-5">
           <PulseBar />
-          {!onFeed && <SectionNav index={sectionIndex} mobile />}
+          <SectionNav index={sectionIndex} mobile />
           <div ref={content}><Outlet /></div>
         </main>
       </div>

@@ -50,6 +50,11 @@ function RailLink({ to, icon: Icon, title, hint, badge, children, step }: {
   );
 }
 
+export function DailyResearchLink({ title }: { title?: string }) {
+  return <RailLink to="/research#edition-evidence" icon={Layers} title="Daily Research"
+    hint={title ? <Marked text={title} /> : "Today's edition and its evidence"} />;
+}
+
 function MiniChip({ to, label, value, tone, title }: { to: string; label: ReactNode; value: number | undefined; tone: string; title?: string }) {
   const active = isCurrent(to, useLocation());
   return (
@@ -112,12 +117,56 @@ function LeaderLink({ row, kind, snapshotId }: { row: FlowRow; kind: keyof typeo
   );
 }
 
+export function MarketLiquidityNav() {
+  const { search } = useLocation();
+  const snapshot = new URLSearchParams(search).get('snapshot') || undefined;
+  const liquidity = useLiquidity(snapshot, !snapshot);
+  const flow = liquidity.data;
+  const snapshotId = flow?.snapshotId ?? snapshot;
+  const flowQuery = snapshotId == null ? '' : `snapshot=${encodeURIComponent(snapshotId)}`;
+  const snapshotQuery = flowQuery ? `?${flowQuery}` : '';
+  const flowDate = flow?.meta.asOf ? ` · ${dateTime(flow.meta.asOf)} UTC` : '';
+  const liquidityLeaders = (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-1 border-t pt-2.5">
+      <p className={group}>Liquidity leaders · {flow?.hours ?? methodology.liquidityFlow.hours}h{flowDate}</p>
+      {flow?.hot?.rows[0]
+        ? <LeaderLink row={flow.hot.rows[0]} kind="hot" snapshotId={flow.snapshotId} />
+        : <RailLink to={`/pulse${snapshotQuery}#hot`} icon={Flame} title="Hot by liquidity" />}
+      {flow?.leaders?.added && <LeaderLink row={flow.leaders.added} kind="added" snapshotId={flow.snapshotId} />}
+      {flow?.leaders?.lost && <LeaderLink row={flow.leaders.lost} kind="lost" snapshotId={flow.snapshotId} />}
+    </div>
+  );
+  const liquidityFlow = (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
+      <p className={group}>Liquidity · {methodology.liquidityFlow.hours}h{flowDate}</p>
+      <RailLink to={`/pulse${snapshotQuery}#liquidity-map`} icon={Droplet} title="Liquidity Flow" hint={<Marked text={flow?.text[0] ?? 'Reserve now against the same pool earlier'} />}>
+        {flow && flow.read > 0 && (['Inflow', 'Outflow'] as const).map((level) => (
+          <MiniChip key={level} to={`/screener?flow=${level}&sort=${level === 'Inflow' ? 'flow' : 'outflow'}${flowQuery ? `&${flowQuery}` : ''}`} label={level} value={flow.counts[level]}
+            tone={level === 'Inflow' ? 'border-inflow/45 text-inflow' : 'border-outflow/45 text-outflow'} title={`Classified tokens with liquidity ${level} over ${flow.hours}h`} />
+        ))}
+        {flow && flow.removed.length > 0 && <MiniChip to={`/screener?lp=removed&sort=outflow${flowQuery ? `&${flowQuery}` : ''}`} label="LP removed" value={flow.removed.length} tone="border-zombie/45 text-zombie" title="Constant-product pools where depth fell beyond the price move" />}
+      </RailLink>
+      <RailLink to="/survival#markers" icon={Skull} title="Signals before fading" hint={flow?.track ? <Marked text={flow.track.text.at(-1) ?? flow.track.text[0] ?? ''} /> : 'Flows, Golden and exit, read again later'} />
+    </div>
+  );
+  return (
+    <section aria-label="Market liquidity insights" className="grid shrink-0 gap-2">
+      {liquidityLeaders}
+      {liquidityFlow}
+      <div className="border-t pt-2.5">
+        <p className={group}>Across pools</p>
+        <RailLink to={`/survival${snapshotQuery}#liquidity-pools`} icon={Layers} title="Liquidity between pools" />
+      </div>
+    </section>
+  );
+}
+
 /**
  * Left rail: the product's key insights rather than its screens. It follows the read every screen leads with
  * (what happened, why, what it means for a position) and the lenses that answer the organizer's goal:
  * lifecycle state, why a token was flagged, a position against the reserve, tokens to watch and the evidence.
  */
-export function InsightRail({ inDrawer = false, sectionNav, currentSection }: { inDrawer?: boolean; sectionNav?: ReactNode; currentSection?: string }) {
+export function InsightRail({ sectionNav, currentSection }: { sectionNav?: ReactNode; currentSection?: string }) {
   const location = useLocation();
   const onPulse = location.pathname === '/pulse';
   const snapshot = onPulse ? new URLSearchParams(location.search).get('snapshot') ?? undefined : undefined;
@@ -128,46 +177,12 @@ export function InsightRail({ inDrawer = false, sectionNav, currentSection }: { 
   const [, screen, mint] = location.pathname.split('/');
   const onToken = screen === 'autopsy' && !!mint;
   const params = new URLSearchParams(location.search);
-  const autopsy = useAutopsy(onToken && !inDrawer ? mint : undefined, params.get('snapshot') || undefined, params.get('move') || undefined);
+  const autopsy = useAutopsy(onToken ? mint : undefined, params.get('snapshot') || undefined, params.get('move') || undefined);
   const question = questions[screen];
   const steps = { what: '/pulse#daily-brief', why: '/pulse#the-read-why', position: '/pulse#outcomes' };
   const insight = pulse.data?.insight;
   const read = pulse.data?.read;
   const probe = usd(methodology.positionProbeUsd);
-  const liquidity = useLiquidity(snapshot, !snapshot);
-  const flow = liquidity.data;
-  const flowQuery = flow?.snapshotId == null ? '' : `snapshot=${flow.snapshotId}`;
-  const flowDate = flow?.meta.asOf && flow.snapshotId !== pulse.data?.meta.snapshotId ? ` · ${dateTime(flow.meta.asOf)} UTC` : '';
-  const liquidityLeaders = !onToken && flow?.leaders && flow.hot && (flow.leaders.added || flow.leaders.lost || flow.hot.rows[0]) && (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-1 border-t pt-2.5">
-      <p className={group}>Liquidity leaders · {flow.hours}h{flowDate}</p>
-      {flow.hot.rows[0] && <LeaderLink row={flow.hot.rows[0]} kind="hot" snapshotId={flow.snapshotId} />}
-      {flow.leaders.added && <LeaderLink row={flow.leaders.added} kind="added" snapshotId={flow.snapshotId} />}
-      {flow.leaders.lost && <LeaderLink row={flow.leaders.lost} kind="lost" snapshotId={flow.snapshotId} />}
-    </div>
-  );
-  const liquidityFlow = !onToken && (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
-      <p className={group}>Liquidity · {methodology.liquidityFlow.hours}h{flowDate}</p>
-      <RailLink to={`/pulse${flowQuery ? `?${flowQuery}` : ''}#liquidity-map`} icon={Droplet} title="Liquidity Flow" hint={<Marked text={flow?.text[0] ?? 'Reserve now against the same pool earlier'} />}>
-        {flow && flow.read > 0 && (['Inflow', 'Outflow'] as const).map((level) => (
-          <MiniChip key={level} to={`/screener?flow=${level}&sort=${level === 'Inflow' ? 'flow' : 'outflow'}${flowQuery ? `&${flowQuery}` : ''}`} label={level} value={flow.counts[level]}
-            tone={level === 'Inflow' ? 'border-inflow/45 text-inflow' : 'border-outflow/45 text-outflow'} title={`Classified tokens with liquidity ${level} over ${flow.hours}h`} />
-        ))}
-        {flow && flow.removed.length > 0 && <MiniChip to={`/screener?lp=removed&sort=outflow${flowQuery ? `&${flowQuery}` : ''}`} label="LP removed" value={flow.removed.length} tone="border-zombie/45 text-zombie" title="Constant-product pools where depth fell beyond the price move" />}
-      </RailLink>
-      <RailLink to={`/survival${flowQuery ? `?${flowQuery}` : ''}#liquidity-pools`} icon={Layers} title="Liquidity between pools" />
-      <RailLink to="/survival#markers" icon={Skull} title="Signals before fading" hint={flow?.track ? <Marked text={flow.track.text.at(-1) ?? flow.track.text[0] ?? ''} /> : 'Flows, Golden and exit, read again later'} />
-    </div>
-  );
-  if (inDrawer) {
-    return (
-      <section aria-label="Market liquidity insights" className="grid shrink-0 gap-2">
-        {liquidityLeaders}
-        {liquidityFlow}
-      </section>
-    );
-  }
   const railQuestion = !onToken && question && <section aria-labelledby="rail-question-title" className="grid gap-0.5">
               <p id="rail-question-title" className={group}>The question</p>
               {onPulse || screen === 'feed' ? <>
@@ -205,14 +220,14 @@ export function InsightRail({ inDrawer = false, sectionNav, currentSection }: { 
             <Link to="/proof" aria-current={location.pathname === "/proof" ? "page" : undefined} className="rounded-lg border px-3 py-2 text-[13px] font-semibold hover:bg-primary/10 aria-[current=page]:border-primary/40 aria-[current=page]:text-primary">Why trust Token Pulse?</Link>
 
             {screen === 'feed' && railQuestion}
-            {liquidityLeaders}
+            <MarketLiquidityNav />
 
             {!onToken && <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
               <p className={group}>Key insights</p>
               <RailLink to="/pulse#lifecycle-mix" icon={Activity} title="Which state grew" hint={<Marked text={read?.answers?.mix ?? 'Six states in this snapshot'} />} badge={counts ? count(counts.trending) : undefined} />
               <RailLink to="/screener?trending=1&state=Zombie&sort=score" icon={Skull} title="Why tokens read Zombie" hint={<Marked text={read?.tags.why ?? 'Zombie signals that fired'} />} badge={insight?.zombies} />
               <RailLink to="/feed" icon={ArrowLeftRight} title="Lifecycle Feed" hint="Every move today, and did it hold" />
-              <RailLink to="/research#edition-evidence" icon={Layers} title="Daily Research" hint={pulse.data?.research ? <Marked text={pulse.data.research.title} /> : "Today's edition and its evidence"} />
+              <DailyResearchLink title={pulse.data?.research?.title} />
               <RailLink to="/pulse#why-it-matters" icon={FileSearch} title="Why it matters" hint="Sources behind the read" />
               <RailLink to="/screener?trending=1&exit=Low&sort=liquidity" icon={Scale} title="Position vs. reserve" hint={<Marked text={read?.tags.position ?? `Exit Capacity of ${probe}, estimate by reserve`} />}>
                 {counts?.exitCounts && (['High', 'Medium', 'Low'] as const).map((level) => (
@@ -221,8 +236,6 @@ export function InsightRail({ inDrawer = false, sectionNav, currentSection }: { 
                 ))}
               </RailLink>
             </div>}
-
-            {liquidityFlow}
 
             <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 border-t pt-2.5">
               <p className={group}>Your desk</p>

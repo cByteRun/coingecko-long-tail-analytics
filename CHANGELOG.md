@@ -17,6 +17,10 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Daily Research in the mobile drawer** — the desktop edition shortcut and its headline are available from the mobile menu. It opens the evidence for the edition.
+
+- **Liquidity navigation** — every screen offers Hot by liquidity, Liquidity leaders, 6h Liquidity Flow and Liquidity between pools in the desktop rail and mobile drawer. The drawer groups screen links, methodology and saved drafts.
+
 - **Mobile snapshot ticker** — the fixed footer leads with saved tokens, reserve changes and a recent lifecycle move. Tap a token to open its evidence in Token Autopsy. The ticker uses the available footer width.
 
 - **Source links** — Hot by liquidity, Lifecycle Feed and other screens use official CoinGecko, GeckoTerminal and Solscan icons, with desktop labels in the header, Hot by liquidity cards and token detail panels. Repeated rows use compact icon links.
@@ -48,6 +52,10 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **Neon startup** — an up-to-date database checks the latest applied migration with one SQL statement at startup. Previously Drizzle issued five statements, including two DDL checks and an empty transaction. A fresh or older schema still runs the migrations.
 
 ### Fixed
+
+- **Lifecycle Feed section navigation** — On this screen returns to the desktop rail and mobile section bar and links to the market context, lanes and move lists that are visible.
+
+- **Provider icons** — official CoinGecko, GeckoTerminal and Solscan marks are bundled with the interface and load when navigating back to Market Pulse.
 
 - **Liquidity Flow cards** — token symbols and pool details wrap on phones and desktop. Lifecycle and flow badges have their own row, and the before-and-after reserves stay together.
 
