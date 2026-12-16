@@ -17,6 +17,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Mobile snapshot ticker** — the fixed footer leads with saved tokens, reserve changes and a recent lifecycle move. Tap a token to open its evidence in Token Autopsy, or pause the ticker to read it.
+
 - **Lifecycle Feed** — compact move cards and lanes use GeckoTerminal and Solscan logos in the source links.
 
 - **Section navigation** — the index includes more of each screen’s evidence, including This segment’s moves, State Distribution and Liquidity by DEX in Token Screener.

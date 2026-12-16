@@ -602,7 +602,7 @@
   .screen-jump svg, .signal-card { transition: none; }
   .ticker-track { animation: none; }
   .ticker-viewport { overflow-x: auto; mask-image: none; }
-  .ticker-copy { display: none; }
+  .ticker-copy, .ticker-pause { display: none; }
   .screen-jump:hover svg { transform: none; }
 }
 
@@ -629,7 +629,13 @@
 }
 
 @media (width < 40rem) {
-  :root { --header-h: 104px; --chrome-h: calc(var(--header-h) + 50px); --ticker-h: 0px; --avatar-font-min: 12px; }
+  :root { --header-h: 104px; --chrome-h: calc(var(--header-h) + 50px); --ticker-h: calc(48px + env(safe-area-inset-bottom, 0px)); --avatar-font-min: 12px; }
+  .insight-ticker { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .mobile-ticker .ticker-item { height: 44px; border-inline-end: 1px solid var(--border); }
+  .mobile-ticker .ticker-item b { max-width: 5.5rem; overflow: hidden; text-overflow: ellipsis; }
+  .mobile-ticker .ticker-item button { min-width: 40px; min-height: 44px; }
+  .mobile-ticker .ticker-viewport { mask-image: none; }
+  .mobile-ticker .ticker-viewport[data-paused='true'] .ticker-track { animation-play-state: paused; }
   /* Clip the viewport only; a scroll container around main would break its sticky navigation. */
   html { overflow-x: hidden; }
   body, .workspace-shell { overflow-x: clip; }

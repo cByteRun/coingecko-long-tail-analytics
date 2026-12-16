@@ -18,6 +18,7 @@ Token Screener’s selected-token preview uses the same snapshot evidence in the
 | Lifecycle Feed → Token Autopsy | Pin a move. Compare Before, At move and Now. Read the reserve waterfall, pool depth and Wallet map. Open the rule audit and Top wallets by volume for the source evidence | [STATE-01](#state-01), [STATE-02](#state-02), [LIQ-02](#liq-02), [POOL-03](#pool-03), [TRADE-02](#trade-02), [TRADE-03](#trade-03) |
 | Wallet Check | Holding grade and the same position's share of the earlier and current reserve. | [WALLET-01](#wallet-01), [EXIT-01](#exit-01) |
 | My Watchlist | Saved mints with their latest state, move, Liquidity Flow and reference-position Exit Capacity. Open the watch-only Feed for moves. | [WALLET-02](#wallet-02), [HIST-01](#hist-01), [EXIT-01](#exit-01) |
+| Mobile snapshot ticker on Market Pulse and Lifecycle Feed | Read saved tokens first when present, then a six-hour reserve comparison and a recorded state move. Token links open the corresponding stored observation in Token Autopsy at Liquidity Flow or the transition evidence. | [WALLET-02](#wallet-02), [LIQ-01](#liq-01), [HIST-01](#hist-01), [ticker](../web/src/components/ticker.tsx) |
 | Daily Research | Trending Zombie share, launchpad survival by age and an attributed export | [COHORT-02](#cohort-02), [COHORT-01](#cohort-01) |
 
 ## Pool depth and liquidity

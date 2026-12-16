@@ -1,7 +1,7 @@
 import { CoinGeckoAttribution } from './coingecko-attribution';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronUp, Crown, Database, FileText, Skull, Sparkles, Star } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronUp, Crown, Database, FileText, Pause, Play, Skull, Sparkles, Star } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useLiquidity, usePulse, useTokenIndex } from '@/lib/api';
 import { methodology } from '@shared/methodology';
@@ -12,6 +12,7 @@ import { toggleWatch, useWatchlist } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 import { Marked, StateBadge, TokenAvatar } from './common';
 import { GradeChip, grades } from './watch';
+import { findingPath } from './path';
 
 const maxMoves = 8;
 
@@ -36,10 +37,10 @@ function Group({ icon: Icon, label, to, tone, children }: { icon: typeof Star; l
   );
 }
 
-function TokenItem({ row, children }: { row: { mint: string; symbol: string; image: string | null }; children: ReactNode }) {
+function TokenItem({ row, children, to = findingPath(row.mint) }: { row: { mint: string; symbol: string; image: string | null }; children: ReactNode; to?: string }) {
   return (
     <span className="ticker-item">
-      <Link to={`/autopsy/${row.mint}`} className="flex items-center gap-1.5 hover:text-primary">
+      <Link to={to} className="flex min-h-full items-center gap-1.5 hover:text-primary">
         <TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={18} />
         <b className="font-semibold">${row.symbol.toUpperCase()}</b>
         {children}
@@ -55,6 +56,7 @@ function TokenItem({ row, children }: { row: { mint: string; symbol: string; ima
  * Text comes from the API or is a count; the ticker draws no conclusion of its own.
  */
 export function InsightTicker() {
+  const [paused, setPaused] = useState(false);
   const pulse = usePulse('7');
   const watchlist = useWatchlist();
   const data = pulse.data;
@@ -62,7 +64,8 @@ export function InsightTicker() {
   const watch = data?.watch?.ticker ?? [];
   const moves = (data?.transitions ?? []).slice(0, maxMoves);
   const flow = useLiquidity().data;
-  const tokens = useTokenIndex().data?.tokens ?? [];
+  const index = useTokenIndex().data;
+  const tokens = index?.tokens ?? [];
   // Golden first, then setups waiting for the next snapshot, largest reserve first.
   const golden = tokens.filter((row) => row.state === 'Golden' || row.golden?.stage === 'setup')
     .sort((a, b) => Number(b.state === 'Golden') - Number(a.state === 'Golden') || (b.metrics.reserveUsd ?? 0) - (a.metrics.reserveUsd ?? 0)).slice(0, 6);
@@ -93,7 +96,7 @@ export function InsightTicker() {
     groups.push(
       <Group key="moves" icon={ArrowRight} label="State moves" to="/feed" tone="text-primary">
         {moves.map((move) => (
-          <TokenItem key={move.mint + move.at} row={move}>
+          <TokenItem key={move.mint + move.at} row={move} to={findingPath(move.mint, data?.meta.snapshotId, move.at, '#move-verdict')}>
             <StateBadge state={move.from} className="px-1.5 text-[10.5px]" /><ArrowRight className="size-3 text-muted-foreground" /><StateBadge state={move.to} className="px-1.5 text-[10.5px]" />
             <span className="text-[11px] text-muted-foreground">{ago(move.at)}</span>
           </TokenItem>
@@ -164,18 +167,53 @@ export function InsightTicker() {
     );
   }
 
+  const move = moves[0];
+  const mobileItems = [
+    ...watched.slice(0, 2).map((row) => (
+      <TokenItem key={`saved-${row.mint}`} row={row} to={findingPath(row.mint, index?.snapshotId, null, row.liquidity && row.liquidity.level !== 'Unknown' ? '#liquidity-flow' : '')}>
+        <StateBadge state={row.state} />
+        {row.liquidity && row.liquidity.level !== 'Unknown' && <><FlowBadge flow={row.liquidity} /><span>{methodology.liquidityFlow.hours}h</span></>}
+      </TokenItem>
+    )),
+    ...[flow?.outflow[0] ?? outflow[0], inflow[0]].filter((row) => row != null).map((row) => (
+      <TokenItem key={`flow-${row.mint}`} row={row} to={findingPath(row.mint, flow?.snapshotId, null, '#liquidity-flow')}>
+        <FlowBadge flow={row.flow} /><span>{flow?.hours}h</span>
+        <LpChip lp={row.flow.lp} />
+      </TokenItem>
+    )),
+    ...(move ? [
+      <TokenItem key="move" row={move} to={findingPath(move.mint, data?.meta.snapshotId, move.at, '#move-verdict')}>
+        <StateBadge state={move.from} /><ArrowRight aria-label="to" className="size-3" /><StateBadge state={move.to} />
+      </TokenItem>,
+    ] : []),
+  ];
   const run = <div className="flex shrink-0 items-center">{groups}</div>;
   // Roughly constant reading speed whatever the number of items.
   const duration = `${Math.max(45, (moves.length + watch.length + golden.length + inflow.length + outflow.length + watched.length + 4) * 6)}s`;
 
   return (
-    <footer aria-label="Snapshot insights" className="insight-ticker fixed inset-x-0 bottom-0 z-40 hidden items-center gap-2 border-t sm:flex bg-background/95 pr-2">
+    <footer aria-label="Snapshot insights" className="insight-ticker fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t bg-background/95 pr-2 max-sm:pr-1">
       <CoinGeckoAttribution
         snapshot={asOf ? `Snapshot ${dateTime(asOf)} UTC` : 'Waiting for the first snapshot'}
-        className="ticker-source h-full border-r px-3 text-[11.5px] leading-tight"
+        className="ticker-source hidden sm:inline-flex h-full border-r px-3 text-[11.5px] leading-tight"
       />
 
-      <div className="ticker-viewport min-w-0 flex-1">
+      <div className="mobile-ticker flex h-full min-w-0 flex-1 items-center gap-1 sm:hidden">
+        <CoinGeckoAttribution compact className="h-full px-2" />
+        <div className="ticker-viewport min-w-0 flex-1" data-paused={paused}>
+          {mobileItems.length > 0 ? (
+            <div className="ticker-track" style={{ ['--ticker-duration' as string]: `${mobileItems.length * 6}s` }}>
+              <div className="flex shrink-0">{mobileItems}</div>
+              <div className="ticker-copy flex shrink-0" aria-hidden="true" inert>{mobileItems}</div>
+            </div>
+          ) : <p className="truncate text-xs text-muted-foreground">{pulse.isPending ? 'Loading snapshot…' : 'No recent moves or flows'}</p>}
+        </div>
+        {mobileItems.length > 0 && <button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Resume ticker' : 'Pause ticker'} className="ticker-pause grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent">
+          {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
+        </button>}
+      </div>
+
+      <div className="ticker-viewport hidden min-w-0 flex-1 sm:block">
         {groups.length
           ? <div className="ticker-track" style={{ ['--ticker-duration' as string]: duration }}>
               {run}
@@ -186,7 +224,7 @@ export function InsightTicker() {
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border bg-card/70 px-2 text-[12px] hover:border-primary/40 cursor-pointer">
+          <button type="button" className="hidden sm:flex h-7 shrink-0 items-center gap-1.5 rounded-md border bg-card/70 px-2 text-[12px] hover:border-primary/40 cursor-pointer">
             <Database className="size-3.5 text-primary" /><span className="hidden md:inline">Open in Screener</span><ChevronUp className="size-3 text-muted-foreground" />
           </button>
         </DropdownMenuTrigger>
@@ -206,7 +244,7 @@ export function InsightTicker() {
       </DropdownMenu>
 
       <Link to="/watchlist" aria-label={`My watchlist, ${watchlist.length} tokens`}
-        className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-[#f5c84c]/40 bg-[#f5c84c]/10 px-2 text-[12px] font-semibold text-[#f5c84c] hover:bg-[#f5c84c]/20">
+        className="hidden sm:flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-[#f5c84c]/40 bg-[#f5c84c]/10 px-2 text-[12px] font-semibold text-[#f5c84c] hover:bg-[#f5c84c]/20">
         <Star className="size-3.5 fill-current" /><span className="num">{watchlist.length}</span>
       </Link>
     </footer>

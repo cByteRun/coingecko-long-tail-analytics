@@ -148,6 +148,8 @@ The focused PNGs give an analyst a finding to send for review and give a writer 
 
 Four screens follow the research from market activity to a single token. The captures use stored CoinGecko data from December 15, 2026, 23:16 UTC. Token Autopsy opens the GETTR Token move recorded at 22:31 UTC. Select a preview to open its full-size PNG.
 
+On phones, the snapshot ticker stays in view while you read Market Pulse or Lifecycle Feed. It shows saved tokens first when available, then recent liquidity and lifecycle evidence. Tap a token to inspect the stored reading in Token Autopsy.
+
 #### Desktop · 1920 × 1080
 
 | Market Pulse | Lifecycle Feed |
