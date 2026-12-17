@@ -11,3 +11,11 @@ tmp*
 /web/dist/
 .vercel
 .audit
+
+# Local Ultrademo workspace and skill installation
+/ultrademo-workspace/
+/.agents/skills/ultrademo/
+/.agents/skills/ultrademo-rerun/
+/.claude/skills/ultrademo
+/.claude/skills/ultrademo-rerun
+/skills-lock.json
