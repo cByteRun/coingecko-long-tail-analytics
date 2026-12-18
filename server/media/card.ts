@@ -312,14 +312,6 @@ function column(item: Column): Node {
   }, h('div', { fontSize: 14, fontWeight: 700, color: 'checks' in item ? gradeHue[item.grade] : '#7ff5c1', letterSpacing: 2, textTransform: 'uppercase' }, item.title), ...body);
 }
 
-/** The pulse mark from web/public/token-pulse.svg, drawn at cover scale. */
-function pulseMark(color: string, width: number, height: number) {
-  return { type: 'svg', props: { width, height, viewBox: '0 0 36 36', children: [
-    { type: 'path', props: { d: 'M5 20h6l4-11 5 17 4-10 3 4h4', fill: 'none',
-      stroke: color, strokeWidth: 2.5, strokeLinecap: 'round', strokeLinejoin: 'round' } },
-  ] } };
-}
-
 /** Token identity uses the color of its recorded state and the stored artwork when available. */
 function portrait(token: Portrait, uri: string | null, size: number) {
   const color = stateHue[token.state];
@@ -351,8 +343,13 @@ function coverMotif(hook: CoverHook, accent: string): Node {
     } })) } };
 }
 
+let brandAvatar: Promise<string> | undefined;
+const loadBrandAvatar = () => (brandAvatar ??= readFile(new URL('../../web/public/assets/token-pulse-avatar.png', import.meta.url))
+  .then((image) => `data:image/png;base64,${image.toString('base64')}`));
+
 /** One benefit-led question, one visual subject and the scoped reading below it. */
 async function renderModel(model: CardModel): Promise<Buffer> {
+  const avatar = await loadBrandAvatar();
   const accent = model.state ? stateHue[model.state.to] : model.portraits?.[0] ? stateHue[model.portraits[0].state]
     : model.hook === 'ZOMBIE' ? stateHue.Zombie : model.hook === 'COHORT' || model.hook === 'AGE' || model.hook === 'COHORTS'
       ? '#b99bff' : '#14f195';
@@ -368,7 +365,7 @@ async function renderModel(model: CardModel): Promise<Buffer> {
         background: `linear-gradient(90deg, #9945ff, ${accent})` }),
       h('div', { position: 'absolute', top: 23, left: 48, width: 1104, height: 629, flexDirection: 'column', gap: 8 },
         h('div', { alignItems: 'center', gap: 10, fontWeight: 800 },
-          pulseMark(accent, 34, 34),
+          { type: 'img', props: { src: avatar, width: 34, height: 34, style: { borderRadius: 17 } } },
           h('div', { fontSize: 21 }, 'TOKEN PULSE'),
           h('div', { width: 1, height: 16, background: ink.line }),
           h('div', { fontSize: 16, letterSpacing: 1.5, color: ink.soft }, 'SOLANA LONG TAIL'),

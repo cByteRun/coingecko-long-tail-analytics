@@ -21,6 +21,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Token Pulse branding** — the README features the demo banner and YouTube walkthrough. The app, favicon and research covers use the Token Pulse avatar.
+
 - **Token Pulse share covers** — PNG downloads and social previews use branded 16:9 research covers with topic-specific long-tail research questions, state-colored token portraits, supporting charts and CoinGecko attribution.
 
 - **Shared snapshot caching** — Vercel freshness increased from 5 to 20 minutes in code, browser freshness from immediate revalidation to 2 minutes, and live polling from 1 to 5 minutes. Market Pulse loads qualifying previous-visit data by snapshot. New token metadata omits unused Twitter and launchpad details.

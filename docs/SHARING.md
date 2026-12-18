@@ -59,6 +59,8 @@ Use emoji as navigation in this guide. Analytical cards use chart marks, state c
 
 ### Long-tail cover system
 
+The cover header uses the same [Token Pulse avatar](../web/public/assets/token-pulse-avatar.png) as the app and README.
+
 The reader wants to know whether a token still trades, what supports that activity and what happened at later observations. Each hook asks one piece of that question. The first line draws attention to the relevant uncertainty. The finding beneath it answers with observed evidence. Historical comparisons name the horizon and sample. Zombie readings describe heuristics and manipulation remains unproven.
 
 - **Composition.** Use a wide 16:9 frame with one question on the left and one visual subject on the right. Keep both inside the post frame. Use three levels of type for the hook, answer and evidence. Leave whitespace around the hook and keep the brand, timestamp and attribution at the edges. [YouTube thumbnail and title tips](https://support.google.com/youtube/answer/12340300) · [NN/g on visual hierarchy](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/)

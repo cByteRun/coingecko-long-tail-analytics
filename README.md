@@ -1,15 +1,17 @@
 <div align="center">
-  <img src="web/public/token-pulse.svg" width="64" height="64" alt="">
+  <img src="web/public/assets/token-pulse-avatar.png" width="92" height="92" alt="Token Pulse · Solana Long Tail">
   <h1>Token Pulse</h1>
   <p><strong>Onchain lifecycle research for Solana tokens</strong></p>
+  <p>Independent research project · <a href="https://www.coingecko.com/en/api">Powered by CoinGecko API</a></p>
+  <a href="https://www.youtube.com/watch?v=BzXn4aBBIVw&amp;t=8s"><img src="docs/screenshots/token-pulse-demo-banner.jpg" width="100%" alt="Watch the Token Pulse demo: Solana long-tail research, lifecycle states and pool liquidity. Powered by CoinGecko API."></a>
+  <p><strong><a href="https://www.youtube.com/watch?v=BzXn4aBBIVw&amp;t=8s">▶ Watch the product demo on YouTube</a></strong> · <a href="https://token-pulse-blue.vercel.app/pulse">Open Market Pulse</a></p>
   <p>Where is liquidity entering and leaving Solana pools, which tokens changed lifecycle state on it and on whose trading, is my wallet exposed, and did yesterday’s signals hold?</p>
   <p>
     <a href="docs/BRIEF.md#about-this-track"><img alt="Long Tail hackathon" src="https://img.shields.io/badge/Hackathon-Long%20Tail-27e38a?style=flat-square&amp;labelColor=08150f"></a>
     <a href="#how-coingecko-api-is-used"><img alt="CoinGecko Onchain API" src="https://img.shields.io/badge/Data-CoinGecko%20Onchain%20API-27e38a?style=flat-square&amp;labelColor=08150f"></a>
     <a href="#how-solana-is-used"><img alt="Solana network" src="https://img.shields.io/badge/Network-Solana-9945ff?style=flat-square&amp;labelColor=08150f"></a>
   </p>
-  <p><strong><a href="https://token-pulse-blue.vercel.app/pulse">▶ Open the live app</a></strong> · <a href="https://token-pulse-blue.vercel.app/guide">How to use it</a> · <a href="https://token-pulse-blue.vercel.app/proof">Proof &amp; Trust</a></p>
-  <p><a href="#setup">5-minute quickstart</a> · <a href="#judges">For judges</a> · <a href="#demo">Demo</a> · <a href="#screens">Screens</a> · <a href="docs/READING_GUIDE.md">Reading guide</a> · <a href="#proof--trust">Proof &amp; Trust</a> · <a href="#docs">Documentation</a></p>
+  <p><a href="#setup">5-minute quickstart</a> · <a href="#judges">For judges</a> · <a href="#demo">Demo walkthrough</a> · <a href="#screens">Screens</a> · <a href="#proof--trust">Proof &amp; Trust</a> · <a href="#docs">Documentation</a></p>
 </div>
 
 ## 🎯 The challenge, the user, and the product
@@ -132,7 +134,7 @@ Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`, serves `web/dist`
 
 ## 🎬 Three-minute demo
 
-[Download the recorded demo (MP4, 2:40, 34 MB)](docs/token-pulse-demo.mp4). The recording follows $AGENC from Market Pulse through Lifecycle Feed and Token Autopsy, checks exposure in Wallet Check, reviews the forward test in Proof & Trust, and closes with a Daily Research export.
+[Watch the product demo on YouTube](https://www.youtube.com/watch?v=BzXn4aBBIVw&t=8s) · [Download the recorded demo (MP4, 2:40, 34 MB)](docs/token-pulse-demo.mp4). The recording follows $AGENC from Market Pulse through Lifecycle Feed and Token Autopsy, checks exposure in Wallet Check, reviews the forward test in Proof & Trust, and closes with a Daily Research export.
 
 On phones, choose **Open navigation** in the sticky header to find Liquidity leaders, 6h Liquidity Flow, Liquidity between pools, the Daily Research edition shortcut, screen links and Methodology. The desktop left rail carries the same liquidity sections on every screen. Swipe the snapshot metrics or use their arrow button. On screens with a section index, On this screen highlights the section you’re reading and links to the other sections. Find it below the snapshot metrics on phones and at the top of the left rail on desktop.
 

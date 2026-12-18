@@ -23,7 +23,7 @@ import { InsightTicker } from './ticker';
 import { PulseBar } from './pulsebar';
 
 export function PulseLogo({ className }: { className?: string }) {
-  return <img src="/token-pulse.svg" width="36" height="36" className={cn('size-9 shrink-0 object-contain', className)} alt="" />;
+  return <img src="/assets/token-pulse-avatar.png" width="36" height="36" className={cn('size-9 shrink-0 object-contain', className)} alt="" />;
 }
 
 /** Header button: asks an installed Solana wallet for its public address and opens Wallet Check. Read-only. */
