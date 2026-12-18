@@ -76,4 +76,4 @@ Token Screener’s selected-token preview uses the same snapshot evidence in the
 
 ## From calculation to published evidence
 
-The server phrases each finding from the rule code and snapshot values. Follow the [generated text contract](GENERATED_TEXT.md) for template contexts, API fields and wording, and the [share contract](SHARING.md#share-card-and-x-draft) for the fields carried into PNGs and X drafts. [Architecture](ARCHITECTURE.md#generated-text-storage) documents which text is stored with the observation or edition.
+The server phrases each finding from the rule code and snapshot values. Follow the [generated text contract](GENERATED_TEXT.md) for template contexts, API fields and wording, and the [share contract](SHARING.md#share-card-and-x-draft) for export fields. The [cover design](SHARING.md#-design-and-wording) places the scoped finding above its supporting chart for each PNG and social preview. [Architecture](ARCHITECTURE.md#generated-text-storage) documents which text is stored with the observation or edition.

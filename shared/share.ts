@@ -28,7 +28,8 @@ export const researchShareTopics = {
   cohorts: { title: 'Launchpad survival by age', anchor: 'launchpad-survival' },
 } as const;
 export type ResearchShareTopic = keyof typeof researchShareTopics;
-export const researchPng = (id: string) => `/api/research/${id}/card.png?v=6`;
+export const shareCoverVersion = 7;
+export const researchPng = (id: string) => `/api/research/${id}/card.png?v=${shareCoverVersion}`;
 /** X post budget shared by the server, which assembles the lines, and the share dialog, which adds the footer and page link. */
 export const xLimit = 280;
 export const xFooter = 'Powered by CoinGecko API @coingecko_api\nhttps://www.coingecko.com/en/api';

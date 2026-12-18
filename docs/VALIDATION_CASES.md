@@ -86,6 +86,8 @@ Liquid-reference false alarms, v0.1: Zombie 0 of 2, Exit Low 2 of 2 (BOME, ZEC).
 
 ### Format check
 
+The branded cover audit rendered 22 PNG exports at 1200 × 675 using snapshot 2226 (2026-12-15 14:56 UTC) and the 22:31 UTC Daily Research edition. The 21 exports with Open Graph routes matched their local preview PNGs byte for byte. The 21 X drafts checked with CoinGecko attribution and a sample evidence link used 185–279 of 280 characters. Headless Chrome opened 1200 × 675 Share previews in Market Pulse, Lifecycle Feed, Token Autopsy, Token Screener, Survival Study and Daily Research. The Wallet Map endpoint lacked a trade sample for the selected archived token. Its renderer was also checked with a separate 300-trade CoinGecko sample from the source audit. [Cover examples](SHARING.md#cover-examples)
+
 On 2026-12-16, the [mobile Chrome audit](../scripts/audit-mobile.mjs) verified Token Screener at 320 × 700, 360 × 800 and 390 × 844. The scrolled FRONTIER tile showed GeckoTerminal and Solscan marks, Share rendered the snapshot PNG preview and a 232-of-280-character X draft with CoinGecko attribution for the 2026-12-15 23:16 UTC snapshot, and Open Autopsy loaded the token evidence. On the same viewports, a holding from the public Pump.fun multisig opened a scrollable Wallet Check dialog, and closing it restored the list position and focus.
 
 On the local production build, the pinned Doodles move from the 2026-12-15 09:37 UTC snapshot and the Daily Research edition from 08:52 UTC rendered their generated PNG previews in Chrome. The edition preview was 1,200 px wide and its X draft used 230 of 280 characters, including CoinGecko attribution. The PNG preview uses a browser object URL allowed by the image Content Security Policy. Agent verification.

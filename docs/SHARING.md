@@ -49,7 +49,7 @@ Each row documents one export, with all entry points that reuse it. Rows below a
 | Layer | Design rule |
 | --- | --- |
 | **Share action** | Put the action in the evidence block's header or beside the specific row. Use a text label such as **Share hot pools** in roomy layouts. Give a compact icon an accessible name that identifies the finding. |
-| **PNG headline** | Lead with the observable finding. Keep the subject, metric and direction readable at feed size. Use the 1200 × 675 card and the product's state palette. |
+| **PNG headline** | Lead with the observable finding. Keep the subject, metric and direction readable at feed size. The 1200 × 675 cover uses the generated finding as its largest text, with a topic or ticker, state colors and the Token Pulse mark. The same framing serves PNG downloads and linked social previews. |
 | **Chart** | Match the chart to the question: paired bars for before/after reserve, a scatter for wallet sides, a stack for a cohort breakdown, a sequence for state history, and a meter for position against reserve. Label quantities and direction in text as well as color. |
 | **Context and footer** | Include the observation time in UTC, CoinGecko attribution, and the denominator, scope or measured window when they affect interpretation. Label a separate pool or trade read with its own scope or time. Keep required notices readable in the shared image. |
 | **X draft** | Put the finding first, add the most useful evidence that fits, then keep the timestamp, attribution, required caveats and space for the public evidence URL within 280 characters. **Open X draft** opens the text. **Export PNG** supplies the image to attach. |
@@ -57,7 +57,21 @@ Each row documents one export, with all entry points that reuse it. Rows below a
 
 Use emoji as navigation in this guide. Analytical cards use chart marks, state chips and text labels to convey meaning. A finding should still make sense when the image is cropped from the app and sent on its own.
 
-### Verified card examples
+The cover uses one prominent finding, high contrast and a compact evidence strip. Headlines prioritize readability at thumbnail size, with units, denominators, timestamps and caveats available at full size. The evidence type shapes the template: a move shows its state pair and recorded metrics, liquidity uses reserve comparisons, and studies and editions use cohort or publication graphs. The pulse mark is decorative and carries no data. The composition draws on [YouTube thumbnail guidance](https://support.google.com/youtube/answer/12340300) and [NewTubers feedback on mobile focal points](https://www.reddit.com/r/NewTubers/comments/14syekh/).
+
+### Cover examples
+
+The following covers use the **2026-12-15 14:56 UTC** CoinGecko snapshot. [Format check](VALIDATION_CASES.md#format-check)
+
+| Market Pulse | Lifecycle Feed |
+| --- | --- |
+| [![Liquidity leaders showing UGR gained $168.3K and GTR lost $198.1K over 6.1 hours](screenshots/share-cover-market.png)](screenshots/share-cover-market.png) | [![PENGUIN moved from Declining to Alive, with its earlier and later reserve, volume and trades](screenshots/share-cover-lifecycle.png)](screenshots/share-cover-lifecycle.png) |
+
+| Token Screener | Token Autopsy |
+| --- | --- |
+| [![Filtered DEX map showing $2.1B in Solana pool reserve across 1,306 tokens](screenshots/share-cover-screener.png)](screenshots/share-cover-screener.png) | [![PENGUIN’s transition from Declining to Alive, with the recorded rule and market changes](screenshots/share-cover-autopsy.png)](screenshots/share-cover-autopsy.png) |
+
+### Earlier verified card examples
 
 These exports use the **2026-12-15 14:56 UTC** CoinGecko snapshot. The PENGUIN trading cards show a supplemental sample through **15:25 UTC**. [Format check](VALIDATION_CASES.md#format-check)
 

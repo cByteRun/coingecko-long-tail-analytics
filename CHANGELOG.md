@@ -19,6 +19,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Token Pulse share covers** — PNG downloads and social previews use branded 16:9 research covers with a larger finding, topic-specific evidence and CoinGecko attribution.
+
 - **CoinGecko source audit** — `pnpm validate:source` verifies all 11 frozen cases and compares Exit Capacity, applicable rule margins and trade samples in Python. `pnpm validate:source:panel --cases` freezes fresh replies for those case pools.
 
 - **Validation ledger** — Market Pulse links directly to the forward grades. The ledger indexes the protocols, checks and results by topic.
