@@ -19,7 +19,7 @@ The registry defines every code and context. The lifecycle path uses `STATE_`, `
 | `SRC_`, `EVENT_`, `REVISIT_`, `ASK_`, `PIN_`, `DUR_` |
 | `STORY_`, `CONF_`, `CTRL_`, `SCR_`, `FWD_`, `FLOW_` |
 | `BRIEF_`, `LIQ_`, `COV_`, `WALLET_`, `WFLAG_`, `WGRADE_`, `WTREND_` |
-| `LIMIT_`, `NOTE_`, `CARD_`, `ATTRIBUTION`, `SNAPSHOT`, `POST_`, `SHARE_`, `PLAIN_`, `READ_`, `ANSWER_`, `HOLD_`, `CHANGE_`, `OFTEN_`, `BASIS_`, `POSITION_`, `BACK_`, `DEPTH_`, `PEER_` |
+| `LIMIT_`, `NOTE_`, `CARD_`, `COVER_`, `ATTRIBUTION`, `SNAPSHOT`, `POST_`, `SHARE_`, `PLAIN_`, `READ_`, `ANSWER_`, `HOLD_`, `CHANGE_`, `OFTEN_`, `BASIS_`, `POSITION_`, `BACK_`, `DEPTH_`, `PEER_` |
 | `REG_`, `WHO_`, `NEXT_`, `HOT_` |
 
 ## Where each text appears
@@ -37,7 +37,7 @@ The registry defines every code and context. The lifecycle path uses `STATE_`, `
 | [LIQ-01](MATH_SPEC.md#liq-01) | `SHARE_RESERVE_CARD` → `GET /api/tokens/:mint/share?topic=liquidity` → `png` | Liquidity Flow opens with the signed same-pool change and elapsed hours. X keeps the public token and before/after USD values with the same window. The mobile drawer and desktop rail show the public reserve evidence for the liquidity leaders. |
 | [COHORT-01](MATH_SPEC.md#cohort-01) | `SHARE_STUDY_AGE*` → `GET /api/survival/share?minAge=…` → `headline`, `post`, `png` | Launchpad Comparison carries the selected minimum age, active counts, sample size and meaning of Active |
 | [COHORT-02](MATH_SPEC.md#cohort-02) | `SHARE_EDITION_ZOMBIE`, `NOTE_ZOMBIE` → `GET /api/research/:id/share/zombie` → `headline`, `post`, `png` | Daily Research → Zombie share exports the publication denominator and heuristic notice |
-| [Share catalog](SHARING.md#export-catalog) | `card_dek`, `x_post`, `notice` → `headline`, `dek`, `post`, `png` | Carry the selected observation or pinned move, coverage, UTC time and CoinGecko attribution into PNGs and X drafts. The PNG cover leads with the existing generated finding above the topic’s evidence. Move-metrics and default Autopsy move covers display the recorded state pair as the headline and keep the move time, reason and before/at readings in the cover |
+| [Share catalog](SHARING.md#export-catalog) · [Cover hooks](SHARING.md#long-tail-cover-system) | `card_dek`, `x_post`, `notice` → `headline`, `dek`, `post`, `png` | Carry the selected observation or pinned move, coverage, UTC time and CoinGecko attribution into PNGs and X drafts. PNG-only `COVER_*` templates lead with a research question; the existing generated finding answers it above the scoped evidence. Move covers keep the state pair, move time, reason and before/at readings |
 
 ### Context index
 

@@ -3,6 +3,7 @@ import { coingeckoImage } from '../shared/icons.ts';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { cg, solana, sourceMode, trackCoinGeckoRequests } from './coingecko.ts';
 import { db } from './db/client.ts';
+import { pruneHistory } from './db/history.ts';
 import { packSignals } from './db/signal-storage.ts';
 import { dataChanged } from './store.ts';
 import { snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
@@ -64,7 +65,7 @@ async function enrichInfo(limit: number) {
         infoAt: new Date(),
         info: {
           categories, description: a.description ?? null, holders: a.holders ?? null, gtScore: a.gt_score ?? null,
-          websites: a.websites ?? [], twitter: a.twitter_handle ?? null, launchpadDetails: a.launchpad_details ?? null,
+          websites: a.websites ?? [],
           coingeckoId: a.coingecko_coin_id ?? null,
         },
         ...(a.image_url && a.image_url !== 'missing.png' ? { image: coingeckoImage(a.image_url) } : {}),
@@ -73,22 +74,6 @@ async function enrichInfo(limit: number) {
       await database.update(tokens).set({ infoAt: new Date() }).where(sql`${tokens.mint} = ${row.mint}`);
     }
   }
-}
-
-/** Keep `history.days` of token states and, on a hosted Postgres, at most `history.hostedRows`: whole snapshots, oldest first. */
-async function pruneHistory() {
-  const database = await db();
-  await database.delete(tokenStates).where(sql`${tokenStates.asOf} < now() - make_interval(days => ${m.history.days})`);
-  // The embedded database has no autovacuum: refresh the planner's statistics so time ranges use the as_of index.
-  if (!process.env.DATABASE_URL?.trim()) {
-    await database.execute(sql`analyze token_states`);
-    return;
-  }
-  await database.execute(sql`
-    delete from token_states where snapshot_id < (
-      select coalesce(min(snapshot_id), 0) from (
-        select snapshot_id, sum(count(*)) over (order by snapshot_id desc) as kept from token_states group by snapshot_id
-      ) newest where kept <= ${m.history.hostedRows})`);
 }
 
 export function takeSnapshot() {
@@ -229,7 +214,7 @@ async function collect(usage: { requests: number }) {
     return created;
   });
   await dataChanged();
-  await pruneHistory();
+  await pruneHistory(database, !!process.env.DATABASE_URL?.trim(), process.env.HOSTED_DAILY_HISTORY === '1');
 
   await enrichInfo(pro ? 80 : 6);
   await ensureDailyReport();

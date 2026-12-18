@@ -49,7 +49,7 @@ Each row documents one export, with all entry points that reuse it. Rows below a
 | Layer | Design rule |
 | --- | --- |
 | **Share action** | Put the action in the evidence block's header or beside the specific row. Use a text label such as **Share hot pools** in roomy layouts. Give a compact icon an accessible name that identifies the finding. |
-| **PNG headline** | Lead with the observable finding. Keep the subject, metric and direction readable at feed size. The 1200 × 675 cover uses the generated finding as its largest text, with a topic or ticker, state colors and the Token Pulse mark. The same framing serves PNG downloads and linked social previews. |
+| **PNG headline** | Lead with a short research question and answer it immediately with the scoped finding. At feed size, the 1200 × 675 cover prioritizes the hook and the subject. The full image carries the chart and context. The same artwork serves PNG downloads and social previews. |
 | **Chart** | Match the chart to the question: paired bars for before/after reserve, a scatter for wallet sides, a stack for a cohort breakdown, a sequence for state history, and a meter for position against reserve. Label quantities and direction in text as well as color. |
 | **Context and footer** | Include the observation time in UTC, CoinGecko attribution, and the denominator, scope or measured window when they affect interpretation. Label a separate pool or trade read with its own scope or time. Keep required notices readable in the shared image. |
 | **X draft** | Put the finding first, add the most useful evidence that fits, then keep the timestamp, attribution, required caveats and space for the public evidence URL within 280 characters. **Open X draft** opens the text. **Export PNG** supplies the image to attach. |
@@ -57,7 +57,40 @@ Each row documents one export, with all entry points that reuse it. Rows below a
 
 Use emoji as navigation in this guide. Analytical cards use chart marks, state chips and text labels to convey meaning. A finding should still make sense when the image is cropped from the app and sent on its own.
 
-The cover uses one prominent finding, high contrast and a compact evidence strip. Headlines prioritize readability at thumbnail size, with units, denominators, timestamps and caveats available at full size. The evidence type shapes the template: a move shows its state pair and recorded metrics, liquidity uses reserve comparisons, and studies and editions use cohort or publication graphs. The pulse mark is decorative and carries no data. The composition draws on [YouTube thumbnail guidance](https://support.google.com/youtube/answer/12340300) and [NewTubers feedback on mobile focal points](https://www.reddit.com/r/NewTubers/comments/14syekh/).
+### Long-tail cover system
+
+The reader wants to know whether a token still trades, what supports that activity and what happened at later observations. Each hook asks one piece of that question. The first line draws attention to the relevant uncertainty. The finding beneath it answers with observed evidence. Historical comparisons name the horizon and sample. Zombie readings describe heuristics and manipulation remains unproven.
+
+- **Composition.** Use a wide 16:9 frame with one question on the left and one visual subject on the right. Keep both inside the post frame. Use three levels of type for the hook, answer and evidence. Leave whitespace around the hook and keep the brand, timestamp and attribution at the edges. [YouTube thumbnail and title tips](https://support.google.com/youtube/answer/12340300) · [NN/g on visual hierarchy](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/)
+- **Identity.** Use the stored token artwork for one-token findings and the two observed leaders for reserve comparisons. A missing or slow image falls back to the token’s monogram. The ring uses the recorded lifecycle state color, with the state printed in text on token cards. Aggregate covers use a research motif and the measured chart.
+- **Evidence.** Preserve the finding, coverage and references used by the share flow. Concentration uses observed trade samples, capacity uses a reserve estimate and follow-up uses measured observations. Review the hook and the evidence together at feed size and at full resolution. YouTube’s own comparison tool evaluates thumbnails with watch time. Token Pulse’s cover audit checks legibility and evidence fidelity. [YouTube thumbnail experiments](https://support.google.com/youtube/answer/16391400)
+
+| Export | Cover hook | Visual subject |
+| --- | --- | --- |
+| Hot by liquidity | Activity with reserve behind it? | Lead token and heat checklist |
+| Liquidity leaders | Where did reserve move? | Gain and loss avatars and before/after reserve |
+| Reserve change by DEX | Which DEX gained reserve? | Diverging reserve changes |
+| Liquidity Flow track record | What followed the reserve move? | Active and faded outcome bars |
+| Move Confirmation | Which moves held up? | Held, advanced and reverted tracks |
+| Token Card | What keeps it trading? | State ring and recorded readings |
+| Token Card with a move | Why did the state change? | Same token with the previous and new state chips |
+| Metrics at the move | What changed at the move? | Token and recorded pairs |
+| Trading around the move | Who drove the move? | Token and comparable wallet samples when available |
+| Snapshot finding | Activity backed by depth? | Token and the reserve, volume and wallet reading |
+| Wallet Map | Who made the volume? | Token and wallet-side scatter |
+| Liquidity Flow | Is liquidity leaving? | Token and before/after same-pool bars |
+| 24h outcomes | What held a day later? | Token and historical destination states |
+| State Durability | Has the state held? | Token and sequence of observed states |
+| Pool depth | How much can the pool absorb? | Token and reference-position meter |
+| Depth rank in category | Deep for its peers? | Token and highlighted peer rank |
+| Liquidity by DEX | Where is reserve concentrated? | Reserve map grouped by venue |
+| Golden checks | Did large entries hold? | Token and entry/coverage checks |
+| Survival Study | Which launches still trade? | Stacked cohort states |
+| Launchpad Comparison | Which launch sources held up? | Comparable launch-source rows |
+| Daily Research | What changed in the long tail? | Publication reserve timeline and trading evidence |
+| Trending Zombie share | How many tokens read Zombie? | Zombie, classified and Unknown segments |
+| Trending liquidity and volume | Is reserve keeping up? | Two timelines with prior and current readings |
+| Launchpad survival by age | How does survival vary with age? | Age-by-launch-source grid |
 
 ### Cover examples
 
@@ -70,6 +103,12 @@ The following covers use the **2026-12-15 14:56 UTC** CoinGecko snapshot. [Forma
 | Token Screener | Token Autopsy |
 | --- | --- |
 | [![Filtered DEX map showing $2.1B in Solana pool reserve across 1,306 tokens](screenshots/share-cover-screener.png)](screenshots/share-cover-screener.png) | [![PENGUIN’s transition from Declining to Alive, with the recorded rule and market changes](screenshots/share-cover-autopsy.png)](screenshots/share-cover-autopsy.png) |
+
+| Survival Study | Daily Research |
+| --- | --- |
+| [![Seven-day launch-source comparison with the Active count and cohort size](screenshots/share-cover-survival.png)](screenshots/share-cover-survival.png) | [![Daily Research reports 11 of 94 trending Solana tokens reading Zombie at 22:31 UTC](screenshots/share-cover-research-zombie.png)](screenshots/share-cover-research-zombie.png) |
+
+The Daily Research example uses the **2026-12-15 22:31 UTC** edition.
 
 ### Earlier verified card examples
 

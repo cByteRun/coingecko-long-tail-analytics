@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { ArrowRight, CalendarCheck, TrendingDown, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { TokenIndexRow } from '@shared/types';
+import type { CompactTokenIndexRow } from '@shared/types';
 import { methodology } from '@shared/methodology';
 import { StateBadge, TokenAvatar, stateColor } from '@/components/common';
 import { ExternalIcons } from '@/components/external';
@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { TokenFindingShare } from '@/screens/ShareDialog';
 import type { TokenShareTopic } from '@shared/share';
 
-type Row = TokenIndexRow;
+type Row = CompactTokenIndexRow;
 
 /**
  * Three lanes over the newest snapshot, each a filter of server-labeled rows with its rule in the title: where large

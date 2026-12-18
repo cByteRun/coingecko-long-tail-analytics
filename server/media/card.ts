@@ -12,6 +12,7 @@ import { peerSpan } from '../../shared/peer-map.ts';
 import { venueReserveMoves } from '../../shared/market-flow.ts';
 import { constants, goldenSlots, rates, strongestHits } from '../copy/narratives.ts';
 import { say, slot, type Slots } from '../copy/render.ts';
+import { coverIcon } from '../icons.ts';
 import { probeExit } from '../exit.ts';
 
 type Node = { type: string; props: Record<string, unknown> };
@@ -107,10 +108,42 @@ type Column =
   | { title: string; ageTable: NonNullable<ResearchReport['launchpadAges']> }
   | { title: string; tokens: { symbol: string; state: State; grade?: WatchGrade }[] };
 
+type CoverHook = 'TOKEN' | 'MOVE' | 'SNAPSHOT' | 'MOVE_METRICS' | 'MOVE_TRADING' | 'WALLETS' | 'LIQUIDITY' | 'OUTCOME' | 'DURABILITY' | 'DEPTH' | 'CATEGORY' | 'GOLDEN' | 'HOT' | 'LEADERS' | 'VENUES' | 'TRACK' | 'CONFIRM' | 'DEX_MAP' | 'COHORT' | 'AGE' | 'EDITION' | 'ZOMBIE' | 'TREND' | 'COHORTS';
+type Portrait = { mint: string; symbol: string; image: string | null; state: State };
+
+const tokenHooks: Record<TokenShareTopic, CoverHook> = {
+  'snapshot': 'SNAPSHOT',
+  'move-metrics': 'MOVE_METRICS',
+  'move-trading': 'MOVE_TRADING',
+  'wallets': 'WALLETS',
+  'liquidity': 'LIQUIDITY',
+  'outcome': 'OUTCOME',
+  'durability': 'DURABILITY',
+  'depth': 'DEPTH',
+  'category': 'CATEGORY',
+  'golden': 'GOLDEN',
+};
+
+const marketHooks: Record<Exclude<MarketShareTopic, 'confirm'>, CoverHook> = {
+  'hot': 'HOT',
+  'leaders': 'LEADERS',
+  'venues': 'VENUES',
+  'track': 'TRACK',
+};
+
+const researchHooks: Record<ResearchShareTopic, CoverHook> = {
+  'zombie': 'ZOMBIE',
+  'trend': 'TREND',
+  'cohorts': 'COHORTS',
+};
+
 interface CardModel {
   /** Interface label of the screen the card comes from. */
   label: string;
   asOf: string | null;
+  hook: CoverHook;
+  portraits?: Portrait[];
+  focus?: { value: string; label: string };
   moveAt?: string;
   subject?: { title: string; sub?: string | null };
   grade?: WatchGrade;
@@ -287,57 +320,96 @@ function pulseMark(color: string, width: number, height: number) {
   ] } };
 }
 
-/** Post-ready research cover. The hook and evidence stay inside the 16:9 frame. */
+/** Token identity uses the color of its recorded state and the stored artwork when available. */
+function portrait(token: Portrait, uri: string | null, size: number) {
+  const color = stateHue[token.state];
+  const symbol = topicTicker(token.symbol, token.mint.slice(0, 6));
+  const initials = (symbol.replace(/[^A-Z0-9]/g, '') || token.mint).slice(0, 2).toUpperCase();
+  return h('div', { flexDirection: 'column', alignItems: 'center', gap: 9 },
+    h('div', { width: size, height: size, borderRadius: size, border: `3px solid ${color}`,
+      alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: `linear-gradient(140deg, ${color}35, #151827)`,
+      boxShadow: `0 0 24px ${color}55` },
+      uri ? { type: 'img', props: { src: uri, style: { width: size - 6, height: size - 6, objectFit: 'cover' } } }
+        : h('div', { fontSize: size * 0.38, fontWeight: 800, color: ink.text }, initials)),
+    h('div', { fontSize: 15, fontWeight: 800, color }, `$${symbol}`));
+}
+
+const motifPaths = {
+  flow: ['M9 13h28m-7-7 7 7-7 7', 'M39 34H11m7-7-7 7 7 7'],
+  trace: ['M8 36h32M10 30l9-9 8 5 12-15', 'M32 11h7v7'],
+  cohort: ['M9 37V24h7v13zM21 37V17h7v20zM33 37V10h7v27z'],
+  signals: ['M24 7 41 17v14L24 41 7 31V17z', 'M24 14v12m0 6v2'],
+};
+
+function coverMotif(hook: CoverHook, accent: string): Node {
+  const motif = hook === 'ZOMBIE' ? 'signals'
+    : hook === 'COHORT' || hook === 'AGE' || hook === 'COHORTS' || hook === 'DEX_MAP' ? 'cohort'
+      : hook === 'VENUES' || hook === 'TREND' || hook === 'TRACK' ? 'flow' : 'trace';
+  return { type: 'svg', props: { width: 112, height: 112, viewBox: '0 0 48 48',
+    children: motifPaths[motif].map((d) => ({ type: 'path', props: {
+      d, fill: 'none', stroke: accent, strokeWidth: 2.3, strokeLinecap: 'round', strokeLinejoin: 'round',
+    } })) } };
+}
+
+/** One benefit-led question, one visual subject and the scoped reading below it. */
 async function renderModel(model: CardModel): Promise<Buffer> {
-  const accent = model.state ? stateHue[model.state.to] : model.grade ? gradeHue[model.grade] : '#14f195';
+  const accent = model.state ? stateHue[model.state.to] : model.portraits?.[0] ? stateHue[model.portraits[0].state]
+    : model.hook === 'ZOMBIE' ? stateHue.Zombie : model.hook === 'COHORT' || model.hook === 'AGE' || model.hook === 'COHORTS'
+      ? '#b99bff' : '#14f195';
   const time = model.asOf ? `${windowTime(model.asOf)} UTC` : null;
-  const transition = model.moveAt && model.state?.from && model.state.from !== model.state.to ? model.state : null;
-  const headlineLength = plain(model.headline).length;
-  const dense = model.columns.some((item) => 'dex' in item || 'ageTable' in item || 'tracks' in item);
-  const headlineSize = dense
-    ? (headlineLength > 100 ? 34 : 43)
-    : (headlineLength > 150 ? 34 : headlineLength > 105 ? 40 : headlineLength > 66 ? 49 : 62);
-  const tree = h('div', {
-    width: 1200, height: 675, position: 'relative', overflow: 'hidden', fontFamily: 'Inter', color: ink.text,
-    background: 'linear-gradient(125deg, #090b13 30%, #111324 78%, #171529 100%)',
-  },
-  h('div', { position: 'absolute', top: 6, right: -110, width: 490, height: 420, alignItems: 'center', justifyContent: 'center',
-    background: `radial-gradient(ellipse at center, ${accent}24 0%, transparent 68%)` },
-    ...[170, 244, 324].map((size) => h('div', { position: 'absolute', width: size, height: size,
-      borderRadius: size, border: `1px solid ${accent}33` })),
-    pulseMark(`${accent}57`, 232, 232)),
-  h('div', { position: 'absolute', top: 0, left: 0, width: 1200, height: 5,
-    background: `linear-gradient(90deg, #9945ff, ${accent})` }),
-  h('div', { position: 'absolute', top: 28, left: 48, width: 1104, height: 622, flexDirection: 'column', gap: 10 },
-    h('div', { alignItems: 'center', gap: 12, fontWeight: 800, paddingBottom: 7 },
-      h('div', { width: 39, height: 39, borderRadius: 9, border: `1px solid ${accent}77`,
-        alignItems: 'center', justifyContent: 'center', background: '#121727' }, pulseMark(accent, 36, 36)),
-      h('div', { fontSize: 23 }, 'TOKEN PULSE'),
-      h('div', { width: 1, height: 18, background: ink.line }),
-      h('div', { fontSize: 17, letterSpacing: 1, color: ink.soft }, 'SOLANA RESEARCH'),
-      time ? h('div', { marginLeft: 'auto', fontSize: 17, fontWeight: 600, color: ink.soft }, time) : null),
-    h('div', { alignItems: 'center', flexWrap: 'wrap', gap: 10 },
-      h('div', { color: accent, fontSize: 18, fontWeight: 800, letterSpacing: 1.6, textTransform: 'uppercase' }, model.label),
-      model.subject ? h('div', { fontSize: 22, fontWeight: 800, marginLeft: 8 }, model.subject.title) : null,
-      model.moveAt && model.moveAt !== model.asOf ? h('div', { fontSize: 16, color: ink.soft }, `Move · ${windowTime(model.moveAt)} UTC`) : null,
-      !transition && model.state?.from && model.state.from !== model.state.to ? pill(model.state.from, 16) : null,
-      !transition && model.state?.from && model.state.from !== model.state.to ? chevron() : null,
-      !transition && model.state ? pill(model.state.to, 16) : null,
-      model.grade ? gradePill(model.grade, 16) : null,
-      model.subject?.sub ? h('div', { fontSize: 15, color: ink.soft }, model.subject.sub) : null),
-    transition
-      ? h('div', { alignItems: 'center', gap: 23, fontSize: 78, lineHeight: 1.06, fontWeight: 800 },
-        h('div', { color: stateHue[transition.from!] }, transition.from!), chevron(),
-        h('div', { color: stateHue[transition.to] }, transition.to))
-      : rich(model.headline, { maxWidth: dense ? 1090 : 1020, fontSize: headlineSize, fontWeight: 800,
-        lineHeight: 1.04, rowGap: 2, color: ink.text }),
-    rich(model.dek, { fontSize: 19, color: ink.soft, lineHeight: 1.18, rowGap: 2 }),
-    h('div', { gap: 12, marginTop: 'auto', flexShrink: 0 }, ...model.columns.slice(0, 3).map(column)),
-    h('div', { justifyContent: 'space-between', alignItems: 'center', flexShrink: 0, fontSize: 15, color: ink.soft, gap: 16 },
-      h('div', { flex: 1, minWidth: 0 }, model.notices.filter((note): note is string => !!note).join(' · ')),
-      h('div', { color: ink.text, fontWeight: 600, flexShrink: 0 }, 'Powered by CoinGecko API · coingecko.com/en/api'))));
-  const svg = await satori(tree as never, { width: 1200, height: 675, fonts: await loadFonts() });
-  return new Resvg(svg).render().asPng();
+  const moveTime = model.moveAt && model.moveAt !== model.asOf ? `Move · ${windowTime(model.moveAt)} UTC` : null;
+  const hook = say(`COVER_${model.hook}`, 'card_dek', {}, model.hook) ?? model.label;
+  const tokens = model.portraits?.slice(0, 2) ?? [];
+  const images = await Promise.all(tokens.map((token) => coverIcon(token.image)));
+  const render = async (sources: (string | null)[]) => {
+    const tree = h('div', { width: 1200, height: 675, position: 'relative', overflow: 'hidden', fontFamily: 'Inter',
+      color: ink.text, background: 'linear-gradient(125deg, #080b12 28%, #111527 77%, #151226 100%)' },
+      h('div', { position: 'absolute', top: 0, left: 0, width: 1200, height: 6,
+        background: `linear-gradient(90deg, #9945ff, ${accent})` }),
+      h('div', { position: 'absolute', top: 23, left: 48, width: 1104, height: 629, flexDirection: 'column', gap: 8 },
+        h('div', { alignItems: 'center', gap: 10, fontWeight: 800 },
+          pulseMark(accent, 34, 34),
+          h('div', { fontSize: 21 }, 'TOKEN PULSE'),
+          h('div', { width: 1, height: 16, background: ink.line }),
+          h('div', { fontSize: 16, letterSpacing: 1.5, color: ink.soft }, 'SOLANA LONG TAIL'),
+          time ? h('div', { marginLeft: 'auto', fontSize: 16, fontWeight: 600, color: ink.soft }, time) : null),
+        h('div', { position: 'relative', alignItems: 'center', gap: 16 },
+          h('div', { flex: 1, minWidth: 0, flexDirection: 'column', gap: 8 },
+            h('div', { alignItems: 'center', flexWrap: 'wrap', gap: 9 },
+              h('div', { color: accent, fontSize: 15, fontWeight: 800, letterSpacing: 1.4, textTransform: 'uppercase' }, model.label),
+              model.subject ? h('div', { fontSize: 16, fontWeight: 700 }, model.subject.title) : null,
+              model.state?.from && model.state.from !== model.state.to ? pill(model.state.from, 14) : null,
+              model.state?.from && model.state.from !== model.state.to ? chevron() : null,
+              model.state ? pill(model.state.to, 14) : null,
+              model.grade ? gradePill(model.grade, 14) : null),
+            h('div', { fontSize: hook.length > 32 ? 53 : 62, fontWeight: 800, lineHeight: 1.01, letterSpacing: -1.9 }, hook),
+            rich(model.headline, { fontSize: 20, fontWeight: 600, lineHeight: 1.14, rowGap: 1, color: ink.text }),
+            rich(model.dek, { fontSize: 16, color: ink.soft, lineHeight: 1.15, rowGap: 1 }),
+            moveTime || model.subject?.sub ? h('div', { fontSize: 14, color: ink.soft },
+              [moveTime, model.subject?.sub].filter(Boolean).join(' · ')) : null),
+          h('div', { width: 226, height: 160, flexShrink: 0, gap: 12, alignItems: 'center', justifyContent: 'center',
+            background: `radial-gradient(ellipse at center, ${accent}29 0%, transparent 72%)` },
+            ...[125, 158].map((size) => h('div', { position: 'absolute', width: size, height: size,
+              borderRadius: size, border: `1px solid ${accent}38` })),
+            ...(tokens.length ? tokens.map((token, index) => portrait(
+              model.state ? { ...token, state: model.state.to } : token, sources[index] ?? null, tokens.length === 2 ? 92 : 138,
+            )) : [model.focus ? h('div', { flexDirection: 'column', alignItems: 'center', gap: 2 },
+              h('div', { fontSize: model.focus.value.length > 9 ? 35 : 48, fontWeight: 800, color: accent }, model.focus.value),
+              h('div', { fontSize: 15, fontWeight: 700, color: ink.soft }, model.focus.label))
+              : coverMotif(model.hook, accent)]))),
+        h('div', { gap: 12, marginTop: 'auto', flexShrink: 0 }, ...model.columns.slice(0, 3).map(column)),
+        h('div', { justifyContent: 'space-between', alignItems: 'center', flexShrink: 0, fontSize: 15, color: ink.soft, gap: 16 },
+          h('div', { flex: 1, minWidth: 0 }, model.notices.filter((note): note is string => !!note).join(' · ')),
+          h('div', { color: ink.text, fontWeight: 600, flexShrink: 0 }, 'Powered by CoinGecko API · coingecko.com/en/api'))));
+    const svg = await satori(tree as never, { width: 1200, height: 675, fonts: await loadFonts() });
+    return new Resvg(svg).render().asPng();
+  };
+  try {
+    return await render(images);
+  } catch (error) {
+    if (!images.some(Boolean)) throw error;
+    return render([]);
+  }
 }
 
 const exitZones = () => [
@@ -477,7 +549,7 @@ export function tokenShareModel({ token, exit, meta, snapshotScore, lastMove, wa
     return {
       headline, dek, state: shownState, post,
       card: {
-        label: 'Token Autopsy', asOf: meta.asOf, moveAt: moved.at, grade, subject: { title: `$${ticker}`, sub: mint },
+        label: 'Token Autopsy', hook: 'MOVE', portraits: [{ ...token, state: shownState }], asOf: meta.asOf, moveAt: moved.at, grade, subject: { title: `$${ticker}`, sub: mint },
         state: { from: moved.from, to: shownState }, headline, dek, columns: columns.slice(0, 3),
         notices: [zombie ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, exitShown ? say('NOTE_EXIT', 'notice', {}, seed) : null, say('NOTE_MARKS', 'notice', {}, seed)],
       } satisfies CardModel,
@@ -519,7 +591,7 @@ export function tokenShareModel({ token, exit, meta, snapshotScore, lastMove, wa
   return {
     headline, dek, state: shownState, post,
     card: {
-      label: 'Token Autopsy', asOf: meta.asOf, grade, subject: { title: `$${ticker}`, sub: mint },
+      label: 'Token Autopsy', hook: 'TOKEN', portraits: [token], asOf: meta.asOf, grade, subject: { title: `$${ticker}`, sub: mint },
       state: { from: null, to: shownState }, headline, dek, columns,
       notices: [zombieNote ? say('NOTE_ZOMBIE', 'notice', {}, seed) : null, exitMeter ? say('NOTE_EXIT', 'notice', {}, seed) : null, say('NOTE_MARKS', 'notice', {}, seed)],
     } satisfies CardModel,
@@ -554,7 +626,7 @@ export function tokenTopicModel(view: Autopsy, topic: TokenShareTopic): (Omit<Re
   const ticker = topicTicker(token.symbol, token.mint.slice(0, 6));
   const postLine = (code: string, slots: Slots) => say(code, 'x_post', { ticker: slot.ticker(ticker), state: slot.text(token.state), ...slots }, seed) ?? '';
   const notice = (code: string, slots: Slots = {}) => say(code, 'notice', slots, seed);
-  const base = { label, asOf, subject: { title: `$${ticker}` }, state: { to: token.state } };
+  const base = { label, asOf, hook: tokenHooks[topic], portraits: [token], subject: { title: `$${ticker}` }, state: { to: token.state } };
   let headline: string;
   let dek: string | null = null;
   let postDetail: string | null = null;
@@ -592,7 +664,7 @@ export function tokenTopicModel(view: Autopsy, topic: TokenShareTopic): (Omit<Re
       const after = sample.windows.find((window) => window.label === 'After move');
       if (!sample.comparable || !before || !after || before.top5Share == null || after.top5Share == null) {
         const card = tokenTopicModel(view, 'wallets');
-        if (card) return { ...card, card: { ...card.card, label: 'Lifecycle Feed · Wallet sample' } };
+        if (card) return { ...card, card: { ...card.card, hook: 'MOVE_TRADING', label: 'Lifecycle Feed · Wallet sample' } };
         const metrics = view.structure.rows.filter((row) => row.before != null && row.at != null && ['turnover', 'perWallet', 'buyers'].includes(row.key));
         if (!metrics.length) return null;
         headline = postLine('SHARE_FEED_MOVE', { from_state: slot.text(move.from), to_state: slot.text(move.to), moved_at: slot.time(move.at) });
@@ -812,15 +884,17 @@ export function marketTopicModel(data: LiquidityMap, topic: Exclude<MarketShareT
   const seed = `${asOf}|${topic}`;
   const postLine = (code: string, slots: Slots) => say(code, 'x_post', slots, seed) ?? '';
   const ticker = (row: FlowRow) => topicTicker(row.symbol, row.mint.slice(0, 6));
-  const base = { label: 'Market Pulse', asOf, subject: { title: marketShareTopics[topic].title } };
+  const base = { label: 'Market Pulse', asOf, hook: marketHooks[topic], subject: { title: marketShareTopics[topic].title } };
   let headline: string;
   let dek: string | null = null;
   let columns: Column[];
   let notices: (string | null)[] = [];
+  let portraits: Portrait[] = [];
   switch (topic) {
     case 'hot': {
       const lead = hot.rows[0];
       if (!lead) return null;
+      portraits = [lead];
       headline = postLine('SHARE_HOT', { ticker: slot.ticker(ticker(lead)), fired: slot.count(lead.fired), signals: slot.count(lead.signals.length),
         state: slot.text(lead.state), hot: slot.count(hot.count), read: slot.count(hot.read) });
       dek = postLine('SHARE_HOT_RESERVE', { reserve: slot.usd(lead.reserveUsd), change: slot.change(lead.flow.change), volume: slot.usd(lead.volume24h) });
@@ -837,6 +911,7 @@ export function marketTopicModel(data: LiquidityMap, topic: Exclude<MarketShareT
     case 'leaders': {
       const { added, lost } = leaders;
       if (!added && !lost) return null;
+      portraits = [added, lost].filter((row): row is FlowRow => !!row);
       const window = added?.flow.hours ?? lost?.flow.hours ?? hours;
       headline = postLine(added && lost ? 'SHARE_LEADERS' : added ? 'SHARE_GAIN' : 'SHARE_LOSS', {
         hours: slot.num(window), gain: added ? slot.ticker(ticker(added)) : null, gain_usd: added ? slot.usd(reserveDelta(added)) : null,
@@ -891,7 +966,7 @@ export function marketTopicModel(data: LiquidityMap, topic: Exclude<MarketShareT
       break;
     }
   }
-  return { headline, dek, state: '', post: topicPost(asOf, headline, dek, seed), card: { ...base, headline, dek, columns, notices } satisfies CardModel };
+  return { headline, dek, state: '', post: topicPost(asOf, headline, dek, seed), card: { ...base, portraits, headline, dek, columns, notices } satisfies CardModel };
 }
 
 export async function marketShare(data: LiquidityMap, topic: Exclude<MarketShareTopic, 'confirm'>) {
@@ -912,7 +987,7 @@ export async function moveConfirmationShare(data: Pulse) {
   const dek = say('SHARE_MOVE_WINDOW', 'x_post', { since: slot.time(confirm.since), pending: slot.count(confirm.pending) }, asOf);
   const legend = [{ label: 'Held', color: stateHue.Alive }, { label: 'Moved on', color: ink.muted }, { label: 'Went back', color: stateHue.Zombie }];
   const rows = confirm.byMove.filter((row) => row.held + row.reverted + row.onward > 0).slice(0, 4);
-  const card: CardModel = { label: 'Market Pulse', asOf, subject: { title: 'Move Confirmation' }, headline, dek, notices: [],
+  const card: CardModel = { label: 'Market Pulse', hook: 'CONFIRM', asOf, focus: { value: `${confirm.held} of ${read}`, label: 'moves held' }, subject: { title: 'Move Confirmation' }, headline, dek, notices: [],
     columns: [{ title: 'Recorded transitions · next snapshot', tracks: rows.map((row) => ({
       label: `${row.from} to ${row.to}`, detail: `${row.held} of ${row.held + row.reverted + row.onward} held`,
       segments: [row.held, row.onward, row.reverted].map((count, index) => ({ count, color: legend[index].color })),
@@ -935,7 +1010,7 @@ export async function dexMapShare(rows: DexMapRow[], meta: Meta) {
     venue: slot.text(lead.name), hours: slot.count(methodology.liquidityFlow.hours),
     net: slot.text(`${lead.flow.net > 0 ? '+' : '−'}${format(Math.abs(lead.flow.net), 'usd')}`), read: slot.count(lead.flow.read),
   }, seed) : null;
-  const card: CardModel = { label: 'Token Screener', asOf, subject: { title: 'Liquidity by DEX' },
+  const card: CardModel = { label: 'Token Screener', hook: 'DEX_MAP', asOf, focus: { value: format(dex.total, 'usd'), label: 'main-pool reserve' }, subject: { title: 'Liquidity by DEX' },
     headline, dek, columns: [{ title: 'Filtered view · one dot per token', dex }],
     notices: [say('SHARE_RESERVE_NOTE', 'notice', {}, seed)] };
   return { post: topicPost(asOf, headline, dek, seed), png: (await renderModel(card)).toString('base64') };
@@ -961,7 +1036,7 @@ export async function survivalShare({ insight, meta, takeaways, launchpads }: Su
   ]);
   const pads = launchpads.filter((pad) => pad.aliveRate != null).slice(0, 3);
   const png = await renderModel({
-    label: 'Survival Study', asOf: meta.asOf,
+    label: 'Survival Study', hook: 'COHORT', asOf: meta.asOf,
     subject: { title: cohort, sub: filters ? plain(filters) : null },
     headline: say('CARD_HEAD_COHORT', 'card_dek', slots, seed) ?? '',
     columns: [
@@ -1000,7 +1075,7 @@ export async function survivalAgeShare({ ages, insight, launchpadAges, meta }: S
     { text: comparison, required: false },
     { text: say('SNAPSHOT', 'x_post', { as_of: slot.time(meta.asOf) }, meta.asOf), required: true },
   ]);
-  const png = await renderModel({ label: 'Survival Study', asOf: meta.asOf,
+  const png = await renderModel({ label: 'Survival Study', hook: 'AGE', asOf: meta.asOf, focus: { value: `${age}d+`, label: 'minimum launch age' },
     subject: { title: 'Launchpad Comparison' }, headline, dek,
     columns: [{ title: `Latest Active share · ${age}+ days · 0–100%`, barHeight: 12, bars: pads.map((row) => ({
       label: row.name, value: row.enough ? row.active / row.n : 0,
@@ -1062,7 +1137,7 @@ export async function researchCard(report: ResearchReport): Promise<Buffer> {
   const points = report.series.filter((point) => point.t <= Date.parse(report.asOf));
   const evidence = report.evidence.filter((item) => item.label === 'Zombie share:' || item.label === 'Turnover:');
   return renderModel({
-    label: 'Daily Research', asOf: report.asOf,
+    label: 'Daily Research', hook: 'EDITION', asOf: report.asOf,
     headline: report.title,
     columns: [
       { title: 'Trending · change vs prior day', kpis: report.kpis.slice(0, 2).map((kpi) => ({
@@ -1084,11 +1159,13 @@ export async function editionFindingShare(report: ResearchReport, topic: Researc
   let dek: string | null = null;
   let columns: Column[];
   let notice: string | null;
+  let focus: CardModel['focus'];
   if (topic === 'zombie') {
     if (!trending.length) return null;
     const zombies = trending.filter((row) => row.state === 'Zombie').length;
     headline = sayPost('SHARE_EDITION_ZOMBIE', { zombies: slot.count(zombies), n: slot.count(trending.length),
       share: slot.pct(zombies / trending.length) });
+    focus = { value: `${zombies} of ${trending.length}`, label: 'read Zombie' };
     const unknown = trending.filter((row) => row.state === 'Unknown').length;
     columns = [{ title: 'CoinGecko trending at publication', stack: [
       { label: 'Zombie', value: zombies / trending.length, color: stateHue.Zombie, detail: String(zombies) },
@@ -1129,7 +1206,7 @@ export async function editionFindingShare(report: ResearchReport, topic: Researc
     notice = say('SHARE_EDITION_COHORT_SCOPE', 'notice', {}, seed);
   }
   if (!headline) return null;
-  const png = await renderModel({ label: 'Daily Research', asOf, subject: { title: researchShareTopics[topic].title },
+  const png = await renderModel({ label: 'Daily Research', hook: researchHooks[topic], asOf, focus, subject: { title: researchShareTopics[topic].title },
     headline, dek, columns, notices: [notice] });
   const post = topic === 'zombie' ? fitPost([
     { text: headline, required: true },

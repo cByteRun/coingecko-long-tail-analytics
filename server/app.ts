@@ -1,4 +1,4 @@
-import type { ResearchReport, ScreenerPage, ScreenerResponse, TokenIndex } from '../shared/types.ts';
+import type { CompactTokenIndex, ResearchReport, ScreenerPage, ScreenerResponse, TokenIndex } from '../shared/types.ts';
 import { Hono } from 'hono';
 import { compress } from 'hono/compress';
 import { etag } from 'hono/etag';
@@ -42,12 +42,30 @@ const tokenIndex = (data: ScreenerResponse): TokenIndex => {
   }
   return index;
 };
-/** Snapshot reads the browser may keep and revalidate with an ETag; everything else stays `no-store`. */
-const revalidated = /^\/api\/(pulse|tokens|feed|survival|research|liquidity)(\/|$)/;
-/** Query keys that make a read one reader's own: it is never kept on the shared edge cache. */
+const compactTokenIndexes = new WeakMap<ScreenerResponse, CompactTokenIndex>();
+function compactTokenIndex(data: ScreenerResponse): CompactTokenIndex {
+  let index = compactTokenIndexes.get(data);
+  if (!index) {
+    index = {
+      meta: data.meta,
+      snapshotId: data.snapshotId,
+      tokens: data.tokens.map(({
+        mint, pool, symbol, name, image, launchpad, sector, trendingRank, state, score, held, durability, golden, liquidity,
+        metrics: { reserveUsd, volume, wallets },
+      }) => ({
+        mint, pool, symbol, name, image, launchpad, sector, trendingRank, state, score, held, durability, golden, liquidity,
+        metrics: { reserveUsd, volume: { h24: volume.h24 }, wallets: { h24: wallets.h24 } },
+      })),
+    };
+    compactTokenIndexes.set(data, index);
+  }
+  return index;
+}
+/** Snapshot JSON and token evidence have distinct freshness windows. */
+const snapshotReadPath = /^\/api\/(pulse|tokens|feed|survival|research|liquidity)(\/|$)/;
+const sharedSnapshots = new Set(['/api/pulse', '/api/tokens', '/api/feed', '/api/survival', '/api/research', '/api/liquidity', '/api/liquidity/pools']);
+const sharedEvidence = /^\/api\/(tokens\/[^/]+(?:\/(?:chart|depth|read))?|research\/[^/]+)$/;
 const personalQuery = ['since', 'mints', 'movedSince', 'read'];
-const edgeSeconds = 300;
-const edgeStaleSeconds = 3600;
 
 export const app = new Hono();
 
@@ -58,14 +76,19 @@ app.use('/api/*', compress());
 app.use('/api/*', async (c, next) => {
   await next();
   if (c.res.headers.has('cache-control')) return;
-  const snapshotRead = c.req.method === 'GET' && revalidated.test(c.req.path);
-  c.header('cache-control', snapshotRead ? 'private, no-cache' : 'no-store');
-  // Shared reads (no visit time, watchlist or window of one reader) are kept on the Vercel edge for five minutes and served
-  // stale while the next copy is computed, so a cold serverless instance never sits in front of a reader. A snapshot
-  // lands at most hourly; the browser still revalidates with the ETag.
   const query = new URL(c.req.url).searchParams;
-  if (snapshotRead && c.res.status === 200 && !personalQuery.some((key) => query.has(key))) {
-    c.header('cdn-cache-control', `public, s-maxage=${edgeSeconds}, stale-while-revalidate=${edgeStaleSeconds}`);
+  const personal = personalQuery.some((key) => query.has(key)) || c.req.header('authorization') !== undefined;
+  const snapshot = sharedSnapshots.has(c.req.path);
+  const evidence = sharedEvidence.test(c.req.path);
+  const readable = c.req.method === 'GET' && (c.res.status === 200 || c.res.status === 304);
+  if (!readable || personal || (!snapshot && !evidence)) {
+    c.header('cache-control', 'no-store');
+    return;
+  }
+  c.header('cache-control', snapshot ? 'private, max-age=120' : 'private, no-cache');
+  if (c.res.status === 200) {
+    const ttl = snapshot ? 1200 : 120;
+    c.header('cdn-cache-control', `public, s-maxage=${ttl}, stale-while-revalidate=60`);
   }
 });
 // A repeated read of an unchanged snapshot answers 304 without the body. Weak, because the body may be compressed.
@@ -73,7 +96,7 @@ app.use('/api/*', etag({ weak: true }));
 // Snapshot reads first check the shared data version, so caches of this instance never outlive a write elsewhere.
 // Icons are left out: one page asks for dozens, and their image is read from the database by the route itself.
 app.use('/api/*', async (c, next) => {
-  if (c.req.method === 'GET' && revalidated.test(c.req.path) && !c.req.path.endsWith('/icon')) await syncReads();
+  if (c.req.method === 'GET' && snapshotReadPath.test(c.req.path) && !c.req.path.endsWith('/icon')) await syncReads();
   await next();
 });
 
@@ -135,7 +158,9 @@ app.get('/api/tokens', async (c) => {
       ? await screener(selected.data, movedSince, comparison)
       : await cachedScreener(selected.data, comparison);
     if (selected.data !== undefined && !data.meta.asOf) return c.json({ error: 'That snapshot is no longer available.' }, 404);
-    return c.json(c.req.query('view') === 'lite' ? tokenIndex(data) : screenerPage(data));
+    const view = c.req.query('view');
+    if (view === 'compact') return c.json(compactTokenIndex(data));
+    return c.json(view === 'lite' ? tokenIndex(data) : screenerPage(data));
   } catch (error) {
     console.error('Token snapshot read failed:', error);
     return c.json({ error: 'The server could not read the saved token snapshot.' }, 503);

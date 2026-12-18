@@ -11,6 +11,8 @@
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "snapshot": "node --env-file-if-exists=.env scripts/snapshot.ts",
+    "cache:audit": "node scripts/cache-audit.ts",
+    "storage:audit": "node --env-file-if-exists=.env scripts/storage-audit.ts",
     "usage": "node --env-file-if-exists=.env scripts/usage.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --root . test",

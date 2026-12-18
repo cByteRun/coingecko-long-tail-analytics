@@ -82,8 +82,8 @@ function useNow() {
 }
 
 /**
- * One snapshot for every screen: when the shell's Market Pulse read reports a new `snapshotId`, every other live query
- * is refetched at once, so the feed, Daily Research's current read, Screener and Autopsy move to it together rather than
+ * One snapshot for every screen: when the shell's Market Pulse read reports a new `snapshotId`, active shared snapshot queries
+ * are refreshed, so the feed, Daily Research's current read, Screener and Autopsy move to it together rather than
  * on their own timers. Queries pinned to a snapshot keep their key and are left as they are.
  */
 function useSnapshotSync(snapshotId: number | undefined) {
@@ -92,7 +92,7 @@ function useSnapshotSync(snapshotId: number | undefined) {
   useEffect(() => {
     if (snapshotId == null) return;
     if (seen.current != null && seen.current !== snapshotId) {
-      void client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'pulse' && !query.queryKey.slice(1).some((part) => typeof part === 'string' && /^\d+$/.test(part)) });
+      void client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'pulse' && query.meta?.refreshOnSnapshot === true });
     }
     seen.current = snapshotId;
   }, [client, snapshotId]);

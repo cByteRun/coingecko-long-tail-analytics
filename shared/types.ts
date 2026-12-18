@@ -654,6 +654,12 @@ export type ScreenerPage = Omit<ScreenerResponse, 'tokens'> & { tokens: Omit<Scr
  * the memory bar, the ticker, the Feed lanes and flow badges need. About a third of the full row. */
 export type TokenIndexRow = Omit<TokenRow, 'signals' | 'read' | 'why' | 'reason' | 'metrics'> & { metrics: Omit<TokenRow['metrics'], 'pricePath'> };
 export interface TokenIndex { meta: Meta; snapshotId?: number; tokens: TokenIndexRow[] }
+/** Fields read by the shell, Feed lanes, Autopsy picker and Survival Study filters. */
+export type CompactTokenIndexRow = Pick<TokenIndexRow, 'mint' | 'pool' | 'symbol' | 'name' | 'image'
+  | 'launchpad' | 'sector' | 'trendingRank' | 'state' | 'score' | 'held' | 'durability' | 'golden' | 'liquidity'> & {
+  metrics: Pick<Metrics, 'reserveUsd'> & { volume: Pick<Metrics['volume'], 'h24'>; wallets: Pick<Metrics['wallets'], 'h24'> };
+};
+export type CompactTokenIndex = Omit<TokenIndex, 'tokens'> & { tokens: CompactTokenIndexRow[] };
 
 export interface ScreenerResponse {
   meta: Meta;

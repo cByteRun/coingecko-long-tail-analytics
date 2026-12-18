@@ -322,7 +322,7 @@ The table keeps analytical cutoffs and sample gates. [shared/methodology.ts](../
 | Liquidity Flow | `liquidityFlow.rows` | 6 |
 | Hot by liquidity | `heat.rows` | 6 |
 | Daily Research | `reportEditionHours` | 6h |
-| Stored history | `history.days`, `history.hostedRows` | 35 days, 350,000 token states |
+| Stored history | `history.days`, `history.hostedRows`, `history.hostedHotHours` | 35 days, 350,000 token states, 72h minimum hot window under optional hosted daily retention |
 | Daily Research | `researchNow.evidence` | 3 moves |
 | Holders over time | `holders.days`, `holders.cacheMinutes` | 7 days, 60 minutes |
 | Golden over time | `watch.historyPoints` | 48 snapshots |
@@ -330,6 +330,8 @@ The table keeps analytical cutoffs and sample gates. [shared/methodology.ts](../
 | Lifecycle Feed | `feed.hours`, `feed.limit`, `feed.scan` | 24h, 60 moves, 5000 moves |
 | Watchlist | `watch.rows` | 4 |
 | Golden reads | `golden.pages`, `golden.candidates`, `golden.setupEveryMinutes` | 20 pages, 40 tokens, 60 minutes |
+
+With [hosted daily retention](CAPACITY.md#production-cost-optimizations), dates wholly outside the 72h hot window retain the latest stored snapshot of each UTC day. Historical comparisons, pinned observations and retention samples use the remaining observations at their original timestamps. A previous state for a rarely sampled mint can be older or unavailable after pruning. The comparison windows and classification formulas keep their existing thresholds.
 
 ## Version history
 

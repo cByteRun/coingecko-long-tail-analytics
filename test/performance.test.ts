@@ -1,17 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-/**
- * Load-time contracts. The shell, memory bar, ticker and Feed lanes read `/api/tokens?view=lite`, which must leave out
- * the per-row texts the full Token Screener list carries; shared snapshot reads may sit on the edge cache, reads of one
- * reader never; and the cached number formatter must print what the per-call formatter printed.
- * Database and network are mocked.
- */
-
+/** Load-time contracts for token projections, shared cache headers, personal reads and number formatting. */
 const row = (mint: string) => ({
   mint, symbol: mint.toUpperCase(), name: mint, state: 'Alive', score: 1, pool: `pool-${mint}`, image: null,
   read: { what: 'a long generated read '.repeat(40) }, why: 'why text', reason: 'reason text', signals: [{ key: 'repetition' }],
   liquidity: { level: 'Inflow', change: 0.2 }, probe: { level: 'High' },
-  metrics: { reserveUsd: 50_000, wallets: 120, volume: { h24: 10_000 }, pricePath: Array.from({ length: 24 }, (_, i) => i) },
+  metrics: { reserveUsd: 50_000, wallets: { h24: 120 }, volume: { h24: 10_000 }, pricePath: Array.from({ length: 24 }, (_, i) => i) },
 });
 const screener = { meta: { asOf: '2026-12-15T09:45:00.000Z' }, snapshotId: 7, outcomes: {}, context: { headline: 'x' }, tokens: [row('aaa'), row('bbb')] };
 
@@ -41,10 +35,24 @@ describe('token index', () => {
       for (const key of ['read', 'why', 'reason', 'signals']) expect(token).not.toHaveProperty(key);
       expect(token.metrics).not.toHaveProperty('pricePath');
       expect(token).toMatchObject({ state: 'Alive', pool: expect.any(String), liquidity: { level: 'Inflow' }, probe: { level: 'High' } });
-      expect(token.metrics).toMatchObject({ reserveUsd: 50_000, wallets: 120, volume: { h24: 10_000 } });
+      expect(token.metrics).toMatchObject({ reserveUsd: 50_000, wallets: { h24: 120 }, volume: { h24: 10_000 } });
     }
     const full = await (await app.request('http://app.test/api/tokens')).text();
     expect(JSON.stringify(body).length).toBeLessThan(full.length / 2);
+  });
+
+  it('serves the compact shell projection independently of the existing lite view', async () => {
+    const response = await app.request('/api/tokens?view=compact');
+    const body = await response.json();
+    expect(body.tokens[0]).toMatchObject({
+      mint: 'aaa', state: 'Alive', liquidity: { level: 'Inflow' },
+      metrics: { reserveUsd: 50_000, volume: { h24: 10_000 }, wallets: { h24: 120 } },
+    });
+    expect(body.tokens[0]).not.toHaveProperty('probe');
+    expect(body.tokens[0]).not.toHaveProperty('read');
+    const lite = await app.request('/api/tokens?view=lite');
+    expect((await lite.json()).tokens[0]).toHaveProperty('probe');
+    expect(response.headers.get('etag')).not.toBe(lite.headers.get('etag'));
   });
 
   it('leaves the full Token Screener list unchanged', async () => {
@@ -56,11 +64,11 @@ describe('token index', () => {
 });
 
 describe('edge cache', () => {
-  it('lets the edge keep shared snapshot reads and keeps the browser revalidating', async () => {
-    for (const path of ['/api/tokens', '/api/tokens?view=lite', '/api/liquidity']) {
+  it('keeps shared snapshot reads fresh for 20 minutes at the edge and two minutes in the browser', async () => {
+    for (const path of ['/api/tokens', '/api/tokens?view=lite', '/api/tokens?view=compact', '/api/liquidity']) {
       const response = await app.request(`http://app.test${path}`);
-      expect(response.headers.get('cache-control'), path).toBe('private, no-cache');
-      expect(response.headers.get('cdn-cache-control'), path).toMatch(/^public, s-maxage=\d+, stale-while-revalidate=\d+$/);
+      expect(response.headers.get('cache-control'), path).toBe('private, max-age=120');
+      expect(response.headers.get('cdn-cache-control'), path).toBe('public, s-maxage=1200, stale-while-revalidate=60');
     }
   });
 
@@ -85,6 +93,7 @@ describe('edge cache', () => {
     for (const path of ['/api/tokens?movedSince=2026-12-14T09:00:00.000Z', '/api/tokens?view=lite&since=2026-12-14T09:00:00.000Z', '/api/tokens?mints=aaa', '/api/feed?read=2026-12-14T09:00:00.000Z']) {
       const response = await app.request(`http://app.test${path}`);
       expect(response.headers.get('cdn-cache-control'), path).toBeNull();
+      expect(response.headers.get('cache-control'), path).toBe('no-store');
     }
     const wallet = await app.request('http://app.test/api/wallet', { method: 'POST' });
     expect(wallet.headers.get('cdn-cache-control')).toBeNull();

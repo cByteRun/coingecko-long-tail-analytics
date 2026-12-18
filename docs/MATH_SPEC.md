@@ -1,5 +1,7 @@
 # Token Pulse math spec
 
+[Hosted history coverage](CAPACITY.md#production-cost-optimizations) applies to archived inputs for HIST-01, HIST-03 and other historical comparisons. The compact token index carries the existing snapshot fields consumed by the shell and Lifecycle Feed. Full screen evidence remains available through its existing routes.
+
 CoinGecko supplies pool reserves, prices, swaps, wallet counts and holder data. Token Pulse selects a representative pool per Solana mint, makes its readings comparable across time and pool size, and translates those comparisons into lifecycle states, evidence and wallet exposure. The unit of analysis is a **mint over time**. Keep the pool address, snapshot time and comparison window with each result.
 
 The catalog runs left to right from **CoinGecko input → calculation → deterministic interpretation → user question → UI evidence → rendering or export file**. The server calculates the states and analytical copy. Postgres (Neon when hosted) stores snapshots and supports historical joins and aggregates through the persistence layer. React renders the results and derives chart coordinates or view totals where needed. Parameter values live in [shared/methodology.ts](../shared/methodology.ts). The [Methodology index](METHODOLOGY.md#detailed-specifications) routes to the exact rules. [Product focus](PRODUCT_FOCUS.md#one-visit-four-questions) defines the four questions the calculations support. The [README endpoint map](../README.md#how-coingecko-api-is-used) owns access and cache details.
@@ -76,4 +78,4 @@ Token Screener’s selected-token preview uses the same snapshot evidence in the
 
 ## From calculation to published evidence
 
-The server phrases each finding from the rule code and snapshot values. Follow the [generated text contract](GENERATED_TEXT.md) for template contexts, API fields and wording, and the [share contract](SHARING.md#share-card-and-x-draft) for export fields. The [cover design](SHARING.md#-design-and-wording) places the scoped finding above its supporting chart for each PNG and social preview. [Architecture](ARCHITECTURE.md#generated-text-storage) documents which text is stored with the observation or edition.
+The server phrases each finding from the rule code and snapshot values. Follow the [generated text contract](GENERATED_TEXT.md) for template contexts, API fields and wording, and the [share contract](SHARING.md#share-card-and-x-draft) for export fields. The [cover design](SHARING.md#long-tail-cover-system) pairs each topic’s research question with the scoped finding and its supporting chart for each PNG and social preview. [Architecture](ARCHITECTURE.md#generated-text-storage) documents which text is stored with the observation or edition.

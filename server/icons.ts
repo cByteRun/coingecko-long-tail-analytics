@@ -96,8 +96,8 @@ async function metadataUri(mint: string): Promise<string | null> {
 }
 
 /** GET on an allowed URL: no redirects, a size cap and a timeout. Null on any failure. */
-async function fetchCapped(url: string, maxBytes: number, accept: string): Promise<{ type: string; body: Uint8Array } | null> {
-  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5000), headers: { accept } }).catch(() => null);
+async function fetchCapped(url: string, maxBytes: number, accept: string, timeout = 5000): Promise<{ type: string; body: Uint8Array } | null> {
+  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(timeout), headers: { accept } }).catch(() => null);
   if (!response?.ok || !response.body) return null;
   if (Number(response.headers.get('content-length') ?? 0) > maxBytes) return null;
   const reader = response.body.getReader();
@@ -127,6 +127,25 @@ const sniff = (body: Uint8Array): string | null => {
   if (hex.slice(8, 24) === '6674797061766966') return 'image/avif';
   return null;
 };
+
+const coverImages = new LRUCache<string, { uri: string | null }>({
+  max: 128, maxSize: 8 * 1024 * 1024, sizeCalculation: ({ uri }) => (uri?.length ?? 0) + 64,
+  ttl: 60 * 60 * 1000,
+});
+
+/** Embed stored, allowlisted PNG/JPEG artwork. A slow or absent CDN image leaves the cover's monogram. */
+export async function coverIcon(value: string | null): Promise<string | null> {
+  const url = safeIconUrl(value);
+  if (!url) return null;
+  const hit = coverImages.get(url);
+  if (hit) return hit.uri;
+  const file = await fetchCapped(url, 262144, 'image/png,image/jpeg', 1500).catch(() => null);
+  const type = file ? sniff(file.body) : null;
+  const uri = file && (type === 'image/png' || type === 'image/jpeg')
+    ? `data:${type};base64,${Buffer.from(file.body).toString('base64')}` : null;
+  coverImages.set(url, { uri }, uri ? undefined : { ttl: 60_000 });
+  return uri;
+}
 
 /** The `image` a metadata JSON declares. */
 async function metadataImage(uri: string): Promise<string | null> {
