@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { ExitLevel, LifecycleRead, ReadVisual, Signal, State } from '@shared/types';
 import { Finding, Marked, StateBadge, TokenAvatar, stateColor, stateIcon } from '@/components/common';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Hint, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 const percentFormat = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
 const dollarFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
@@ -55,7 +55,7 @@ function MovesVisual({ moves }: { moves: NonNullable<ReadVisual['moves']> }) {
           {moves.tokens.map((token, index) => (
             <Tooltip key={token.mint}>
               <TooltipTrigger asChild>
-                <Link to={`/autopsy/${token.mint}`} className="relative -ml-2 first:ml-0 rounded-full ring-2 ring-card transition-transform hover:z-10 hover:-translate-y-0.5" style={{ zIndex: moves.tokens.length - index }}>
+                <Link to={`/autopsy/${token.mint}`} aria-label={`$${token.symbol}: ${token.from} → ${token.to}`} className="relative -ml-2 first:ml-0 rounded-full ring-2 ring-card transition-transform hover:z-10 hover:-translate-y-0.5" style={{ zIndex: moves.tokens.length - index }}>
                   <TokenAvatar image={token.image} mint={token.mint} symbol={token.symbol} size={32} />
                   <span className="absolute -right-1 -bottom-1"><StateDisc state={token.to} size={16} /></span>
                 </Link>
@@ -85,12 +85,13 @@ function SignalsVisual({ signals }: { signals: NonNullable<ReadVisual['signals']
         {signals.items.map((item) => {
           const Icon = signalIcon[item.key];
           return (
-            <Tooltip key={item.key}>
-              <TooltipTrigger asChild>
-                <span tabIndex={0} className={cn('read-signal', item.hit && 'read-signal-hit')}><Icon className="size-4" /></span>
-              </TooltipTrigger>
-              <TooltipContent>{item.label}: {item.hit ? 'fired' : 'not fired'}</TooltipContent>
-            </Tooltip>
+            <Hint key={item.key} trigger={
+              <button type="button" aria-label={item.label} className={cn('read-signal', item.hit && 'read-signal-hit')}>
+                <Icon className="size-4" aria-hidden="true" />
+              </button>
+            }>
+              {item.label}: {item.hit ? 'fired' : 'not fired'}
+            </Hint>
           );
         })}
         <span className="ml-1 text-[12px] text-muted-foreground"><b className="text-foreground num">{signals.fired}</b> of {signals.total} · Zombie at {signals.needed}</span>

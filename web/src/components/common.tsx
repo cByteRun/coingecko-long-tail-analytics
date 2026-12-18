@@ -8,7 +8,7 @@ import { methodology } from '@shared/methodology';
 import type { AutopsySources, LineKind, State } from '@shared/types';
 import { evidenceSource, type EvidenceKind } from '@shared/sources';
 import { coingeckoImage, iconTimeoutMs } from '@shared/icons';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Hint } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 export const stateColor: Record<State, string> = {
@@ -108,14 +108,13 @@ export const chartTooltipAppearance = {
 
 export function InfoTip({ children }: { children: ReactNode }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button type="button" className="text-muted-foreground hover:text-foreground cursor-help" aria-label="About this block">
-          <Info className="size-[15px]" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-sm">{children}</TooltipContent>
-    </Tooltip>
+    <Hint trigger={
+      <button type="button" className="inline-grid size-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground cursor-help pointer-coarse:size-8" aria-label="About this block">
+        <Info className="size-[15px]" aria-hidden="true" />
+      </button>
+    }>
+      {children}
+    </Hint>
   );
 }
 
