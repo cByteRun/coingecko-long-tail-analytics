@@ -6,8 +6,6 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
-- **Exit Capacity bubble map** — Token Screener groups all matching tokens by selling room for the same example sale. Lifecycle colors, shared filters and token previews keep the comparison in scope.
-
 - **Production capacity** — `/api/tokens?view=compact` serves the shell's snapshot fields at 195 KB gzip versus 315 KB for `view=lite` on the 1,337-token audit snapshot. `pnpm cache:audit` compares local payloads and HTTP cache headers, and `pnpm storage:audit` previews daily pruning and measures relation sizes. `HOSTED_DAILY_HISTORY=1` keeps recent detail and one older snapshot per UTC day.
 
 - **CoinGecko source audit** — `pnpm validate:source` checks SHA-256 inputs and independently replays pool selection, reference Exit Capacity, wallet sides, liquidity changes first-read states, detector signals, trade samples, pool depth and F1 forward grades. A frozen source panel records later reads of the same eight pools and reports gaps in CoinGecko coverage.
@@ -22,6 +20,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **How to use Token Pulse** — a new `/guide` screen, opened from the top of the left rail and the top-bar menu: the five-step daily routine (Market Pulse, Lifecycle Feed, Token Autopsy, Wallet Check, share), what to filter in Token Screener when you hold or trade a token, a path for writers, the seven states, and the notice that readings are signals, not advice.
 
 ### Changed
+
+- **Pool liquidity in Token Screener** — the table and token cards show how large an example $1,000 sale is relative to the main pool’s reserves.
 
 - **Exit Capacity in Token Autopsy** — the header shows the example sale size and its exit grade. The card compares sale sizes with the main pool’s value and shows how selling room changed when earlier data is available.
 

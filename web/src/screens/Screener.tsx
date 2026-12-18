@@ -94,7 +94,7 @@ const presetGroups: { question: string; presets: Preset[] }[] = [
 
 const stageRank = { confirmed: 4, setup: 3, lost: 2, candidate: 1 } as const;
 /** Table columns folded while the side panel is open below 2xl, so flow, exit and Share stay in view: sides, signals, volume, price line. */
-const slim = new Set([0, 6, 8, 10, 11]);
+const slim = new Set([0, 7, 9, 10, 11]);
 const checkLabel = { held: 'Held', reverted: 'Reverted', onward: 'Moved on', pending: 'Pending' } as const;
 const goldenLabel = { confirmed: 'Golden · held at T+1', setup: 'Setup · T+1 pending', lost: 'Did not hold', candidate: 'Candidate' } as const;
 
@@ -267,73 +267,6 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
           </div>
         </div>
       )}
-    </Card>
-  );
-}
-
-const exitBands = [
-  { level: 'High', label: 'More room to sell', tone: 'border-alive/30 text-alive' },
-  { level: 'Medium', label: 'Some room to sell', tone: 'border-declining/30 text-declining' },
-  { level: 'Low', label: 'Little room to sell', tone: 'border-zombie/30 text-zombie' },
-  { level: 'Unknown', label: 'Pool value unavailable', tone: 'border-border text-muted-foreground' },
-] as const;
-
-function ExitBubbleMap({ rows, selected, onPick }: {
-  rows: TokenRow[];
-  selected?: string;
-  onPick: (mint: string) => void;
-}) {
-  const states = [...new Set(rows.map((row) => row.state))];
-  const sale = usd(methodology.positionProbeUsd, 0);
-
-  return (
-    <Card id="exit-bubble-map" className="min-w-0 scroll-mt-16">
-      <CardHeader className="flex-wrap gap-2">
-        <div>
-          <CardTitle>Exit Capacity bubble map</CardTitle>
-          <CardDescription className="mt-1">How much room is there for a {sale} sale? A busy token can still have little room to sell.</CardDescription>
-        </div>
-        <InfoTip>Each bubble is one token matching the current filters. The bands compare {sale} with the value in its main pool. Color shows the lifecycle state. Pool value and sale prices can change after this snapshot.</InfoTip>
-      </CardHeader>
-      <CardContent className="space-y-3 pt-3">
-        <p role="status" className="text-xs text-muted-foreground">{count(rows.length)} tokens match the filters</p>
-        {rows.length > 0 && <>
-          <ul aria-label="Lifecycle colors" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {states.map((state) => <li key={state} className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2 rounded-full" style={{ background: stateColor[state] }} />{state}
-            </li>)}
-          </ul>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-2">
-            {exitBands.map(({ level, label, tone }) => {
-              const tokens = rows.filter((row) => (row.probe?.level ?? 'Unknown') === level);
-              return (
-                <section key={level} aria-label={`Exit ${level}`} className={cn('min-w-0 rounded-xl border bg-background/40 p-2.5', tone)}>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold">Exit {level}</h3>
-                    <span className="text-xs font-medium num">{count(tokens.length)}</span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{label}</p>
-                  {tokens.length > 0 && <ul className="mt-2 flex max-h-72 flex-wrap content-start gap-1.5 overflow-y-auto overscroll-contain p-1">
-                    {tokens.map((row) => {
-                      const symbol = row.symbol.toUpperCase();
-                      const share = row.probe?.share;
-                      const detail = `${symbol} · ${row.state} · ${row.sector} · ${dexLabel(row.dex)} · Exit ${level}${share == null ? '' : ` · ${pct(share)} of pool value`}`;
-                      return <li key={row.mint}>
-                        <button type="button" title={detail} aria-label={`Inspect ${detail}`} aria-pressed={selected === row.mint}
-                          onClick={() => onPick(row.mint)}
-                          className={cn('grid size-11 cursor-pointer place-items-center rounded-full border text-[10px] font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary hover:brightness-125', selected === row.mint && 'ring-2 ring-foreground')}
-                          style={{ borderColor: stateColor[row.state], backgroundColor: `color-mix(in srgb, ${stateColor[row.state]} 18%, transparent)` }}>
-                          <span aria-hidden="true" className="max-w-9 truncate">{symbol}</span>
-                        </button>
-                      </li>;
-                    })}
-                  </ul>}
-                </section>
-              );
-            })}
-          </div>
-        </>}
-      </CardContent>
     </Card>
   );
 }
@@ -512,14 +445,26 @@ function SidesCell({ row }: { row: TokenRow }) {
   );
 }
 
-/** Liquidity with the reference position's Exit Capacity as a small supporting mark. */
-function LiquidityCell({ row }: { row: TokenRow }) {
-  const level = row.probe?.level ?? 'Unknown';
+const saleSizeCopy: Record<ExitLevel, string> = {
+  High: 'Small for this pool',
+  Medium: 'Mid-sized for this pool',
+  Low: 'Large for this pool',
+  Unknown: 'Sale size unclear',
+};
+
+function LiquidityCell({ row, showLabel = false }: { row: TokenRow; showLabel?: boolean }) {
+  const { probe, metrics } = row;
+  const level = probe?.level ?? 'Unknown';
+  const share = probe?.share;
   return (
-    <span className="flex flex-col items-end gap-0.5">
-      <span className="num">{usd(row.metrics.reserveUsd)}</span>
-      <span className={cn('text-[10.5px] num', levelTone[level])} title={`${usd(methodology.positionProbeUsd)} reference position against the pool reserve. Estimate by reserve.`}>
-        Exit {level}{row.probe?.share != null && <span className="text-muted-foreground"> · {pct(row.probe.share)}</span>}
+    <span className="block min-w-0 whitespace-normal text-xs leading-snug">
+      {showLabel && <span className="mr-1.5 text-muted-foreground">Pool liquidity</span>}
+      <span className="font-semibold num">{metrics.reserveUsd == null ? 'Unavailable' : usd(metrics.reserveUsd)}</span>
+      <span className="mt-1 block">
+        {share == null ? <span className="text-muted-foreground">{saleSizeCopy.Unknown}</span> : <>
+          <span className="block font-medium"><span className="whitespace-nowrap">${count(methodology.positionProbeUsd)} sale</span> = <span className="font-semibold num">{share < 0.001 ? '<0.1%' : pct(share).replace(/\.0%$/, '%')}</span> of this pool</span>
+          <span className={cn('block font-medium', levelTone[level])}>{saleSizeCopy[level]}</span>
+        </>}
       </span>
     </span>
   );
@@ -674,6 +619,7 @@ function TokenGrid({ rows, columns, modal, selected, onSelect, watch, onWatch, s
           <Button variant="ghost" size="icon" className="size-7 shrink-0" aria-pressed={watching} aria-label={`${watching ? 'Remove' : 'Watch'} ${symbol}`} onClick={() => onWatch(row.mint)}><Star className={cn(watching && 'fill-primary text-primary')} /></Button>
         </div>
         <ExternalIcons mint={row.mint} pool={row.pool} className="max-sm:[&_a]:min-h-9 max-sm:[&_a]:min-w-9" />
+        <div className="rounded-lg border px-3 py-2"><LiquidityCell row={row} showLabel /></div>
         <div className="flex-1 rounded-lg border bg-primary/5 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><StateMove row={row} now={now} /><ScoreCell score={row.score} /></div>
           <div className="mt-2">
@@ -690,10 +636,9 @@ function TokenGrid({ rows, columns, modal, selected, onSelect, watch, onWatch, s
         <ReadDots reads={readsOf(row, outcomes)} mint={row.mint} className="flex-wrap max-sm:[&_a]:grid max-sm:[&_a]:place-items-center" />
         <div className="flex flex-wrap items-start justify-between gap-2"><HoldCell row={row} /><SidesCell row={row} /></div>
         {row.liquidity && row.liquidity.level !== 'Unknown' && <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground"><FlowBadge flow={row.liquidity} /><LpChip lp={row.liquidity.lp} /><span className="num">{usd(row.liquidity.reserveBefore)} → {usd(row.liquidity.reserveNow)}</span></div>}
-        <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] gap-2 text-xs">
-          {[["Pool reserve", usd(metrics.reserveUsd)], ["Exit (" + usd(methodology.positionProbeUsd) + ")", row.probe?.level ?? 'Unknown'], ["24h volume", usd(metrics.volume.h24)]].map(([label, value]) => (
-            <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold num">{value}</dd></div>
-          ))}
+        <dl className="flex items-baseline gap-2 text-xs">
+          <dt className="text-muted-foreground">24h volume</dt>
+          <dd className="font-semibold num">{usd(metrics.volume.h24)}</dd>
         </dl>
         <LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="min-w-0 text-xs" />
         <div className="flex flex-wrap gap-2 border-t pt-2">
@@ -869,7 +814,6 @@ export function Screener() {
               </div>
             </section>}
             <FilterChips params={params} setParams={update} data={data} onSave={saveQuery} querySaved={saved.includes(key)} />
-            {!watching && <ExitBubbleMap rows={rows} selected={active?.mint} onPick={inspect} />}
             {queryNotice && <p role="status" className="px-1 text-xs text-muted-foreground">{queryNotice}</p>}
             {!segment && <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>}
             {!segment && rows.length > 1 && <DexLiquidityMap rows={rows} selected={active} onPick={inspect}
@@ -882,7 +826,7 @@ export function Screener() {
             </details>
             <Card id="screener-results" className="min-w-0">
               <CardHeader className="pb-2">
-                <CardTitle>Tokens <span className="font-normal num">({count(rows.length)})</span> <InfoTip>Anomaly Score counts zombie signals out of 5. Exit Capacity is the level of a {usd(methodology.positionProbeUsd)} position against the main pool reserve: High up to {Math.round(methodology.exit.high * 100)}%, Medium up to {Math.round(methodology.exit.medium * 100)}%, Low above. Estimate by reserve, not an execution simulation. {flowDefinition}</InfoTip></CardTitle>
+                <CardTitle>Tokens <span className="font-normal num">({count(rows.length)})</span> <InfoTip>Anomaly Score counts zombie signals out of 5. Pool liquidity is the value of the main pool’s reserves. The example sale shows how large ${count(methodology.positionProbeUsd)} is compared with that value. Small means High Exit Capacity (up to {Math.round(methodology.exit.high * 100)}%), mid-sized means Medium (up to {Math.round(methodology.exit.medium * 100)}%), and large means Low (above that). Actual sale proceeds depend on how the trade executes. {flowDefinition}</InfoTip></CardTitle>
                 <div className="flex flex-wrap items-center gap-2">
                   <Select value={params.get('sort') ?? 'score'} onValueChange={(value) => { const next = new URLSearchParams(params); next.set('sort', value); update(next); }}>
                     <SelectTrigger className="h-8 text-[12.5px]"><span className="text-muted-foreground">Sort by:</span> <SelectValue /></SelectTrigger>
@@ -918,7 +862,7 @@ export function Screener() {
               ) : (
                 <Table className={cn('text-[11.5px]', active && '[&_td]:px-1.5 [&_th]:px-1.5')}>
                   <TableHeader><TableRow>
-                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'Move in\nwindow' : 'Lifecycle\nmove'], ['Four reads\nwho · liq · 24h · hold'], ['Rule · why'], ['Did it\nhold?'], ['Whose trading\n(24h sides)'], [`Liquidity flow\n(${methodology.liquidityFlow.hours}h)`], ['Zombie\nsignals'], ['Liquidity\n· exit', 'text-right'], ['Volume 24h', 'text-right'], [''], ['Age', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra, active && slim.has(index) && 'hidden 2xl:table-cell')}>{label}</TableHead>)}
+                    {([['#', 'pl-4'], ['Token'], [movedSince ? 'Move in\nwindow' : 'Lifecycle\nmove'], ['Pool liquidity', 'min-w-[8.5rem]'], ['Four reads\nwho · liq · 24h · hold'], ['Rule · why'], ['Did it\nhold?'], ['Whose trading\n(24h sides)'], [`Liquidity flow\n(${methodology.liquidityFlow.hours}h)`], ['Zombie\nsignals'], ['Volume 24h', 'text-right'], [''], ['Age', 'pr-4']] as [string, string?][]).map(([label, extra], index) => <TableHead key={label + index} className={cn('h-10 text-[11px] leading-tight whitespace-pre-line', extra, active && slim.has(index) && 'hidden 2xl:table-cell')}>{label}</TableHead>)}
                   </TableRow></TableHeader>
                   <TableBody>
                     {visible.map((row, index) => (
@@ -930,6 +874,7 @@ export function Screener() {
                         <TableCell className={cn('pl-4 num', active && 'hidden 2xl:table-cell')}>{(current - 1) * perPage + index + 1}</TableCell>
                         <TableCell><span className="flex items-center gap-2"><GradedAvatar image={row.image} mint={row.mint} symbol={row.symbol} grade={row.lens?.grade ?? (row.state === 'Golden' ? 'Golden' : null)} size={26} /><span className="min-w-0 leading-tight"><span className="block max-w-[88px] truncate font-semibold"><button type="button" aria-label={`Inspect ${row.symbol.toUpperCase()}`} aria-haspopup={desktop ? undefined : 'dialog'} className="block max-w-full cursor-pointer truncate text-left hover:text-primary" onClick={(event) => { event.stopPropagation(); inspect(row.mint); }}>{row.symbol.toUpperCase()}</button></span><span className="block max-w-[88px] truncate text-[11px] text-muted-foreground">{row.name}</span><LaunchpadMark name={row.launchpad} dex={dexLabel(row.dex)} compact className="mt-0.5 max-w-[88px] text-[10.5px] text-muted-foreground" /><ExternalIcons mint={row.mint} pool={row.pool} className="mt-1" /></span></span></TableCell>
                         <TableCell><StateMove row={row} now={now} /></TableCell>
+                        <TableCell><LiquidityCell row={row} /></TableCell>
                         <TableCell className="py-2"><ReadDots reads={readsOf(row, data?.outcomes)} mint={row.mint} className="flex-col items-start" /></TableCell>
                         <TableCell className={cn('max-w-[28rem] py-2', active ? 'min-w-[10rem] text-[11px]' : 'w-[30%] min-w-[16rem]')}><StateEvidence row={row} />
                           {row.golden && <div className="mt-1.5 flex items-center gap-2 border-t border-border/50 pt-1.5"><GoldenStageChip golden={row.golden} /><GoldenMeter golden={row.golden} className="w-20" /><span className="text-[10.5px] text-muted-foreground num">{row.golden.met}/{row.golden.of} checks</span></div>}
@@ -939,7 +884,6 @@ export function Screener() {
                         <TableCell className={cn('py-2', active && 'hidden 2xl:table-cell')}><SidesCell row={row} /></TableCell>
                         <TableCell className="py-2"><FlowCell flow={row.liquidity} /></TableCell>
                         <TableCell className={cn(active && 'hidden 2xl:table-cell')}><ScoreCell score={row.score} /></TableCell>
-                        <TableCell className="text-right"><LiquidityCell row={row} /></TableCell>
                         <TableCell className={cn('text-right num', active && 'hidden 2xl:table-cell')}>{usd(row.metrics.volume.h24)}</TableCell>
                         <TableCell className={cn(active && 'hidden 2xl:table-cell')}><Sparkline values={row.metrics.pricePath} color={(row.metrics.priceChange24h ?? 0) >= 0 ? '#27e38a' : '#f0566b'} width={44} height={20} /></TableCell>
                         <TableCell className="pr-4"><span className="flex items-center gap-1"><span className="num">{age(row.poolCreatedAt, now).split(' ')[0]}</span>
