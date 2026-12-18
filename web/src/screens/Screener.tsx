@@ -271,6 +271,73 @@ function FilterChips({ params, setParams, data, onSave, querySaved }: { params: 
   );
 }
 
+const exitBands = [
+  { level: 'High', label: 'More room to sell', tone: 'border-alive/30 text-alive' },
+  { level: 'Medium', label: 'Some room to sell', tone: 'border-declining/30 text-declining' },
+  { level: 'Low', label: 'Little room to sell', tone: 'border-zombie/30 text-zombie' },
+  { level: 'Unknown', label: 'Pool value unavailable', tone: 'border-border text-muted-foreground' },
+] as const;
+
+function ExitBubbleMap({ rows, selected, onPick }: {
+  rows: TokenRow[];
+  selected?: string;
+  onPick: (mint: string) => void;
+}) {
+  const states = [...new Set(rows.map((row) => row.state))];
+  const sale = usd(methodology.positionProbeUsd, 0);
+
+  return (
+    <Card id="exit-bubble-map" className="min-w-0 scroll-mt-16">
+      <CardHeader className="flex-wrap gap-2">
+        <div>
+          <CardTitle>Exit Capacity bubble map</CardTitle>
+          <CardDescription className="mt-1">How much room is there for a {sale} sale? A busy token can still have little room to sell.</CardDescription>
+        </div>
+        <InfoTip>Each bubble is one token matching the current filters. The bands compare {sale} with the value in its main pool. Color shows the lifecycle state. Pool value and sale prices can change after this snapshot.</InfoTip>
+      </CardHeader>
+      <CardContent className="space-y-3 pt-3">
+        <p role="status" className="text-xs text-muted-foreground">{count(rows.length)} tokens match the filters</p>
+        {rows.length > 0 && <>
+          <ul aria-label="Lifecycle colors" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {states.map((state) => <li key={state} className="flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-2 rounded-full" style={{ background: stateColor[state] }} />{state}
+            </li>)}
+          </ul>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-2">
+            {exitBands.map(({ level, label, tone }) => {
+              const tokens = rows.filter((row) => (row.probe?.level ?? 'Unknown') === level);
+              return (
+                <section key={level} aria-label={`Exit ${level}`} className={cn('min-w-0 rounded-xl border bg-background/40 p-2.5', tone)}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold">Exit {level}</h3>
+                    <span className="text-xs font-medium num">{count(tokens.length)}</span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{label}</p>
+                  {tokens.length > 0 && <ul className="mt-2 flex max-h-72 flex-wrap content-start gap-1.5 overflow-y-auto overscroll-contain p-1">
+                    {tokens.map((row) => {
+                      const symbol = row.symbol.toUpperCase();
+                      const share = row.probe?.share;
+                      const detail = `${symbol} · ${row.state} · ${row.sector} · ${dexLabel(row.dex)} · Exit ${level}${share == null ? '' : ` · ${pct(share)} of pool value`}`;
+                      return <li key={row.mint}>
+                        <button type="button" title={detail} aria-label={`Inspect ${detail}`} aria-pressed={selected === row.mint}
+                          onClick={() => onPick(row.mint)}
+                          className={cn('grid size-11 cursor-pointer place-items-center rounded-full border text-[10px] font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary hover:brightness-125', selected === row.mint && 'ring-2 ring-foreground')}
+                          style={{ borderColor: stateColor[row.state], backgroundColor: `color-mix(in srgb, ${stateColor[row.state]} 18%, transparent)` }}>
+                          <span aria-hidden="true" className="max-w-9 truncate">{symbol}</span>
+                        </button>
+                      </li>;
+                    })}
+                  </ul>}
+                </section>
+              );
+            })}
+          </div>
+        </>}
+      </CardContent>
+    </Card>
+  );
+}
+
 function Distribution({ rows }: { rows: TokenRow[] }) {
   const counts = (['Golden', 'Zombie', 'Reviving', 'Alive', 'Declining', 'Dormant', 'Unknown'] as State[]).map((state) => ({ state, value: rows.filter((row) => row.state === state).length }))
     .filter((row) => row.value > 0).sort((a, b) => b.value - a.value);
@@ -802,6 +869,7 @@ export function Screener() {
               </div>
             </section>}
             <FilterChips params={params} setParams={update} data={data} onSave={saveQuery} querySaved={saved.includes(key)} />
+            {!watching && <ExitBubbleMap rows={rows} selected={active?.mint} onPick={inspect} />}
             {queryNotice && <p role="status" className="px-1 text-xs text-muted-foreground">{queryNotice}</p>}
             {!segment && <div className="grid gap-3 lg:grid-cols-2"><SegmentSummary rows={rows} /><Distribution rows={rows} /></div>}
             {!segment && rows.length > 1 && <DexLiquidityMap rows={rows} selected={active} onPick={inspect}

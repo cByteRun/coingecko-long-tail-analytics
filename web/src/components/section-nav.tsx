@@ -18,7 +18,7 @@ const sectionLabels: Record<string, Record<string, string>> = {
     'feed-since-read': 'Since your last read', 'feed-all-moves': 'All moves in scope',
   },
   screener: {
-    'screener-segment': 'Segment overview', 'screener-presets': 'Research presets', 'token-filters': 'Filters',
+    'screener-segment': 'Segment overview', 'screener-presets': 'Research presets', 'token-filters': 'Filters', 'exit-bubble-map': 'Exit Capacity bubble map',
     'screener-segment-moves': 'This segment’s moves', 'screener-state-distribution': 'State Distribution',
     'dex-map': 'Liquidity by DEX', 'screener-results': 'Tokens',
   },

@@ -6,6 +6,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **Exit Capacity bubble map** — Token Screener groups all matching tokens by selling room for the same example sale. Lifecycle colors, shared filters and token previews keep the comparison in scope.
+
 - **Production capacity** — `/api/tokens?view=compact` serves the shell's snapshot fields at 195 KB gzip versus 315 KB for `view=lite` on the 1,337-token audit snapshot. `pnpm cache:audit` compares local payloads and HTTP cache headers, and `pnpm storage:audit` previews daily pruning and measures relation sizes. `HOSTED_DAILY_HISTORY=1` keeps recent detail and one older snapshot per UTC day.
 
 - **CoinGecko source audit** — `pnpm validate:source` checks SHA-256 inputs and independently replays pool selection, reference Exit Capacity, wallet sides, liquidity changes first-read states, detector signals, trade samples, pool depth and F1 forward grades. A frozen source panel records later reads of the same eight pools and reports gaps in CoinGecko coverage.
