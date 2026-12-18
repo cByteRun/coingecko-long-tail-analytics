@@ -103,7 +103,7 @@ describe('MATH_SPEC evidence from CoinGecko fields to the historical screen', ()
     expect(visual).toMatchObject({ share: 0.4, level: 'Low', probe: { usd: 1000, share: 0.02, level: 'High' } });
     const html = render(<ExitPositionScale exit={visual} reserve={estimate.reserveUsd}
       holderUsd={estimate.holderValueUsd} bands={estimate.positionBands} />);
-    expect(html).toMatch(/Screener reference.*\$1,000.*2%.*High.*Estimated holder.*\$20,000.*40%.*Low/);
+    expect(html).toMatch(/Example sale.*\$1,000.*Exit High.*2%.*Estimated holder sale.*\$20,000.*Exit Low.*40%/);
   });
 
   it('HIST-03 keeps unread mints out of the outcome bar and its faded denominator', () => {

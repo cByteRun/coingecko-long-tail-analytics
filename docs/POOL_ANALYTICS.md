@@ -6,7 +6,7 @@ How Token Pulse compares pool reserves, estimates position size against reserve 
 
 [Calculation map and UI evidence for EXIT-01](MATH_SPEC.md#exit-01).
 
-The question is how large a holder position is next to the main pool reserve.
+The question is how hard it might be to sell a given amount of a short-lived token, even while trading is busy. Compare the dollar value of the proposed sale with CoinGecko’s `reserve_in_usd` for its main pool. For an illustrative example, a $1,000 sale is 50% of a $2,000 pool and reads Low. The ratio describes size relative to the pool, with sale price and future trading activity outside the calculation.
 
 1. **Position.** With an Analyst key: the largest top holder whose label does not match `poolAccountLabel` (LP, pool, liquidity, AMM, bonding curve, vault), valued in USD or as share of supply × market cap (FDV when market cap is missing). A liquidity account holds the reserve itself, so it is never the position. Otherwise: top-10 share × market cap ÷ 10, the average top-10 position.
 2. **Ratio.** Position ÷ main pool reserve.
@@ -14,7 +14,7 @@ The question is how large a holder position is next to the main pool reserve.
 
 The level compares sizes. It does not simulate a sale: routing, fees and other pools change a real outcome, and every Exit text says it is an estimate by reserve.
 
-**Two positions, one rule.** Token Autopsy sizes the top holder. The Token Screener table and tiles (**Position vs. reserve**, `probe` on each row), its preview read and a second marker in Autopsy size a reference position of `positionProbeUsd` (`probeExit` in [exit.ts](../server/exit.ts)). Both use `exitLevel`, the only place the limits are applied. The Autopsy Exit Capacity card displays both positions on aligned reserve scales with the same thresholds and shows the source of the holder estimate. They can differ for one token: a top holder worth less than the reference position reads better, a larger one reads worse. So every label names its position: `READ_TAG_EXIT` "Top holder: Exit …", `READ_TAG_PROBE` "$1K position: Exit …", and the Screener position badge names the reference size and shows its share of reserve.
+**Two positions, one rule.** Token Autopsy sizes the top holder. The Token Screener table and tiles (**Position vs. reserve**, `probe` on each row), its preview read and a second marker in Autopsy size a reference position of `positionProbeUsd` (`probeExit` in [exit.ts](../server/exit.ts)). Both use `exitLevel`, the only place the limits are applied. The Autopsy Exit Capacity card displays both positions as separate bars on a 0–100% scale with the exact share printed even above 100% and shows the source of the holder estimate. They can differ for one token: a top holder worth less than the reference position reads better, a larger one reads worse. So every label names its position: `READ_TAG_EXIT` "Top holder: Exit …", `READ_TAG_PROBE` "$1K position: Exit …", and the Screener position badge names the reference size and shows its share of reserve.
 
 **Exit Capacity scale.** Under the two position markers, Autopsy shows approximate USD boundaries from the current main pool reserve multiplied by the existing High and Medium limits. The API sends these values as `exit.positionBands`. The Lifecycle Story links to Token Screener with the same sector, or uses the same launchpad or lifecycle state when the sector is unavailable.
 

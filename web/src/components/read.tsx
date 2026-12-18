@@ -120,54 +120,37 @@ export function ExitPositionScale({ exit, reserve, holderUsd, bands }: {
   bands?: { highUsd: number; mediumUsd: number } | null;
 }) {
   const rows = [
-    { label: 'Screener reference', ...exit.probe, marker: 'A' },
-    ...(exit.basis === 'holder' ? [{ label: 'Estimated holder', usd: holderUsd, share: exit.share, level: exit.level, marker: 'B' }] : []),
+    { label: 'Example sale', ...exit.probe },
+    ...(exit.basis === 'holder' && holderUsd != null
+      ? [{ label: 'Estimated holder sale', usd: holderUsd, share: exit.share, level: exit.level }]
+      : []),
   ];
-  const max = Math.max(exit.medium * 1.5, ...rows.map((row) => (row.share ?? 0) * 1.08));
-  const axis = (ratio: number) => ratio / max * 100;
-  const percent = (ratio: number) => percentFormat.format(ratio);
-  const dollars = (value: number) => dollarFormat.format(value);
 
   return (
-    <div className="read-visual space-y-3" role="group" aria-label="Exit Capacity by position size">
-      <div className="flex flex-wrap justify-between gap-x-2 text-xs text-muted-foreground">
-        <span>Position as % of main pool reserve</span>
-        {reserve != null && <strong className="num text-foreground">{dollars(reserve)} reserve</strong>}
-      </div>
-      {rows.map(({ label, usd, share, level, marker }) => (
-        <div key={marker} className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
-            <span className="flex flex-wrap items-center gap-1.5">
-              <span aria-hidden="true" className="grid size-4 place-items-center rounded-full bg-white/10 text-[10px]">{marker}</span>
-              {label}
-              {usd != null && <strong className="num">{marker === 'B' ? '≈' : ''}{dollars(usd)}</strong>}
-            </span>
-            <span className="flex items-center gap-1.5">
-              {share != null && <span className="num text-muted-foreground">{percent(share)}</span>}
-              <strong className="rounded-full border border-current px-1.5 py-0.5" style={{ color: levelColor[level] }}>{level}</strong>
-            </span>
+    <div className="read-visual space-y-3" role="group" aria-label="Exit Capacity by sale size">
+      {reserve != null && <p className="text-xs text-muted-foreground">Main pool value <strong className="num text-foreground">{dollarFormat.format(reserve)}</strong></p>}
+      {rows.map(({ label, usd, share, level }) => (
+        <div key={label} className="space-y-1.5 rounded-lg border bg-background/40 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs text-muted-foreground">{label}</p>
+              <p className="text-lg font-semibold leading-tight num">{dollarFormat.format(usd)}</p>
+            </div>
+            <strong className="rounded-md border border-current px-2 py-1 text-xs" style={{ color: levelColor[level] }}>Exit {level}</strong>
           </div>
+          {share == null ? <p className="text-xs text-muted-foreground">Pool comparison unavailable</p> : <>
+            <p className="text-xs text-muted-foreground"><strong className="num text-foreground">{percentFormat.format(share)}</strong> of the main pool’s value</p>
+            <div className="relative h-2 overflow-hidden rounded-full bg-foreground/10" aria-hidden="true">
+              <div className="h-full rounded-full" style={{ width: `${Math.min(share, 1) * 100}%`, background: levelColor[level] }} />
+            </div>
+          </>}
         </div>
       ))}
-      {rows.some((row) => row.share != null) && <div aria-hidden="true" className="relative flex h-2 rounded-full">
-        <span className="rounded-l-full bg-alive/35" style={{ width: `${axis(exit.high)}%` }} />
-        <span className="bg-declining/35" style={{ width: `${axis(exit.medium - exit.high)}%` }} />
-        <span className="flex-1 rounded-r-full bg-zombie/35" />
-        {rows.map(({ share, level, marker }) => share != null && (
-          <span key={marker} className={cn('absolute grid size-4 -translate-x-1/2 place-items-center rounded-full border border-background text-[9px] font-bold text-background', marker === 'A' ? '-top-2.5' : 'top-1')}
-            style={{ left: `${axis(share)}%`, background: levelColor[level] }}>{marker}</span>
-        ))}
-      </div>}
-      <div className="relative mt-5 h-4 text-[10px] text-muted-foreground num" aria-label={`High through ${percent(exit.high)}, Medium through ${percent(exit.medium)}, Low above`}>
-        <span className="absolute left-0">0%</span>
-        <span className="absolute -translate-x-1/2" style={{ left: `${axis(exit.high)}%` }}>{percent(exit.high)}</span>
-        <span className="absolute -translate-x-1/2" style={{ left: `${axis(exit.medium)}%` }}>{percent(exit.medium)}</span>
-      </div>
       {bands && (
         <dl className="grid grid-cols-3 gap-2 border-t pt-2 text-[11px]">
-          <div><dt className="font-semibold text-alive">High</dt><dd className="num text-muted-foreground">Up to ≈{dollars(bands.highUsd)}</dd></div>
-          <div><dt className="font-semibold text-declining">Medium</dt><dd className="num text-muted-foreground">Through ≈{dollars(bands.mediumUsd)}</dd></div>
-          <div><dt className="font-semibold text-zombie">Low</dt><dd className="num text-muted-foreground">Above ≈{dollars(bands.mediumUsd)}</dd></div>
+          <div><dt className="font-semibold text-alive">High</dt><dd className="num text-muted-foreground">Up to ≈{dollarFormat.format(bands.highUsd)}</dd></div>
+          <div><dt className="font-semibold text-declining">Medium</dt><dd className="num text-muted-foreground">Through ≈{dollarFormat.format(bands.mediumUsd)}</dd></div>
+          <div><dt className="font-semibold text-zombie">Low</dt><dd className="num text-muted-foreground">Above ≈{dollarFormat.format(bands.mediumUsd)}</dd></div>
         </dl>
       )}
     </div>

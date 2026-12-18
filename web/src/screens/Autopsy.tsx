@@ -103,7 +103,7 @@ function TokenStrip({ data, onShare, watching, onWatch }: { data: AutopsyData; o
             {data.golden && data.golden.stage !== 'confirmed' ? <GoldenStageChip golden={data.golden} /> : data.watch?.grade && <GradeChip grade={data.watch.grade} />}
             <a href="#liquidity-pulse"><FlowBadge flow={flow} className="py-[3px]" /></a>
             <LpChip lp={flow.lp} />
-            <a href="#exit-capacity" className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-[2px] text-[11px] font-semibold', exitTone[data.exit.level])} title="Exit Capacity, estimate by reserve"><ShieldCheck className="size-3" />Exit {data.exit.level}</a>
+            <a href="#exit-capacity" className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-[2px] text-[11px] font-semibold', exitTone[data.read.visual.exit?.probe.level ?? 'Unknown'])} title="Exit Capacity estimates how much room the main pool has for a sale"><ShieldCheck className="size-3" />{usd(methodology.positionProbeUsd, 0)} exit: {data.read.visual.exit?.probe.level ?? 'Unknown'}</a>
             {data.durability.level !== 'Unknown' && <DurabilityChip level={data.durability.level} />}
           </div>
           <p className="mt-2 max-w-[70ch] text-[13px] leading-relaxed text-foreground/90" title={data.glossary[token.state].text}><span className="font-semibold">{data.glossary[token.state].tag}.</span> <Marked text={token.reason || token.why} /></p>
@@ -343,15 +343,26 @@ function Repeating({ data }: { data: AutopsyData }) {
 }
 
 function ExitGauge({ data }: { data: AutopsyData }) {
-  const { level, reserveUsd, holderValueUsd, holderBasis, text, positionBands } = data.exit;
+  const { reserveUsd, holderValueUsd, holderBasis, text, positionBands, trend } = data.exit;
   const positionScale = data.read.visual.exit;
   return (
     <Card id="exit-capacity" tabIndex={-1} className="h-full scroll-mt-16 focus-visible:outline-2 focus-visible:outline-primary">
-      <CardHeader className="flex-col items-start gap-0"><CardTitle>Exit Capacity {data.meta.snapshotId != null && reserveUsd != null && <EvidenceTag sources={data.sources} of="reserve" detail="pool reserve" />} <InfoTip>Holder position against the pool reserve. An estimate by reserve, not an execution guarantee or slippage simulation.</InfoTip></CardTitle><CardDescription>Holder estimate and Token Screener reference position against the same pool reserve.</CardDescription></CardHeader>
-      <CardContent className="mt-1">
-        <Finding kind={level === 'Unknown' ? 'caveat' : level === 'High' ? 'finding' : 'risk'} size="sm" label="What this means for position size" className="mb-3"><Marked text={text} /></Finding>
+      <CardHeader className="flex-col items-start gap-1">
+        <CardTitle>Exit Capacity {data.meta.snapshotId != null && reserveUsd != null && <EvidenceTag sources={data.sources} of="reserve" detail="pool reserve" />} <InfoTip>Divide the dollar value of the tokens you want to sell by the dollar value of the main pool, where buyers and sellers swap tokens. High is up to {pct(methodology.exit.high, 0)}, Medium is above that through {pct(methodology.exit.medium, 0)}, and Low is above {pct(methodology.exit.medium, 0)}. The result is a size comparison. A real sale price depends on the available trading routes and fees.</InfoTip></CardTitle>
+        <p className="text-lg font-semibold leading-tight">How hard might it be to sell?</p>
+        <CardDescription>Even when trading is busy, a sale that’s large for the main pool can push the price down. Low means there’s little room for a sale of that size.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
         {positionScale && <ExitPositionScale exit={positionScale} reserve={reserveUsd} holderUsd={holderValueUsd} bands={positionBands} />}
-        <p className="mt-2 text-xs text-muted-foreground"><Marked text={holderBasis} /></p>
+        {trend && <div className="border-l-2 border-primary/40 pl-3 text-xs leading-relaxed">
+          <p className="font-semibold">Has selling room changed?</p>
+          <p className="text-muted-foreground"><Marked text={trend.text} /></p>
+        </div>}
+        <details className="text-xs text-muted-foreground">
+          <summary className="cursor-pointer font-medium text-foreground">About this estimate</summary>
+          <p className="mt-2"><Marked text={text} /></p>
+          <p className="mt-1"><Marked text={holderBasis} /></p>
+        </details>
       </CardContent>
     </Card>
   );

@@ -21,6 +21,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Exit Capacity in Token Autopsy** — the header shows the example sale size and its exit grade. The card compares sale sizes with the main pool’s value and shows how selling room changed when earlier data is available.
+
 - **Token Pulse branding** — the README features the demo banner and YouTube walkthrough. The app, favicon and research covers use the Token Pulse avatar.
 
 - **Token Pulse share covers** — PNG downloads and social previews use branded 16:9 research covers with topic-specific long-tail research questions, state-colored token portraits, supporting charts and CoinGecko attribution.

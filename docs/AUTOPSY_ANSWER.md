@@ -6,6 +6,8 @@ The first answer cards were implemented in [answer.ts](../server/lifecycle/answe
 
 The **On this screen** index follows the current section as you scroll. On phones it sits below the snapshot metrics. Its section links include the wallet map, lifecycle story, rule audit, watch grade when available and Exit Capacity. On desktop, **This token over time** is a separate sidebar block with seven numbered evidence links. The outcome horizon, durability run, launchpad and pool count, and category rank come from the open observation. **On this screen** highlights the current section as you scroll. The token summary uses labeled GeckoTerminal and Solscan buttons with their logos. On phones the summary places price, market cap, 24h volume, liquidity, Liquidity Flow and holders in two columns. The four answer cards follow in one column. In a narrow **How deep is its pool?** card, position rows show reserve shares and Exit bands, including the holder-sized position when available.
 
+The header exit tag uses the fixed example sale. **Exit Capacity** compares that sale and, when available, an estimated holder sale against the main pool’s value. **Has selling room changed?** holds the sale size fixed against the earlier and current pool values. [EXIT-01](MATH_SPEC.md#exit-01) owns the calculation.
+
 ## The three questions
 
 | Card | Question | Answers with | Reads from |

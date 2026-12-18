@@ -39,6 +39,8 @@ The registry defines every code and context. The lifecycle path uses `STATE_`, `
 | [COHORT-02](MATH_SPEC.md#cohort-02) | `SHARE_EDITION_ZOMBIE`, `NOTE_ZOMBIE` → `GET /api/research/:id/share/zombie` → `headline`, `post`, `png` | Daily Research → Zombie share exports the publication denominator and heuristic notice |
 | [Share catalog](SHARING.md#export-catalog) · [Cover hooks](SHARING.md#long-tail-cover-system) | `card_dek`, `x_post`, `notice` → `headline`, `dek`, `post`, `png` | Carry the selected observation or pinned move, coverage, UTC time and CoinGecko attribution into PNGs and X drafts. PNG-only `COVER_*` templates lead with a research question; the existing generated finding answers it above the scoped evidence. Move covers keep the state pair, move time, reason and before/at readings |
 
+In Token Autopsy → **Exit Capacity** ([EXIT-01](MATH_SPEC.md#exit-01)), `exit.text` (`autopsy_exit`, `exit_comparison`) and `exit.holderBasis` (`exit_basis`) appear under **About this estimate**. When available, `exit.trend.text` (`exit_trend`) appears under **Has selling room changed?**.
+
 ### Context index
 
 | Registry entries |
