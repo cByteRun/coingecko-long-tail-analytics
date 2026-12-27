@@ -80,7 +80,7 @@ curl -fsS -X POST http://localhost:5173/api/snapshots/refresh
 | `pnpm validate:proof` | Runs the tests and exports the [calculation map with results](validation/evidence.json) |
 | `pnpm storage:audit` | Checks the snapshot store and prints its size |
 
-**Hosted app.** [token-pulse-blue.vercel.app](https://token-pulse-blue.vercel.app/pulse) runs the same code on Vercel. On December 28, 2026 its API answers 503, because the new storage is not published yet. Until then, run it locally. To set up hosting:
+**Hosted app.** [token-pulse-blue.vercel.app](https://token-pulse-blue.vercel.app/pulse) runs the same code on Vercel. It serves the newest published snapshot, and the time of that snapshot is on every screen. To set up hosting:
 
 1. Publish the local store once: `pnpm store:push`.
 2. In Vercel, set `COINGECKO_API` and create a Deploy Hook for `main`.

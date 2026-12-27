@@ -144,7 +144,7 @@ Measured on December 28, 2026 with the history of December 12–27.
 | Vercel function with the store | 59 MB of 250 MB allowed |
 | Projection for a full 35-day window | about 125 MB |
 
-Hourly collection makes up to 24 deployments a day, and Vercel Hobby allows 100. If `pnpm storage:audit` reports more than 180 MB, shorten `history.days`. The hosted deployment itself has not been measured yet.
+Hourly collection makes up to 24 deployments a day, and Vercel Hobby allows 100. If `pnpm storage:audit` reports more than 180 MB, shorten `history.days`. The first hosted deployment of December 28, 2026 answered `/api/pulse` in 0.8 s.
 
 Vercel Blob was not used: its Hobby plan allows 2,000 writes a month and blocks access for 30 days after that. Hourly collection would pass the limit within two days.
 
