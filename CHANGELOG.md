@@ -21,6 +21,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Market Pulse introduction** — the default view pairs CoinGecko’s Pump.fun launch-day trading study with a two-observation lifecycle example. A replay shows the same pool losing reserve and the same sale taking up a larger share. The cropped demo artwork opens the walkthrough, and the comparison links to Lifecycle Feed, Token Screener and Wallet Check.
+
 - **Pool liquidity in Token Screener** — the table and token cards show how large an example $1,000 sale is relative to the main pool’s reserves.
 
 - **Exit Capacity in Token Autopsy** — the header shows the example sale size and its exit grade. The card compares sale sizes with the main pool’s value and shows how selling room changed when earlier data is available.

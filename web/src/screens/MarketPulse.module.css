@@ -1,0 +1,30 @@
+.reserveOutflow {
+  background-color: #fcd34d;
+}
+
+.exitChange {
+  color: #fde68a;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reserveOutflow {
+    animation: reserve-outflow 1.2s ease-in-out 300ms backwards;
+  }
+
+  .exitChange {
+    animation: exit-share-emphasis 600ms ease-out 1.5s;
+  }
+}
+
+@keyframes reserve-outflow {
+  from {
+    width: 100%;
+    background-color: #94a3b8;
+  }
+}
+
+@keyframes exit-share-emphasis {
+  45% {
+    color: white;
+  }
+}

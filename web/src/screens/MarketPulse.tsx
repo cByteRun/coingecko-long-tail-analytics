@@ -1,3 +1,5 @@
+import demoBanner from '../../../docs/screenshots/token-pulse-demo-banner.jpg';
+import styles from './MarketPulse.module.css';
 import { findingPath } from '@/components/path';
 import { SegmentGlyph } from '@/components/launchpad';
 import { outcome } from '@/components/feed';
@@ -6,7 +8,7 @@ import { outcomeLabel } from '@/components/verdict';
 import { LoadingPanel } from '@/components/loading';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ArrowRight, CalendarDays, Download, FileText, Share2, Sparkles, Layers, Search, Activity, Sprout, HelpCircle } from 'lucide-react';
+import { ArrowRight, CalendarDays, Download, FileText, Share2, Sparkles, Layers, Search, Activity, Sprout, HelpCircle, Play, RotateCcw } from 'lucide-react';
 import type { Pulse, PulseScope, SegmentKind, SegmentMetric, SegmentMoves, State } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,7 +23,7 @@ import { FlowBadge, LiquidityMapPanel, useFlowMap } from '@/components/liquidity
 import { readLastVisit, writeLastVisit } from '@/lib/saved';
 import { cn } from '@/lib/utils';
 import { LifecycleReadCard } from '@/components/read';
-import { count, date, dateTime, pct, pp, researchPng, time } from '@/lib/format';
+import { count, date, dateTime, pct, pp, researchPng, time, usd } from '@/lib/format';
 import { GradeChip, GradeDefinition, GradedAvatar } from '@/components/watch';
 import { MarketFindingShare, SaveResearchDraft, ShareDialog, TokenFindingShare } from './ShareDialog';
 import { plain } from '@shared/marks';
@@ -499,6 +501,83 @@ function WhyItMatters({ data }: { data: Pulse }) {
   );
 }
 
+function LongTailIntro() {
+  const [replay, setReplay] = useState(0);
+  const sale = methodology.positionProbeUsd;
+  const before = 40_000;
+  const after = 5_000;
+  const hours = methodology.liquidityFlow.hours;
+
+  return (
+    <section aria-labelledby="long-tail-title" className="overflow-hidden rounded-xl border bg-slate-950 p-4 text-white sm:p-5">
+      <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,3fr)] xl:gap-6">
+        <a href="https://www.youtube.com/watch?v=BzXn4aBBIVw&t=8s" className="group relative isolate flex aspect-[2/1] max-w-60 items-end overflow-hidden rounded-md border border-white/20 bg-slate-900 p-2 text-white hover:border-white/50">
+          <img src={demoBanner} alt="" width={1344} height={756} className="pointer-events-none absolute right-0 top-1/2 -z-10 w-[205%] max-w-none -translate-y-1/2 opacity-60 saturate-50" />
+          <span className="inline-flex items-center gap-1.5 rounded bg-slate-950 px-2 py-1 text-xs font-medium">
+            <Play aria-hidden="true" className="size-3 fill-current" /> Watch lifecycle demo
+          </span>
+        </a>
+        <div className="space-y-2">
+          <h2 id="long-tail-title" className="text-xl font-semibold sm:text-2xl">What changed while the token was still trading?</h2>
+          <p className="text-sm text-slate-100">
+            <strong className="num">68.67%</strong> of Pump.fun tokens studied last traded on the bonding curve on launch day.
+          </p>
+          <p className="text-xs text-slate-300">
+            <a className="underline underline-offset-2" href="https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens">CoinGecko Research</a>
+            {' · 18.67M traded tokens launched Jan 14, 2024–Jun 18, 2026'}
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button asChild size="sm">
+              <Link to="/feed">Explore recorded state moves <ArrowRight /></Link>
+            </Button>
+          </div>
+        </div>
+        <figure className="min-w-0 rounded-lg border border-white/20 bg-slate-950/85 px-3.5 py-3 sm:col-span-2 xl:col-span-1">
+          <figcaption className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <div>
+              <p className="text-xs font-medium text-slate-300">Illustrative example · Same pool · {hours}h apart</p>
+              <p className="mt-1 text-sm font-semibold">One token across two observations</p>
+            </div>
+            <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-slate-200 hover:bg-white/10 hover:text-white motion-reduce:hidden" onClick={() => setReplay((value) => value + 1)}>
+              <RotateCcw aria-hidden="true" /> Replay
+            </Button>
+          </figcaption>
+          <div className="mt-2 flex flex-wrap justify-between gap-x-3 text-xs text-slate-300">
+            <span>Same pool reserve</span>
+            <span>{usd(sale, 0)} sale / reserve</span>
+          </div>
+          <ol key={replay} className="mt-1 divide-y divide-white/15">
+            {[
+              { label: 'Earlier', reserve: before, state: 'Alive', later: false },
+              { label: `${hours}h later`, reserve: after, state: 'Declining', later: true },
+            ].map(({ label, reserve, state, later }) => (
+              <li key={label} className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-4 gap-y-1.5 py-2">
+                <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
+                  <span className="text-slate-300">{label}</span>
+                  <strong className={later ? 'text-amber-200' : 'text-emerald-200'}>{state}</strong>
+                  {later && <span className="text-slate-300">· Outflow</span>}
+                </p>
+                <strong className={cn('num row-span-2 text-right text-lg', later && styles.exitChange)}>{pct(sale / reserve)}</strong>
+                <div className="flex min-w-0 items-center gap-2">
+                  <div aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-sm bg-white/10">
+                    <div className={cn('h-full rounded-sm', later ? styles.reserveOutflow : 'bg-slate-400')} style={{ width: pct(reserve / before) }} />
+                  </div>
+                  <span className="num w-10 text-right text-xs text-slate-200">{usd(reserve, 0)}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-1 text-xs text-slate-300">Lifecycle state has its own rules. Sale share is an estimate by reserve.</p>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-xs">
+            <Link to="/screener?trending=1" className="underline underline-offset-4 hover:text-emerald-200">Compare observed pools</Link>
+            <Link to="/wallet" className="underline underline-offset-4 hover:text-emerald-200">Check your holdings</Link>
+          </div>
+        </figure>
+      </div>
+    </section>
+  );
+}
+
 export function MarketPulse() {
   const [params, setParams] = useSearchParams();
   const { pathname, hash } = useLocation();
@@ -536,6 +615,7 @@ export function MarketPulse() {
   return (
     <div className={cn('flex flex-col gap-3.5 transition-opacity', isPlaceholderData && 'pointer-events-none opacity-60')} aria-busy={loading || isPlaceholderData}>
       {!data?.meta.asOf && <PageHeader question={screenQuestion.pulse} art={{ from: 'CoinGecko snapshot', to: 'Daily brief' }} title="Market Pulse" description="Which Solana tokens changed lifecycle state, the rule each move was recorded by, and whether earlier signals held." />}
+      {!snapshot && scope === 'trending' && <LongTailIntro />}
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Market Pulse view">
         <ToggleGroup className="flex-wrap justify-start" type="single" value={scope} onValueChange={changeScope} aria-label="Snapshot coverage">
           <ToggleGroupItem value="trending">CoinGecko Trending</ToggleGroupItem>
