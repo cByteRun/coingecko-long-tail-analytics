@@ -18,7 +18,7 @@ const get = async <T>(path: string): Promise<T> => {
 };
 
 const [list, autopsy, share, pulse] = await Promise.all([
-  get<ScreenerResponse>('/api/tokens'), get<Autopsy>(`/api/tokens/${mint}`).then(plainDeep), get<LiveShareCard>(`/api/tokens/${mint}/share`), get<Pulse>('/api/pulse'),
+  get<ScreenerResponse>('/api/tokens'), get<Autopsy>(`/api/tokens/${mint}`).then(plainDeep), get<LiveShareCard>(`/api/tokens/${mint}/share`), get<Pulse>('/api/pulse').then(plainDeep),
 ]);
 // Compare plain text: marks only highlight snapshot values on screen.
 const row = plainDeep(list.tokens.find((token) => token.mint === mint));
