@@ -8,4 +8,5 @@
 /.env
 /.env.*
 !/.env.example
-/docs/screenshots
+/docs/screenshots/*
+!/docs/screenshots/token-pulse-demo-banner.jpg
