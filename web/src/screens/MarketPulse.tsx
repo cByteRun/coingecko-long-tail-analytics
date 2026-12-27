@@ -504,10 +504,13 @@ function WhyItMatters({ data }: { data: Pulse }) {
 
 function LongTailIntro() {
   const [replay, setReplay] = useState(0);
+  // One dot is one sale, so the grid shows the sale and the reserve on the same scale.
   const sale = methodology.positionProbeUsd;
   const before = 40_000;
   const after = 5_000;
   const hours = methodology.liquidityFlow.hours;
+  const dots = before / sale;
+  const left = after / sale;
 
   return (
     <section aria-labelledby="long-tail-title" className="overflow-hidden rounded-xl border bg-slate-950 p-4 text-white sm:p-5">
@@ -540,38 +543,45 @@ function LongTailIntro() {
           <figcaption className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
             <div>
               <p className="text-xs font-medium text-slate-300">Illustrative example · Same pool · {hours}h apart</p>
-              <p className="mt-1 text-sm font-semibold">One token across two observations</p>
+              <p className="mt-1 text-base font-semibold">The same {usd(sale, 0)} sale became {before / after}× heavier for the pool</p>
             </div>
             <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-slate-200 hover:bg-white/10 hover:text-white motion-reduce:hidden" onClick={() => setReplay((value) => value + 1)}>
               <RotateCcw aria-hidden="true" /> Replay
             </Button>
           </figcaption>
-          <div className="mt-2 flex flex-wrap justify-between gap-x-3 text-xs text-slate-300">
-            <span>Same pool reserve</span>
-            <span>{usd(sale, 0)} sale / reserve</span>
+          <div key={replay} className="mt-3 grid items-center gap-x-7 gap-y-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div role="img" aria-label={`${dots} dots, ${usd(sale, 0)} of pool reserve each. ${hours}h later ${left} are left. The sale is one dot both times.`} className="grid grid-cols-10 gap-1.5 sm:gap-2">
+              {Array.from({ length: dots }, (_, index) => {
+                const gone = index >= left;
+                return (
+                  <span key={index} className={cn('relative aspect-square rounded-full', gone && 'ring-1 ring-inset ring-white/15')}>
+                    <span className={cn('absolute inset-0 rounded-full', index === 0 ? 'bg-amber-300' : 'bg-emerald-300', gone && styles.dotGone)}
+                      style={gone ? { animationDelay: `${900 + ((index * 17) % dots) * 32}ms` } : undefined} />
+                  </span>
+                );
+              })}
+            </div>
+            <div aria-hidden="true" className="grid">
+              <p className={cn('col-start-1 row-start-1', styles.shareBefore)}>
+                <strong className="num block whitespace-nowrap text-5xl leading-none text-emerald-200 sm:text-6xl">{pct(sale / before)}</strong>
+                <span className="mt-1.5 block text-xs text-slate-300">of the pool is this sale</span>
+              </p>
+              <p className={cn('col-start-1 row-start-1', styles.shareAfter)}>
+                <strong className="num block whitespace-nowrap text-5xl leading-none text-amber-200 sm:text-6xl">{pct(sale / after)}</strong>
+                <span className="mt-1.5 block text-xs text-slate-300">of the pool is this sale, was {pct(sale / before)}</span>
+              </p>
+            </div>
           </div>
-          <ol key={replay} className="mt-1 divide-y divide-white/15">
-            {[
-              { label: 'Earlier', reserve: before, state: 'Alive', later: false },
-              { label: `${hours}h later`, reserve: after, state: 'Declining', later: true },
-            ].map(({ label, reserve, state, later }) => (
-              <li key={label} className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-4 gap-y-1.5 py-2">
-                <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
-                  <span className="text-slate-300">{label}</span>
-                  <strong className={later ? 'text-amber-200' : 'text-emerald-200'}>{state}</strong>
-                  {later && <span className="text-slate-300">· Outflow</span>}
-                </p>
-                <strong className={cn('num row-span-2 text-right text-lg', later && styles.exitChange)}>{pct(sale / reserve)}</strong>
-                <div className="flex min-w-0 items-center gap-2">
-                  <div aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-sm bg-white/10">
-                    <div className={cn('h-full rounded-sm', later ? styles.reserveOutflow : 'bg-slate-400')} style={{ width: pct(reserve / before) }} />
-                  </div>
-                  <span className="num w-10 text-right text-xs text-slate-200">{usd(reserve, 0)}</span>
-                </div>
-              </li>
-            ))}
+          <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-amber-300" /> The {usd(sale, 0)} sale</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-emerald-300" /> {usd(sale, 0)} of reserve</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full ring-1 ring-inset ring-white/40" /> Left the pool</span>
+          </p>
+          <ol className="mt-2.5 grid grid-cols-2 gap-x-4 border-t border-white/15 pt-2 text-xs text-slate-300">
+            <li>Earlier: <strong className="text-emerald-200">Alive</strong>, <span className="num text-white">{usd(before, 0)}</span> reserve, {pct(sale / before)}</li>
+            <li>{hours}h later: <strong className="text-amber-200">Declining</strong>, <span className="num text-white">{usd(after, 0)}</span> reserve, {pct(sale / after)}</li>
           </ol>
-          <p className="mt-1 text-xs text-slate-300">Lifecycle state has its own rules. Sale share is an estimate by reserve.</p>
+          <p className="mt-2 text-xs text-slate-300">Lifecycle state has its own rules. Sale share is an estimate by reserve.</p>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-xs">
             <Link to="/screener?trending=1" className="underline underline-offset-4 hover:text-emerald-200">Compare observed pools</Link>
             <Link to="/wallet" className="underline underline-offset-4 hover:text-emerald-200">Check your holdings</Link>

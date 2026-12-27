@@ -27,6 +27,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
+- **Market Pulse intro example** — the reserve is drawn as 40 dots of $1K. In 6h, 35 of them leave the pool, and the same $1K sale grows from 2.5% to 20% of what is left. Without motion the block shows the result at once.
+
 - **Breaking: snapshots are JSON files, not a database** — Token Pulse stores its history as gzipped JSON in `data/store` (`STORE_DIR`), and a hosted deployment ships with it. On the December 12–27 history a 1.4 GB database became 53 MB, and Market Pulse at an earlier snapshot opened in 0.9 s instead of 17.7 s in one local run. `DATABASE_URL`, `PGLITE_DIR`, `HOSTED_DAILY_HISTORY` and `CRON_SECRET` are no longer read.
 
 - **History retention** — every snapshot is stored in full for 72 hours, then one per 6h up to 14 days, then one per day up to 35 days, so older snapshots keep one about 6h and 24h before them. State and reserve of every reading stay for 35 days. Moves older than 35 days are dropped. `history.hotHours`, `history.slotHours` and `history.slotDays` replace `history.hostedRows` and `history.hostedHotHours`.
