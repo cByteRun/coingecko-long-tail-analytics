@@ -5,7 +5,7 @@ import type { ExitLevel, FlowLevel, ForwardSummary, Metrics, State } from '../sh
 import { probeExit } from './exit.ts';
 
 /**
- * Forward test, docs/VALIDATION_FORWARD.md#forward-test. A lock is the states of one snapshot, written to the repository
+ * Forward test, validation/README.md#forward-test. A lock is the states of one snapshot, written to the repository
  * before anyone can know what happens next. The grader reads the same pools again after each horizon and compares.
  */
 
@@ -105,7 +105,7 @@ const walletClear = (token: LockToken) => (token.state === 'Golden' || token.sta
   && (token.flow?.level === 'Steady' || token.flow?.level === 'Inflow') && !token.flow?.lp && (probe(token) === 'High' || probe(token) === 'Medium');
 
 /**
- * Rules F3, pre-registered in docs/VALIDATION_FORWARD.md#rules-f3: each test says the `group` faded more often than `base`.
+ * Rules F3, pre-registered in validation/README.md#rules-f3: each test says the `group` faded more often than `base`.
  * Every group reads only fields an F2 lock already carries, so the lock format does not change.
  */
 export const markerHypotheses: { id: string; label: string; against: string; group: (token: LockToken, lock: Lock) => boolean; base: (token: LockToken, lock: Lock) => boolean }[] = [

@@ -17,7 +17,7 @@ import { cachedScreener } from './views/cached.ts';
 
 /**
  * Wallet Check: a wallet's Solana holdings, each token's lifecycle state and the position's Exit Capacity.
- * See docs/METHODOLOGY.md#wallet-check. Read-only: an address in, no signature, nothing stored.
+ * See docs/CONCEPT.md#wallet-check. Read-only: an address in, no signature, nothing stored.
  */
 
 /** An address typed or pasted as a link (Solscan, Solana Explorer, SolanaFM, Phantom profile …). Null when none is found. */
@@ -121,7 +121,7 @@ const activeStates = new Set<State>(['Golden', 'Alive', 'Reviving']);
 const flagOrder = { risk: 0, watch: 1, good: 2, info: 3 } as const;
 
 /**
- * Wallet grade of one holding, docs/METHODOLOGY.md#wallet-check. Risk: Zombie, Declining or Dormant, a move into one
+ * Wallet grade of one holding, docs/CONCEPT.md#wallet-check. Risk: Zombie, Declining or Dormant, a move into one
  * of them within `wallet.movedHours`, Outflow or LP removed, or a Low exit. Watch: a Medium exit, an Unsettled state,
  * a Golden setup that did not confirm, or an Inflow. Ok: a classified state with neither. Unread: no classified state.
  */
@@ -164,7 +164,7 @@ export function gradeHolding(h: HoldingRow, asOf: number, seed: string): WalletH
 /** Totals, mixes and the generated summary. Pure: the frozen-case test replays it. */
 export function summarize(picked: Picked, rows: HoldingRow[], info: Meta, readAt: string, seed: string, outcomes: OutcomeTable | null = null): WalletCheck {
   const asOfTime = info.asOf ? Date.parse(info.asOf) : Date.parse(readAt);
-  // The four reads of each holding, docs/METHODOLOGY.md#four-reads: the same rules as Token Screener and Token Autopsy.
+  // The four reads of each holding, docs/CONCEPT.md#did-it-hold: the same rules as Token Screener and Token Autopsy.
   const holdings = rows.map((row) => ({
     ...gradeHolding(row, asOfTime, seed),
     reads: fourReads({
@@ -261,7 +261,7 @@ const exitRank: Record<ExitLevel, number> = { High: 3, Medium: 2, Low: 1, Unknow
 const riskOrder: WalletLiquidityRow['risk'][] = ['lp_removed', 'narrowed', 'outflow', 'inflow', 'steady'];
 
 /**
- * Liquidity risk to the wallet's own holdings, docs/METHODOLOGY.md#wallet-check: each holding's Liquidity Flow read as
+ * Liquidity risk to the wallet's own holdings, docs/CONCEPT.md#wallet-check: each holding's Liquidity Flow read as
  * what it did to this position. The same position (value now) is set against the pool reserve then and now, so a
  * fall of the reserve shows as a larger share of the pool and, past a limit, a lower Exit Capacity level. Holdings
  * only: the market-wide Liquidity map stays on Market Pulse.

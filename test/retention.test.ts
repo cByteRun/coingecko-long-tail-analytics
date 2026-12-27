@@ -3,7 +3,7 @@ import { methodology as m } from '../shared/methodology.ts';
 import type { State } from '../shared/types.ts';
 import { goldenHold, type HoldRow } from '../server/lifecycle/retention.ts';
 
-/** Does Golden hold Alive, docs/METHODOLOGY.md#does-golden-hold-alive. Synthetic, illustrative readings. */
+/** Does Golden hold Alive, docs/CONCEPT.md#did-it-hold. Synthetic, illustrative readings. */
 const plain = (lines: string[]) => lines.join(' ').replace(/[⁠-⁤]/g, '');
 const h = 3600000;
 const deep = m.positionProbeUsd / m.exit.high * 2;

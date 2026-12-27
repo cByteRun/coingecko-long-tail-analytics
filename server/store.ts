@@ -268,7 +268,7 @@ export async function goldenPicks(until: Date): Promise<HoldPick[]> {
 }
 
 /**
- * What came next, docs/METHODOLOGY.md#decision-strip: for every token and state, its first stored reading in that state
+ * What came next, docs/CONCEPT.md#token-autopsy: for every token and state, its first stored reading in that state
  * up to `strip.outcomeHours` before `until`, paired with its first reading at least `strip.outcomeHours` later and within
  * `strip.outcomeToleranceHours` of it. Counted by earlier state, depth band and later state; tokens are not weighted
  * by how often they were read. Cached per data version and `until`.
@@ -316,7 +316,7 @@ export async function trendingSeries(since: Date) {
 
 /**
  * Every move between classified states in a window with its confirmation: the token's next observation after the
- * move, up to `until`. See docs/METHODOLOGY.md#move-confirmation.
+ * move, up to `until`. See docs/CONCEPT.md#did-it-hold.
  */
 export async function moveChecks(since: Date, until: Date, mints?: string[]): Promise<{ mint: string; from: State; to: State; at: string; check: MoveCheck; nextAt: string | null }[]> {
   if (mints?.length === 0) return [];

@@ -3,7 +3,7 @@ import { methodology as m } from '../shared/methodology.ts';
 import { byMove, moveCheck, tally } from '../server/lifecycle/confirm.ts';
 import { confirmation } from '../server/views/confirm.ts';
 
-/** Move confirmation, docs/METHODOLOGY.md#move-confirmation. Synthetic inputs. */
+/** Move confirmation, docs/CONCEPT.md#did-it-hold. Synthetic inputs. */
 
 describe('moveCheck', () => {
   it('holds when the next observation keeps the new state', () => expect(moveCheck('Alive', 'Zombie', 'Zombie')).toBe('held'));

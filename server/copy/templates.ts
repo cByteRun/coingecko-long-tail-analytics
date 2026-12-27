@@ -1,5 +1,5 @@
 /**
- * Template registry: the only place where analytical wording lives. See docs/GENERATED_TEXT.md#wording-rules.
+ * Template registry: the only place where analytical wording lives. See docs/CONCEPT.md#text-and-sharing.
  * Every `{{slot}}` must be present for a variant to qualify. Numbers in text come only from slots.
  */
 export type Context =
@@ -143,11 +143,11 @@ export const templates: Template[] = [
   t('STORY_SINCE_NEW', 'autopsy_story', '{{state}} since {{at}}, the newest snapshot: no later reading yet.'),
   t('STORY_NO_MOVE', 'autopsy_story', '{{state}} in all {{total}} snapshots recorded over {{hours}}h, with no move between states.'),
   t('STORY_RESERVE', 'autopsy_story', 'Since {{at}} the main pool reserve went from {{reserve_at}} to {{reserve_now}} ({{reserve_change}}).'),
-  // Lifecycle Feed, docs/METHODOLOGY.md#lifecycle-feed.
+  // Lifecycle Feed, docs/CONCEPT.md#one-visit-four-questions.
   t('FEED_SUMMARY', 'feed_summary',
     '{{moves}} moves in the last {{hours}}h: {{held}} held at the next snapshot, {{reverted}} went back, {{onward}} moved on and {{pending}} have no later reading yet.'),
   t('FEED_QUIET', 'feed_summary', 'No token in view moved between classified states in the last {{hours}}h.'),
-  // Token Autopsy, where each piece of evidence comes from, docs/METHODOLOGY.md#two-sources-on-one-page.
+  // Token Autopsy, where each piece of evidence comes from, docs/CONCEPT.md#token-autopsy.
   t('SRC_SNAPSHOT', 'autopsy_source', 'State, reason, Zombie signals, the metrics table and the history are stored at the {{at}} snapshot.'),
   t('SRC_LIVE', 'autopsy_source',
     'Trades ({{n}}, {{from}} to {{to}}), hourly pool volume and holders were read from CoinGecko at {{read_at}}, after the snapshot: they describe trading now and do not change the stored state.',
@@ -156,7 +156,7 @@ export const templates: Template[] = [
   t('SRC_KEPT', 'autopsy_source',
     'Trades ({{n}}, {{from}} to {{to}}) and hourly pool volume were first read at {{read_at}} and kept with this move; the {{at}} snapshot shows that read. A read made today would be a separate observation.',
     'Hourly pool volume was first read at {{read_at}} and kept with this move; the {{at}} snapshot shows that read. A read made today would be a separate observation.'),
-  // Token Autopsy, the event as recorded and why come back, docs/METHODOLOGY.md#the-event-record.
+  // Token Autopsy, the event as recorded and why come back, docs/CONCEPT.md#token-autopsy.
   t('EVENT_VERSION', 'autopsy_event', 'Recorded at {{at}} by methodology {{version}}, the rules in use now.'),
   t('EVENT_VERSION_OLD', 'autopsy_event', 'Recorded at {{at}} by methodology {{version}}; the rules now are {{current}}, so the same data read today could classify differently.'),
   t('EVENT_VERSION_UNKNOWN', 'autopsy_event', 'Recorded at {{at}}, before snapshots kept their methodology version; the rules now are {{current}}.'),
@@ -170,7 +170,7 @@ export const templates: Template[] = [
     'The stored state counts {{stored}} of {{total}} Zombie signals; the trade sample kept with the move counts {{sample}}. The state rests on the stored count.'),
   t('SRC_SCORE_DIFF', 'autopsy_source',
     'The stored state counts {{stored}} of {{total}} Zombie signals; the trade sample read now counts {{sample}}. The state rests on the stored count until the next snapshot.'),
-  // Token Autopsy opened from a finding, docs/METHODOLOGY.md#pinned-findings.
+  // Token Autopsy opened from a finding, docs/CONCEPT.md#token-autopsy.
   t('PIN_LATEST', 'autopsy_pin', 'Opened from a finding about the {{from_state}} → {{to_state}} move at {{moved_at}}, read at the {{at}} snapshot. That is the newest snapshot, and no move was recorded after it.'),
   t('PIN_HELD', 'autopsy_pin', 'Opened from a finding about the {{from_state}} → {{to_state}} move at {{moved_at}}, read at the {{at}} snapshot. The page shows that snapshot. No move was recorded after it through the {{latest_at}} snapshot.'),
   t('PIN_NEWER', 'autopsy_pin',
@@ -178,8 +178,8 @@ export const templates: Template[] = [
   t('PIN_MOVE_MISSING', 'autopsy_pin', 'The linked move at {{moved_at}} is not in this token\'s stored history up to the {{at}} snapshot. The page shows that snapshot.'),
   t('COV_STRUCT_NO_MOVE', 'autopsy_structure', 'No recorded move into {{state}}, so the pool measures show the {{at}} snapshot alone, with no Before or At move to compare.'),
   t('COV_POOLS_ARCHIVED', 'autopsy_pools', 'Pool volume is read only for the newest snapshot, so the pools cannot be compared for the {{at}} snapshot. Open the latest observation to compare them.'),
-  // The feed's newest snapshot, docs/LIFECYCLE_FEED.md#the-newest-snapshot: what this snapshot added and which earlier moves it read again.
-  // Lifecycle Feed for a returning reader, docs/LIFECYCLE_FEED.md#since-your-last-read.
+  // The feed's newest snapshot, docs/CONCEPT.md#one-visit-four-questions: what this snapshot added and which earlier moves it read again.
+  // Lifecycle Feed for a returning reader, docs/CONCEPT.md#one-visit-four-questions.
   t('FEED_READ', 'feed_summary',
     'Since your last read at {{read_at}}: {{added}} new moves, and {{outcomes}} earlier moves read again ({{held}} held, {{reverted}} went back, {{onward}} moved on).',
     'Since your last read at {{read_at}}: {{added}} new moves, and {{outcomes}} earlier moves read again.'),
@@ -191,7 +191,7 @@ export const templates: Template[] = [
     'The {{at}} snapshot recorded {{added}} new moves and read {{reread}} earlier moves again: {{held}} held, {{reverted}} went back and {{onward}} moved on.'),
   t('FEED_SNAPSHOT_ADDED', 'feed_summary', 'The {{at}} snapshot recorded {{added}} new moves; no earlier move was read again in it.'),
   t('FEED_SNAPSHOT_QUIET', 'feed_summary', 'The {{at}} snapshot recorded no new move in this view and read no earlier move again; the list is the same as at {{previous}}.'),
-  // Daily Research, the read of the newest snapshot, docs/DAILY_RESEARCH.md#the-current-read. Counts only; no forecast.
+  // Daily Research, the read of the newest snapshot, docs/CONCEPT.md#cohorts-and-daily-research. Counts only; no forecast.
   t('NOW_OUTCOME', 'research_now',
     'Of {{read}} moves of trending tokens in the last {{hours}}h read again at the next snapshot, {{held}} held, {{reverted}} went back and {{onward}} moved on.'),
   t('NOW_TOP_HELD', 'research_now', 'The most common move, {{from}} → {{to}}, held {{held}} of {{read}} times it was read again.'),
@@ -205,7 +205,7 @@ export const templates: Template[] = [
   t('NOW_SNAPSHOT', 'research_now',
     'The {{at}} snapshot added {{added}} new moves and read {{reread}} earlier moves again, {{held}} of them held.'),
   t('NOW_SNAPSHOT_QUIET', 'research_now', 'The {{at}} snapshot added no new move and read no earlier move again, so this read matches the one at {{previous}}.'),
-  // Top traders in the window, docs/METHODOLOGY.md#top-traders-in-the-window. Observed trading only: no role, intent or profit.
+  // Top traders in the window, docs/CONCEPT.md#who-traded. Observed trading only: no role, intent or profit.
   t('TRADERS_TOP', 'autopsy_traders',
     'The {{n}} busiest of {{wallets}} wallets made {{share}} of the {{volume}} traded in {{trades}} trades since {{from}}.'),
   t('TRADERS_SIDES', 'autopsy_traders', 'Of these {{n}} wallets, {{net_buyers}} bought more than they sold in the window, {{net_sellers}} sold more and {{even}} bought and sold within {{even_share}} of each other.'),
@@ -215,7 +215,7 @@ export const templates: Template[] = [
   t('TRADERS_SAMPLE', 'autopsy_traders', 'These {{trades}} trades are a sample, not every trade of the window, so the ranking can change on a full read.'),
   t('TRADERS_NONE', 'autopsy_traders', 'CoinGecko returned no trades for the main pool in the window, so no wallet is ranked.'),
 
-  // Trading structure, docs/METHODOLOGY.md#trading-structure. Observed trading only: no role or intent.
+  // Trading structure, docs/CONCEPT.md#who-traded. Observed trading only: no role or intent.
   t('STRUCT_AT_MOVE', 'autopsy_structure', 'At the move, {{label}} went from {{before}} to {{at}}.'),
   t('STRUCT_STEADY', 'autopsy_structure', 'No pool structure measure changed by {{change}} or more at the move: the move rests on the rule\'s own measure, the volume rate or the reserve, not on a change in who traded.'),
   t('STRUCT_SINCE', 'autopsy_structure', 'Since the move, {{label}} went from {{at}} to {{now}}.'),
@@ -236,8 +236,8 @@ export const templates: Template[] = [
   t('STRUCT_BRIEF_THIN', 'autopsy_structure', 'The trade sample holds {{n_before}} trades before the move and {{n_after}} after it, under {{min}} on one side, so who traded is not compared around the move.'),
   t('STRUCT_POOL_CHANGED', 'autopsy_structure',
     'The main pool changed between the readings, from {{from_pool}} to {{to_pool}}: part of the move can come from reading a different pool.'),
-  // Golden over time, docs/METHODOLOGY.md#golden-over-time. Current rules re-applied to stored observations.
-  // Pool Migration, docs/METHODOLOGY.md#pool-migration. Volume shares only; no reason for the shift is named.
+  // Golden over time, docs/CONCEPT.md#golden. Current rules re-applied to stored observations.
+  // Pool Migration, docs/CONCEPT.md#liquidity. Volume shares only; no reason for the shift is named.
   t('POOLS_MOVED_OUT', 'autopsy_pools', 'Trading moved out of the main pool: over {{hours}}h before and after {{at}}, {{main_pool}} went from {{main_before}} to {{main_after}} of the token\'s volume across {{pools}} pools, while {{other_pool}} went from {{other_before}} to {{other_after}}. The main pool\'s volume changed {{main_change}}, the token\'s across pools {{change}}: the state reads the main pool, so it shows more decline than the token.'),
   t('POOLS_MOVED_IN', 'autopsy_pools', 'Trading moved into the main pool: over {{hours}}h before and after {{at}}, {{main_pool}} went from {{main_before}} to {{main_after}} of the token\'s volume across {{pools}} pools, while {{other_pool}} went from {{other_before}} to {{other_after}}. The main pool\'s volume changed {{main_change}}, the token\'s across pools {{change}}: the state reads the main pool, so it shows more growth than the token.'),
   t('POOLS_FADED', 'autopsy_pools', 'Trading fell in every compared pool, not only the main one: across {{pools}} pools, volume over {{hours}}h went from {{before}} before {{at}} to {{after}} after ({{change}}), and no other pool gained a large share.'),
@@ -251,7 +251,7 @@ export const templates: Template[] = [
   t('POOLS_DEPTH', 'autopsy_pools', 'Across {{pools}} pools the reserve is {{all_reserve}}, {{multiple}} the main pool\'s {{main_reserve}}: a {{probe}} position is {{all_share}} of it against {{main_share}} of the main pool, estimate by reserve.'),
   t('COV_POOLS_TOO_SOON', 'autopsy_pools', 'Fewer than two full hours have passed since {{at}}, so the pools cannot be compared yet.'),
   t('COV_POOLS_NONE', 'autopsy_pools', 'No hourly volume from CoinGecko for the token\'s pools in this window, so the pools cannot be compared.'),
-  // Questions to the move, docs/METHODOLOGY.md#questions-to-the-move. What changed in the token's market around the move,
+  // Questions to the move, docs/CONCEPT.md#token-autopsy. What changed in the token's market around the move,
   // read from other evidence than the rule that recorded it. Each answer names its metric, window and source; a removal of
   // liquidity is named only when CoinGecko returned the event.
   t('ASK_ANS_ACT_OUT', 'autopsy_questions', 'Moved to another pool'),
@@ -321,7 +321,7 @@ export const templates: Template[] = [
   t('ASK_BRIEF_PART', 'autopsy_questions', 'Traders {{w_change}}, trades per trader {{tpw_change}}, {{window_hours}}h windows.'),
   t('ASK_BRIEF_RES_REMOVED', 'autopsy_questions', 'Reserve {{fall}} with {{n}} liquidity removals returned by CoinGecko.'),
   t('ASK_BRIEF_RES_FELL', 'autopsy_questions', 'Reserve {{fall}}; no liquidity removal is named.'),
-  // Margins to the next state, docs/METHODOLOGY.md#margins-to-the-next-state. Distance to a rule, not a forecast.
+  // Margins to the next state, docs/CONCEPT.md#token-autopsy. Distance to a rule, not a forecast.
   t('MARGIN_NEAREST', 'autopsy_margins', 'Nearest rule to leaving {{state}}: {{rule}}, at {{value}} against a cutoff of {{cutoff}}, {{room}} of the cutoff away.'),
   t('MARGIN_REVIVING', 'autopsy_margins', 'Reviving holds only while the rise continues; the thinnest entry condition is {{rule}}, at {{value}} against {{cutoff}}, {{room}} of the cutoff above it.'),
   t('MARGIN_RECOVER', 'autopsy_margins', 'Leaving Declining needs {{rule}} above {{cutoff}}; it reads {{value}}, {{room}} of the cutoff from it.'),
@@ -332,7 +332,7 @@ export const templates: Template[] = [
   t('MARGIN_ZOMBIE_ONE', 'autopsy_margins', 'One more Zombie signal would read Zombie: {{score}} of the {{cutoff}} needed fire now.'),
   t('COV_MARGIN_STATE', 'autopsy_margins', '{{state}} has no single cutoff to measure a margin against.'),
   t('COV_MARGIN_NO_DATA', 'autopsy_margins', 'The inputs to measure how far {{state}} sits from its cutoffs are missing.'),
-  // Answer cards, docs/METHODOLOGY.md#answer-cards. Two answers joined from the page's findings by fixed rules.
+  // Answer cards, docs/CONCEPT.md#token-autopsy. Two answers joined from the page's findings by fixed rules.
   // Answer cards, third question: does liquidity back the state? Where USD entered or left the pool, never why.
   t('BACK_LP_REMOVED', 'autopsy_answer',
     'Liquidity was removed: pool depth fell {{depth}} beyond the price move over {{window}}, reserve {{before}} → {{after}}.',
@@ -359,7 +359,7 @@ export const templates: Template[] = [
     'The {{n}} busiest wallets of the trade window: {{buyers}} net buyers, {{sellers}} net sellers, {{net}} net sold.'),
   t('BACK_WALLETS_NONE', 'autopsy_answer', 'No trade window was read, so the busiest wallets are not ranked.'),
   t('BACK_POSITION', 'autopsy_answer', 'A {{probe_usd}} position reads Exit Capacity {{probe}} against the {{reserve}} reserve, estimate by reserve.'),
-  // Decision strip, docs/METHODOLOGY.md#decision-strip. Who made the trade window's volume, and what came of the state a day on.
+  // Decision strip, docs/CONCEPT.md#token-autopsy. Who made the trade window's volume, and what came of the state a day on.
   t('WHO_LEAD', 'autopsy_strip',
     '{{lead_share}} of the {{volume}} traded since {{from}} came from {{lead}}: {{lead_wallets}} of {{wallets}} wallets.',
     '{{lead_share}} of the {{volume}} traded since {{from}} came from {{lead}}.'),
@@ -371,7 +371,7 @@ export const templates: Template[] = [
     'Of {{n}} observed tokens with a reading {{hours}}h after their first {{state}} reading since {{since}}, {{kept}} still read {{state}} and {{quiet}} read Dormant or Unknown.'),
   t('NEXT_WOKE', 'autopsy_strip',
     'Of {{n}} observed tokens with a reading {{hours}}h after their first {{state}} reading since {{since}}, {{kept}} still read {{state}} and {{active}} read an active state.'),
-  // Pool depth and category map, docs/METHODOLOGY.md#depth-and-category.
+  // Pool depth and category map, docs/CONCEPT.md#liquidity.
   t('DEPTH_POOLS', 'autopsy_strip', 'Launched on {{launchpad}}, it trades mainly on a {{dex}} pool with {{reserve}} of reserve, {{main_share}} of the {{all_reserve}} across the {{pools}} pools read.'),
   t('DEPTH_POOL', 'autopsy_strip', 'Launched on {{launchpad}}, it trades on one {{dex}} pool with {{reserve}} of reserve.'),
   t('DEPTH_BANDS', 'autopsy_strip', 'A position up to about {{high_usd}} stays within Exit High ({{high}} of the reserve) and up to {{medium_usd}} within Medium ({{medium}}); above that it reads Low. Estimate by reserve.'),
@@ -385,7 +385,7 @@ export const templates: Template[] = [
   t('COV_NEXT_PENDING', 'autopsy_strip', 'No observed token has a stored reading {{hours}}h after a {{state}} reading yet, so what came next is not counted.'),
   t('COV_NEXT_UNREAD', 'autopsy_strip', 'The stored history was not counted in time for this view, so what came next is not shown; it is counted on the next open.'),
   t('COV_NEXT_THIN', 'autopsy_strip', 'Only {{n}} observed tokens have a reading {{hours}}h after their first {{state}} reading, fewer than {{confirm_min}}, so no count is given.'),
-  // Four reads, docs/METHODOLOGY.md#four-reads: tokens and holdings by who trades, liquidity, a day later and does it hold.
+  // Four reads, docs/CONCEPT.md#did-it-hold: tokens and holdings by who trades, liquidity, a day later and does it hold.
   t('REG_WALLET', 'regime',
     '{{steady}} holdings, {{steady_share}} of the checked value, hold steady on the four reads; {{risk}}, {{risk_share}} of the value, read at risk of a state change and {{watch}} need a watch.',
     '{{steady}} holdings, {{steady_share}} of the checked value, hold steady on the four reads; {{risk}}, {{risk_share}} of the value, read at risk of a state change.'),
@@ -446,7 +446,7 @@ export const templates: Template[] = [
     '{{probe_usd}} position: Exit {{probe}}. Estimate by reserve.',
     '{{probe_usd}} position: Exit {{probe}}. Top holder: Exit {{holder}}, {{share}} of the reserve. Estimate by reserve.',
     '{{probe_usd}} position: Exit {{probe}}. Top holder: Exit {{holder}}, {{share}} of the reserve, Exit {{before}} before the move. Estimate by reserve.'),
-  // Does Golden hold Alive, docs/METHODOLOGY.md#does-golden-hold-alive. Exploratory, on stored history.
+  // Does Golden hold Alive, docs/CONCEPT.md#did-it-hold. Exploratory, on stored history.
   t('GHOLD_RESULT', 'golden_hold', 'Of {{tokens}} tokens first read Alive and read again {{hours}}h later, Golden ones still read Alive in {{g_held}} of {{g_n}}, other Alive ones in {{o_held}} of {{o_n}}.'),
   t('GHOLD_COMPARABLE', 'golden_hold', 'Among tokens at Exit High only, so depth is equal: Golden {{g_held}} of {{g_n}}, other Alive {{o_held}} of {{o_n}}.'),
   t('GHOLD_SUPPORTED', 'golden_hold', 'On the {{pair}} pair, Golden held Alive more often at a one-sided Fisher exact p of {{p}}, below {{alpha}}. Exploratory: read on stored history, not registered before it.'),
@@ -459,7 +459,7 @@ export const templates: Template[] = [
   t('GOLD_CHECK_GAINED', 'autopsy_golden', 'Latest change: {{check}} started passing at {{at}} and has held for {{snapshots}} snapshots.'),
   t('GOLD_CHECK_LOST', 'autopsy_golden', 'Latest change: {{check}} stopped passing at {{at}}, {{snapshots}} snapshots ago.'),
   t('COV_GOLD_NO_HISTORY', 'autopsy_golden', 'No stored observation yet, so the Golden checks have no history.'),
-  // State Durability, docs/METHODOLOGY.md#state-durability.
+  // State Durability, docs/CONCEPT.md#did-it-hold.
   t('DUR_SETTLED', 'autopsy_durability', 'Settled: {{state}} since {{at}}, through {{snapshots}} later snapshots over {{hours}}h.'),
   t('DUR_HOLDING', 'autopsy_durability', 'Holding: {{state}} since {{at}}, through {{snapshots}} later snapshots over {{hours}}h; Settled takes {{settled_snapshots}} snapshots and {{settled_hours}}h.'),
   t('DUR_NEW', 'autopsy_durability', 'New: the move to {{state}} is in the newest snapshot, with no later reading yet.'),
@@ -621,7 +621,7 @@ export const templates: Template[] = [
   t('SURV_PULSE_D1', 'pulse_survival', '{{d1}} of {{d1_n}} day-old launch-cohort tokens traded in the last 24h.'),
   t('SURV_PULSE_OLD', 'pulse_survival',
     'The D90+ group ({{old_n}} tokens, {{old}} trading) is sampled differently: pages of pools created about D90 earlier plus tokens first seen on CoinGecko trending lists. Its rate is not comparable with D1.'),
-  // Market Pulse, lifecycle moves by sector and launchpad, docs/METHODOLOGY.md#lifecycle-moves-by-segment.
+  // Market Pulse, lifecycle moves by sector and launchpad, docs/CONCEPT.md#cohorts-and-daily-research.
   t('SEG_MOVED', 'pulse_segment',
     'Since {{since}}, {{segment}} tokens moved most often: {{moved}} of {{tokens}} ({{share}}) changed state, {{zombie_in}} of them into Zombie, against {{all_moved}} of {{all_tokens}} ({{all_moved_share}}) across the view.',
     'Since {{since}}, {{segment}} tokens moved most often: {{moved}} of {{tokens}} ({{share}}) changed state, against {{all_moved}} of {{all_tokens}} ({{all_moved_share}}) across the view.'),
@@ -640,12 +640,12 @@ export const templates: Template[] = [
     'Of {{n}} tokens classified Zombie at {{then}}, {{hours}}h earlier, and read again in this snapshot, {{kept}} are still Zombie, {{dormant}} recorded no trades in 24h and {{active}} are Alive, Declining or Reviving.'),
   t('TRACK_HELD', 'pulse_track', '{{held}} of {{classified}} tokens classified at {{then}} keep the same state now.'),
   t('TRACK_UNREAD', 'pulse_track', '{{unread}} tokens flagged Zombie then were not read again in this snapshot.'),
-  // Move confirmation, docs/METHODOLOGY.md#move-confirmation: a move read against the token's next observation.
+  // Move confirmation, docs/CONCEPT.md#did-it-hold: a move read against the token's next observation.
   t('CONF_SUMMARY', 'pulse_confirm',
     'Of {{read}} moves of {{scope}} since {{since}} read again at a later snapshot, {{held}} held, {{reverted}} went back to the state they left and {{onward}} moved on.'),
   t('CONF_WEAKEST', 'pulse_confirm', '{{from}} → {{to}} is the least stable move among {{scope}} since {{since}}: {{held}} of {{read}} held.'),
   t('COV_CONF_PENDING', 'pulse_confirm', '{{pending}} moves have no later reading yet.'),
-  // Controls C1, docs/VALIDATION_OBSERVATIONS.md#controls: deep markets with expectations written before scoring.
+  // Controls C1, validation/README.md#controls: deep markets with expectations written before scoring.
   t('CTRL_SUMMARY', 'pulse_controls',
     '{{passed}} of {{total}} deep Solana markets read as expected on {{at}}: Alive, with a {{probe_usd}} position at Exit Capacity High. The expectations were written before scoring.'),
   t('CTRL_MISS', 'pulse_controls', '{{symbol}} missed: it read {{state}} on a single live read.'),
@@ -653,7 +653,7 @@ export const templates: Template[] = [
   t('SCR_HEADLINE', 'screener_headline',
     '{{moved}} of {{total}} observed tokens moved between lifecycle states in 24h, and {{held}} of {{read}} moves read again held at the next snapshot.'),
   t('SCR_HEADLINE_QUIET', 'screener_headline', 'No observed token moved between classified states in 24h. {{total}} tokens are classified in this snapshot.'),
-  // Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: two reserve readings of the same main pool. Names where USD
+  // Liquidity Flow, docs/CONCEPT.md#liquidity: two reserve readings of the same main pool. Names where USD
   // entered or left, never why, and no state rule reads it.
   t('LIQ_INFLOW', 'liquidity_flow', 'Inflow: the main-pool reserve rose {{change}} over {{window}}, {{before}} → {{after}}.'),
   t('LIQ_OUTFLOW', 'liquidity_flow', 'Outflow: the main-pool reserve fell {{change}} over {{window}}, {{before}} → {{after}}.'),
@@ -676,7 +676,7 @@ export const templates: Template[] = [
   t('LIQ_MAP_DEX_GAIN', 'liquidity_map', 'By DEX, {{gain}} added the most reserve ({{gain_usd}}).'),
   t('LIQ_MAP_DEX_LOSS', 'liquidity_map', 'By DEX, {{loss}} lost the most reserve ({{loss_usd}}).'),
   t('LIQ_MAP_STATE', 'liquidity_map', 'Among {{state}} tokens, {{outflow}} of {{tokens}} lost liquidity.'),
-  // Hot by liquidity, docs/METHODOLOGY.md#hot-by-liquidity: heat signals counted on a backed pool. Counts trading, never a
+  // Hot by liquidity, docs/CONCEPT.md#liquidity: heat signals counted on a backed pool. Counts trading, never a
   // forecast; the state line keeps the lifecycle read beside the heat.
   t('HOT_SIGNALS', 'liquidity_hot',
     '{{fired}} of {{of}} heat signals fired ({{named}}): price {{price}} in 24h, {{wallets}} wallets, reserve {{before}} → {{after}} ({{flow_change}}).',
@@ -707,7 +707,7 @@ export const templates: Template[] = [
   t('LIQ_MARKER_LOW', 'liquidity_track', 'Tokens marked {{marker}} faded least often: {{faded}} of {{read}}.'),
   t('LIQ_TRACK_NONE', 'liquidity_track', 'No snapshot about {{outcome_hours}} hours old with a reading before it yet, so earlier flows are not graded.'),
   t('NOTE_LIQUIDITY', 'notice', 'Liquidity Flow compares two reserve readings: where USD entered or left a pool, not why'),
-  // Forward test, docs/VALIDATION_FORWARD.md#forward-test: states locked in the repository before their outcome, graded later.
+  // Forward test, validation/README.md#forward-test: states locked in the repository before their outcome, graded later.
   t('FWD_RESULT', 'pulse_forward',
     '{{id}}: {{k}} of {{n}} tokens locked {{state}} at {{then}} had faded {{hours}}h later, against {{base_k}} of {{base_n}} tokens locked Alive.'),
   t('FWD_SUPPORTED', 'pulse_forward', 'The gap meets the test registered before the lock.'),
@@ -800,7 +800,7 @@ export const templates: Template[] = [
   t('WALLET_LIQ_IN', 'wallet_liquidity', '{{count}} holding pools gained {{flow_move}} or more of reserve ({{share}} of the checked value). A reserve rise is not a verdict on the token.'),
   t('WALLET_LIQ_UNREAD', 'wallet_liquidity', '{{unread}} holdings have no reading of their pool about {{flow_hours}} earlier.'),
   t('WALLET_LIQ_ROW', 'wallet_liquidity', 'Position {{before}} → {{now}} of the pool reserve · Exit {{exit_before}} → {{exit_now}}'),
-  // Wallet grade, docs/METHODOLOGY.md#wallet-check: one short reading per flag, then one line per grade group.
+  // Wallet grade, docs/CONCEPT.md#wallet-check: one short reading per flag, then one line per grade group.
   t('WFLAG_ZOMBIE', 'wallet_flag', 'Zombie: {{score}} of {{signals_total}} signals fired'),
   t('WFLAG_DECLINING', 'wallet_flag', 'Declining by its rule'),
   t('WFLAG_DORMANT', 'wallet_flag', 'Dormant: no trade in 24h'),

@@ -3,7 +3,7 @@ import { walletSides } from './participants.ts';
 import type { DurabilityLevel, ExitLevel, FourReads, LiquidityFlow, Metrics, OutcomeTable, ReadMark, State } from './types.ts';
 
 /**
- * Four reads of a token, docs/METHODOLOGY.md#four-reads: the Token Autopsy decision strip in one row, so Token Screener,
+ * Four reads of a token, docs/CONCEPT.md#did-it-hold: the Token Autopsy decision strip in one row, so Token Screener,
  * Wallet Check and Market Pulse read every token by the same four questions. Who trades it (CoinGecko 24h wallet sides),
  * is liquidity entering or leaving (Liquidity Flow), what came of tokens in this state and depth band a day on, and does
  * the state hold (State Durability). Each read is good, neutral or risk; counts of readings, never a probability.

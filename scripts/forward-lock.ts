@@ -5,7 +5,7 @@
  *
  * Writes validation/forward/locks/<id>.json with every classified token of the snapshot, and appends the file's
  * SHA-256 to validation/forward/ledger.csv. Commit and push both at once: the push time is the public proof that the
- * lock existed before its grade. The rules are in docs/VALIDATION_FORWARD.md#forward-test and were written before the first lock.
+ * lock existed before its grade. The rules are in validation/README.md#forward-test and were written before the first lock.
  */
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { forwardDir, type Lock } from '../server/forward.ts';
 import { flowsOf, flowWindowOk } from '../server/lifecycle/liquidity.ts';
 import { latestSnapshot, rowsOf, snapshotNear } from '../server/store.ts';
 
-/** Version of the forward-test rules in docs/VALIDATION.md. A new version starts new locks; old locks keep theirs. */
+/** Version of the forward-test rules in validation/README.md. A new version starts new locks; old locks keep theirs. */
 export const forwardRules = 'F3';
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined; };

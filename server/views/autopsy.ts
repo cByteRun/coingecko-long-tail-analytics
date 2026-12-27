@@ -72,7 +72,7 @@ export async function liveRow(mint: string): Promise<TokenRow> {
 export type TradeRead = { source: 'window' | 'sample'; complete: boolean; from: string | null };
 
 /**
- * Trades of the pool from CoinGecko `trades/range` over the trade window, docs/METHODOLOGY.md#trade-window, paged by
+ * Trades of the pool from CoinGecko `trades/range` over the trade window, docs/CONCEPT.md#who-traded, paged by
  * cursor up to `tradeWindow.pages`. Falls back to the latest-trades sample when the range cannot be read.
  */
 async function tradesOf(pool: string, moveAt: string | null): Promise<{ trades: Trade[]; read: TradeRead }> {
@@ -166,7 +166,7 @@ function repeating(trades: Trade[]) {
 export { holdersSeries };
 
 /**
- * A finding pinned to its snapshot and move, docs/METHODOLOGY.md#pinned-findings. Links from Daily Research, the
+ * A finding pinned to its snapshot and move, docs/CONCEPT.md#token-autopsy. Links from Daily Research, the
  * Lifecycle Feed and Market Pulse carry the snapshot the finding was read at and the move it names, so the page opens
  * on that reading even after newer snapshots. This says which move the link named and what was recorded after it.
  */
@@ -425,7 +425,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     seed,
   });
 
-  // Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: the stored reading nearest `liquidityFlow.hours` before this one.
+  // Liquidity Flow, docs/CONCEPT.md#liquidity: the stored reading nearest `liquidityFlow.hours` before this one.
   const flowTarget = until.getTime() - methodology.liquidityFlow.hours * 3600000;
   const flowThen = history.filter((row) => row.asOf < until)
     .sort((a, b) => Math.abs(a.asOf.getTime() - flowTarget) - Math.abs(b.asOf.getTime() - flowTarget))[0];
@@ -565,7 +565,7 @@ export async function tokenChart(mint: string, pool: string) {
 /**
  * Pool depth and category map of one token without the rest of Token Autopsy, for the Token Screener side panel:
  * the snapshot row, CoinGecko's pools of the mint (no candles) and the snapshot's tokens of its category.
- * docs/METHODOLOGY.md#depth-and-category.
+ * docs/CONCEPT.md#liquidity.
  */
 export async function tokenDepth(mint: string, snapshotId?: number): Promise<TokenDepth | null> {
   let snapshot = await latestSnapshot();

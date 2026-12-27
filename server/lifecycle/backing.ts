@@ -3,7 +3,7 @@ import type { AnswerTone, ExitLevel, LiquidityAnswer, LiquidityFlow, LiquidityVe
 import { say, slot } from '../copy/render.ts';
 
 /**
- * Answer cards, third question, docs/METHODOLOGY.md#answer-cards: does liquidity back the state? Joins readings the page
+ * Answer cards, third question, docs/CONCEPT.md#token-autopsy: does liquidity back the state? Joins readings the page
  * already shows (Liquidity Flow, the reserve against 24h volume, Exit Capacity of the reference position, the busiest
  * wallets of the trade window) by fixed rules. The first rule that applies sets the verdict. It names where USD entered
  * or left the pool and who traded, never why, and no state rule reads it.

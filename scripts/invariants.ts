@@ -1,5 +1,5 @@
 /**
- * Business invariants of the dashboard, written from docs/METHODOLOGY.md rather than from the classifier.
+ * Business invariants of the dashboard, written from docs/CONCEPT.md rather than from the classifier.
  * `pnpm test` runs them on synthetic and frozen inputs; `pnpm validate:snapshot` runs them on a stored snapshot.
  * Each check returns the problems it found; an empty list means the screen says what the data says.
  */
@@ -97,7 +97,7 @@ export function oracleProbe(reserve: number | null): ExitLevel {
   return share <= m.exit.high ? 'High' : share <= m.exit.medium ? 'Medium' : 'Low';
 }
 
-/** The six Golden checks of docs/METHODOLOGY.md#golden-setup-and-confirmation, from the stored evidence. */
+/** The six Golden checks of docs/CONCEPT.md#golden, from the stored evidence. */
 export function oracleGolden(row: Pick<TokenRow, 'score' | 'metrics'>) {
   const { reserveUsd, golden: g } = row.metrics;
   const whole = !!g && (g.complete || g.read === 'hold');

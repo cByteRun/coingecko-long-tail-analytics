@@ -94,7 +94,7 @@ const placeholders = (text: string) => {
 const allowedLiterals = /\b\d+h\b|\bD\d+\+?|\b[Tt]op-\d+\b/g;
 export const forbidden = /\b(will|would likely|likely to|probability|chance of|guaranteed?|scam|rug(ged|pull)?|wash[- ]trad\w*|manipulated|buy now|sell now|should (buy|sell))\b/i;
 
-/** Checks from docs/VALIDATION_CASES.md#text-faithfulness. Returns the problems found, empty when the text may be published. */
+/** Checks from validation/README.md#frozen-cases. Returns the problems found, empty when the text may be published. */
 export function check(text: string, values: string[]): string[] {
   const problems: string[] = [];
   if (/undefined|NaN|\bnull\b|\{\{|\}\}/.test(text)) problems.push('empty slot');

@@ -1,7 +1,7 @@
 import type { State } from '../../shared/types.ts';
 
 /**
- * Move confirmation, docs/METHODOLOGY.md#move-confirmation. A recorded move between two classified states is read
+ * Move confirmation, docs/CONCEPT.md#did-it-hold. A recorded move between two classified states is read
  * against the token's next observation: `held` when the next observation keeps the new state, `reverted` when it is
  * back in the state the move left, `onward` when it is a third state, `pending` when there is no later observation yet.
  * A next observation that is Unknown is a data gap and leaves the move pending.

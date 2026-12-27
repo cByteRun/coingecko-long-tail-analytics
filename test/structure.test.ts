@@ -3,7 +3,7 @@ import { methodology as m } from '../shared/methodology.ts';
 import type { Metrics, Trade } from '../shared/types.ts';
 import { tradingStructure, windowStats } from '../server/lifecycle/structure.ts';
 
-/** Trading structure, docs/METHODOLOGY.md#trading-structure. Synthetic, illustrative metrics and trades. */
+/** Trading structure, docs/CONCEPT.md#who-traded. Synthetic, illustrative metrics and trades. */
 const plain = (lines: string[]) => lines.join(' ').replace(/[⁠-⁤]/g, '');
 const metrics = (over: Partial<Metrics> = {}): Metrics => ({
   priceUsd: 1, pricePath: [], priceChange24h: 0, marketCapUsd: 1e6, fdvUsd: 1e6, reserveUsd: 100000,

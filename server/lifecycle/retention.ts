@@ -5,7 +5,7 @@ import { fisherGreater } from '../forward.ts';
 import { say, slot } from '../copy/render.ts';
 
 /**
- * Golden and Alive retention, docs/METHODOLOGY.md#does-golden-hold-alive. One observation per token: its first
+ * Golden and Alive retention, docs/CONCEPT.md#did-it-hold. One observation per token: its first
  * Golden reading in Alive, else its first Alive reading, that has a later reading `goldenHold.hours` on (within
  * `goldenHold.toleranceHours`). The tokens are split by whether the reading was Golden (the rule in force when it was stored), and compared on whether the later reading is still Alive.
  * The comparable pair keeps only tokens at Exit High, since depth is one of the Golden checks.

@@ -5,7 +5,7 @@ import { say, slot, type Slots } from '../copy/render.ts';
 import { templates } from '../copy/templates.ts';
 
 /**
- * Questions to the move, docs/METHODOLOGY.md#questions-to-the-move. The classifier says which rule recorded the move;
+ * Questions to the move, docs/CONCEPT.md#token-autopsy. The classifier says which rule recorded the move;
  * these answers say what changed in the token's market around it and how well it was observed:
  *
  * 1. activity: did trading fade, or move to another pool? (Pool Migration, hourly volume of up to `pools.compare` pools)

@@ -3,7 +3,7 @@ import type { FlowRow, HeatKey, HotRow, TokenRow } from '../../shared/types.ts';
 import { say, slot } from '../copy/render.ts';
 
 /**
- * Hot by liquidity, docs/METHODOLOGY.md#hot-by-liquidity. Five heat signals counted on one snapshot row: price, trading
+ * Hot by liquidity, docs/CONCEPT.md#liquidity. Five heat signals counted on one snapshot row: price, trading
  * pace, buyers over sellers, wallet breadth and liquidity inflow. A token is read only when its pool is backed: the flow
  * was read, it is not an Outflow, no LP was removed and the reserve is at least `heat.minReserve`. The count is a
  * number of signals, not a forecast, and no state rule reads it: a Zombie token can be hot, and the text says so.

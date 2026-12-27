@@ -94,7 +94,7 @@ export const transitionMetrics = (metrics: Metrics): TransitionMetrics => ({
 
 const hour = 3600000;
 /**
- * Which snapshots stay in full, docs/METHODOLOGY.md `history`: every one in the last `hotHours`; then the newest of each
+ * Which snapshots stay in full, docs/CONCEPT.md `history`: every one in the last `hotHours`; then the newest of each
  * `slotHours` slot of the UTC day for `slotDays`, so an older snapshot still has one about 6h and 24h before it; then
  * the newest of each UTC day, up to `days`. The window ends at the newest snapshot, so an outage thins nothing.
  */

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Token Pulse are recorded here, newest first, grouped by date (UTC). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): each date lists **Added**, **Changed**, **Fixed** and **Removed**, in that order, and leaves out empty groups. Token Pulse ships from `main` and has no release numbers; analytical rules carry the methodology version from [shared/methodology.ts](shared/methodology.ts), whose full record is the [Version history](docs/METHODOLOGY.md#version-history). How to write an entry: [Changelog rules](AGENTS.md#keeping-the-changelog).
+All notable changes to Token Pulse are recorded here, newest first, grouped by date (UTC). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): each date lists **Added**, **Changed**, **Fixed** and **Removed**, in that order, and leaves out empty groups. Token Pulse ships from `main` and has no release numbers; analytical rules carry the methodology version from [shared/methodology.ts](shared/methodology.ts), whose full record is the [Version history](docs/CONCEPT.md#version-history). How to write an entry: [Changelog rules](AGENTS.md#changelog).
 
 ## Unreleased
 
@@ -26,6 +26,10 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **How to use Token Pulse** — a new `/guide` screen, opened from the top of the left rail and the top-bar menu: the five-step daily routine (Market Pulse, Lifecycle Feed, Token Autopsy, Wallet Check, share), what to filter in Token Screener when you hold or trade a token, a path for writers, the seven states, and the notice that readings are signals, not advice.
 
 ### Changed
+
+- **Shorter documentation** — the product rules are in `docs/CONCEPT.md`, the system in `docs/ARCHITECTURE.md` and measured results in `validation/README.md`. The other 21 files in `docs/` are gone and stay readable in Git history. The record now says that the second forward lock missed both grade windows.
+
+- **Calculation map as data** — `pnpm validate:proof` and **Proof & Trust** read `validation/calculations.json` instead of two Markdown tables.
 
 - **Market Pulse intro example** — the reserve is drawn as 40 dots of $1K. In 6h, 35 of them leave the pool, and the same $1K sale grows from 2.5% to 20% of what is left. Without motion the block shows the result at once.
 
@@ -169,7 +173,7 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **Liquidity Flow** — every classified token reads its main-pool reserve against the same pool 6h earlier: Inflow at +10% or more, Outflow at −10% or less, Steady between. On constant-product pools (PumpSwap, Raydium AMM and CP) the change is split into the price part and the depth part, and depth beyond ±5% reads as LP added or LP removed. Generated text names the reserve then and now, the 24h buyer and seller counts and, for a Golden read, how many large entries still hold. No state rule reads it; stored states, frozen cases and controls do not move (methodology v0.14). API fields `tokens[].liquidity`, `liquidityFlow` on Token Autopsy and `holdings[].liquidity` on Wallet Check; new parameters `liquidityFlow` and `liquidityPools`.
 - **Liquidity map** — `GET /api/liquidity` and a panel on Market Pulse and Daily Research, linked from Lifecycle Feed: how many classified tokens took in or lost liquidity, the largest moves each way, reserve by DEX then and now, the pools where LP was removed, what became of the flows read 12h earlier, and a Copy X draft with the CoinGecko attribution and snapshot time.
 - **Signals before fading** — Survival Study opens with which markers came before a token faded: every classified token of the snapshot 12h earlier, grouped by Golden, Golden setup, Inflow, Steady, Outflow, LP removed and Exit Capacity level, against its state now (active, faded or unread). API field `markers` on `/api/survival`.
-- **`pnpm validate:flows`** — the Liquidity Flow track record over the stored snapshots, read through the running API so it never opens the database. First run in [Liquidity Flow track record](docs/VALIDATION_OBSERVATIONS.md#liquidity-flow-track-record).
+- **`pnpm validate:flows`** — the Liquidity Flow track record over the stored snapshots, read through the running API so it never opens the database. First run in [Liquidity Flow track record](https://github.com/cByteRun/coingecko-long-tail-analytics/blob/e9a8cf1/docs/VALIDATION_OBSERVATIONS.md#liquidity-flow-track-record).
 - **Forward test rules F2** — `pnpm forward:lock` now locks each token's Liquidity Flow with its state (rules F2) and reports Golden as its own row; `pnpm forward:grade` and Market Pulse add H3 (Outflow fades more often than Steady) and H4 (Inflow fades more often than Steady), tested like H1 and H2. Locks under F1 keep F1. First F2 lock: 859 states of the 2026-12-14 19:49 UTC snapshot, in `validation/forward/`. API fields `forward.flows`, `forward.flowTests` and `forward.pending.flows` on `/api/pulse`.
 - **Liquidity cases** — frozen cases 09 ORDILINK, 10 ELON and 11 MASK pin the Liquidity Flow reading next to state, score and Exit Capacity. Cases frozen from now on also keep the 24h reserve high and rule code the snapshot classified against, so a reserve-rule Declining replays as stored.
 - **Lifecycle Feed lanes** — three lanes above the feed: where large entries of a Golden read still hold, active states that held longest (Settled), and active tokens losing liquidity. Each move in the feed carries its token's Liquidity Flow badge and a stripe in the color of the state it moved to.
@@ -268,7 +272,7 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 ### Changed
 
 - **Reserve rule** — Declining compares the reserve with its 24h high instead of the previous snapshot; Reviving on a first observation needs an earlier 18h without volume (methodology v0.11). Moves held at the next snapshot 919 of 1,468 → 1,002 of 1,221.
-- **Methodology v0.4 to v0.10** — thin reserves read Unknown, trending and all-observed scopes, comparisons of matching age, Golden grades and Reviving after a quiet pool. Figures in the [Version history](docs/METHODOLOGY.md#version-history).
+- **Methodology v0.4 to v0.10** — thin reserves read Unknown, trending and all-observed scopes, comparisons of matching age, Golden grades and Reviving after a quiet pool. Figures in the [Version history](https://github.com/cByteRun/coingecko-long-tail-analytics/blob/e9a8cf1/docs/METHODOLOGY.md#version-history).
 - **Lead with the read** — main screens, cards and X drafts open with what happened, why and the position ([816701b](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/816701b), [0d34fb8](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/0d34fb8)).
 - **Marked values** — snapshot values in generated text are marked, and findings have their own visual style ([ec902ac](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/ec902ac), [cf6bc03](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/cf6bc03)).
 

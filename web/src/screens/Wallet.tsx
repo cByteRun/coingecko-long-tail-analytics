@@ -440,7 +440,7 @@ function ReadTrust({ holding }: { holding: WalletHolding }) {
 /**
  * Which holdings hold steady and which read at risk of a state change, by the four reads of the Token Autopsy decision
  * strip. Left: value by verdict and the holdings in each. Right: the regime map, liquidity move against the base rate of
- * the holding's state and pool depth. docs/METHODOLOGY.md#four-reads.
+ * the holding's state and pool depth. docs/CONCEPT.md#did-it-hold.
  */
 function WalletRegime({ data, onSelect }: { data: WalletCheck; onSelect: (mint: string) => void }) {
   const held = data.holdings.filter((holding) => holding.reads);

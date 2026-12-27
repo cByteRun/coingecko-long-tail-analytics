@@ -12,7 +12,7 @@ import { count, pct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /**
- * Liquidity Flow on screen, docs/METHODOLOGY.md#liquidity-flow. Every word that reads the data comes from the server
+ * Liquidity Flow on screen, docs/CONCEPT.md#liquidity. Every word that reads the data comes from the server
  * (`tag`, `text`); this file only draws the figures and labels the parts. Interface copy: titles and legends.
  */
 

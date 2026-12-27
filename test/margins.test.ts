@@ -3,7 +3,7 @@ import { methodology as m } from '../shared/methodology.ts';
 import type { Metrics } from '../shared/types.ts';
 import { stateMargins } from '../server/lifecycle/margins.ts';
 
-/** Margins to the next state, docs/METHODOLOGY.md#margins-to-the-next-state. Synthetic, illustrative metrics. */
+/** Margins to the next state, docs/CONCEPT.md#token-autopsy. Synthetic, illustrative metrics. */
 const plain = (lines: string[]) => lines.join(' ').replace(/[⁠-⁤]/g, '');
 const metrics = (h6: number, h24: number, over: Partial<Metrics> = {}): Metrics => ({
   priceUsd: 1, pricePath: [], priceChange24h: 0, marketCapUsd: 1, fdvUsd: 1, reserveUsd: 100000,

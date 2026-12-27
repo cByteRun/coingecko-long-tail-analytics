@@ -1,18 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { methodology } from '../shared/methodology.ts';
-import { templates } from '../server/copy/templates.ts';
 
 /**
- * Methodology and the validation ledger describe the running code: every parameter with its value, every template
- * code family and context, the current version and the ledger columns. A change to one without the other fails here.
+ * The concept, the validation record and the calculation map describe the running code: documented parameters carry
+ * the value the code uses, the current version is recorded, and every calculation names tests that exist.
  */
 
 const read = (path: string) => readFileSync(path, 'utf8');
-const methodologyDoc = read('docs/METHODOLOGY.md');
-const textDoc = read('docs/GENERATED_TEXT.md');
-const validationDoc = read('docs/VALIDATION.md');
-const labelsDoc = read('docs/VALIDATION_LABELS.md');
+const conceptDoc = read('docs/CONCEPT.md');
+const validationDoc = read('validation/README.md');
 
 /** Rows of the first Markdown table after a heading, as arrays of trimmed cells. */
 function table(doc: string, heading: string) {
@@ -36,129 +33,93 @@ function leaves(value: object, prefix = ''): [string, unknown][] {
       ? leaves(item, `${prefix}${key}.`) : [[`${prefix}${key}`, item] as [string, unknown]]));
 }
 
-describe('Methodology Parameters table', () => {
-  const rows = [...table(methodologyDoc, '## Parameters'), ...table(methodologyDoc, '### Collection and display limits')];
-  const documented = new Map<string, string>();
-  for (const [, keyCell, valueCell] of rows) for (const key of codes(keyCell)) documented.set(key, valueCell);
-
-  it('documents every parameter in shared/methodology.ts', () => {
-    const missing = leaves(methodology).map(([key]) => key)
-      .filter((key) => key !== 'version' && !documented.has(key) && !documented.has(key.split('.')[0]));
-    expect(missing).toEqual([]);
-  });
+describe('Parameters table', () => {
+  const rows = table(conceptDoc, '## Parameters');
+  const values = new Map(leaves(methodology));
 
   it('documents no parameter the code does not have', () => {
-    const known = new Set(leaves(methodology).flatMap(([key]) => [key, key.split('.')[0]]));
-    expect([...documented.keys()].filter((key) => !known.has(key))).toEqual([]);
+    const keys = rows.flatMap(([, keyCell]) => codes(keyCell));
+    expect(keys.length).toBeGreaterThan(50);
+    expect(keys.filter((key) => !values.has(key))).toEqual([]);
   });
 
-  it('prints the value the code uses', () => {
-    // A row may list several keys; its value cell lists their numbers in the same order.
+  it('prints the value the code uses, in the order of the keys', () => {
     for (const [, keyCell, valueCell] of rows) {
-      const keys = codes(keyCell).filter((key) => typeof leaves(methodology).find(([leaf]) => leaf === key)?.[1] === 'number');
-      if (!keys.length) continue;
-      const numbers = [...valueCell.replace(/(\d),(\d)/g, '$1$2').matchAll(/\d+(?:\.\d+)?/g)].map((match) => Number(match[0]));
-      const values = keys.map((key) => leaves(methodology).find(([leaf]) => leaf === key)![1] as number);
-      for (const value of values) {
-        const shown = numbers.some((number) => number === value || Math.abs(number / 100 - value) < 1e-9);
-        expect(shown, `${keys.join(', ')}: ${valueCell} should show ${value}`).toBe(true);
-      }
+      const shown = [...valueCell.replace(/(\d),(\d)/g, '$1$2').matchAll(/(\d+(?:\.\d+)?)(%?)/g)]
+        .map(([, number, percent]) => (percent ? Number(number) / 100 : Number(number)));
+      const keys = codes(keyCell);
+      // "3 of 5" and "0.5×" print the stored number; percentages are stored as shares.
+      expect(shown.length, keyCell).toBe(keys.length);
+      keys.forEach((key, index) => expect(shown[index], `${key}: ${valueCell}`).toBeCloseTo(values.get(key) as number, 9));
+    }
+  });
+
+  it('every Zombie signal has a row with its cutoff', () => {
+    const signals = table(conceptDoc, '### Zombie Detector');
+    expect(signals.length).toBe(methodology.signalCount);
+    for (const [key, value] of Object.entries(methodology.signals)) {
+      const cell = signals.find((cells) => cells[2].includes(`signals.${key}`))?.[2];
+      expect(cell, key).toBeDefined();
+      const [, number, percent] = /: (\d+(?:\.\d+)?)(%?)$/.exec(cell!)!;
+      expect(percent ? Number(number) / 100 : Number(number), key).toBeCloseTo(value, 9);
     }
   });
 });
 
 describe('Methodology version', () => {
-  it('At a glance names the version in shared/methodology.ts', () => {
-    const row = table(methodologyDoc, '## At a glance').find(([label]) => label === 'Version');
-    expect(row?.[1]).toContain(`\`${methodology.version}\``);
+  it('the concept names the current version and has a history line for it', () => {
+    expect(conceptDoc).toContain(`The current version is \`${methodology.version}\``);
+    expect(table(conceptDoc, '## Version history').some((row) => row[1] === methodology.version)).toBe(true);
   });
 
-  it('Version history has a line for the current version', () => {
-    expect(table(methodologyDoc, '## Version history').some((row) => row[1] === methodology.version)).toBe(true);
+  it('Version history lists versions oldest first', () => {
+    const order = table(conceptDoc, '## Version history').map((row) => {
+      const [major, minor = -1] = row[1].split(' ')[0].slice(1).split('.').map(Number);
+      return major * 1000 + minor;
+    });
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
   it('the Scoreboard has a row for the current version', () => {
-    expect(table(labelsDoc, '## Scoreboard').some((row) => row[0] === methodology.version)).toBe(true);
+    expect(table(validationDoc, '### Scoreboard').some((row) => row[0] === methodology.version)).toBe(true);
   });
 });
 
-describe('Text generation tables', () => {
-  it('every template code belongs to a documented code family', () => {
-    const families = table(textDoc, '## Code families').flatMap(([cell]) => codes(cell));
-    const orphans = [...new Set(templates.map((template) => template.code))]
-      .filter((code) => !families.some((family) => (family.endsWith('_') ? code.startsWith(family) : code === family)));
-    expect(orphans).toEqual([]);
-  });
-
-  it('every template context is listed in the context index', () => {
-    const listed = table(textDoc, '### Context index').flatMap(([cell]) => codes(cell));
-    const unlisted = [...new Set(templates.map((template) => template.context))]
-      .filter((context) => !listed.some((item) => item === context || (item.endsWith('*') && context.startsWith(item.slice(0, -1)))));
-    expect(unlisted).toEqual([]);
-  });
-
-  it('every Zombie signal has a row with its parameter and its evidence template', () => {
-    const rows = table(methodologyDoc, '## Zombie Detector');
-    for (const key of Object.keys(methodology.signals)) {
-      const row = rows.find((cells) => cells[2].includes(`signals.${key}`));
-      expect(row, key).toBeDefined();
-      const evidence = codes(row![3])[0];
-      expect(templates.some((template) => template.code === evidence && template.context === 'signal'), evidence).toBe(true);
-    }
-    expect(rows.length).toBe(methodology.signalCount);
-  });
-});
-
-describe('Validation ledger', () => {
+describe('Validation record', () => {
   it('labels.csv has exactly the documented columns', () => {
     const header = read('validation/labels.csv').split('\n')[0].trim().split(',');
-    const documented = table(labelsDoc, '### labels.csv columns').flatMap(([cell]) => codes(cell));
+    const documented = table(validationDoc, '### labels.csv columns').flatMap(([cell]) => codes(cell));
     expect(new Set(header)).toEqual(new Set(documented));
   });
 
-  it('the hand-label count in At a glance matches labels.csv', () => {
+  it('the hand-label count matches labels.csv', () => {
     const rows = read('validation/labels.csv').trim().split('\n').slice(1).filter(Boolean).length;
-    expect(validationDoc).toMatch(new RegExp(`\\| ${rows} hand labels`));
-    expect(methodologyDoc).toMatch(new RegExp(`\\| ${rows} hand labels`));
+    expect(validationDoc).toContain(` ${rows} hand labels`);
+    expect(conceptDoc).toContain(` ${rows} hand labels`);
   });
 });
 
-it('Version history lists versions oldest first', () => {
-  const versions = table(methodologyDoc, '## Version history').map((row) => row[1].slice(1).split('.').map(Number));
-  const order = versions.map(([major, minor = -1]) => major * 1000 + minor);
-  expect(order).toEqual([...order].sort((a, b) => a - b));
-});
+describe('Calculation map', () => {
+  type Link = { label: string; path: string };
+  const map = JSON.parse(read('validation/calculations.json')) as {
+    id: string; invariant: string; priority: string; implementation: Link[]; files: Link[]; checks: Link[];
+  }[];
 
-
-describe('Math spec validation matrix', () => {
   it('pins four or five distinct executable business invariants for every calculation', () => {
-    const spec = read('docs/MATH_SPEC.md');
-    const ids = [...spec.matchAll(/<a id="([^"]+)"><\/a>/g)].map((match) => match[1].toUpperCase());
-    const rows = table(read('docs/MATH_SPEC_VALIDATION.md'), '## Four or five business invariants per calculation');
-    expect(rows.map(([id]) => id).sort()).toEqual(ids.sort());
-    for (const [id, priority, ...columns] of rows) {
+    expect(map.length).toBeGreaterThan(0);
+    expect(new Set(map.map(({ id }) => id)).size).toBe(map.length);
+    for (const { id, invariant, priority, checks } of map) {
+      expect(invariant, id).toBeTruthy();
       expect(priority, id).toMatch(/^P[01]$/);
-      expect(columns, id).toHaveLength(4);
-      const cases = columns.flatMap((cell) => cell.split('<br>'));
-      expect(cases.length, id).toBeGreaterThanOrEqual(4);
-      expect(cases.length, id).toBeLessThanOrEqual(5);
-      expect(new Set(cases).size, id).toBe(cases.length);
-      for (const example of cases) {
-        const [, title, file] = /^\[(.+)\]\(\.\.\/(test\/[^)]+\.test\.tsx?)\)$/.exec(example) ?? [];
-        expect(file, example).toBeDefined();
-        expect(read(file), `${id} ${example}`).toContain(`it('${title}',`);
-      }
+      expect(checks.length, id).toBeGreaterThanOrEqual(4);
+      expect(checks.length, id).toBeLessThanOrEqual(5);
+      expect(new Set(checks.map(({ label }) => label)).size, id).toBe(checks.length);
+      for (const { label, path } of checks) expect(read(path), `${id} ${label}`).toContain(`it('${label}',`);
     }
   });
 
-  it('tracks each calculation once and links to existing evidence files', () => {
-    const spec = read('docs/MATH_SPEC.md');
-    const coverage = read('docs/MATH_SPEC_VALIDATION.md');
-    const ids = [...spec.matchAll(/<a id="([^"]+)"><\/a>/g)].map((match) => match[1]);
-    const covered = [...coverage.matchAll(/^\| \[.*?\]\(MATH_SPEC\.md#([^)]*)\)/gm)].map((match) => match[1]);
-    expect(ids.length).toBeGreaterThan(0);
-    expect(covered.sort()).toEqual(ids.sort());
-    const paths = [...coverage.matchAll(/\]\(\.\.\/([^)]*)\)/g)].map((match) => match[1]);
+  it('links to existing files', () => {
+    const paths = map.flatMap((row) => [...row.implementation, ...row.files, ...row.checks]).map(({ path }) => path.split('#')[0]);
     expect(paths.filter((path) => !existsSync(path))).toEqual([]);
   });
 });

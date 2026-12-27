@@ -8,7 +8,7 @@ import { count, pct, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /**
- * Liquidity by DEX, docs/METHODOLOGY.md#depth-and-category: the tokens of the current Token Screener view as dots on one
+ * Liquidity by DEX, docs/CONCEPT.md#liquidity: the tokens of the current Token Screener view as dots on one
  * lane per DEX, placed by their main pool reserve (log scale) and coloured by state. Dashed lines mark the reserve from
  * which the reference position reads Exit High and Medium. Each lane ends with its reserve now and the net change over
  * the Liquidity Flow window for tokens read both times. Counts and sums of the view; no conclusion is drawn here.

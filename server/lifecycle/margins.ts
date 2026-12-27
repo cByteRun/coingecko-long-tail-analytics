@@ -4,7 +4,7 @@ import { rates } from '../copy/narratives.ts';
 import { say, slot, format, type Slot } from '../copy/render.ts';
 
 /**
- * Margins to the next state, docs/METHODOLOGY.md#margins-to-the-next-state. For the current state, each rule that would
+ * Margins to the next state, docs/CONCEPT.md#token-autopsy. For the current state, each rule that would
  * move the token at the next snapshot, with its value, its cutoff and the room left as a share of the cutoff.
  * The same rules and parameters as the classifier; the margin does not forecast which rule will fire.
  */

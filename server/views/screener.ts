@@ -36,7 +36,7 @@ export async function screener(snapshotId?: number, movedSince?: Date, then?: { 
     screenerTransitionCounts(new Date(now - 2 * day), snapshot.asOf),
     movedSince ? lifecycleMoves(movedSince, snapshot.asOf) : [],
   ]);
-  // Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: the same pools `liquidityFlow.hours` earlier.
+  // Liquidity Flow, docs/CONCEPT.md#liquidity: the same pools `liquidityFlow.hours` earlier.
   const flowAt = await snapshotNear(new Date(now - methodology.liquidityFlow.hours * 3600000), snapshot.asOf,
     (methodology.liquidityFlow.hours - methodology.liquidityFlow.toleranceHours) * 3600000);
   const flowBefore = flowAt && flowWindowOk(snapshot.asOf, flowAt.asOf) ? { asOf: flowAt.asOf, rows: await rowsOf(flowAt.id) } : null;

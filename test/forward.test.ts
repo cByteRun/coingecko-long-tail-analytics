@@ -3,7 +3,7 @@ import { methodology as m } from '../shared/methodology.ts';
 import type { Metrics, State } from '../shared/types.ts';
 import { faded, fisherGreater, forwardResults, summarize, type Grade, type Lock, type LockToken } from '../server/forward.ts';
 
-/** Forward test rules F1, docs/VALIDATION_FORWARD.md#forward-test. Synthetic inputs. */
+/** Forward test rules F1, validation/README.md#forward-test. Synthetic inputs. */
 
 const metrics = (reserveUsd: number | null): Metrics => ({
   priceUsd: 1, pricePath: [], priceChange24h: 0, marketCapUsd: null, fdvUsd: null, reserveUsd,

@@ -9,7 +9,7 @@ import { exitEstimate, exitLevel, probeExit } from '../server/exit.ts';
 import { classify } from '../server/lifecycle/classify.ts';
 
 /**
- * Rule-level tests of docs/METHODOLOGY.md: every cutoff fires at its parameter and not below it, the state rules apply
+ * Rule-level tests of docs/CONCEPT.md: every cutoff fires at its parameter and not below it, the state rules apply
  * in their documented order, and seeded random observations hold the invariants every screen relies on.
  * All metrics here are synthetic.
  */

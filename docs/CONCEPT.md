@@ -1,75 +1,198 @@
-# Token Pulse product concept
+# Token Pulse concept
 
-Token Pulse is a submission to the Long Tail Analytics, Data & Media track. It works as an onchain research desk and answers one question from CoinGecko Solana observations: **where is liquidity entering and leaving Solana pools, which tokens changed lifecycle state on it and on whose trading, is my wallet exposed, and did yesterday’s signals hold?** Its unit is a token over time: the state recorded at each snapshot, the move between two states with the metrics before and at it, the main pool's reserve against about six hours earlier, the wallets that traded around it as evidence, and what became of earlier states. Wallet Check applies the readings to held positions. My Watchlist flags saved mints against the latest snapshot. Daily Research publishes each finding as a dated edition, an X thread or a Markdown research brief. [Product focus](PRODUCT_FOCUS.md) breaks the question into the four questions of one visit. [Organizer brief](BRIEF.md#about-this-track)
+What the product answers, for whom, and by which rules. The system behind it is in [Architecture](ARCHITECTURE.md), and measured results are in the [validation record](../validation/README.md).
 
-## Organizer goals and product opportunities
+## The question
 
-| Organizer objective | Product response | User value |
+**Where is liquidity entering and leaving Solana pools, which tokens changed lifecycle state on it and on whose trading, is my wallet exposed, and did yesterday’s signals hold?**
+
+Token Pulse follows a token over time. Each snapshot gives it one of seven states and stores the reserve of its main pool. A change of state is recorded as a move, with the rule that fired and the metrics before and at it.
+
+CoinGecko found that 68.67% of 18.67 million Pump.fun tokens last traded on the bonding curve on their creation day ([study](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens), tokens created January 14, 2024 to June 18, 2026). The study does not cover trades on external DEXs. Token Pulse measures its own observed tokens, there too.
+
+| User | Decision |
+| --- | --- |
+| **Token hunter or onchain analyst**, several times a day | Which token to open, which to drop, and whether a position needs attention |
+| **Researcher or writer**, daily | What to publish, with its sample, time and source |
+
+## One visit, four questions
+
+| Question | Where | What the user reads |
 | --- | --- | --- |
-| Useful insight for a specific user | Hot by liquidity and Liquidity Flow on Market Pulse and Lifecycle Feed, Token Autopsy, Wallet Check | A token hunter sees where liquidity moves, opens the token behind it and checks whether the wallet's own positions sit in a draining pool |
-| Meaningful use of CoinGecko data | Join pool observations over time and add targeted trade and holder evidence | Market conditions become interpretable across snapshots |
-| Original, accurate insight | Lifecycle states tracked across snapshots, the transition matrix of earlier states, a forward test locked before its outcome, observed launch cohorts | A reader sees whether a call held and what followed it, not only a label |
-| Meaningful Solana integration | Grade holdings by public address (Wallet Standard or pasted) and saved mints in Your watchlist against their Solana pools. Link pools, mints and transactions to explorers | Users see which of their own tokens slipped into Zombie, lost liquidity or reached Low Exit, and can inspect the transactions behind a finding |
-| Clear design and execution | Liquidity finding → token evidence → wallet check → export | Judges can complete the research flow and export a result |
-| Shareability and return visits | Daily Research, state transitions and evidence-backed PNG cards | Writers can share a finding, and users have a reason to revisit on later snapshots |
+| Where is trading heating up, and where is liquidity leaving? | Market Pulse, Lifecycle Feed | Hot by liquidity, Liquidity leaders, the Liquidity map |
+| Which tokens changed state, by which rule, on whose trading? | Lifecycle Feed, Token Autopsy | The move with its metrics before, at it and now, and the wallets that traded |
+| Is my wallet exposed? | Wallet Check, My Watchlist | Each holding graded Risk, Watch or Ok with its reasons |
+| Did yesterday’s signals hold? | Market Pulse, Proof & Trust | Track Record, State Transition Matrix, Forward Test |
 
-## Research baseline
+Token Screener narrows the observed tokens. Survival Study compares launch cohorts. Daily Research turns the findings into a dated edition, a PNG, an X thread and a Markdown brief.
 
-CoinGecko analyzed **18.67 million Pump.fun tokens** created between January 14, 2024 and June 18, 2026. It measured calendar days from creation to the last bonding-curve trade.
+## What it is not
 
-| Last trade | Share |
-| --- | ---: |
-| Creation day | 68.67% |
-| Next day | 11.70% |
-| 2–89 days later | 15.08% |
-| 90 days or later | 4.55% |
+Token Pulse does not trade, sign, send alerts or forecast. Liquidity, wallet and exit readings are evidence for a state and its move. They never change a state on their own, except in the Golden checks. An Inflow is not a reason to enter: in the one day measured, tokens with an Inflow faded more often than those with a steady reserve ([track record](../validation/README.md#liquidity-flow-track-record)). Wallets are counted by what they did. No wallet is called a whale, a bot or an insider, and manipulation stays unproven.
 
-**80.37%** last traded on the creation day or the next calendar day. These figures describe bonding-curve activity. The study excludes external DEX trades after migration. Token Pulse measures its own observed cohort, including post-migration trading where available. [CoinGecko Research](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens)
+## Lifecycle states
 
-## Users and hypothesis
+The [classifier](../server/lifecycle/classify.ts) checks the rules in this order and stops at the first match. `why` on each token names the rule and its values.
 
-The primary user is a **Solana token hunter or onchain analyst** who scans new and trending markets several times a day and holds some of them. Old tokens can resurface, high turnover can coexist with a thin pool, a reserve can drain while the price still looks fine, and repeated trading can make a small circle of wallets appear broad. Checking it manually means inspecting trades, wallets and reserve history across tools, then checking each held token again.
+| Order | State | Condition |
+| --- | --- | --- |
+| 1 | Unknown | No reserve or no 24h trade count |
+| 2 | Dormant | No trade in 24h |
+| 3 | Unknown | Reserve below $1,000, or fewer than 10 trades in 24h |
+| 4 | Zombie | At least 3 of 5 Zombie signals |
+| 5 | Reviving | It was Dormant or Declining, or this is its first reading and the earlier 18h had no volume. The 6h volume rate is at least twice the rate of the earlier 18h, or volume returned after 18h of silence. At least 40% of the 24h wallets traded in the last 6h. The pool is at least 24h old |
+| 6 | Declining | The reserve is at least 30% below its highest reading in 24h. Or the 6h volume rate is at most half of the 24h rate in two readings in a row, on a pool at least 12h old. It stays Declining until the rate is back above 75% |
+| 7 | Golden | A Golden setup held at this snapshot, see [Golden](#golden) |
+| 8 | Alive | Everything else |
 
-The secondary user is a **crypto researcher or writer** who needs a timely finding with inspectable evidence. The product hypothesis is that an explainable lifecycle and liquidity view, read against earlier snapshots, lets a hunter notice active, liquid tokens and draining positions earlier with fewer tabs, while a daily snapshot and export create reasons to return and publish. The research hypothesis, tested forward, is that a Zombie or Declining state says something about what follows: such pools fade more often than Alive ones within 24h to 48h. Regular demand for Token Pulse still needs validation.
+Golden, Alive, Reviving and Declining count as **active**.
 
-## Workflows and MVP scope
+**Main pool.** The largest pool that traded in 24h and holds at least 5% of the token's largest reserve, otherwise the largest reserve.
 
-| Screen | Implemented workflow |
+**Missing data.** A missing value is never read as zero. A rule that needs it does not fire, and a sentence that needs it is not written.
+
+### Zombie Detector
+
+Does the activity come from a broad market or from a small circle of wallets? The Anomaly Score counts the signals that fired.
+
+| Signal | Value | Fires at | Can also be |
+| --- | --- | --- | --- |
+| Repeating trades | 24h trades ÷ wallets | `signals.repetition`: 6 | Market-making and DCA bots |
+| Same wallets buy and sell | (buyers + sellers − wallets) ÷ wallets | `signals.cycling`: 50% | Scalping on a popular token |
+| Top-5 wallets dominate volume | Their USD ÷ sampled USD | `signals.concentration`: 70% | A router that appears as one sender |
+| Turnover far above liquidity | 24h volume ÷ reserve | `signals.turnover`: 10 | The first hours of a real launch |
+| No new participants | 6h wallets ÷ 24h wallets, pool at least 24h old | `signals.noExpansion`: 70% | A fresh burst of demand |
+
+Top-5 concentration needs single trades, which only Token Autopsy loads. A stored score therefore has at most four signals.
+
+### Golden
+
+Did a broad entry by large wallets into a deep pool survive the next snapshot? It takes two snapshots and an Analyst key.
+
+1. **Setup.** The token would read Alive and passes six checks: no Zombie signal, a reserve of at least $30,000, one-way buying at least 20% above one-way selling in 1h and 6h, fewer than 30% two-way wallets, at least two large entries that kept 85% of their buys, and 3% more holders than 6h ago. A large entry is a wallet that bought at least 1.5% of the reserve.
+2. **Confirmation.** At the next snapshot the same entries still hold, the reserve fell by no more than 5%, and the score and reserve checks pass. The test repeats at each later snapshot.
+
+An incomplete trade reading never confirms. One trader can use several wallets, so entries are addresses, not people.
+
+## Liquidity
+
+**Liquidity Flow** compares the main pool's USD reserve with the same pool about 6h earlier (± 1h). A change of 10% or more reads **Inflow** or **Outflow**, less reads **Steady**. A changed pool or no earlier reading gives **Unknown**. On constant-product pools the change is split into price and depth: depth change = (reserve now ÷ before) ÷ √(price now ÷ before) − 1. Beyond ±5% it reads **LP added** or **LP removed**.
+
+**Hot by liquidity** counts five checks: price up 50% in 24h, last-hour volume at or above the day's pace, buyers at least 1.2 × sellers, 300 wallets, and an Inflow or LP added. It reads only backed pools: a classified token, a known flow without Outflow or LP removed, and a reserve of at least $20,000. A pool is hot at three checks.
+
+**Exit Capacity** is a position ÷ the main pool's reserve: **High** up to 10%, **Medium** up to 35%, **Low** above. The position is $1,000, the largest holder that is not a liquidity account, or the wallet's own holding. It is an estimate by reserve, not a simulated sale: routing, fees and other pools are not counted.
+
+**Pool depth and Pool Migration** in Token Autopsy show the token's other pools, and whether volume left the token or moved to another pool.
+
+## Who traded
+
+Token Autopsy reads up to 24h of main-pool trades, with an earlier start for a recent move, at most 48h and ten pages. It says when the reading is a sample.
+
+- **Wallet sides.** Bought only, sold only and both, as shares of the 24h wallets.
+- **Accumulation.** An active token with at least 100 wallets, at least half of them bought only, and at least twice as many as sold only.
+- **Top wallets by volume.** Buys, sells and net USD of the busiest wallets, matched to the ten largest holders. Profit is not read.
+- **Trading Structure.** Two-way, repeating and concentrated trading before and after a move, compared only with at least 100 trades on each side.
+
+## Token Autopsy
+
+One token, one move, and its evidence. A link from a finding pins the snapshot and the move, so the page shows the values of that moment and names any later move. Stored snapshot values decide the state. Trades, holders and pools read when the page opens are marked as a separate source and change no state.
+
+The page answers who traded, whether the reserve backs the state, what became of other tokens 24h after the same state, and whether the state holds. **Distance to the next state** shows how far each rule is from its cutoff.
+
+## Did it hold
+
+| Reading | Compares | Sample |
+| --- | --- | --- |
+| Move Confirmation | A move with the token's next reading: held, went back, moved on or pending | Tokens in view |
+| State Durability | How long the state has held. **Settled** after 6 later snapshots and 12h, **Unsettled** after 3 moves in 24h | One token, with the base rate of all observed tokens |
+| Track Record, State Transition Matrix | States about a day apart, with the real interval shown | Tokens in the selected scope |
+| A day later | A token's first reading in a state with its reading 24h later | All observed tokens |
+| Does Golden hold Alive | Golden and other Alive tokens 12h later | One pair per token |
+| Forward Test | States locked before the outcome, graded after 24h and 48h by registered rules | One locked snapshot |
+
+Figures for the same state differ between these readings because the horizon and the sample differ. All are counts, not probabilities.
+
+**Four reads** sums up a row by who trades, flow, what came a day later and durability. Two risk marks read **At risk of a state change**, two good marks without a risk read **Holds steady**, anything else reads **Watch**. Fewer than three known marks stay unread.
+
+## Wallet Check
+
+A connected or pasted public address. The app asks for no signature, and never stores, logs or returns the address. It reads up to 100 holdings and checks the 20 largest whose token has at least $1,000 of reserve. SOL, USDC and USDT get no state.
+
+| Grade | When |
 | --- | --- |
-| Market Pulse | Read Hot by liquidity (heat on backed pools) and the Liquidity leaders, then the lead counts for trending markets: state transitions and states that held a day later. Read the Liquidity map (six-hour reserve changes and what became of earlier flows). Open a token or the corresponding Screener segment |
-| Lifecycle Feed | Read the lanes Where large entries hold, Active states that held longest and Active tokens losing liquidity, then new moves and new outcomes since the last visit, each with its reserve then → now. The header links to the Liquidity map on Market Pulse |
-| Token Screener | Filter by lifecycle and additional market attributes. Review reasons, scores, reserves and exit estimates. Select a token or export the filtered CSV |
-| Token Autopsy | Read the recorded move, reserve waterfall, Pool depth, Wallet map and Top wallets by volume. Open Participation and state outcomes, the rule audit and Exit Capacity for further evidence |
-| Wallet Check | Connect Phantom read-only when installed, paste a public address or use the public Pump.fun multisig. The Risk board grades the checked value Risk, Watch or Ok with gaining and slowing; Liquidity risk to your holdings shows positions in Outflow or LP removed pools against the reserve then and now. |
-| My Watchlist | Check saved mints in the latest snapshot for state moves, reserve outflow and Low Exit against the reference position. Open Watchlist moves to filter Lifecycle Feed |
-| Survival Study | Compare retention and launchpad, DEX and sector outcomes for observed launch cohorts. Export the selected scope |
-| Daily Research | Open an immutable edition (a new one every 6h of snapshots), compare its observed trending Zombie share with newer snapshots, inspect Launchpad survival by age and export the PNG, X thread or Markdown research brief |
+| **Risk** | Zombie, Declining or Dormant, or a move into one of them in 24h. Outflow, LP removed or Low Exit |
+| **Watch** | Medium Exit, Unsettled, a Golden setup that did not confirm, or an Inflow |
+| **Ok** | Any other classified state |
+| **Unread** | No classified state |
 
-The canonical [three-minute demo](../README.md#demo) runs **Market Pulse (Hot by liquidity and the lead counts) → Lifecycle Feed lanes → pinned Token Autopsy and Token Card → Wallet Check and My Watchlist → Daily Research export**. The [judging map](../README.md#judges) gives one verification path for each of the five criteria. Originality, accuracy and shareability run across those criteria.
+The position is compared with the reserve now and 6h earlier. A token outside the snapshot is read live and has no history. **My Watchlist** flags saved tokens by the same risks for a $1,000 position. The list stays in the browser.
 
-The MVP is read-only Solana research. Trading, transaction signing, other chains, a general-purpose terminal, standalone narrative rotation, messenger alerts and predictive machine learning are outside scope. Wallet Check uses a public address for holdings. The app never logs or stores the address. The browser keeps the watchlist.
+## Cohorts and Daily Research
 
-## What the evidence supports
+- **Survival Study.** Active tokens ÷ classified tokens among observed launches at least 1, 7 or 30 days old, by launchpad. A share needs 10 launches. Launchpad (where a token started) and DEX (where it trades) are separate dimensions.
+- **Tokens to watch.** Trending tokens that read Golden, Reviving, or Alive with at most one signal, ranked against the other trending tokens of that snapshot.
+- **Daily Research.** A new edition when the last one is 6h older than the snapshot. An edition never changes. **Since publication** compares it with newer data. Its Zombie share counts observed CoinGecko trending tokens, Unknown included.
 
-- **Lifecycle.** The seven states are Golden, Alive, Declining, Zombie, Dormant, Reviving and Unknown. Golden requires a qualifying setup and confirmation at the next snapshot. The Zombie Detector counts heuristic signals. Unknown records insufficient inputs. Manipulation remains unproven.
-- **Participation.** Participant Breakdown counts buy-only, sell-only and two-way wallets. Top wallets by volume ranks the busiest wallets by traded volume in the displayed window and shows what each bought and sold. Large entries held is a Golden check on observed activity. Wallet roles and intent are outside the evidence.
-- **Liquidity.** Liquidity Flow compares the same main pool's USD reserve about six hours apart. Supported constant-product pools estimate the price and depth components. Hot by liquidity counts five heat signals only on backed pools and moves no state. Exit Capacity is an **estimate by reserve** for a position against the main pool.
-- **Wallet.** Wallet Check grades each holding by its state, recent move, Liquidity Flow and Exit Capacity. The grades count readings; they are not forecasts or advice.
-- **Outcomes.** Move Confirmation uses the first later observation. Track Record and the State Transition Matrix compare states about a day apart. The Forward Test grades pre-registered hypotheses at 24h and 48h. Each result belongs to its own sample and horizon.
-- **Cohorts.** Active at an age counts Golden, Alive, Reviving and Declining among observed launches old enough for that age. Launchpad identifies the launch source, while DEX identifies the observed pool venue. Each cohort result carries its snapshot and denominator.
+## Text and sharing
 
-[Methodology](METHODOLOGY.md) owns formulas, thresholds and wording. The [validation ledger](VALIDATION.md) owns measured results.
+The server writes every finding from a rule code and snapshot values ([templates.ts](../server/copy/templates.ts)). No language model is used. A sentence with a missing value, an unknown number or a forbidden word is dropped. Probabilities, forecasts, trading advice and words of intent are forbidden.
 
-## Validation plan
+A PNG or an X draft carries one finding with its sample, UTC time and CoinGecko credit, and links to the same snapshot in the app. Wallet Check shares public token evidence only, never an address, a holding or a grade.
 
-| Question | Planned check |
-| --- | --- |
-| Is triage faster? | Give 3–5 token hunters the same list of new tokens and compare completion time and opened tabs with and without Screener |
-| Are states accurate? | Manually label 30–50 tokens from trades and wallets. Store labels in `validation/labels.csv` and publish agreement by state in the [validation ledger](VALIDATION_LABELS.md#scoreboard) |
-| Do states hold up over time? | Reclassify snapshot history and measure persistence or recovery after a horizon, seven days for labels and frozen cases, including Zombie, Dormant and Reviving. Implemented as `pnpm validate:persistence` |
-| Does a liquidity reading come before fading? | Read Liquidity Flow markers against the state 6h and 12h later with `pnpm validate:flows`; Outflow and Inflow are also locked forward under rules F2. [Liquidity Flow track record](VALIDATION_OBSERVATIONS.md#liquidity-flow-track-record) |
-| Does a state tell what comes next? | Lock a snapshot's states in the repository, then read the same pools after 24h and 48h: do Zombie and Declining pools fade more often than Alive ones? Rules written before the first lock. Implemented as `pnpm forward:lock` and `pnpm forward:grade`, first lock 2026-12-13 14:21 UTC. [Forward test](VALIDATION_FORWARD.md#forward-test) |
-| Is research shared? | Measure saves, reposts and link clicks on Daily Research posts |
-| Do users return? | Measure repeat visits to Market Pulse and Autopsy on a later snapshot |
+## Limits
 
-The principal risks are heuristic misclassification, limited endpoint entitlements, young cohorts, incomplete pre-migration pool coverage and insufficient measured demand. Treat the first observed pool as a coverage boundary. [Architecture](ARCHITECTURE.md) · [Quickstart](../README.md#setup)
+- **No calibration.** Every cutoff is a judgment value, and there are 0 hand labels.
+- **Forward Test.** Neither registered F1 hypothesis was supported at 24h or 48h: Alive pools faded more often than Zombie ones. Many of them were less than a day old. The second lock was not graded in time.
+- **Cutoffs.** A reserve near the 30% drop can flip a token between Alive and Declining.
+- **Coverage.** Only observed tokens count. Exit Capacity reads one pool, so a token on several venues reads less liquid than it is.
+- **Keyless mode.** No Golden, no wallet balances, no top holders and no liquidity events.
+
+## Parameters
+
+[shared/methodology.ts](../shared/methodology.ts) holds every cutoff. `pnpm test` checks that the values below match it.
+
+| Used by | Key | Value |
+| --- | --- | --- |
+| States | `minLifecycleReserve`, `minTrades24h` | $1,000, 10 trades |
+| Zombie | `zombieScore`, `signalCount` | 3 of 5 |
+| Reviving | `revivalRate`, `revivalWallets`, `revivalAgeHours` | 2×, 40%, 24h |
+| Declining | `reserveDrop`, `reserveWindowHours` | 30%, 24h |
+| Declining | `declineRate`, `declineHoldRate`, `declineAgeHours` | 0.5×, 0.75×, 12h |
+| Main pool | `mainPoolActiveShare` | 5% |
+| Golden setup | `golden.minReserve`, `golden.flowEdge`, `golden.maxTwoWay` | $30,000, 20%, 30% |
+| Golden setup | `golden.entryShare`, `golden.minEntries`, `golden.holdConviction` | 1.5%, 2 wallets, 85% |
+| Golden setup | `golden.holderGrowth`, `golden.holderHours` | 3%, 6h |
+| Golden confirmation | `golden.reserveDrop` | 5% |
+| Liquidity Flow | `liquidityFlow.hours`, `liquidityFlow.toleranceHours`, `liquidityFlow.move`, `liquidityFlow.lpMove` | 6h, 1h, 10%, 5% |
+| Hot by liquidity | `heat.price`, `heat.pace`, `heat.buyers`, `heat.wallets` | 50%, 1×, 1.2×, 300 |
+| Hot by liquidity | `heat.minReserve`, `heat.minSignals` | $20,000, 3 |
+| Exit Capacity | `exit.high`, `exit.medium`, `positionProbeUsd` | 10%, 35%, $1,000 |
+| Trades | `tradeWindow.hours`, `tradeWindow.maxHours`, `tradeWindow.pages`, `structure.compareMinTrades` | 24h, 48h, 10 pages, 100 trades |
+| Accumulation | `accumulation.buyOnly`, `accumulation.ratio`, `accumulation.wallets` | 50%, 2×, 100 |
+| State Durability | `durability.settledSnapshots`, `durability.settledHours`, `durability.churnMoves`, `durability.churnHours` | 6, 12h, 3 moves, 24h |
+| Golden retention | `goldenHold.hours` | 12h |
+| Four reads | `regime.riskMarks`, `regime.steadyMarks`, `regime.minReads` | 2, 2, 3 |
+| Forward Test | `forward.graceHours`, `forward.fadeReserveDrop`, `forward.alpha` | 12h, 50%, 0.05 |
+| Wallet Check | `wallet.holdingsRead`, `wallet.tokensMax`, `wallet.minReserve`, `wallet.movedHours` | 100, 20, $1,000, 24h |
+| Tokens to watch | `watchScore` | 1 |
+| Cohorts | `cohortAges.min` | 10 |
+| Daily Research | `reportEditionHours` | 6h |
+| History | `history.days`, `history.hotHours`, `history.slotHours`, `history.slotDays` | 35 days, 72h, 6h, 14 days |
+
+## Version history
+
+The current version is `v0.14`. A change that moves a result raises it and adds a line here.
+
+| Date | Version | What changed | Effect |
+| --- | --- | --- | --- |
+| 2026-12-12 | v0 | First rules | No labels |
+| 2026-12-12 | v0.1 | No new participants needs a pool at least 24h old. Exit skips liquidity accounts | 1,339 tokens: Zombie 170 → 50, Alive 462 → 570 |
+| 2026-12-12 | v0.2 | Volume Declining needs two readings and has a hold rate | Declining unchanged after 2.2h: 12 of 24 → 21 of 27 |
+| 2026-12-12 | v0.3 | The main pool must have traded in 24h. Wallet Check added | Frozen cases unchanged |
+| 2026-12-13 | v0.4 | Thin reserves read Unknown | 1 of 8 frozen cases: Alive → Unknown |
+| 2026-12-13 | v0.5 to v0.9 | Market Pulse scopes and comparisons, Tokens to watch grades | States unchanged |
+| 2026-12-13 | v0.10 | Volume after 18h of silence can read Reviving | 5 of 74,905 stored readings |
+| 2026-12-13 | v0.11 | The reserve drop is measured from the 24h high | Moves held 919 of 1,468 → 1,002 of 1,221. Went back 349 → 20 |
+| 2026-12-14 | v0.12 | Token Autopsy reads a time window of trades | States unchanged |
+| 2026-12-14 | v0.13 | Golden becomes a state | First snapshot: 9 Golden of 1,337 |
+| 2026-12-15 | v0.14 | Golden needs a setup and a confirmation at the next snapshot | v0.13 Golden tokens read Alive again |

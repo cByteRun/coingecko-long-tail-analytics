@@ -5,7 +5,7 @@ import { say, slot } from '../copy/render.ts';
 import { entryHolds } from './flow.ts';
 
 /**
- * Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow. Pure functions over two stored readings of the same main pool.
+ * Liquidity Flow, docs/CONCEPT.md#liquidity. Pure functions over two stored readings of the same main pool.
  * The reserve of a pool is the USD on both sides; a rise means USD entered the pool, by buying into it or by a liquidity
  * provider adding to it, and a fall means it left. On a constant-product pool (x·y = k) the reserve moves with √price for
  * swaps alone, so the rest is a change of depth (k): liquidity added or removed. No state rule reads any of this.

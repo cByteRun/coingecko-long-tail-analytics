@@ -70,7 +70,7 @@ export function useMarketPulse(compare: string, scope: PulseScope, snapshot?: st
 export const tokenLoadTimeoutSeconds = 30;
 
 /** Optional before/after details for a move already shown in the selected snapshot. */
-/** Pool depth and category map of one token for the Token Screener side panel. docs/METHODOLOGY.md#depth-and-category. */
+/** Pool depth and category map of one token for the Token Screener side panel. docs/CONCEPT.md#liquidity. */
 export const useTokenDepth = (mint: string, snapshotId: number | undefined) => useQuery({
   queryKey: ['token-depth', mint, snapshotId], retry: false, staleTime: 5 * 60_000,
   queryFn: ({ signal }) => get<TokenDepth>(`/api/tokens/${mint}/depth${snapshotId != null ? `?snapshot=${snapshotId}` : ''}`, signal),
@@ -157,7 +157,7 @@ export const usePoolFlows = (snapshot?: string) => useQuery({
   queryFn: ({ signal }) => get<PoolFlowMap>(`/api/liquidity/pools${snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : ''}`, signal),
 });
 
-/** Liquidity map of the newest snapshot, or of a pinned one. docs/METHODOLOGY.md#liquidity-flow. */
+/** Liquidity map of the newest snapshot, or of a pinned one. docs/CONCEPT.md#liquidity. */
 export const useLiquidity = (snapshot?: string | number, fallback = false) => useQuery({
   queryKey: snapshot == null && fallback ? ['liquidity', 'fallback'] : ['liquidity', snapshot == null ? undefined : String(snapshot)], ...(snapshot == null ? live : pinned),
   placeholderData: undefined,

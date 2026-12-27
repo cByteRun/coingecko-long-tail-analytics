@@ -10,7 +10,7 @@ import { count, pct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /**
- * Token Autopsy answers 5 and 6, docs/METHODOLOGY.md#depth-and-category: how deep the pool it trades in is (where it
+ * Token Autopsy answers 5 and 6, docs/CONCEPT.md#liquidity: how deep the pool it trades in is (where it
  * launched, its pools by reserve, and positions against the main one), and where that depth sits among tokens of the same
  * category. Every sentence comes from the API; the pictures draw its numbers.
  */

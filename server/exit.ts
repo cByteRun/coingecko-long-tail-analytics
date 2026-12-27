@@ -23,7 +23,7 @@ export interface HolderInput {
   fdvUsd: number | null;
 }
 
-/** Exit Capacity: the largest holder position against the main pool reserve. See docs/METHODOLOGY.md#exit-capacity. */
+/** Exit Capacity: the largest holder position against the main pool reserve. See docs/CONCEPT.md#liquidity. */
 export function exitEstimate(input: HolderInput, reserve: number | null, seed: string): Autopsy['exit'] {
   const cap = input.marketCapUsd ?? input.fdvUsd;
   let holderValue: number | null = null;

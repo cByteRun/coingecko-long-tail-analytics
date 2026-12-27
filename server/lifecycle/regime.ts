@@ -4,7 +4,7 @@ import type { FourReads, OutcomeTable, RegimeSummary, RegimeVerdict, State } fro
 import { say, slot } from '../copy/render.ts';
 
 /**
- * Four reads across many tokens, docs/METHODOLOGY.md#four-reads: tokens or holdings grouped by the verdict of their four
+ * Four reads across many tokens, docs/CONCEPT.md#did-it-hold: tokens or holdings grouped by the verdict of their four
  * reads, weighted by value in a wallet and by count elsewhere, and the depth comparison of what came next.
  */
 const order: RegimeVerdict[] = ['steady', 'watch', 'risk', 'unread'];

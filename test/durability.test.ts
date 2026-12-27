@@ -3,7 +3,7 @@ import { methodology as m } from '../shared/methodology.ts';
 import type { State } from '../shared/types.ts';
 import { durabilityLevel, stateDurability } from '../server/lifecycle/durability.ts';
 
-/** State Durability, docs/METHODOLOGY.md#state-durability: each cutoff at its parameter and the text names its values. */
+/** State Durability, docs/CONCEPT.md#did-it-hold: each cutoff at its parameter and the text names its values. */
 const d = m.durability;
 const hour = 3600000;
 const t0 = Date.parse('2026-12-10T00:00:00Z');

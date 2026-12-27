@@ -3,7 +3,7 @@ import type { Metrics, StructureRead, StructureWindow, Trade } from '../../share
 import { format, say, slot, type Slot } from '../copy/render.ts';
 
 /**
- * Trading structure around a move, docs/METHODOLOGY.md#trading-structure. Two layers:
+ * Trading structure around a move, docs/CONCEPT.md#who-traded. Two layers:
  * 1. Pool structure at the observation before the move, at it and now, from stored CoinGecko metrics: always comparable.
  * 2. The CoinGecko trade sample split at the move time, when the sample reaches back before it: who made the volume.
  * Both describe observed trading. Neither names a participant's role or intent.

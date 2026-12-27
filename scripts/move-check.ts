@@ -3,7 +3,7 @@
  *
  *   node scripts/move-check.ts
  *
- * States as recorded, so a methodology change inside the history is not reapplied. See docs/VALIDATION_OBSERVATIONS.md#move-confirmation.
+ * States as recorded, so a methodology change inside the history is not reapplied. See validation/README.md#move-confirmation.
  */
 import { tally } from '../server/lifecycle/confirm.ts';
 import { moveChecks } from '../server/store.ts';

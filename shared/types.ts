@@ -2,7 +2,7 @@ import type { states } from './methodology.ts';
 
 export type State = (typeof states)[number];
 export type Source = 'trending' | 'new' | 'launch' | 'cohort';
-/** Lifecycle rule that matched, see docs/METHODOLOGY.md#lifecycle-states. */
+/** Lifecycle rule that matched, see docs/CONCEPT.md#lifecycle-states. */
 export type StateCode = 'STATE_UNKNOWN_NO_DATA' | 'STATE_DORMANT' | 'STATE_UNKNOWN_FEW_TRADES' | 'STATE_ZOMBIE' | 'STATE_REVIVING'
   | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_DECLINING_HOLD' | 'STATE_ALIVE' | 'STATE_GOLDEN' | 'STATE_UNKNOWN_THIN_RESERVE'
   | 'STATE_ALIVE_GOLDEN_SETUP' | 'STATE_ALIVE_GOLDEN_LOST';
@@ -35,7 +35,7 @@ export interface Metrics {
   sellers24h: number | null;
   /** Main pool the metrics were read from. Stored with observations from v0.11 on; absent before. */
   pool?: string;
-  /** Golden evidence read at the snapshot for Golden candidates (v0.14, Analyst key), docs/METHODOLOGY.md#golden-setup-and-confirmation. */
+  /** Golden evidence read at the snapshot for Golden candidates (v0.14, Analyst key), docs/CONCEPT.md#golden. */
   golden?: GoldenEvidence;
 }
 
@@ -106,7 +106,7 @@ export interface TokenRow {
   lens?: TokenLens;
   /** Token Screener only: the token's stage on the way to Golden, when it was read as a candidate or holds a Golden stage. */
   golden?: GoldenStage;
-  /** Token Screener only: Liquidity Flow of the main pool over `liquidityFlow.hours`, docs/METHODOLOGY.md#liquidity-flow. */
+  /** Token Screener only: Liquidity Flow of the main pool over `liquidityFlow.hours`, docs/CONCEPT.md#liquidity. */
   liquidity?: LiquidityFlow;
 }
 
@@ -149,7 +149,7 @@ export interface FlowRow {
   durability: DurabilityLevel | null;
 }
 
-/** Heat signals of Hot by liquidity, docs/METHODOLOGY.md#hot-by-liquidity. */
+/** Heat signals of Hot by liquidity, docs/CONCEPT.md#liquidity. */
 export type HeatKey = 'price' | 'pace' | 'buyers' | 'wallets' | 'inflow';
 
 /** A token read Hot by liquidity: heat signals that fired on a backed pool, with the figures behind them. */
@@ -303,7 +303,7 @@ export interface LifecycleFeed {
 }
 
 /**
- * Daily Research, the read of the newest snapshot (docs/DAILY_RESEARCH.md#the-current-read). Rendered on request from the
+ * Daily Research, the read of the newest snapshot (docs/CONCEPT.md#cohorts-and-daily-research). Rendered on request from the
  * stored snapshot; the published edition below it stays as published.
  */
 export interface ResearchNow {
@@ -352,7 +352,7 @@ export interface SegmentRate {
 
 export type SegmentKind = 'sector' | 'launchpad';
 export type SegmentMetric = 'moved' | 'held' | 'zombie';
-/** A segment's lifecycle moves in the Market Pulse window, docs/METHODOLOGY.md#lifecycle-moves-by-segment. */
+/** A segment's lifecycle moves in the Market Pulse window, docs/CONCEPT.md#cohorts-and-daily-research. */
 export interface SegmentMoves {
   name: string;
   /** Tokens of the segment in view. */
@@ -397,7 +397,7 @@ export interface TransitionMatrixRow {
   unread: number;
 }
 
-/** A graded forward-test lock: locked state against the outcome read after `hours`. See docs/VALIDATION_FORWARD.md#forward-test. */
+/** A graded forward-test lock: locked state against the outcome read after `hours`. See validation/README.md#forward-test. */
 export interface ForwardSummary {
   lock: string;
   snapshotAsOf: string;
@@ -451,7 +451,7 @@ export interface WalletHolding {
   exitText: string;
   /** The token's last recorded move into its current state, when it falls within `wallet.movedHours` of the snapshot. */
   move?: { from: State; to: State; at: string } | null;
-  /** State Durability level of the snapshot row, see docs/METHODOLOGY.md#state-durability. */
+  /** State Durability level of the snapshot row, see docs/CONCEPT.md#did-it-hold. */
   durability?: DurabilityLevel;
   /** Snapshot rows only: Liquidity Flow of the main pool and the Golden stage, as on Token Screener. */
   liquidity?: LiquidityFlow;
@@ -462,7 +462,7 @@ export interface WalletHolding {
   /** The four reads: who trades it, liquidity, a day later, does it hold. */
   reads?: FourReads;
   /**
-   * Wallet grade, docs/METHODOLOGY.md#wallet-check: risk when any risk flag fired, watch when any watch flag did,
+   * Wallet grade, docs/CONCEPT.md#wallet-check: risk when any risk flag fired, watch when any watch flag did,
    * ok otherwise; unread without a classified state. `trend` names the direction of the last move or pool change.
    */
   grade: WalletGrade;
@@ -498,7 +498,7 @@ export interface WalletCheck {
   outcomes: OutcomeTable | null;
 }
 
-/** Token Autopsy pool depth, docs/METHODOLOGY.md#depth-and-category. Shares are of the main pool reserve; estimate by reserve. */
+/** Token Autopsy pool depth, docs/CONCEPT.md#liquidity. Shares are of the main pool reserve; estimate by reserve. */
 export interface PoolDepth {
   launchpad: string;
   dex: string;
@@ -531,7 +531,7 @@ export interface CategoryMap {
   text: string[];
 }
 
-/** Tokens (or holdings) by the verdict of their four reads, docs/METHODOLOGY.md#four-reads. `share` of value or of tokens. */
+/** Tokens (or holdings) by the verdict of their four reads, docs/CONCEPT.md#did-it-hold. `share` of value or of tokens. */
 export interface RegimeSummary {
   groups: { verdict: RegimeVerdict; count: number; share: number; mints: string[] }[];
   text: string[];
@@ -620,10 +620,10 @@ export interface Pulse {
     /** State then (rows) against state now, with tokens not re-read counted apart. Stored states, as recorded. */
     matrix: TransitionMatrixRow[];
   } | null;
-  /** Pre-registered deep-market controls (docs/VALIDATION_OBSERVATIONS.md#controls): the newest stored result and its reading. */
+  /** Pre-registered deep-market controls (validation/README.md#controls): the newest stored result and its reading. */
   controls: { recordedAt: string; methodology: string; passed: number; total: number;
     results: { symbol: string; mint: string; state: State; probeExit: ExitLevel; pass: boolean }[]; text: string[] } | null;
-  /** Moves in the brief window checked against the next observation. See docs/METHODOLOGY.md#move-confirmation. */
+  /** Moves in the brief window checked against the next observation. See docs/CONCEPT.md#did-it-hold. */
   confirm: MoveConfirmation | null;
   /** The newest graded forward-test lock, with its pre-registered tests and the generated reading. */
   forward: (ForwardSummary & { text: string[]; results: (ForwardSummary & { text: string[] })[]; pendingText: string[]; pending: { lock: string; snapshotAsOf: string; due: number[]; dueAt: string[]; tokens: number; states: { state: State; count: number }[]; flows: Partial<Record<FlowLevel, number>> | null } | null }) | null;
@@ -689,7 +689,7 @@ export interface Trade {
   tx: string;
 }
 
-/** Top traders in the window, docs/METHODOLOGY.md#top-traders-in-the-window. Window totals in USD; no profit is read. */
+/** Top traders in the window, docs/CONCEPT.md#who-traded. Window totals in USD; no profit is read. */
 export interface TopTraders {
   window: { from: string; to: string; trades: number; wallets: number; volumeUsd: number; complete: boolean } | null;
   rows: {
@@ -762,7 +762,7 @@ interface GoldenRun {
   /** When the current run began after a readable opposite mark; null when the run spans the whole history. */
   changedAt: string | null;
 }
-/** Golden over time, docs/METHODOLOGY.md#golden-over-time: each check re-applied to every stored observation. */
+/** Golden over time, docs/CONCEPT.md#golden: each check re-applied to every stored observation. */
 export interface GoldenHistory {
   /** The last `watch.historyPoints` observations, each check's mark and all four together. */
   points: ({ t: number; all: GoldenMark } & Record<GoldenKey, GoldenMark>)[];
@@ -771,7 +771,7 @@ export interface GoldenHistory {
   text: string[];
 }
 
-/** One window of the CoinGecko trade sample, docs/METHODOLOGY.md#trading-structure. */
+/** One window of the CoinGecko trade sample, docs/CONCEPT.md#who-traded. */
 export interface StructureWindow {
   label: 'Before move' | 'After move' | 'Sample';
   from: string; to: string; trades: number; wallets: number; volumeUsd: number;
@@ -785,7 +785,7 @@ export interface StructureWindow {
   examples: { kind: 'Busiest wallet' | 'Two-sided wallet' | 'One-way repeat wallet'; tx: string; usd: number; wallet: string; side: 'buy' | 'sell' }[];
 }
 
-/** Margins to the next state, docs/METHODOLOGY.md#margins-to-the-next-state. */
+/** Margins to the next state, docs/CONCEPT.md#token-autopsy. */
 export interface StateMargins {
   state: State;
   /** Each rule that would move the token: value and cutoff as printed, room as a share of the cutoff (negative: past it). */
@@ -793,7 +793,7 @@ export interface StateMargins {
   text: string[];
 }
 
-/** Does Golden hold Alive? docs/METHODOLOGY.md#does-golden-hold-alive. One reading per token, `hours` later. */
+/** Does Golden hold Alive? docs/CONCEPT.md#did-it-hold. One reading per token, `hours` later. */
 export interface GoldenHold {
   hours: number;
   groups: Record<'golden' | 'other' | 'goldenHigh' | 'otherHigh', { n: number; held: number; rate: number | null }>;
@@ -802,7 +802,7 @@ export interface GoldenHold {
   text: string[];
 }
 
-/** Pool Migration, docs/METHODOLOGY.md#pool-migration: did trading stop or move to another pool of the token? */
+/** Pool Migration, docs/CONCEPT.md#liquidity: did trading stop or move to another pool of the token? */
 export interface PoolActivity {
   pools: {
     pool: string; dex: string; main: boolean; reserveUsd: number | null;
@@ -845,7 +845,7 @@ export interface StructureRead {
   text: string[];
 }
 
-/** State Durability, docs/METHODOLOGY.md#state-durability: how long the current state has held and how often its move type held. */
+/** State Durability, docs/CONCEPT.md#did-it-hold: how long the current state has held and how often its move type held. */
 export type DurabilityLevel = 'Settled' | 'Holding' | 'New' | 'Unsettled' | 'Unknown';
 export interface StateDurability {
   level: DurabilityLevel;
@@ -903,7 +903,7 @@ export interface AutopsyPin {
 }
 
 /**
- * Questions to the move, docs/METHODOLOGY.md#questions-to-the-move: what changed in the token's market around the move,
+ * Questions to the move, docs/CONCEPT.md#token-autopsy: what changed in the token's market around the move,
  * from evidence other than the rule that recorded it. One row per question; the server writes every answer.
  */
 export type MoveQuestionKey = 'activity' | 'participants' | 'reserve' | 'next';
@@ -930,7 +930,7 @@ export interface MoveQuestions {
 }
 
 /**
- * Answer cards, docs/METHODOLOGY.md#answer-cards: the page's findings joined by fixed rules into two answers that every
+ * Answer cards, docs/CONCEPT.md#token-autopsy: the page's findings joined by fixed rules into two answers that every
  * token gets, whatever its state. `tone` says how far to rely on the reading, not whether the token is good.
  */
 export type AnswerTone = 'firm' | 'neutral' | 'watch' | 'weak' | 'none';
@@ -966,7 +966,7 @@ export interface AutopsyAnswer {
   liquidity?: LiquidityAnswer;
 }
 
-/** Answer cards, third question: does liquidity back the state? docs/METHODOLOGY.md#answer-cards. */
+/** Answer cards, third question: does liquidity back the state? docs/CONCEPT.md#token-autopsy. */
 export type LiquidityVerdict = 'Not read' | 'LP removed' | 'Draining' | 'Thin for its volume' | 'Filling' | 'Price-led' | 'Steady';
 export interface LiquidityAnswer {
   verdict: LiquidityVerdict; code: string; tone: AnswerTone;
@@ -992,7 +992,7 @@ export interface OutcomeTable {
   rows: { from: State; band: ExitLevel; to: State; n: number }[];
 }
 
-/** One of the four reads of a token, docs/METHODOLOGY.md#four-reads. */
+/** One of the four reads of a token, docs/CONCEPT.md#did-it-hold. */
 export type ReadMark = 'good' | 'neutral' | 'risk' | 'unread';
 export type RegimeVerdict = 'steady' | 'watch' | 'risk' | 'unread';
 export interface FourReads {
@@ -1003,7 +1003,7 @@ export interface FourReads {
 }
 
 /**
- * Decision strip, docs/METHODOLOGY.md#decision-strip. Who trades: the trade window's volume split by what each wallet did
+ * Decision strip, docs/CONCEPT.md#token-autopsy. Who trades: the trade window's volume split by what each wallet did
  * in it. Groups are observed behaviour, never roles: `entry` bought at least `golden.entryShare` of the reserve and sold at
  * most 1 − `golden.holdConviction` of it; `twoWay` bought and sold; `buyOnly` and `sellOnly` traded one side.
  */
@@ -1051,7 +1051,7 @@ export interface Autopsy {
   depth: PoolDepth;
   /** Where its pool sits among tokens of the same category in this snapshot. */
   category: CategoryMap;
-  /** Liquidity Flow of the main pool at this observation, docs/METHODOLOGY.md#liquidity-flow. */
+  /** Liquidity Flow of the main pool at this observation, docs/CONCEPT.md#liquidity. */
   liquidityFlow: LiquidityFlow;
   /** The two answer cards at the top of the page. */
   answer: AutopsyAnswer;
@@ -1178,7 +1178,7 @@ export interface ResearchUpdate {
 }
 
 /**
- * Where a token stands on the way to Golden (Token Screener, Token Autopsy), docs/METHODOLOGY.md#golden-setup-and-confirmation.
+ * Where a token stands on the way to Golden (Token Screener, Token Autopsy), docs/CONCEPT.md#golden.
  * `confirmed` is the Golden state; `setup` passed all six checks and waits for the next snapshot; `lost` was a setup or
  * Golden that did not hold; `candidate` was read and misses a check.
  */

@@ -73,7 +73,7 @@ export const strongestHits = (signals: Signal[]) => signals.filter((signal) => s
 /** A clean-flow edge for text: a change, or "buys only" when no one-way wallet sold. */
 const edgeSlot = (edge: number | null) => edge === Infinity ? slot.text('buys only') : slot.change(edge);
 
-/** Golden evidence of an observation as template slots, docs/METHODOLOGY.md#golden-setup-and-confirmation. Empty without a read. */
+/** Golden evidence of an observation as template slots, docs/CONCEPT.md#golden. Empty without a read. */
 export function goldenSlots(metrics: Metrics): Slots {
   const g = metrics.golden;
   if (!g) return {};

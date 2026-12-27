@@ -8,7 +8,7 @@ import { goldenChecks, measures, pickWatch, rankOf, standsOut, watchable, watchC
 import { classify } from '../server/lifecycle/classify.ts';
 
 /**
- * Tokens to watch (docs/METHODOLOGY.md#tokens-to-watch): the grade, the Golden conditions at their parameters,
+ * Tokens to watch (docs/CONCEPT.md#cohorts-and-daily-research): the grade, the Golden conditions at their parameters,
  * the edition ranks behind "what makes it interesting", and the generated text. All metrics are synthetic.
  */
 

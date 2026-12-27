@@ -4,7 +4,7 @@ import { plain } from '../shared/marks.ts';
 import type { Trade } from '../shared/types.ts';
 import { groupOf, stateOutcome, whoTrades } from '../server/lifecycle/strip.ts';
 
-/** Decision strip rules, docs/METHODOLOGY.md#decision-strip. All trades and counts here are synthetic. */
+/** Decision strip rules, docs/CONCEPT.md#token-autopsy. All trades and counts here are synthetic. */
 const trade = (wallet: string, kind: 'buy' | 'sell', usd: number, minute = 0): Trade =>
   ({ wallet, kind, usd, at: new Date(Date.UTC(2026, 11, 15, 10, minute)).toISOString(), tx: `${wallet}${minute}${kind}` } as Trade);
 

@@ -7,7 +7,7 @@ import { mainPoolSwitches } from '../server/views/liquidity.ts';
 import { flowLevel, flowsOf, flowTrack, flowWindowOk, liquidityFlow, splitChange } from '../server/lifecycle/liquidity.ts';
 
 /**
- * Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: the cutoffs fire at their parameters, the price and depth split
+ * Liquidity Flow, docs/CONCEPT.md#liquidity: the cutoffs fire at their parameters, the price and depth split
  * holds the constant-product identity, a changed pool is not read, and the track record counts each outcome once.
  * All metrics here are synthetic.
  */

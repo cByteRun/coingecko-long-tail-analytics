@@ -7,7 +7,7 @@ import { say, slot } from '../copy/render.ts';
 interface HolderRow { address?: string; rank?: number; label?: string | null; percentage?: string | number | null; value?: string | number | null }
 
 /**
- * Top traders in the window, docs/METHODOLOGY.md#top-traders-in-the-window: the wallets with the most USD volume in the
+ * Top traders in the window, docs/CONCEPT.md#who-traded: the wallets with the most USD volume in the
  * trades Token Autopsy read, with what each bought and sold there, matched to CoinGecko's ten largest holders now.
  * Describes observed trading: it names no role and reads no profit, since CoinGecko `top_traders` is not available.
  */

@@ -5,7 +5,7 @@ import { templates } from '../copy/templates.ts';
 import { goldenChecksOf, goldenKeys as keys } from './flow.ts';
 
 /**
- * Golden over time, docs/METHODOLOGY.md#golden-over-time. Each of the six Golden checks is applied to every stored
+ * Golden over time, docs/CONCEPT.md#golden. Each of the six Golden checks is applied to every stored
  * observation of the token, so a reader sees whether a check passes now, since when, and in how many snapshots.
  * A check without its input is `missing`, never failed: the trade checks are read only for candidates.
  * The Golden row is the stored state, which needs a setup confirmed at the next snapshot.

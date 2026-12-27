@@ -4,7 +4,7 @@ import type { GoldenHistory, Metrics, MoveQuestions, PoolActivity, Signal, State
 import { answerCards, basisVerdict, holdVerdict, type AnswerInput } from '../server/lifecycle/answer.ts';
 import { stateMargins } from '../server/lifecycle/margins.ts';
 
-/** Answer cards, docs/METHODOLOGY.md#answer-cards. Synthetic, illustrative inputs. */
+/** Answer cards, docs/CONCEPT.md#token-autopsy. Synthetic, illustrative inputs. */
 const plain = (text: string | null | undefined) => (text ?? '').replace(/[⁠-⁤]/g, '');
 const metrics = (over: Partial<Metrics> = {}): Metrics => ({
   priceUsd: 1, pricePath: [], priceChange24h: 0, marketCapUsd: 1, fdvUsd: 1, reserveUsd: 100000,

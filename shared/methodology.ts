@@ -1,4 +1,4 @@
-/** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/METHODOLOGY.md#parameters. */
+/** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/CONCEPT.md#parameters. */
 export const methodology = {
   version: 'v0.14',
   /** Below this reserve, rolling trades cannot establish the current state of an active pool. */
@@ -47,7 +47,7 @@ export const methodology = {
   /** Exit capacity: share of the pool reserve a holder position may take. */
   exit: { high: 0.1, medium: 0.35 },
   /**
-   * Accumulation pattern, docs/METHODOLOGY.md#accumulation-pattern: an active token whose 24h main-pool wallets are mostly
+   * Accumulation pattern, docs/CONCEPT.md#who-traded: an active token whose 24h main-pool wallets are mostly
    * bought-only. Needs at least `wallets` wallets, a bought-only share of at least `buyOnly`, and at least `ratio` bought-only
    * wallets per sold-only wallet. A Screener filter and a count of observed sides: no state rule reads it. Uncalibrated.
    */
@@ -62,7 +62,7 @@ export const methodology = {
   /** Keyless liquidity events: reserve changes of at least this share between snapshots. */
   liquidityEvent: 0.1,
   /**
-   * Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: the main-pool reserve against the same pool's reading `hours`
+   * Liquidity Flow, docs/CONCEPT.md#liquidity: the main-pool reserve against the same pool's reading `hours`
    * earlier (the stored snapshot nearest that time, at most `toleranceHours` off). Inflow at a change of at least `move`,
    * Outflow at −`move` or below, Steady between. On a constant-product pool (`liquidityPools`) the change is split into the
    * part the price move explains and the depth part; depth beyond ±`lpMove` reads as liquidity added or removed.
@@ -71,7 +71,7 @@ export const methodology = {
    */
   liquidityFlow: { hours: 6, toleranceHours: 1, move: 0.1, lpMove: 0.05, outcomeHours: 12, rows: 6 },
   /**
-   * Hot by liquidity, docs/METHODOLOGY.md#hot-by-liquidity: five heat signals counted on the snapshot row of a classified
+   * Hot by liquidity, docs/CONCEPT.md#liquidity: five heat signals counted on the snapshot row of a classified
    * token whose pool is backed (flow read, not Outflow, no LP removal, reserve at least `minReserve`). Price: 24h change
    * of at least `price`. Pace: last-hour volume × 24 at least `pace` times the 24h volume. Buyers: 24h buyers at least
    * `buyers` times sellers. Wallets: at least `wallets` unique wallets in 24h. Inflow: Liquidity Flow Inflow or LP added.
@@ -101,7 +101,7 @@ export const methodology = {
   /** Market Pulse track record: compares with the snapshot nearest to 24h earlier that is at least this many hours old. */
   trackMinHours: 6,
   /**
-   * Forward test, docs/VALIDATION_FORWARD.md#forward-test. Written before the first lock and read only by the grader, so it moves no state.
+   * Forward test, validation/README.md#forward-test. Written before the first lock and read only by the grader, so it moves no state.
    * A lock is graded at each horizon (hours) on the first run at least that long after its snapshot and within `graceHours` of it.
    * A token has faded by the grade when its main pool shows no trade in 24h, or its reserve fell by at least `fadeReserveDrop`
    * of the locked reserve, or below `minLifecycleReserve`. A hypothesis is supported at a one-sided Fisher exact p below `alpha`.
@@ -110,53 +110,53 @@ export const methodology = {
   /** Move confirmation: the least stable move is named only with at least this many moves read again. */
   confirmMin: 10,
   /**
-   * State Durability, docs/METHODOLOGY.md#state-durability. Unsettled: at least `churnMoves` moves between classified states
+   * State Durability, docs/CONCEPT.md#did-it-hold. Unsettled: at least `churnMoves` moves between classified states
    * in the last `churnHours`. Settled: the state held through at least `settledSnapshots` later snapshots and `settledHours`.
    */
   durability: { settledSnapshots: 6, settledHours: 12, churnMoves: 3, churnHours: 24 },
   /**
-   * Answer cards, docs/METHODOLOGY.md#answer-cards. A state is At the edge when the rule nearest to changing it has less
+   * Answer cards, docs/CONCEPT.md#token-autopsy. A state is At the edge when the rule nearest to changing it has less
    * than `edgeRoom` of its cutoff left. Text only: the classifier does not read it.
    */
   answer: { edgeRoom: 0.25 },
   /**
-   * Token Autopsy decision strip, docs/METHODOLOGY.md#decision-strip. Who trades: a wallet group leads when it made at
+   * Token Autopsy decision strip, docs/CONCEPT.md#token-autopsy. Who trades: a wallet group leads when it made at
    * least `leadShare` of the trade window's volume; the wallet map draws the `mapWallets` busiest wallets. What came next:
    * each token's first reading in a state against its reading `outcomeHours` later, within `outcomeToleranceHours`. The
    * durability strip draws the last `snapshots` observations. Text and charts only: the classifier does not read them.
    */
   strip: { leadShare: 0.5, mapWallets: 150, outcomeHours: 24, outcomeToleranceHours: 1, snapshots: 24 },
   /**
-   * Four reads of a token, docs/METHODOLOGY.md#four-reads: who trades it, liquidity, a day later and does it hold, each
+   * Four reads of a token, docs/CONCEPT.md#did-it-hold: who trades it, liquidity, a day later and does it hold, each
    * good, neutral or risk. A day later reads risk when at least `fadeHigh` of tokens in the same state and depth band read
    * Dormant or Unknown a day on, good at or below `fadeLow`. A token is at risk with `riskMarks` risk reads, steady with
    * no risk read and `steadyMarks` good ones; fewer than `minReads` reads is not read. No state rule reads it.
    */
   /**
-   * Token Autopsy depth and category maps, docs/METHODOLOGY.md#depth-and-category: positions drawn against the main pool
+   * Token Autopsy depth and category maps, docs/CONCEPT.md#liquidity: positions drawn against the main pool
    * reserve, and how many tokens of the same category the map plots. Text and charts only; no state reads them.
    */
   depthMap: { ladderUsd: [100, 1000, 10000, 100000], peerTokens: 300 },
   regime: { fadeHigh: 0.6, fadeLow: 0.35, riskMarks: 2, steadyMarks: 2, minReads: 3 },
   /**
-   * Trading structure, docs/METHODOLOGY.md#trading-structure. A pool measure changed when it moved by at least `changeMin`
+   * Trading structure, docs/CONCEPT.md#who-traded. A pool measure changed when it moved by at least `changeMin`
    * of its earlier value. The trade sample is split at the move when each side holds `windowMinTrades` trades. A one-way
    * repeat wallet made at least `oneWayTrades` trades, all buys or all sells.
    */
   structure: { changeMin: 0.25, windowMinTrades: 20, compareMinTrades: 100, oneWayTrades: 5 },
   /**
-   * Trade window read by Token Autopsy from CoinGecko `trades/range`, docs/METHODOLOGY.md#trade-window: the last `hours`,
+   * Trade window read by Token Autopsy from CoinGecko `trades/range`, docs/CONCEPT.md#who-traded: the last `hours`,
    * reaching back to `beforeMoveHours` before a move inside `maxHours`, at most `pages` pages of 100 trades, newest first.
    * When the range cannot be read, the latest-trades sample (up to 300) is used and named as a sample.
    */
   tradeWindow: { hours: 24, beforeMoveHours: 6, maxHours: 48, pages: 10 },
   /**
-   * Top traders in the window, docs/METHODOLOGY.md#top-traders-in-the-window: wallets listed, by window volume. A wallet whose
+   * Top traders in the window, docs/CONCEPT.md#who-traded: wallets listed, by window volume. A wallet whose
    * net (bought − sold) is within `evenShare` of its own window volume bought and sold about the same.
    */
   traders: { rows: 8, evenShare: 0.05 },
   /**
-   * Questions to the move, docs/METHODOLOGY.md#questions-to-the-move. Traders are compared over two stored windows of
+   * Questions to the move, docs/CONCEPT.md#token-autopsy. Traders are compared over two stored windows of
    * `windowHours` that do not overlap; a reading may sit up to `toleranceMinutes` off the window. Read only by Token Autopsy.
    */
   questions: { windowHours: 6, toleranceMinutes: 10 },
@@ -174,7 +174,7 @@ export const methodology = {
   /** Daily Research: a new immutable edition is written when the latest one is at least this many hours older than the snapshot. */
   reportEditionHours: 6,
   /**
-   * Snapshots stored in full, docs/METHODOLOGY.md#parameters: every one for `hotHours`, then the newest of each `slotHours`
+   * Snapshots stored in full, docs/CONCEPT.md#parameters: every one for `hotHours`, then the newest of each `slotHours`
    * of the UTC day for `slotDays`, so an older snapshot keeps one about 6h and 24h before it, then the newest of each day.
    * State and reserve of every snapshot stay in the timeline for `days`.
    */
@@ -186,7 +186,7 @@ export const methodology = {
   /** Tokens to watch: a metric stands out when the token ranks within the top `standoutShare` of the edition's trending tokens. */
   watch: { rows: 4, standoutShare: 0.25, standoutsMax: 3, historyPoints: 48 },
   /**
-   * Golden (v0.14), docs/METHODOLOGY.md#golden-setup-and-confirmation. Two steps, so one burst of trades cannot make a token Golden.
+   * Golden (v0.14), docs/CONCEPT.md#golden. Two steps, so one burst of trades cannot make a token Golden.
    * Golden Setup: a token that would read Alive passes all six checks on the trades of the last `flowHours` read from
    * CoinGecko `trades/range` (every page, at most `pages`) and the holder count from `holders_chart`:
    *   signals  — at most `maxSignals` Zombie signals;

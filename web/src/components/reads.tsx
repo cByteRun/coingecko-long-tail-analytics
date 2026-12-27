@@ -10,7 +10,7 @@ import { count, pct, signedPct, usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /**
- * Four reads on screen, docs/METHODOLOGY.md#four-reads: the Token Autopsy decision strip in one row. The same four
+ * Four reads on screen, docs/CONCEPT.md#did-it-hold: the Token Autopsy decision strip in one row. The same four
  * questions, colours and order on Token Screener, Wallet Check, Market Pulse and Survival Study. React draws the marks
  * from shared/regime.ts; it adds no conclusion of its own.
  */

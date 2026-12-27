@@ -4,7 +4,7 @@
  * opens the database. Each main pool is looked up in CoinGecko `onchain/networks/solana/pools/multi` (GeckoTerminal
  * serves the same pool index): the pool must exist and its base or quote token must be the mint, or the GeckoTerminal
  * link would show another asset. Solscan links need a valid mint address. Exit code 1 on any failure.
- * docs/VALIDATION_CASES.md#external-links.
+ * validation/README.md#frozen-cases.
  */
 import { cg, solana } from '../server/coingecko.ts';
 import { isSolanaAddress, tokenLinks } from '../shared/links.ts';

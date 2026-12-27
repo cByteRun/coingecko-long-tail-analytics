@@ -422,7 +422,7 @@ const firstSentence = (text: string | null | undefined) => (text ? text.split(/(
 const firstClause = (text: string | null | undefined) => (text ? firstSentence(text)!.split(/[,;]\s/)[0] : null);
 
 /**
- * What a token share says, before it is drawn. docs/SHARING.md#share-card-and-x-draft.
+ * What a token share says, before it is drawn. docs/CONCEPT.md#text-and-sharing.
  *
  * A share is a finding with its evidence. With a move in focus (the move a link pins, else the last move into the state
  * read here) the finding is the move as recorded: its direction and time, the rule reason stored with it and the metric
@@ -479,7 +479,7 @@ export function tokenShareModel({ token, exit, meta, snapshotScore, lastMove, wa
   const zombieNote = zombie || (!moved && snapshotScore >= methodology.zombieScore) || (atSnapshot && snapshotScore >= methodology.zombieScore)
     ? say('NOTE_ZOMBIE', 'x_post', {}, seed) : null;
   const stamp = say('SNAPSHOT', 'x_post', slots, seed);
-  // Liquidity Flow of the main pool at the snapshot shown, docs/METHODOLOGY.md#liquidity-flow. Optional: added when it fits.
+  // Liquidity Flow of the main pool at the snapshot shown, docs/CONCEPT.md#liquidity. Optional: added when it fits.
   const flow = !past && liquidityFlow && liquidityFlow.level !== 'Unknown' ? liquidityFlow : null;
   const liquidityLine = flow ? say(flow.lp === 'removed' ? 'POST_LIQUIDITY_LP' : 'POST_LIQUIDITY', 'x_post', {
     level: slot.text(flow.level), change: slot.change(flow.change), window: slot.text(flow.hours == null ? null : `${Math.round(flow.hours)}h`),

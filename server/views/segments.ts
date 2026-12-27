@@ -4,7 +4,7 @@ import { say, slot } from '../copy/render.ts';
 import { tally, type MoveCheck } from '../lifecycle/confirm.ts';
 
 /**
- * Lifecycle moves by sector and launchpad, docs/METHODOLOGY.md#lifecycle-moves-by-segment. For each segment of the
+ * Lifecycle moves by sector and launchpad, docs/CONCEPT.md#cohorts-and-daily-research. For each segment of the
  * view: how many of its tokens moved between classified states in the window, into which state, and what became of
  * its moves at their first later read. Market Pulse uses it to say which segment to open in Token Screener and why;
  * the state mix of the snapshot stays in Lifecycle mix.

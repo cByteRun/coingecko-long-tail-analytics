@@ -46,7 +46,7 @@ import { ReadDots, ReadsPanel, verdictInfo } from '@/components/reads';
 import { DexLiquidityMap } from '@/components/dexmap';
 import { CategoryMapCard, PoolDepthCard } from '@/components/depth';
 
-/** The four reads of a row, docs/METHODOLOGY.md#four-reads, computed once per row and outcome table. */
+/** The four reads of a row, docs/CONCEPT.md#did-it-hold, computed once per row and outcome table. */
 const readCache = new WeakMap<object, FourReads>();
 function readsOf(row: TokenRow, table: OutcomeTable | undefined): FourReads {
   let reads = readCache.get(row);

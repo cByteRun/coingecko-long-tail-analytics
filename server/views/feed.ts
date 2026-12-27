@@ -8,7 +8,7 @@ import { latestSnapshot, meta, moveChecks, recentTransitions, rowsOf, snapshotHi
 /**
  * The moves of the last `feed.hours` before a snapshot as events: each recorded move with what its first later
  * observation showed and when, the state now, and whether this snapshot recorded it. Shared by the Lifecycle Feed and
- * the Daily Research current read, so a count in one opens to the same tokens in the other. docs/LIFECYCLE_FEED.md
+ * the Daily Research current read, so a count in one opens to the same tokens in the other. docs/CONCEPT.md#one-visit-four-questions
  */
 export function moveEvents(snapshot: SnapshotRef) {
   // The events of a snapshot do not depend on the reader, so every feed variant and Daily Research share one read.
@@ -54,7 +54,7 @@ function snapshotLine(delta: SnapshotDelta, seed: string) {
 }
 
 /**
- * What is new for a returning reader, docs/LIFECYCLE_FEED.md#since-your-last-read: moves recorded after `readAt`, and
+ * What is new for a returning reader, docs/CONCEPT.md#one-visit-four-questions: moves recorded after `readAt`, and
  * earlier moves whose first later read came after it. `readAt` is the newest snapshot the reader saw; it is kept in the
  * browser and sent with the request, never stored. A read older than the feed window counts from the window start.
  */
@@ -84,7 +84,7 @@ export function sinceRead(events: MoveEvent[], readAt: string, windowStart: stri
 }
 
 /**
- * Lifecycle Feed, docs/LIFECYCLE_FEED.md: the newest moves between classified states with the reason recorded at the
+ * Lifecycle Feed, docs/CONCEPT.md#one-visit-four-questions: the newest moves between classified states with the reason recorded at the
  * move and what the token's next snapshot showed. `mints` narrows the feed to the reader's Watchlist; the list never
  * leaves this request. Every count of the summary is taken in the selected scope.
  */

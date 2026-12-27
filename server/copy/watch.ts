@@ -54,7 +54,7 @@ const checkNames = (keys: string[], seed: string) => keys.map((key) => say(`WATC
 const listOf = (names: string[]) => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? null;
 
 /**
- * Where a token stands on the way to Golden, docs/METHODOLOGY.md#golden-setup-and-confirmation: confirmed, a setup
+ * Where a token stands on the way to Golden, docs/CONCEPT.md#golden: confirmed, a setup
  * waiting for the next snapshot, a setup or Golden that did not hold, or a candidate with the checks it misses.
  * Null for a token that fails the cheap checks and was never a setup.
  */

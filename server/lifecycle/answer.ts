@@ -8,7 +8,7 @@ import { join, say, slot, type Slots } from '../copy/render.ts';
 import type { MoveTally } from './confirm.ts';
 
 /**
- * Answer cards, docs/METHODOLOGY.md#answer-cards. Token Autopsy's findings joined by fixed rules into two answers every
+ * Answer cards, docs/CONCEPT.md#token-autopsy. Token Autopsy's findings joined by fixed rules into two answers every
  * token gets: does the state hold and what would change it (Hold), and what the state is made of (Basis). Each verdict is
  * the first rule that applies, read from blocks the page already shows; the cards add no new measure of the market.
  */

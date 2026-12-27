@@ -4,7 +4,7 @@ import { say, slot } from '../copy/render.ts';
 import { depthBand } from '../../shared/regime.ts';
 
 /**
- * Token Autopsy decision strip, docs/METHODOLOGY.md#decision-strip. Two readings the page did not have in one place:
+ * Token Autopsy decision strip, docs/CONCEPT.md#token-autopsy. Two readings the page did not have in one place:
  * who made the trade window's volume, by what each wallet did in it, and what became of observed tokens in this state a
  * day on. Both describe observed trading and recorded states; neither names a role nor gives a probability.
  */

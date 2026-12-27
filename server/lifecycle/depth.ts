@@ -4,7 +4,7 @@ import type { CategoryMap, ExitLevel, PoolDepth, State, TokenRow } from '../../s
 import { say, slot } from '../copy/render.ts';
 
 /**
- * Token Autopsy pool depth and category map, docs/METHODOLOGY.md#depth-and-category. Where the token came from and how
+ * Token Autopsy pool depth and category map, docs/CONCEPT.md#liquidity. Where the token came from and how
  * deep the pools it trades in are, then where that depth sits among tokens of its category. Text and charts only.
  */
 

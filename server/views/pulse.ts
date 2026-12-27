@@ -427,7 +427,7 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
     hoursBack: trackFrom ? Math.round((now - trackFrom.asOf.getTime()) / 3600000) : null,
   };
   const confirmed = confirmation(viewChecks, since, seed, scope);
-  // Four reads of the tokens in view, docs/METHODOLOGY.md#four-reads: Liquidity Flow and durability come with the Screener rows.
+  // Four reads of the tokens in view, docs/CONCEPT.md#did-it-hold: Liquidity Flow and durability come with the Screener rows.
   const outcomes = await outcomeTable(snapshot.asOf).catch(() => null);
   const screened = await (await import('./cached.ts')).cachedScreener(snapshot.id === history[0]?.id ? undefined : snapshot.id).catch(() => null);
   const readRows = screened ? selectScope(screened.tokens) : [];

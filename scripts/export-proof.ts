@@ -4,25 +4,9 @@ import { basename, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { exitLevel } from '../server/exit.ts';
 
-const cells = (line: string) => line.trim().slice(1, -1).split(/(?<!\\)\|/).map((cell) => cell.trim());
-const links = (text: string) => [...text.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map(([, label, path]) => ({
-  label, path: path.startsWith('../') ? path.slice(3) : `docs/${path}`,
-}));
-const plain = (text: string) => text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|`/g, '').replace(/\\\|/g, '|');
-const spec = new Map();
-let group = '';
-for (const line of readFileSync('docs/MATH_SPEC.md', 'utf8').split('\n')) {
-  if (line.startsWith('## ')) group = line.slice(3);
-  const id = line.match(/^\| <a id="([^"]+)/)?.[1].toUpperCase();
-  if (!id) continue;
-  const [input, formula, interpretation, question, destination, ui, backend] = cells(line);
-  const [, title, source] = input.match(/<\/a> \*\*[^·]+ · (.+?)\.\*\* (.+)/) ?? [];
-  if (!title || !source || !backend) throw new Error(`Cannot parse spec row ${id}`);
-  spec.set(id, {
-    id, group, title, source: plain(source), formula: plain(formula), interpretation: plain(interpretation),
-    question: plain(question), destination: plain(destination), implementation: [...links(ui), ...links(backend)],
-  });
-}
+interface Evidence { label: string; path: string }
+/** The calculation map: one entry per result, edited by hand. This script adds the test results. */
+const map = JSON.parse(readFileSync('validation/calculations.json', 'utf8')) as { id: string; files: Evidence[]; checks: Evidence[] }[];
 
 const directory = mkdtempSync(join(tmpdir(), 'token-pulse-evidence-'));
 try {
@@ -36,28 +20,11 @@ try {
   const files = new Map(report.testResults.map(({ name, assertionResults }) => [
     `test/${basename(name)}`, assertionResults.map(({ fullName, status }) => ({ name: fullName, status })),
   ]));
-  const validation = new Map();
-  const invariants = new Map();
-  for (const line of readFileSync('docs/MATH_SPEC_VALIDATION.md', 'utf8').split('\n')) {
-    const id = line.match(/^\| (?:\[)?([A-Z]+-\d+)/)?.[1];
-    if (!id) continue;
-    const [, invariant, , , automated] = cells(line);
-    if (line.startsWith('| [')) {
-      validation.set(id, { invariant: plain(invariant), coverage: plain(automated), files: links(automated).filter(({ path }) => path.startsWith('test/')) });
-    } else {
-      const [, priority, ...checks] = cells(line);
-      invariants.set(id, { priority, checks: checks.flatMap(links) });
-    }
-  }
-  const calculations = [...spec.values()].map((row) => {
-    const evidence = validation.get(row.id);
-    const cases = invariants.get(row.id);
-    if (!evidence || !cases) throw new Error(`Missing validation for ${row.id}`);
-    const paths = [...new Set<string>([...evidence.files, ...cases.checks].map(({ path }) => path))];
-    for (const path of paths) if (!files.has(path)) throw new Error(`No test results for ${row.id} → ${path}`);
-    return { ...row, ...evidence, ...cases, testFiles: paths };
+  const calculations = map.map((row) => {
+    const testFiles = [...new Set([...row.files, ...row.checks].map(({ path }) => path))];
+    for (const path of testFiles) if (!files.has(path)) throw new Error(`No test results for ${row.id} → ${path}`);
+    return { ...row, testFiles };
   });
-  if (spec.size !== validation.size || spec.size !== invariants.size) throw new Error('Spec and validation IDs differ');
   const move = JSON.parse(readFileSync('validation/evidence/elon-move.json', 'utf8'));
   const elon = JSON.parse(readFileSync('validation/cases/10-elon.json', 'utf8'));
   const reserveBefore = elon.flowBefore.metrics.reserveUsd;

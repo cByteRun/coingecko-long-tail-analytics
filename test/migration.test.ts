@@ -3,7 +3,7 @@ import { methodology as m } from '../shared/methodology.ts';
 import type { Candle } from '../shared/types.ts';
 import { poolActivity, type PoolInput } from '../server/lifecycle/pools.ts';
 
-/** Pool Migration, docs/METHODOLOGY.md#pool-migration. Synthetic, illustrative pools and candles. */
+/** Pool Migration, docs/CONCEPT.md#liquidity. Synthetic, illustrative pools and candles. */
 const plain = (lines: string[]) => lines.join(' ').replace(/[⁠-⁤]/g, '');
 const h = 3600000;
 const now = Date.parse('2026-12-13T20:30:00Z');

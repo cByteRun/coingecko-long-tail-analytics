@@ -43,7 +43,7 @@ export function ForwardTest({ forward }: { forward: Pulse['forward'] }) {
             </p>
             <div className="mt-2 flex flex-wrap gap-x-3 text-xs text-primary">
               <a className="hover:underline" href={`${evidenceRoot}/validation/forward/locks/${grade.lock}.json`}>Locked snapshot</a>
-              <a className="hover:underline" href={`${evidenceRoot}/docs/VALIDATION_FORWARD.md#locks-and-grades`}>Validation ledger</a>
+              <a className="hover:underline" href={`${evidenceRoot}/validation/README.md#locks-and-grades`}>Validation ledger</a>
             </div>
           </div>
         )}

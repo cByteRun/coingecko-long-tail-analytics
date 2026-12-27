@@ -6,7 +6,7 @@ import { latestSnapshot, rowsOf, snapshotNear } from '../store.ts';
 import { moveEvents, snapshotDelta } from './feed.ts';
 
 /**
- * Daily Research, the read of the newest snapshot: docs/DAILY_RESEARCH.md#the-current-read. It answers "what changed on
+ * Daily Research, the read of the newest snapshot: docs/CONCEPT.md#cohorts-and-daily-research. It answers "what changed on
  * the market, and what became of the earlier moves?" from the same move events as the Lifecycle Feed (trending scope),
  * rendered on request with the snapshot as seed. The headline is chosen in a fixed order:
  * 1. `outcome`: at least `confirmMin` moves of the window were read again, so their outcome leads;

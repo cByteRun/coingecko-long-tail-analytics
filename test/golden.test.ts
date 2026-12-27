@@ -4,7 +4,7 @@ import type { GoldenEvidence, Metrics, State } from '../shared/types.ts';
 import { goldenHistory } from '../server/lifecycle/golden.ts';
 import { cleanFlow, entryHolds, flowEdge, holdEvidence, holderChange, setupEvidence } from '../server/lifecycle/flow.ts';
 
-/** Golden over time and the Golden evidence, docs/METHODOLOGY.md#golden-setup-and-confirmation. Synthetic, illustrative data. */
+/** Golden over time and the Golden evidence, docs/CONCEPT.md#golden. Synthetic, illustrative data. */
 const plain = (lines: string[]) => lines.join(' ').replace(/[⁠-⁤]/g, '');
 const h = 3600000;
 const base = Date.parse('2026-12-13T00:00:00Z');

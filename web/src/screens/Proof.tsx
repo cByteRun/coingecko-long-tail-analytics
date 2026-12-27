@@ -115,8 +115,8 @@ function SpecMap() {
             </div>)}
           </details>
           <div className="flex flex-wrap gap-3 text-xs text-primary">
-            <a className="underline" href={`${repo}docs/MATH_SPEC.md#${active.id.toLowerCase()}`}>MATH_SPEC row</a>
-            <a className="underline" href={`${repo}docs/MATH_SPEC_VALIDATION.md#four-or-five-business-invariants-per-calculation`}>MATH_SPEC_VALIDATION</a>
+            <a className="underline" href={`${repo}validation/calculations.json`}>Calculation map</a>
+            <a className="underline" href={`${repo}docs/CONCEPT.md`}>Rules and limits</a>
           </div>
         </Card>
       </div>

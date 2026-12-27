@@ -2,7 +2,7 @@ import type { AutopsySources } from './types.ts';
 
 /**
  * Which source a piece of Token Autopsy evidence comes from, decided once for the screen, the cards and the tests.
- * docs/METHODOLOGY.md#two-sources-on-one-page.
+ * docs/CONCEPT.md#token-autopsy.
  *
  * - `state`, `reserve`: stored with the snapshot; they decide the state, so they are always "At snapshot".
  * - `rule`: the reason recorded with the move, so "At snapshot" of the move's own snapshot, not of the snapshot viewed.

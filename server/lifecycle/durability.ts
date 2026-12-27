@@ -4,7 +4,7 @@ import { say, slot } from '../copy/render.ts';
 import { moveCheck, type MoveTally } from './confirm.ts';
 
 /**
- * State Durability, docs/METHODOLOGY.md#state-durability. Exit Capacity says how much of the reserve a position takes;
+ * State Durability, docs/CONCEPT.md#did-it-hold. Exit Capacity says how much of the reserve a position takes;
  * State Durability says how far the current state can be relied on: how long it has held, whether the token keeps
  * moving, and how often the same move held across the stored history. It counts snapshots and moves; it is not a probability.
  */

@@ -3,7 +3,7 @@ import type { Candle, PoolActivity } from '../../shared/types.ts';
 import { say, slot } from '../copy/render.ts';
 
 /**
- * Pool Migration, docs/METHODOLOGY.md#pool-migration. When a token's main pool loses activity, the trading may have
+ * Pool Migration, docs/CONCEPT.md#liquidity. When a token's main pool loses activity, the trading may have
  * stopped or moved to another pool of the same token. Hourly CoinGecko volume of up to `pools.compare` pools is summed
  * over two windows of equal length, before and after the split (the last move, else `pools.windowMaxHours` ago).
  * The hour holding the split and the current, unfinished hour are left out. An hour without a candle counts as no volume.

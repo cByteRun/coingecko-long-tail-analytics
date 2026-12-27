@@ -34,7 +34,7 @@ export function reserveBaseOf(history: { asOf: Date; reserveUsd: number | null }
 }
 
 /**
- * State rules in priority order, see docs/METHODOLOGY.md#lifecycle-states.
+ * State rules in priority order, see docs/CONCEPT.md#lifecycle-states.
  * `previous` is the token's last observation; its metrics confirm a volume decay. `reserveHigh` is the highest reserve
  * stored for the token over `reserveWindowHours` before this observation; without it the previous reserve stands in.
  * `seed` (mint and snapshot time) fixes the wording variant of the reason.
@@ -73,7 +73,7 @@ export function classify(metrics: Metrics, previous: { state: State; code?: Stat
   if (age >= m.declineAgeHours && volumeDecay(metrics) && confirmed) return result('Declining', 'STATE_DECLINING_VOLUME');
   // Hysteresis: leaving Declining takes a real recovery, not a step across the entry cutoff.
   if (previous?.state === 'Declining' && age >= m.declineAgeHours && volumeDecay(metrics, m.declineHoldRate)) return result('Declining', 'STATE_DECLINING_HOLD');
-  // Golden, docs/METHODOLOGY.md#golden-setup-and-confirmation: a setup is confirmed by the next snapshot, never by its own.
+  // Golden, docs/CONCEPT.md#golden: a setup is confirmed by the next snapshot, never by its own.
   const { checks } = goldenChecksOf(score, metrics);
   const wasSetup = previous?.code === 'STATE_ALIVE_GOLDEN_SETUP';
   // A Golden reading of an earlier rule has no setup to hold, so the token is read as a new candidate.

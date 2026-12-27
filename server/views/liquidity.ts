@@ -50,7 +50,7 @@ const tally = <K extends string>(rows: TokenRow[], key: (row: TokenRow) => K) =>
   return groups;
 };
 
-/** GET /api/liquidity, from the Token Screener rows of one snapshot. docs/METHODOLOGY.md#liquidity-flow. */
+/** GET /api/liquidity, from the Token Screener rows of one snapshot. docs/CONCEPT.md#liquidity. */
 export async function liquidityMap(data: ScreenerResponse): Promise<LiquidityMap> {
   const asOf = data.meta.asOf ? new Date(data.meta.asOf) : null;
   const counts: Record<FlowLevel, number> = { Inflow: 0, Outflow: 0, Steady: 0, Unknown: 0 };
@@ -147,7 +147,7 @@ export function mainPoolSwitches(rows: TokenRow[], before: Map<string, Pick<Toke
 /**
  * GET /api/liquidity/pools, for Survival Study: how liquidity moved between pools rather than which tokens moved. The
  * reserve of pools read twice, grouped by venue (DEX) and by launchpad, and the tokens whose main pool changed between
- * the two readings, the old pool's reserve against the new one's. docs/METHODOLOGY.md#liquidity-flow.
+ * the two readings, the old pool's reserve against the new one's. docs/CONCEPT.md#liquidity.
  */
 export async function poolFlows(data: ScreenerResponse): Promise<PoolFlowMap> {
   const empty: PoolFlowMap = { meta: data.meta, snapshotId: data.snapshotId ?? null, hours: m.liquidityFlow.hours, window: null, read: 0, venues: [], launchpads: [], switches: { count: 0, read: 0, rows: [], into: [] }, text: [], notices: [] };

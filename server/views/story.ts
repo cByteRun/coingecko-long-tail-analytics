@@ -15,7 +15,7 @@ const formatted = (value: Slot | null) => (value ? format(value) : null);
 
 /**
  * The token over time for Token Autopsy: every stored observation up to the viewed snapshot, the recorded moves,
- * and the last move's metrics before it, at it and now. See docs/METHODOLOGY.md#the-lifecycle-story.
+ * and the last move's metrics before it, at it and now. See docs/CONCEPT.md#token-autopsy.
  */
 export function lifecycleStory(history: StoryObservation[], moves: Transition[], now: { metrics: Metrics; score: number; state: State; asOf: string | null },
   positionUsd: number | null, seed: string, focus?: Transition | null): LifecycleStory {

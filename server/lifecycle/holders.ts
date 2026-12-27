@@ -1,5 +1,5 @@
 /**
- * Holder count over time from CoinGecko `tokens/{mint}/holders_chart` (Analyst key), docs/METHODOLOGY.md#holders-over-time.
+ * Holder count over time from CoinGecko `tokens/{mint}/holders_chart` (Analyst key), docs/CONCEPT.md#who-traded.
  * The change over 6h and 24h compares the newest reading with the newest one at least that old. The Golden holder check reads the same series at a snapshot.
  */
 export function holdersSeries(response: any): { points: { t: number; holders: number }[]; change6h: number | null; change24h: number | null } {

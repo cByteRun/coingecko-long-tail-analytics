@@ -3,7 +3,7 @@ import { methodology } from '../shared/methodology.ts';
 import { categoryMap, poolDepth } from '../server/lifecycle/depth.ts';
 import type { State } from '../shared/types.ts';
 
-/** Pool depth and category map, docs/METHODOLOGY.md#depth-and-category. Pools and tokens here are synthetic. */
+/** Pool depth and category map, docs/CONCEPT.md#liquidity. Pools and tokens here are synthetic. */
 const metrics = (reserveUsd: number | null, volume = 1000) => ({ reserveUsd, volume: { h24: volume }, wallets: { h24: 10 } }) as never;
 
 describe('poolDepth', () => {

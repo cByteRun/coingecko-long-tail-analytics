@@ -558,7 +558,7 @@ def expected_margins(case):
 
 def audit():
     paths = verify()
-    catalog = set(re.findall(r'<a id="([a-z]+-\d+)">', (ROOT / "docs/MATH_SPEC.md").read_text()))
+    catalog = {row["id"].lower() for row in json.loads((ROOT / "validation/calculations.json").read_text())}
     coverage = json.loads((AUDIT / "coverage.json").read_text())
     if set(coverage) != {key.upper() for key in catalog}:
         raise ValueError("Audit coverage registry and MATH_SPEC IDs differ")

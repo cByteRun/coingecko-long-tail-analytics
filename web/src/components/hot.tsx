@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { MarketFindingShare } from '@/screens/ShareDialog';
 
 /**
- * Hot by liquidity on Market Pulse, docs/METHODOLOGY.md#hot-by-liquidity. The server picks the tokens and writes every
+ * Hot by liquidity on Market Pulse, docs/CONCEPT.md#liquidity. The server picks the tokens and writes every
  * sentence; this file draws the heat signals, the reserve and the two sides of trading. Labels are interface copy.
  */
 
