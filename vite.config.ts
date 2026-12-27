@@ -9,7 +9,8 @@ export default defineConfig({
   root: 'web',
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./web/src', import.meta.url)), '@shared': fileURLToPath(new URL('./shared', import.meta.url)) } },
-  server: { port: 5173, proxy: { '/api': { target: `http://127.0.0.1:${port}`, changeOrigin: true, xfwd: true } } },
+  // The Host header passes through, so the API's same-origin check sees the address the page was opened at.
+  server: { port: 5173, proxy: { '/api': { target: `http://127.0.0.1:${port}`, xfwd: true } } },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

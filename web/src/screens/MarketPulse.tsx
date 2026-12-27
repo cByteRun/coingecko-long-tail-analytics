@@ -27,6 +27,7 @@ import { count, date, dateTime, pct, pp, researchPng, time, usd } from '@/lib/fo
 import { GradeChip, GradeDefinition, GradedAvatar } from '@/components/watch';
 import { MarketFindingShare, SaveResearchDraft, ShareDialog, TokenFindingShare } from './ShareDialog';
 import { plain } from '@shared/marks';
+import { haircutUrl } from '@shared/links';
 import { ControlsCard, MoveConfirmCard } from '@/components/checks';
 import { MemoryStrip } from '@/components/memory';
 import { HotPanel } from '@/components/hot';
@@ -530,6 +531,9 @@ function LongTailIntro() {
             <Button asChild size="sm">
               <Link to="/feed">Explore recorded state moves <ArrowRight /></Link>
             </Button>
+            {haircutUrl(location.hostname) && <Button asChild size="sm" variant="outline">
+              <a href={haircutUrl(location.hostname)!} target="_blank" rel="noreferrer">Quick Exit Check ($1,000 simulator) <ArrowRight /></a>
+            </Button>}
           </div>
         </div>
         <figure className="min-w-0 rounded-lg border border-white/20 bg-slate-950/85 px-3.5 py-3 sm:col-span-2 xl:col-span-1">

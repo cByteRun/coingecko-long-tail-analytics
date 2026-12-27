@@ -86,3 +86,8 @@ export function tokenLinks(mint: unknown, pool?: unknown, coingeckoId?: unknown)
     ...(cg ? [{ key: 'cg' as const, label: 'CoinGecko', short: 'Coin', href: cg, title: 'Coin page on CoinGecko', missing: null }] : []),
   ];
 }
+
+/** Public address of Haircut, the sale simulator split out of Token Pulse. Null until it is published. */
+const haircutPublic: string | null = null;
+/** Where the Quick Exit Check opens: the local copy next to a portless dev server, the public site otherwise. */
+export const haircutUrl = (hostname: string) => (hostname === 'token-pulse.localhost' ? 'http://haircut.localhost:1355' : haircutPublic);

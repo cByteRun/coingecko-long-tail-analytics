@@ -13,7 +13,8 @@ export function attributedPost(lines: string[], link: string) {
   const fits = (text: string) => xLength(text) <= xLimit;
   // Marks highlight snapshot values on screen; a post carries plain text.
   const text = [...lines.filter(Boolean).map(plain), xFooter].join('\n');
-  const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(link).hostname);
+  const { hostname } = new URL(link);
+  const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(hostname) || hostname.endsWith('.localhost');
   const linked = `${text}\n${link}`;
   return !isLocal && fits(linked) ? linked : text;
 }
