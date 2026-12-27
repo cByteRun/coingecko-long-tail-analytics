@@ -6,7 +6,7 @@
 
 On 2026-12-15 an agent checked all 252 snapshots in a stopped copy of local PGlite using the stored pool reserves and the [Liquidity Flow and Hot by liquidity rules](MATH_SPEC.md#liq-01). All 252 had stored states and reserve readings. All 215 snapshots with an observation in the 5–7 hour lookback contained qualifying hot pools and had both Inflow and Outflow. The other 37 lacked an observation in that window. The four available local backups supplied no additional dates. Snapshot 2259 at 16:49 UTC had 10 Inflow, 13 Outflow, 65 Steady and 10 qualifying hot pools among 64 backed pools. This audit used stored CoinGecko data and added no hand labels.
 
-`pnpm validate:snapshot` asks of one stored snapshot whether the dashboard says what the data says. Run it against a copy of the database: `PGLITE_DIR=<copy of data/pglite> pnpm validate:snapshot [--snapshot <id>] [--live]`. It exits with 1 when a check fails.
+`pnpm validate:snapshot` asks of one stored snapshot whether the dashboard says what the data says. It reads the snapshot store: `pnpm validate:snapshot [--snapshot <id>] [--live]`. It exits with 1 when a check fails.
 
 | Check | Passes when |
 | --- | --- |
@@ -75,10 +75,10 @@ Under v0.1 the same pair gave 466 of 497, with Declining 12 of 24: 11 returned t
 
 ## Move confirmation
 
-A move that flips back at the next snapshot is noise in the reading, not a change in the token. Every move between classified states is read against the token's next stored observation (rule in [Methodology](METHODOLOGY.md#move-confirmation)). Run against a copy of the database:
+A move that flips back at the next snapshot is noise in the reading, not a change in the token. Every move between classified states is read against the token's next stored observation (rule in [Methodology](METHODOLOGY.md#move-confirmation)):
 
 ```
-PGLITE_DIR=<copy> pnpm validate:moves
+pnpm validate:moves
 ```
 
 Whole history 2026-12-12 15:58 → 2026-12-13 14:36 UTC, states as recorded (v0.2 to v0.10 rules):
@@ -119,7 +119,7 @@ Does a [Liquidity Flow](POOL_ANALYTICS.md#liquidity-flow) reading say anything a
 
 **Why validate it.** Inflow is the reading a trader is most tempted to act on. If tokens with an Inflow faded as often as the rest, the label would be noise; if they faded more often, Inflow would mark a burst, not a base. The same check asks whether Outflow and LP removed come before fading, whether Golden holds once Golden states exist in the window, and whether the Exit Capacity of the reference position tells anything beyond the reserve itself.
 
-**Method.** `pnpm validate:flows` reads the running API over HTTP, so it never opens the database. Anchors every `--step` hours over the snapshots Market Pulse lists; at each anchor the flow is read against the snapshot nearest `liquidityFlow.hours` earlier with the functions the screens use, and the state against the snapshot nearest `--outcome` hours later. Faded: Declining, Zombie or Dormant later. Active: Golden, Alive or Reviving. Unread: missing or Unknown later, left out of `k of n`. A token is counted at each anchor it was read at, so the rows are token-readings, not tokens.
+**Method.** `pnpm validate:flows` reads the running API over HTTP, so it uses the stored snapshots the screens use. Anchors every `--step` hours over the snapshots Market Pulse lists; at each anchor the flow is read against the snapshot nearest `liquidityFlow.hours` earlier with the functions the screens use, and the state against the snapshot nearest `--outcome` hours later. Faded: Declining, Zombie or Dormant later. Active: Golden, Alive or Reviving. Unread: missing or Unknown later, left out of `k of n`. A token is counted at each anchor it was read at, so the rows are token-readings, not tokens.
 
 ### Results
 

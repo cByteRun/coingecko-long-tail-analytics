@@ -1,17 +1,17 @@
 /**
  * Move confirmation over the stored history: does a recorded move hold at the token's next observation?
  *
- *   PGLITE_DIR=<copy of data/pglite> node scripts/move-check.ts
+ *   node scripts/move-check.ts
  *
  * States as recorded, so a methodology change inside the history is not reapplied. See docs/VALIDATION_OBSERVATIONS.md#move-confirmation.
  */
-import { sql } from 'drizzle-orm';
-import { db } from '../server/db/client.ts';
 import { tally } from '../server/lifecycle/confirm.ts';
 import { moveChecks } from '../server/store.ts';
+import { timeline } from '../server/storage/store.ts';
 
-const database = await db();
-const [range] = (await database.execute<{ min: string; max: string }>(sql`select min(as_of), max(as_of) from snapshots`)).rows;
+const { snapshots } = await timeline();
+if (!snapshots.length) throw new Error('The snapshot store is empty.');
+const range = { min: new Date(snapshots[0].at).toISOString(), max: new Date(snapshots.at(-1)!.at).toISOString() };
 const checks = await moveChecks(new Date(0), new Date(range.max));
 const groups = new Map<string, typeof checks>();
 for (const check of checks) {

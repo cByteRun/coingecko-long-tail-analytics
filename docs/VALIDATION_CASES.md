@@ -17,19 +17,19 @@ A frozen case is one real observation kept with everything needed to recompute i
 | `holders` | `top_holders` rows (Analyst key) and the top-10 share from token info |
 | `tradeSample` | The pool's latest trades and how many minutes after the snapshot they were read |
 | `evidence` | GeckoTerminal pool, Solscan token, the five largest sampled trades with Solscan links, top-5 wallet share |
-| `stored` | State, rule code, score and reason written to the database at the snapshot, with its methodology version |
+| `stored` | State, rule code, score and reason stored at the snapshot, with its methodology version |
 | `expected` | The same fields, the Autopsy score and the Exit estimate under the current methodology |
 
 ### Commands
 
 ```bash
-PGLITE_DIR=<copy of data/pglite> pnpm validate:freeze 08 <mint> control "<question>" [snapshotId]
+pnpm validate:freeze 08 <mint> control "<question>" [snapshotId]
 pnpm validate:replay
 pnpm test
 pnpm validate:formats <mint> [apiBase]
 ```
 
-`validate:freeze` reads one token from the database and fetches its trades and holders through the shared CoinGecko client. Freeze within the snapshot interval so the trade sample belongs to the same moment. Point `PGLITE_DIR` at a copy of the database while the dev server is running. `pnpm test` fails when a template, parameter or rule changes any case output. After an intended change, `validate:replay --write` accepts the new output, and the diff goes into the [Log](VALIDATION_LOG.md#log). `validate:formats` runs against a running API.
+`validate:freeze` reads one token from the snapshot store and fetches its trades and holders through the shared CoinGecko client. Freeze within the snapshot interval so the trade sample belongs to the same moment. It can run beside the dev server. `pnpm test` fails when a template, parameter or rule changes any case output. After an intended change, `validate:replay --write` accepts the new output, and the diff goes into the [Log](VALIDATION_LOG.md#log). `validate:formats` runs against a running API.
 
 ### Cases
 

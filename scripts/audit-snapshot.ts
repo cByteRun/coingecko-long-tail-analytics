@@ -1,7 +1,7 @@
 /**
  * Snapshot audit: does every screen say what the stored snapshot says?
  *
- *   PGLITE_DIR=<copy of data/pglite> node scripts/audit-snapshot.ts [--snapshot <id>] [--live]
+ *   node scripts/audit-snapshot.ts [--snapshot <id>] [--live]
  *
  * 1. Rules. Every observation is classified again from its stored inputs, by the classifier and by an oracle written
  *    from the Methodology tables. Stored state, rule code, score and signals must agree with both.
@@ -13,18 +13,17 @@
  *    --live reads each one's pool again through the CoinGecko client and reports how far the snapshot has drifted.
  * Exit code 1 when a check fails. Record the result in docs/VALIDATION_OBSERVATIONS.md#snapshot-audit.
  */
-import { sql } from 'drizzle-orm';
 import { methodology as m, states } from '../shared/methodology.ts';
 import { plain } from '../shared/marks.ts';
 import type { Metrics, State, StateCode, TokenRow } from '../shared/types.ts';
-import { db } from '../server/db/client.ts';
+import { history as readHistory, snapshot as readSnapshot, timeline, tokens } from '../server/storage/store.ts';
 import { classify } from '../server/lifecycle/classify.ts';
 import { poolAge } from '../server/detectors/zombie.ts';
 import { rates } from '../server/copy/narratives.ts';
 import { pulse } from '../server/views/pulse.ts';
 import { rowRead, screener } from '../server/views/screener.ts';
 import { readReport, reportUpdate, withRead } from '../server/media/daily.ts';
-import { snapshotHistory } from '../server/store.ts';
+import { lifecycleMoves, snapshotHistory } from '../server/store.ts';
 import { oracleGrade, oracleState, rowProblems, textProblems } from './invariants.ts';
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -40,7 +39,6 @@ const verdict = (label: string, problems: string[], n?: number, limit = 8) => {
 };
 const iso = (date: Date | string) => new Date(date).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-const database = await db();
 const history = await snapshotHistory();
 const requested = arg('snapshot');
 const snapshot = requested ? history.find((item) => item.id === Number(requested)) ?? (await snapshotHistory(Number(requested)))[0] : history[0];
@@ -51,25 +49,31 @@ console.log(`# Snapshot audit · methodology ${m.version} · snapshot ${snapshot
 
 // ── 1. Rules ───────────────────────────────────────────────────────────────────────────────────────────────────
 section('1. States follow the rules');
-const stored = (await database.execute<{ mint: string; state: State; code: string | null; score: number; metrics: Metrics; pool_created_at: string | null }>(sql`
-  select s.mint, s.state, s.code, s.score, s.metrics, t.pool_created_at
-  from token_states s join tokens t using (mint) where s.snapshot_id = ${snapshot.id}`)).rows;
-const before = new Map((await database.execute<{ mint: string; state: State; code: StateCode | null; metrics: Metrics; reserve_high: number | null }>(sql`
-  select last.*, (select max((x.metrics->>'reserveUsd')::float8) from token_states x where x.mint = last.mint and x.as_of < ${asOf}
-    and x.as_of >= ${new Date(now - m.reserveWindowHours * 3600000)}) as reserve_high
-  from (select distinct on (mint) mint, state, code, metrics from token_states
-  where as_of < ${asOf} and mint in (select mint from token_states where snapshot_id = ${snapshot.id})
-  order by mint, as_of desc) last`)).rows.map((row) => [row.mint, row]));
+const [known, line] = [await tokens(), await timeline()];
+const stored = (await readSnapshot(snapshot.id))!.rows;
+const before = new Map<string, { state: State; code: StateCode | null; metrics: Metrics; reserveHigh: number | null }>();
+let thinned = 0;
+for (const { mint } of stored) {
+  const readings = line.readings(mint, now - 1);
+  if (!readings.length) continue;
+  const last = (await readHistory(mint)).readings.filter((reading) => reading.at < asOf.toISOString()).at(-1);
+  // The reading the snapshot classified against is no longer stored in full: the row cannot be replayed.
+  if (!last || Date.parse(last.at) !== readings.at(-1)!.t) { thinned++; continue; }
+  const reserves = readings.filter(({ t, reserve }) => t >= now - m.reserveWindowHours * 3600000 && reserve != null).map(({ reserve }) => reserve!);
+  before.set(mint, { state: last.state, code: last.code as StateCode | null, metrics: last.metrics, reserveHigh: reserves.length ? Math.max(...reserves) : null });
+}
+if (thinned) console.log(`      ${thinned} tokens have a thinned previous reading and are not replayed`);
 const replay: string[] = [];
 const oracle: string[] = [];
 for (const row of stored) {
   const previous = before.get(row.mint) ?? null;
-  const created = row.pool_created_at ? new Date(row.pool_created_at).toISOString() : null;
-  const again = classify(row.metrics, previous ? { state: previous.state, code: previous.code, reserveUsd: previous.metrics.reserveUsd, reserveHigh: previous.reserve_high, metrics: previous.metrics } : null, created, now);
+  if (!previous && line.readings(row.mint, now - 1).length) continue;
+  const created = known.get(row.mint)?.poolCreatedAt ?? null;
+  const again = classify(row.metrics, previous ? { state: previous.state, code: previous.code, reserveUsd: previous.metrics.reserveUsd, reserveHigh: previous.reserveHigh, metrics: previous.metrics } : null, created, now);
   if (again.state !== row.state || (row.code && again.code !== row.code) || again.score !== row.score) {
     replay.push(`${row.mint}: stored ${row.state}/${row.code}/${row.score}, rules give ${again.state}/${again.code}/${again.score}`);
   }
-  const expected = oracleState({ metrics: row.metrics, previous: previous ? { state: previous.state, code: previous.code, metrics: previous.metrics, reserveHigh: previous.reserve_high } : null, ageHours: poolAge(created, now), now });
+  const expected = oracleState({ metrics: row.metrics, previous: previous ? { state: previous.state, code: previous.code, metrics: previous.metrics, reserveHigh: previous.reserveHigh } : null, ageHours: poolAge(created, now), now });
   if (expected.state !== again.state || expected.code !== again.code) oracle.push(`${row.mint}: classifier ${again.code}, Methodology table ${expected.code}`);
 }
 verdict('stored state, code and score reproduce from stored inputs', replay, stored.length);
@@ -100,13 +104,10 @@ for (const scope of Object.keys(scopes) as (keyof typeof scopes)[]) {
     const into = view.brief.into.reduce((total, item) => total + item.count, 0);
     if (into !== view.brief.moved) counter.push(`${scope}: brief tiles add to ${into}, brief.moved ${view.brief.moved}`);
     const inView = new Set(list.map((row) => row.mint));
-    const moves = (await database.execute<{ mint: string; to_state: State }>(sql`
-      select distinct on (mint) mint, to_state from transitions
-      where as_of > ${new Date(view.brief.since)} and as_of <= ${asOf} and from_state <> 'Unknown' and to_state <> 'Unknown'
-      order by mint, as_of desc`)).rows.filter((move) => inView.has(move.mint));
+    const moves = (await lifecycleMoves(new Date(view.brief.since), asOf)).filter((move) => inView.has(move.mint));
     if (moves.length !== view.brief.moved) counter.push(`${scope}: brief.moved ${view.brief.moved}, transitions ${moves.length}`);
     for (const item of view.brief.into) {
-      const n = moves.filter((move) => move.to_state === item.state).length;
+      const n = moves.filter((move) => move.to === item.state).length;
       if (n !== item.count) counter.push(`${scope}: brief into ${item.state} ${item.count}, transitions ${n}`);
     }
     for (const move of view.transitions) {
@@ -114,7 +115,7 @@ for (const scope of Object.keys(scopes) as (keyof typeof scopes)[]) {
       if (!inView.has(move.mint)) counter.push(`${scope}: transition of ${move.symbol} outside the view`);
     }
     // A token that moved into a state and is in it now is what the Screener filter "state + recorded transition" lists.
-    const stillThere = moves.filter((move) => list.find((row) => row.mint === move.mint)?.state === move.to_state).length;
+    const stillThere = moves.filter((move) => list.find((row) => row.mint === move.mint)?.state === move.to).length;
     console.log(`      ${scope}: ${view.brief.moved} moves since ${iso(view.brief.since)}; ${stillThere} of ${moves.length} tokens are still in the state they moved into`);
   }
 }
@@ -207,7 +208,7 @@ for (const { label, row } of extremes) {
       const minutes = Math.round((Date.now() - now) / 60000);
       // Same previous observation as the snapshot had, so only the fresher pool reading differs.
       const prior = before.get(row.mint);
-      const state = classify(y, prior ? { state: prior.state, reserveUsd: prior.metrics.reserveUsd, reserveHigh: prior.reserve_high, metrics: prior.metrics } : null, row.poolCreatedAt, Date.now()).state;
+      const state = classify(y, prior ? { state: prior.state, reserveUsd: prior.metrics.reserveUsd, reserveHigh: prior.reserveHigh, metrics: prior.metrics } : null, row.poolCreatedAt, Date.now()).state;
       console.log(`  live after ${minutes} min: reserve ${change(x.reserveUsd, y.reserveUsd)}, vol24 ${change(x.volume.h24, y.volume.h24)}, trades24 ${change(x.trades.h24, y.trades.h24)}, wallets24 ${change(x.wallets.h24, y.wallets.h24)} → rules give ${state} now`);
     } catch (error) {
       drift.push(`${row.symbol}: ${(error as Error).message}`);

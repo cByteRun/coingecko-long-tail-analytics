@@ -1,1 +1,0 @@
-ALTER TABLE "token_states" ADD COLUMN "code" text;

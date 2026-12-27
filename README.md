@@ -98,7 +98,7 @@ Pool trades, holder observations, OHLCV and wallet balances support other readin
 
 ## 🚀 Run and check it in five minutes
 
-**No install:** open the [live app](https://token-pulse-blue.vercel.app/pulse). It runs the same code on Vercel with Neon Postgres, keeps the snapshot history since 2026-12-12 and takes a new CoinGecko snapshot every hour. The [How to use](https://token-pulse-blue.vercel.app/guide) screen walks through the daily routine.
+**No install:** open the [live app](https://token-pulse-blue.vercel.app/pulse). It runs the same code on Vercel without a database: each hourly CoinGecko snapshot ships as JSON files with a new deployment. The [How to use](https://token-pulse-blue.vercel.app/guide) screen walks through the daily routine.
 
 **Local run:** use **Ubuntu, Node.js 24 and pnpm 11.25.0**.
 
@@ -108,11 +108,13 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Set `COINGECKO_API` to an Analyst key in `.env` ([`.env.example`](.env.example)) for the full data path. Without a key, Token Pulse uses the rate-limited public GeckoTerminal API. Leave `DATABASE_URL` empty to store data in embedded Postgres (`data/pglite`).
+`pnpm dev:portless` serves the same app at `http://token-pulse.localhost:1355`.
+
+Set `COINGECKO_API` to an Analyst key in `.env` ([`.env.example`](.env.example)) for the full data path. Without a key, Token Pulse uses the rate-limited public GeckoTerminal API. Snapshots are stored as gzipped JSON in `data/store`. `pnpm store:pull` downloads the published history once the `snapshots` branch exists.
 
 | Time | Do | Check |
 | --- | --- | --- |
-| 0–2 min | Open [Market Pulse](https://token-pulse-blue.vercel.app/pulse) | Vite serves the UI on 5173 and proxies `/api` to Hono on 8787. On a clean database the first snapshot takes a few minutes |
+| 0–2 min | Open [Market Pulse](https://token-pulse-blue.vercel.app/pulse) | Vite serves the UI on 5173 and proxies `/api` to Hono on 8787. With an empty store the first snapshot takes a few minutes |
 | 2–3 min | Read **Hot by liquidity** and the two counts, then **Inspect transition** on the featured move | Token Autopsy pins the move. Read the decision strip, then open **The move and the market around it** under **Evidence** for the rule’s metric Before, At move and Now |
 | 3–4 min | Open [Wallet Check](https://token-pulse-blue.vercel.app/wallet) → **Try the public Pump.fun multisig** | The Risk board and each holding's state, Liquidity Flow and position against the pool |
 | 4–5 min | **Share this finding** in Autopsy | The PNG card and X draft carry the same values and CoinGecko attribution |
@@ -128,7 +130,11 @@ Moves start with the second snapshot. The local server uses `SNAPSHOT_INTERVAL_M
 | `pnpm forward:lock`, `pnpm forward:grade` | Lock states before their outcome, grade them after 24h and 48h ([Forward test](docs/VALIDATION_FORWARD.md#forward-test)) |
 | `pnpm validate:snapshot`, `validate:moves`, `validate:controls`, `validate:links`, `validate:formats <mint>` | Audits of a stored snapshot, move confirmation, control markets, external links of every token and one token across formats ([Validation ledger](docs/VALIDATION.md)) |
 
-Vercel uses `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET`, serves `web/dist`, routes `/api` to Hono and runs a daily fallback cron ([vercel.json](vercel.json)); the hourly snapshot comes from [GitHub Actions](.github/workflows/snapshot.yml), with a second slot at minute 47 to recover a missed run. Scheduled requests skip collection when the newest snapshot is less than 50 minutes old. Set the repository secrets `TOKEN_PULSE_URL` and `CRON_SECRET`.
+**Hosting.** The [hourly GitHub Actions job](.github/workflows/snapshot.yml) takes a snapshot, publishes the store to the `snapshots` branch and calls a Vercel Deploy Hook. The Vercel install step pulls the store, and the function serves it read-only ([vercel.json](vercel.json)). A second slot at minute 47 recovers a missed run and skips when the newest snapshot is less than 50 minutes old. To set it up:
+
+1. Publish the local store once: `pnpm store:push`.
+2. In Vercel, set `COINGECKO_API` and create a Deploy Hook for `main`.
+3. In GitHub, set the repository secrets `COINGECKO_API`, `VERCEL_DEPLOY_HOOK` and `TOKEN_PULSE_URL`.
 
 <a id="demo"></a>
 
@@ -189,7 +195,7 @@ Run `pnpm validate:proof` to rerun the test suite and regenerate the [JSON evide
 
 ## How CoinGecko API is used
 
-The [calculation map](docs/MATH_SPEC.md) traces these inputs to the published findings and the [validation matrix](docs/MATH_SPEC_VALIDATION.md) lists the checks. The [server client](server/coingecko.ts) uses the official TypeScript SDK with an Analyst key, or public GeckoTerminal endpoints without one. The browser calls only Hono. Upstream responses sit in a **server-side in-memory LRU** (2,000 entries, keyed by API mode, path and normalized query). Identical concurrent reads share one promise. The Analyst client overlaps up to four calls with starts paced at 150 ms or more apart. Public calls run one at a time, at least 2.6 seconds apart. **Persistent snapshots** (observations, transitions and reports) live in Postgres. Paths use `{solana}` for `/onchain/networks/solana`.
+The [calculation map](docs/MATH_SPEC.md) traces these inputs to the published findings and the [validation matrix](docs/MATH_SPEC_VALIDATION.md) lists the checks. The [server client](server/coingecko.ts) uses the official TypeScript SDK with an Analyst key, or public GeckoTerminal endpoints without one. The browser calls only Hono. Upstream responses sit in a **server-side in-memory LRU** (2,000 entries, keyed by API mode, path and normalized query). Identical concurrent reads share one promise. The Analyst client overlaps up to four calls with starts paced at 150 ms or more apart. Public calls run one at a time, at least 2.6 seconds apart. **Persistent snapshots** (observations, moves and reports) live in the JSON snapshot store. Paths use `{solana}` for `/onchain/networks/solana`.
 
 The shared client accepts market data only for Solana. Pool Megafilter and wallet balances require `networks=solana`. The Analyst quota command uses `/key` for account usage.
 
@@ -216,7 +222,7 @@ The shared client accepts market data only for Solana. Pool Megafilter and walle
 
 **Application and HTTP caching.** Shared snapshot JSON is fresh for 20 minutes on Vercel and two minutes in the browser, with a weak ETag. Public Token Autopsy evidence uses a two-minute edge TTL. Live snapshot queries poll every five minutes. Market Pulse requests a qualifying previous-visit window once per snapshot per tab while the query remains cached. The shell uses the smaller `/api/tokens?view=compact` projection. Personal windows and Wallet Check use `no-store`. CoinGecko attribution and the snapshot time appear on screens, cards and exports. [HTTP rules](docs/ARCHITECTURE.md#application-api)
 
-**Hosted database.** Use Neon's pooled connection string for `DATABASE_URL`. Hourly history uses a 350,000-state cap. The optional `HOSTED_DAILY_HISTORY=1` policy keeps at least 72 hours at full resolution and one complete snapshot per older UTC day within 35 days, subject to the cap. Run `pnpm storage:audit` to preview the affected rows and inspect relation sizes before enabling it. [Capacity audit and rollout](docs/CAPACITY.md#production-cost-optimizations)
+**Snapshot store.** Gzipped JSON files and one manifest, no database. A 6h or 24h comparison reads two snapshot files. Every snapshot is kept for 72 hours, then one per 6h up to 14 days, then one per day up to 35 days; state and reserve of every reading stay for the full 35 days. `pnpm storage:audit` checks the files and prints the 6h, 24h and 7-day pairs. [Storage](docs/ARCHITECTURE.md#storage) · [Sizes and limits](docs/CAPACITY.md)
 
 ## How Solana is used
 
@@ -242,7 +248,7 @@ The shared client accepts market data only for Solana. Pool Megafilter and walle
 
 ## 🧱 Architecture and documentation
 
-**Data flow.** CoinGecko → snapshot collector and lifecycle rules → Postgres → Hono API → React screens and server-rendered PNG cards.
+**Data flow.** CoinGecko → snapshot collector and lifecycle rules → JSON snapshot store → Hono API → React screens and server-rendered PNG cards.
 
 - [Product focus](docs/PRODUCT_FOCUS.md) · the question, the user, one visit in four questions
 - [Reading guide](docs/READING_GUIDE.md) · the key figures, where they appear and why two can differ

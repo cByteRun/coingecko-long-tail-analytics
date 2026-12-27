@@ -6,7 +6,13 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
-- **Production capacity** — `/api/tokens?view=compact` serves the shell's snapshot fields at 195 KB gzip versus 315 KB for `view=lite` on the 1,337-token audit snapshot. `pnpm cache:audit` compares local payloads and HTTP cache headers, and `pnpm storage:audit` previews daily pruning and measures relation sizes. `HOSTED_DAILY_HISTORY=1` keeps recent detail and one older snapshot per UTC day.
+- **Snapshot store commands** — `pnpm store:pull` and `pnpm store:push` download and publish the history on the `snapshots` branch, and `pnpm store:import` converts an earlier PGlite or Postgres history once.
+
+- **Named local URL** — `pnpm dev:portless` starts the API and the web app through portless at `http://token-pulse.localhost:1355`. `pnpm dev` still serves 5173.
+
+- **Quick Exit Check** — Market Pulse links to Haircut, the $1,000 sale simulator split out of Token Pulse. The button shows on the portless address and stays hidden elsewhere until Haircut has a public address.
+
+- **Production capacity** — `/api/tokens?view=compact` serves the shell's snapshot fields at 195 KB gzip versus 315 KB for `view=lite` on the 1,337-token audit snapshot. `pnpm cache:audit` compares local payloads and HTTP cache headers.
 
 - **CoinGecko source audit** — `pnpm validate:source` checks SHA-256 inputs and independently replays pool selection, reference Exit Capacity, wallet sides, liquidity changes first-read states, detector signals, trade samples, pool depth and F1 forward grades. A frozen source panel records later reads of the same eight pools and reports gaps in CoinGecko coverage.
 
@@ -20,6 +26,14 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **How to use Token Pulse** — a new `/guide` screen, opened from the top of the left rail and the top-bar menu: the five-step daily routine (Market Pulse, Lifecycle Feed, Token Autopsy, Wallet Check, share), what to filter in Token Screener when you hold or trade a token, a path for writers, the seven states, and the notice that readings are signals, not advice.
 
 ### Changed
+
+- **Breaking: snapshots are JSON files, not a database** — Token Pulse stores its history as gzipped JSON in `data/store` (`STORE_DIR`), and a hosted deployment ships with it. On the December 12–27 history a 1.4 GB database became 53 MB, and Market Pulse at an earlier snapshot opened in 0.9 s instead of 17.7 s in one local run. `DATABASE_URL`, `PGLITE_DIR`, `HOSTED_DAILY_HISTORY` and `CRON_SECRET` are no longer read.
+
+- **History retention** — every snapshot is stored in full for 72 hours, then one per 6h up to 14 days, then one per day up to 35 days, so older snapshots keep one about 6h and 24h before them. State and reserve of every reading stay for 35 days. Moves older than 35 days are dropped. `history.hotHours`, `history.slotHours` and `history.slotDays` replace `history.hostedRows` and `history.hostedHotHours`.
+
+- **Hosted collection** — GitHub Actions takes the hourly snapshot itself and starts a new deployment. A hosted deployment is read-only: writing a Daily Research edition there answers 403.
+
+- **`pnpm storage:audit`** — checks every store file against its checksum and prints sizes and the snapshots nearest 6h, 24h and 7 days back.
 
 - **Market Pulse introduction** — the default view pairs CoinGecko’s Pump.fun launch-day trading study with a two-observation lifecycle example. A replay shows the same pool losing reserve and the same sale taking up a larger share. The cropped demo artwork opens the walkthrough, and the comparison links to Lifecycle Feed, Token Screener and Wallet Check. The Vercel build includes the demo banner.
 
@@ -71,9 +85,11 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 - **Faster screens on slow CPUs** — the header art moves its glyphs with a transform instead of `left`, which had re-laid out the page on every frame (main-thread work while Market Pulse loads, 6× CPU slowdown: 6.1 s → 3.2 s). Number and time formatters are built once, Token Screener counts its presets once per data change, feed tiles share one pool and flow map, and off-screen feed tiles skip layout until scrolled to. Median blocking time from browser long tasks over three loads per build at 6× CPU slowdown and 10 Mbps on the same local API: Lifecycle Feed 2,147 → 1,622 ms, Daily Research 1,579 → 1,373 ms, Market Pulse 1,450 → 1,271 ms and Token Screener 4,182 → 2,419 ms. Token Screener requests both lists and had a later median largest paint (1,680 → 3,992 ms).
 - **Edge cache for shared reads** — on Vercel, snapshot reads without a visit time, watchlist or window carry `CDN-Cache-Control: public, s-maxage=60, stale-while-revalidate=3600`, so Vercel can serve them from the edge. The hourly workflow requests the default reads twice after each successful snapshot and production deployment.
-- **Neon startup** — an up-to-date database checks the latest applied migration with one SQL statement at startup. Previously Drizzle issued five statements, including two DDL checks and an empty transaction. A fresh or older schema still runs the migrations.
-
 ### Fixed
+
+- **Move counts over 24h and 48h** — Market Pulse and Token Screener count every recorded move. The query stopped at 5,000 moves: at the snapshot of 2026-12-19 07:48 UTC it counted 1,787 moves between classified states in 48h instead of 9,314.
+
+- **Wallet check on a named local URL** — the dev proxy sent the wrong host, so a wallet check through portless was refused. It works on both local addresses.
 
 - **Mobile hints** — tap an information or detector signal icon to keep its explanation open. Tap the icon again or tap outside to dismiss it.
 
@@ -116,6 +132,10 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **Daily Research card on Market Pulse** — the bookmark only stored the edition id and gave no feedback. **Save X draft** now saves the edition's X draft with its PNG to Saved drafts and turns into **Saved**, a link to them. The download icon, which printed Market Pulse, now downloads the research PNG.
 
 ### Removed
+
+- **Breaking: `GET /api/cron/snapshot`** — removed with its `vercel.json` cron. The GitHub Actions job collects instead.
+
+- **Breaking: `pnpm db:generate`** — removed with the SQL migrations.
 
 - **Breaking:** `GET /api/tokens/:mint` dropped the Autopsy `narrative` and `summary` fields. The recorded reason is available as `token.why`, the move reason as `lastMove.reason` and rule distances as `margins`.
 

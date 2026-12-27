@@ -1,18 +1,18 @@
 /**
  * State persistence: does a state still hold N hours later?
  *
- *   PGLITE_DIR=<copy of data/pglite> node scripts/persistence.ts [--hours 168] [--fill]
+ *   node scripts/persistence.ts [--hours 168] [--fill]
  *
  * Every token's stored history is reclassified under the current methodology, so both ends of a pair
  * use the same rules. The base is the latest snapshot that has a later snapshot at least `hours` after it.
  * A token missing from that later snapshot left the observed set: it is counted apart, never as a change.
+ * Reads the snapshots stored in full; `history` in shared/methodology.ts says which older ones are kept.
  * --fill writes d7_state and d7_as_of into due rows of validation/labels.csv and a `d7` field into due frozen cases.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { sql } from 'drizzle-orm';
 import { methodology } from '../shared/methodology.ts';
 import type { Metrics, State } from '../shared/types.ts';
-import { db } from '../server/db/client.ts';
+import { readManifest, snapshot as readSnapshot, tokens } from '../server/storage/store.ts';
 import { classify } from '../server/lifecycle/classify.ts';
 import { caseDir, readCases } from './cases.ts';
 
@@ -22,29 +22,24 @@ const fill = process.argv.includes('--fill');
 const states: State[] = ['Golden', 'Alive', 'Declining', 'Zombie', 'Dormant', 'Reviving', 'Unknown'];
 const hour = 3600000;
 
-const database = await db();
-const snapshots = (await database.execute<{ id: number; as_of: string; source: string }>(sql`select id, as_of, source from snapshots order by as_of`)).rows
-  .map((s) => ({ id: s.id, asOf: new Date(s.as_of).getTime(), source: s.source }));
-const rows = (await database.execute<{ mint: string; snapshot_id: number; as_of: string; state: State; metrics: Metrics; pool_created_at: string | null }>(sql`
-  select s.mint, s.snapshot_id, s.as_of, s.state, s.metrics, t.pool_created_at
-  from token_states s join tokens t using (mint) order by s.mint, s.as_of`)).rows;
+const snapshots = (await readManifest()).snapshots.map((s) => ({ id: s.id, asOf: Date.parse(s.asOf), source: s.source }));
+const known = await tokens();
 
 // Reclassify each token's history in order, so the previous state also follows the current rules.
 const history = new Map<string, Map<number, State>>();
-let last: { mint: string; state: State; reserveUsd: number | null; metrics: Metrics } | null = null;
-let reserves: { at: number; usd: number }[] = [];
-for (const row of rows) {
-  const at = new Date(row.as_of).getTime();
-  if ((last as { mint: string } | null)?.mint !== row.mint) reserves = [];
-  reserves = reserves.filter((r) => at - r.at <= methodology.reserveWindowHours * 3600000);
-  const reserveHigh = reserves.length ? Math.max(...reserves.map((r) => r.usd)) : null;
-  const previous = last?.mint === row.mint ? { state: last.state, reserveUsd: last.reserveUsd, reserveHigh, metrics: last.metrics } : null;
-  const created = row.pool_created_at ? new Date(row.pool_created_at).toISOString() : null;
-  const { state } = classify(row.metrics, previous, created, new Date(row.as_of).getTime());
-  if (!history.has(row.mint)) history.set(row.mint, new Map());
-  history.get(row.mint)!.set(row.snapshot_id, state);
-  last = { mint: row.mint, state, reserveUsd: row.metrics.reserveUsd, metrics: row.metrics };
-  if (row.metrics.reserveUsd != null) reserves.push({ at, usd: row.metrics.reserveUsd });
+const last = new Map<string, { state: State; metrics: Metrics; reserves: { at: number; usd: number }[] }>();
+for (const { id, asOf: at } of snapshots) {
+  for (const { mint, metrics } of (await readSnapshot(id))!.rows) {
+    const before = last.get(mint);
+    const reserves = (before?.reserves ?? []).filter((r) => at - r.at <= methodology.reserveWindowHours * hour);
+    const reserveHigh = reserves.length ? Math.max(...reserves.map((r) => r.usd)) : null;
+    const previous = before ? { state: before.state, reserveUsd: before.metrics.reserveUsd, reserveHigh, metrics: before.metrics } : null;
+    const { state } = classify(metrics, previous, known.get(mint)?.poolCreatedAt ?? null, at);
+    if (!history.has(mint)) history.set(mint, new Map());
+    history.get(mint)!.set(id, state);
+    if (metrics.reserveUsd != null) reserves.push({ at, usd: metrics.reserveUsd });
+    last.set(mint, { state, metrics, reserves });
+  }
 }
 
 const iso = (time: number) => new Date(time).toISOString().replace(/:\d\d\.\d+Z$/, ' UTC').replace('T', ' ');

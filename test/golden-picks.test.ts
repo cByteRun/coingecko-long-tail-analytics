@@ -1,21 +1,18 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { methodology as m } from '../shared/methodology.ts';
 import type { State } from '../shared/types.ts';
 import { holdPicks, holdSummary, type HoldRow } from '../server/lifecycle/retention.ts';
+import { writeStored, replaceFile, manifestPath } from '../server/storage/files.ts';
+import { emptyManifest } from '../server/storage/format.ts';
+import { Timeline } from '../server/storage/timeline.ts';
+import { useTemporaryStore } from './helpers.ts';
 
 /**
- * Golden retention runs in SQL on the server (`goldenPicks`) and in JS here (`holdPicks`). Both must pick the same
- * readings. Synthetic, illustrative readings on a throwaway embedded database, with the edge values of every check.
+ * Golden retention on a screen reads the stored timeline (`goldenPicks`); `holdPicks` reads plain rows. Both must pick the
+ * same readings. Synthetic, illustrative readings in a throwaway store, with the edge values of every check.
  */
-const directory = mkdtempSync(join(tmpdir(), 'golden-sql-'));
-process.env.PGLITE_DIR = directory;
-delete process.env.DATABASE_URL;
-const { db } = await import('../server/db/client.ts');
+useTemporaryStore();
 const { goldenPicks } = await import('../server/store.ts');
-const { tokenStates } = await import('../server/db/schema.ts');
 
 const h = 3600000;
 const start = Date.parse('2026-12-01T00:00:00Z');
@@ -39,24 +36,21 @@ for (let token = 0; token < 120; token++) {
   }
 }
 
-beforeAll(async () => {
-  const database = await db();
-  for (let index = 0; index < rows.length; index += 200) {
-    await database.insert(tokenStates).values(rows.slice(index, index + 200).map((row) => ({
-      snapshotId: 1, mint: row.mint, asOf: new Date(row.t), state: row.state, score: 0, signals: [], why: '',
-      metrics: { reserveUsd: row.reserve } as never,
-    })));
-  }
-});
-afterAll(() => rmSync(directory, { recursive: true, force: true }));
+const line = new Timeline();
+for (const t of [...new Set(rows.map((row) => row.t))].sort((a, b) => a - b)) {
+  line.add({ id: line.snapshots.length + 1, at: t, methodology: null, trending: null }, rows.filter((row) => row.t === t).map(({ mint, state, reserve }) => ({ mint, state, reserve })), []);
+}
+const manifest = emptyManifest();
+manifest.files.timeline = await writeStored('timeline', line);
+await replaceFile(manifestPath(), JSON.stringify(manifest));
 
 describe('goldenPicks', () => {
-  it('picks the same readings in SQL as the JS rule, at every horizon', async () => {
+  it('picks the same readings from the store as from plain rows, at every horizon', async () => {
     for (const hours of [0, 24, 48, 200]) {
       const until = new Date(start + hours * h);
-      const js = holdSummary(holdPicks(rows.filter((row) => row.t <= until.getTime())), 's');
-      const sql = holdSummary(await goldenPicks(until), 's');
-      expect(sql).toEqual(js);
+      const plain = holdSummary(holdPicks(rows.filter((row) => row.t <= until.getTime())), 's');
+      const stored = holdSummary(await goldenPicks(until), 's');
+      expect(stored).toEqual(plain);
     }
     const all = holdSummary(await goldenPicks(new Date(start + 200 * h)), 's').groups;
     expect([all.golden.n, all.other.n, all.goldenHigh.n, all.otherHigh.n].every((n) => n > 0)).toBe(true);

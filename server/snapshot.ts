@@ -1,12 +1,10 @@
 import { methodology as m } from '../shared/methodology.ts';
 import { coingeckoImage } from '../shared/icons.ts';
-import { eq, inArray, sql } from 'drizzle-orm';
 import { cg, solana, sourceMode, trackCoinGeckoRequests } from './coingecko.ts';
-import { db } from './db/client.ts';
-import { pruneHistory } from './db/history.ts';
-import { packSignals } from './db/signal-storage.ts';
+import type { StoredInfo, StoredState, StoredToken } from './storage/format.ts';
+import { packSignals } from './storage/signals.ts';
+import { history, infoRead, timeline, tokens, writeStore, type Draft, type NewSnapshot } from './storage/store.ts';
 import { dataChanged } from './store.ts';
-import { snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
 import { classify, type PriorMetrics } from './lifecycle/classify.ts';
 import { poolAge, scoreOf, zombieSignals } from './detectors/zombie.ts';
 import { readGolden } from './golden-read.ts';
@@ -51,28 +49,40 @@ async function launchSamples() {
   return { found, errors };
 }
 
-async function enrichInfo(limit: number) {
-  const database = await db();
-  const pendingRows = await database.select({ mint: tokens.mint, launchpad: tokens.launchpad }).from(tokens)
-    .where(sql`${tokens.infoAt} is null`).orderBy(sql`${tokens.firstSeenAt} desc`).limit(limit);
-  for (const row of pendingRows) {
+/** CoinGecko token info for the newest tokens that have none yet: sector, holders, links and a missing image. */
+async function readInfo(known: Iterable<StoredToken>, limit: number) {
+  const read = await infoRead();
+  const pending = [...known].filter((token) => !read[token.mint])
+    .sort((a, b) => (a.firstSeenAt < b.firstSeenAt ? 1 : -1)).slice(0, limit);
+  const found = new Map<string, { info: StoredInfo; sector?: string; image?: string }>();
+  for (const { mint, launchpad } of pending) {
+    const at = new Date().toISOString();
     try {
-      const { data } = await cg(`${solana}/tokens/${row.mint}/info`, {}, 6 * 3600000);
+      const { data } = await cg(`${solana}/tokens/${mint}/info`, {}, 6 * 3600000);
       const a = data?.attributes ?? {};
       const categories: string[] = a.categories ?? [];
-      await database.update(tokens).set({
-        sector: sectorOf(categories, row.launchpad),
-        infoAt: new Date(),
-        info: {
+      found.set(mint, {
+        sector: sectorOf(categories, launchpad),
+        info: { at, info: {
           categories, description: a.description ?? null, holders: a.holders ?? null, gtScore: a.gt_score ?? null,
           websites: a.websites ?? [],
           coingeckoId: a.coingecko_coin_id ?? null,
-        },
+        } },
         ...(a.image_url && a.image_url !== 'missing.png' ? { image: coingeckoImage(a.image_url) } : {}),
-      }).where(sql`${tokens.mint} = ${row.mint}`);
+      });
     } catch {
-      await database.update(tokens).set({ infoAt: new Date() }).where(sql`${tokens.mint} = ${row.mint}`);
+      found.set(mint, { info: { at, info: null } });
     }
+  }
+  return found;
+}
+async function enrich(draft: Draft, found: Awaited<ReturnType<typeof readInfo>>) {
+  const [known, info] = [await draft.tokens(), await draft.info()];
+  for (const [mint, { info: read, sector, image }] of found) {
+    const token = known.get(mint);
+    if (!token) continue;
+    info[mint] = read;
+    known.set(mint, { ...token, sector: sector ?? token.sector, image: image ?? token.image });
   }
 }
 
@@ -82,7 +92,7 @@ export function takeSnapshot() {
 }
 
 async function collect(usage: { requests: number }) {
-  const database = await db();
+  const [known, line] = await Promise.all([tokens(), timeline()]);
   const pro = sourceMode() === 'pro';
   const now = new Date();
   const errors: string[] = [];
@@ -112,26 +122,20 @@ async function collect(usage: { requests: number }) {
   // Half of the remaining budget keeps young tokens current, the other half revisits the tokens read longest ago,
   // so every known token is observed again and states can be compared over days.
   const budget = pro ? 900 : 120;
-  // The ordering runs in the database, so only the chosen pools leave it instead of every known token.
-  const list = (mints: string[]) => sql.join(mints.map((mint) => sql`${mint}`), sql`, `);
-  const unseen = seen.size ? sql`t.mint not in (${list([...seen.keys()])})` : sql`true`;
-  const tracked = [...trackedMints()].filter((mint) => !seen.has(mint));
-  const chosen = new Map<string, { mint: string; pool: string }>();
-  const take = (rows: { mint: string; pool: string }[], limit: number) => {
-    for (const row of rows) {
+  const chosen = new Map<string, StoredToken>();
+  const take = (list: (StoredToken | undefined)[], limit: number) => {
+    for (const token of list) {
       if (chosen.size >= limit) break;
-      chosen.set(row.mint, row);
+      if (token && !seen.has(token.mint)) chosen.set(token.mint, token);
     }
   };
-  if (tracked.length) take((await database.execute<{ mint: string; pool: string }>(sql`select t.mint, t.pool from tokens t where t.mint in (${list(tracked)})`)).rows, budget);
+  take([...trackedMints()].map((mint) => known.get(mint)), budget);
   const young = chosen.size + Math.ceil((budget - chosen.size) / 2);
-  take((await database.execute<{ mint: string; pool: string }>(sql`
-    select t.mint, t.pool from tokens t where ${unseen} order by t.first_seen_at desc, t.mint limit ${young}`)).rows, young);
+  const byMint = (a: StoredToken, b: StoredToken) => (a.mint < b.mint ? -1 : 1);
+  take([...known.values()].sort((a, b) => (a.firstSeenAt === b.firstSeenAt ? byMint(a, b) : a.firstSeenAt < b.firstSeenAt ? 1 : -1)), young);
   // Never observed first, then the longest since the last observation.
-  take((await database.execute<{ mint: string; pool: string }>(sql`
-    select t.mint, t.pool from tokens t
-    left join lateral (select s.as_of from token_states s where s.mint = t.mint order by s.as_of desc limit 1) last on true
-    where ${unseen} order by last.as_of asc nulls first, t.mint limit ${budget}`)).rows, budget);
+  const lastRead = (token: StoredToken) => line.tokens.get(token.mint)?.at.at(-1) ?? -1;
+  take([...known.values()].sort((a, b) => lastRead(a) - lastRead(b) || byMint(a, b)), budget);
   const stale = [...chosen.values()];
   for (let index = 0; index < stale.length; index += 30) {
     const batch = stale.slice(index, index + 30);
@@ -144,23 +148,13 @@ async function collect(usage: { requests: number }) {
   if (!seen.size) throw new Error(`Snapshot failed: ${errors.join('; ') || 'no pools returned'}`);
 
   const mints = [...seen.keys()];
-  const existing = new Map((await database.select({ mint: tokens.mint, sources: tokens.sources })
-    .from(tokens).where(inArray(tokens.mint, mints))).map((row) => [row.mint, row.sources]));
   const previous = new Map<string, { state: State; code: StateCode | null; metrics: PriorMetrics; reserveHigh: number | null }>();
-  const windowStart = new Date(now.getTime() - m.reserveWindowHours * 3600000);
-  for (let index = 0; index < mints.length; index += 500) {
-    const chunk = mints.slice(index, index + 500);
-    const list = sql.join(chunk.map((mint) => sql`${mint}`), sql`, `);
-    const result = await database.execute<{ mint: string; state: State; code: StateCode | null; metrics: PriorMetrics; reserve_high: number | null }>(sql`
-      select last.mint, last.state, last.code, high.reserve_high, jsonb_build_object(
-        'reserveUsd', last.metrics->'reserveUsd', 'golden', last.metrics->'golden',
-        'volume', jsonb_build_object('h6', last.metrics->'volume'->'h6', 'h24', last.metrics->'volume'->'h24'),
-        'wallets', jsonb_build_object('h6', last.metrics->'wallets'->'h6', 'h24', last.metrics->'wallets'->'h24')
-      ) as metrics from
-        (select distinct on (mint) mint, state, code, metrics from token_states where mint in (${list}) order by mint, as_of desc) last
-      left join (select mint, max((metrics->>'reserveUsd')::float8) as reserve_high from token_states
-        where mint in (${list}) and as_of >= ${windowStart} group by mint) high on high.mint = last.mint`);
-    for (const row of result.rows) previous.set(row.mint, { state: row.state, code: row.code, metrics: row.metrics, reserveHigh: row.reserve_high == null ? null : Number(row.reserve_high) });
+  const windowStart = now.getTime() - m.reserveWindowHours * 3600000;
+  for (const mint of mints) {
+    const last = (await history(mint)).readings.at(-1);
+    if (!last) continue;
+    const reserves = line.readings(mint).filter(({ t, reserve }) => t >= windowStart && reserve != null).map(({ reserve }) => reserve!);
+    previous.set(mint, { state: last.state, code: last.code as StateCode | null, metrics: last.metrics, reserveHigh: reserves.length ? Math.max(...reserves) : null });
   }
 
   // Golden reads (Analyst key): hold reads for setups and Golden tokens, setup reads for candidates. Stored with the metrics.
@@ -171,57 +165,43 @@ async function collect(usage: { requests: number }) {
   errors.push(...golden.errors);
   for (const [mint, evidence] of golden.evidence) seen.get(mint)!.observation.metrics.golden = evidence;
 
-  const tokenRows: (typeof tokens.$inferInsert)[] = [];
-  const stateRows: Omit<typeof tokenStates.$inferInsert, 'snapshotId'>[] = [];
-  const transitionRows: (typeof transitions.$inferInsert)[] = [];
+  const tokenRows: StoredToken[] = [];
+  const rows: StoredState[] = [];
+  const moves: NewSnapshot['moves'] = [];
   for (const [mint, { observation: o, sources, rank }] of seen) {
-    const oldSources = existing.get(mint) ?? [];
     tokenRows.push({
-      mint, pool: o.pool, symbol: o.symbol, name: o.name, image: o.image, dex: o.dex, launchpad: launchpadOf(mint, o.dex),
-      poolCreatedAt: o.poolCreatedAt ? new Date(o.poolCreatedAt) : null, firstSeenAt: now, sources: [...new Set([...oldSources, ...sources])],
+      mint, pool: o.pool, symbol: o.symbol, name: o.name, image: o.image, dex: o.dex, launchpad: launchpadOf(mint, o.dex), sector: 'Unclassified',
+      poolCreatedAt: o.poolCreatedAt ? new Date(o.poolCreatedAt).toISOString() : null, firstSeenAt: now.toISOString(), sources: [...sources],
     });
     const before = previous.get(mint);
     const result = classify(o.metrics, before ? { state: before.state, code: before.code, reserveUsd: before.metrics.reserveUsd, reserveHigh: before.reserveHigh, metrics: before.metrics } : null,
       o.poolCreatedAt, now.getTime(), `${mint}|${now.toISOString()}`);
-    stateRows.push({
-      mint, asOf: now, state: result.state, score: result.score, trendingRank: rank,
+    rows.push({
+      mint, state: result.state, score: result.score, trendingRank: rank,
       // The main pool is stored with the metrics, so a later read can tell a pool change from a market change.
       signals: packSignals(result.signals), metrics: { ...o.metrics, pool: o.pool }, code: result.code, why: result.why,
     });
     if (before && before.state !== result.state) {
-      transitionRows.push({ mint, asOf: now, fromState: before.state, toState: result.state, reason: result.why });
+      moves.push({ mint, from: before.state, to: result.state, reason: result.why });
     }
   }
-  // One statement per 200 tokens. An existing image is kept; a missing one is filled from this observation.
-  for (let index = 0; index < tokenRows.length; index += 200) {
-    await database.insert(tokens).values(tokenRows.slice(index, index + 200)).onConflictDoUpdate({
-      target: tokens.mint,
-      set: { pool: sql`excluded.pool`, dex: sql`excluded.dex`, sources: sql`excluded.sources`, image: sql`coalesce(${tokens.image}, excluded.image)` },
-      setWhere: sql`(${tokens.pool}, ${tokens.dex}, ${tokens.sources}, ${tokens.image})
-        is distinct from (excluded.pool, excluded.dex, excluded.sources, coalesce(${tokens.image}, excluded.image))`,
-    });
+  const observed = new Map(known);
+  for (const token of tokenRows) {
+    const before = known.get(token.mint);
+    // The first name, sector and image stay; the main pool and the lists the token was found in follow the observation.
+    observed.set(token.mint, before ? { ...before, pool: token.pool, dex: token.dex, image: before.image ?? token.image, sources: [...new Set([...before.sources, ...token.sources])] } : token);
   }
-  // The snapshot, its states and its transitions appear together, so no reader sees a snapshot without its rows.
+  const info = await readInfo(observed.values(), pro ? 80 : 6);
+  // The snapshot, its moves and its tokens are published by one manifest, so no reader sees a snapshot without its rows.
   const payload = { trending: trending.found.map((pool) => pool.mint), requests: usage.requests, errors, methodology: m.version, goldenReads: golden.reads };
-  const snapshot = await database.transaction(async (tx) => {
-    const [created] = await tx.insert(snapshots).values({
-      asOf: now, source: sourceMode(), payload,
-    }).returning({ id: snapshots.id });
-    for (let index = 0; index < stateRows.length; index += 200) {
-      await tx.insert(tokenStates).values(stateRows.slice(index, index + 200).map((row) => ({ ...row, snapshotId: created.id })));
-    }
-    if (transitionRows.length) await tx.insert(transitions).values(transitionRows);
-    return created;
+  const id = await writeStore(async (draft) => {
+    const stored = await draft.tokens();
+    // An icon found while the snapshot was read is kept.
+    for (const { mint } of tokenRows) stored.set(mint, { ...observed.get(mint)!, image: stored.get(mint)?.image ?? observed.get(mint)!.image });
+    await enrich(draft, info);
+    return draft.addSnapshot({ asOf: now, source: sourceMode(), payload, rows, moves });
   });
-  await dataChanged();
-  await pruneHistory(database, !!process.env.DATABASE_URL?.trim(), process.env.HOSTED_DAILY_HISTORY === '1');
-
-  await enrichInfo(pro ? 80 : 6);
+  dataChanged();
   await ensureDailyReport();
-  if (usage.requests !== payload.requests) {
-    await database.update(snapshots).set({ payload: { ...payload, requests: usage.requests } }).where(eq(snapshots.id, snapshot.id));
-  }
-  // Sectors, names and images filled by enrichment.
-  await dataChanged();
-  return { id: snapshot.id, asOf: now.toISOString(), tokens: seen.size, transitions: transitionRows.length, requests: usage.requests, errors };
+  return { id, asOf: now.toISOString(), tokens: seen.size, transitions: moves.length, requests: usage.requests, errors };
 }

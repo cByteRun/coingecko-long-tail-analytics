@@ -5,11 +5,11 @@ import { etag } from 'hono/etag';
 import { timing } from 'hono/timing';
 import { z } from 'zod';
 import { CoinGeckoError } from './coingecko.ts';
-import { DatabaseUnavailable } from './db/client.ts';
+import { StoreUnavailable, storeWritable } from './storage/files.ts';
 import { dexMapShare, editionFindingShare, marketShare, moveConfirmationShare, researchCard, researchPost, researchThread, survivalAgeShare, survivalShare, tokenShare } from './media/card.ts';
 import { marketShareTopics, researchPng, researchShareTopics, tokenShareTopics, type MarketShareTopic, type ResearchShareTopic, type TokenShareTopic } from '../shared/share.ts';
 import { createReport, editionLaunchpads, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
-import { latestSnapshot, rowsOf } from './store.ts';
+import { rowsOf } from './store.ts';
 import { takeSnapshot } from './snapshot.ts';
 import { NotFound, tokenChart } from './views/autopsy.ts';
 import { readFileSync } from 'node:fs';
@@ -94,7 +94,7 @@ app.use('/api/*', async (c, next) => {
 // A repeated read of an unchanged snapshot answers 304 without the body. Weak, because the body may be compressed.
 app.use('/api/*', etag({ weak: true }));
 // Snapshot reads first check the shared data version, so caches of this instance never outlive a write elsewhere.
-// Icons are left out: one page asks for dozens, and their image is read from the database by the route itself.
+// Icons are left out: one page asks for dozens, and their image is read from the store by the route itself.
 app.use('/api/*', async (c, next) => {
   if (c.req.method === 'GET' && snapshotReadPath.test(c.req.path) && !c.req.path.endsWith('/icon')) await syncReads();
   await next();
@@ -439,30 +439,19 @@ app.get('/api/research/:id/card.png', async (c) => {
 /** Writes are allowed from the app's own origin only. */
 app.post('/api/research', async (c) => {
   if (!sameOrigin(c.req.header('origin'), c.req.url)) return c.json({ error: 'Open Token Pulse on its own origin.' }, 403);
+  // A hosted deployment serves the editions it was shipped with; collection writes new ones.
+  if (!storeWritable()) return c.json({ error: 'Editions are written with the hourly snapshot.' }, 403);
   const report = await createReport();
   return report ? c.json(report, 201) : c.json({ error: 'No snapshot yet.' }, 409);
 });
 app.post('/api/snapshots/refresh', async (c) => {
   if (!sameOrigin(c.req.header('origin'), c.req.url)) return c.json({ error: 'Open Token Pulse on its own origin.' }, 403);
-  // A hosted deployment collects on its cron only, so a visitor cannot spend the API key on collection.
-  if (process.env.VERCEL) return c.json({ error: 'Snapshots run on the hourly schedule.' }, 403);
+  // A hosted deployment does not collect, so a visitor cannot spend the API key on collection.
+  if (!storeWritable()) return c.json({ error: 'Snapshots run on the hourly schedule.' }, 403);
   if (!limiters.refresh.take('refresh')) return c.json({ error: 'A snapshot ran recently. Try again later.' }, 429);
   const result = await takeSnapshot();
   void warmReads();
   return c.json(result);
-});
-app.get('/api/cron/snapshot', async (c) => {
-  const secret = process.env.CRON_SECRET;
-  if (!secret && process.env.VERCEL) return c.json({ error: 'Set CRON_SECRET to enable the hosted schedule.' }, 503);
-  if (secret && c.req.header('authorization') !== `Bearer ${secret}`) return c.json({ error: 'Unauthorized.' }, 401);
-  // The second scheduled attempt only collects if the first did not leave a recent observation.
-  if (c.req.query('scheduled') === '1') {
-    const latest = await latestSnapshot();
-    if (latest && Date.now() - latest.asOf.getTime() < 50 * 60000) {
-      return c.json({ skipped: true, id: latest.id, asOf: latest.asOf.toISOString() });
-    }
-  }
-  return c.json(await takeSnapshot());
 });
 
 // Wallet Check: the address travels in the body, so it stays out of URLs, logs and browser history. Nothing is stored.
@@ -488,8 +477,8 @@ app.onError((error, c) => {
   if (error instanceof NotFound) return c.json({ error: error.message }, 404);
   if (error instanceof WalletUnavailable) return c.json({ error: error.message }, error.status as 429 | 502 | 503);
   console.error(error);
-  if (error instanceof DatabaseUnavailable) {
-    return c.json({ error: 'Snapshot database is temporarily unavailable. Try again shortly.' }, 503);
+  if (error instanceof StoreUnavailable) {
+    return c.json({ error: 'Stored snapshots are temporarily unavailable. Try again shortly.' }, 503);
   }
   if (error instanceof CoinGeckoError) {
     if (error.status === 429) return c.json({ error: 'CoinGecko rate limit reached. Try again in a minute.' }, 429);

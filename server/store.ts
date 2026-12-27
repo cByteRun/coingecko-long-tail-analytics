@@ -1,140 +1,125 @@
-import { and, desc, eq, getTableColumns, lte, sql } from 'drizzle-orm';
 import { methodology } from '../shared/methodology.ts';
-import type { ExitLevel, Meta, Metrics, OutcomeTable, Sector, Source, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
-import { unpackSignals } from './db/signal-storage.ts';
+import type { ExitLevel, Meta, Metrics, OutcomeTable, Sector, State, StateCode, TokenRow, Transition } from '../shared/types.ts';
+import { unpackSignals } from './storage/signals.ts';
 import { cleanArchivedEvidence, legacyCode, stateReason, stateShort, transitionDetail, type TransitionMetrics } from './copy/narratives.ts';
 import { format, slot, type Slot } from './copy/render.ts';
 import { poolAge, zombieSignals } from './detectors/zombie.ts';
-import { moveCheck, type MoveCheck, type MoveTally } from './lifecycle/confirm.ts';
-import type { HoldPick } from './lifecycle/retention.ts';
+import { moveCheck, tally, type MoveCheck, type MoveTally } from './lifecycle/confirm.ts';
+import { holdPick, type HoldPick } from './lifecycle/retention.ts';
+import { probeExit } from './exit.ts';
 import { sourceMode } from './coingecko.ts';
-import { db } from './db/client.ts';
-import { eventEvidence, snapshots, tokens, tokenStates, transitions } from './db/schema.ts';
+import type { StoredEvidence, StoredMove } from './storage/format.ts';
+import { storeWritable, writeStored } from './storage/files.ts';
+import { evidence, history, movesOn, readManifest, snapshot as readSnapshot, timeline, tokens, writeStore } from './storage/store.ts';
 import { invalidateReads, readCache } from './read-cache.ts';
+
+/** The questions screens ask of the snapshot store. The files behind them are in server/storage, docs/ARCHITECTURE.md#storage. */
+
+const hour = 3600000;
+const iso = (time: number) => new Date(time).toISOString();
+const classified = (move: { from: State; to: State }) => move.from !== 'Unknown' && move.to !== 'Unknown';
 
 export interface SnapshotRef { id: number; asOf: Date; source: string }
 
+/** Snapshots stored in full, newest first. */
+async function stored(): Promise<SnapshotRef[]> {
+  return (await readManifest()).snapshots.map(({ id, asOf, source }) => ({ id, asOf: new Date(asOf), source })).reverse();
+}
+
 export async function latestSnapshot(): Promise<SnapshotRef | null> {
-  const database = await db();
-  const [row] = await database.select({ id: snapshots.id, asOf: snapshots.asOf, source: snapshots.source })
-    .from(snapshots).orderBy(desc(snapshots.asOf)).limit(1);
-  return row ?? null;
+  return (await stored())[0] ?? null;
 }
 
 /**
- * Version of the stored data that screens read: the `data_version` sequence, moved by every write that changes them, with
- * the newest snapshot. Each instance compares it on a read and drops its caches when it moved, so an instance that did
- * not write still serves the new data on its next request.
+ * Version of the stored data that screens read, with the newest snapshot. Every write moves it, so a server that did not
+ * write drops its caches on the next request.
  */
 export async function dataVersion(): Promise<string> {
-  const database = await db();
-  const { rows: [row] } = await database.execute<{ version: string; latest: number | null }>(sql`
-    select (select case when is_called then last_value else 0 end from data_version)::text as version, (select id from snapshots order by as_of desc limit 1) as latest`);
-  return `${row?.version ?? 0}|${row?.latest ?? 0}`;
+  const { version, snapshots } = await readManifest();
+  return `${version}|${snapshots.at(-1)?.id ?? 0}`;
 }
 
-/** Record a write that changes what screens show: move the shared version and drop this instance's caches. */
-export async function dataChanged() {
-  const database = await db();
-  await database.execute(sql`select nextval('data_version')`);
-  invalidateReads();
-}
+/** After a write that changes what screens show: drop this server's caches. */
+export const dataChanged = invalidateReads;
 
+/** The newest snapshots stored in full, or the one with this ID. */
 export async function snapshotHistory(id?: number): Promise<SnapshotRef[]> {
-  const database = await db();
-  return database.select({ id: snapshots.id, asOf: snapshots.asOf, source: snapshots.source }).from(snapshots)
-    .where(sql`exists (select 1 from token_states s where s.snapshot_id = ${snapshots.id}) ${id === undefined ? sql`` : sql`and ${snapshots.id} = ${id}`}`)
-    .orderBy(desc(snapshots.asOf)).limit(id === undefined ? 96 : 1);
+  const list = await stored();
+  return id === undefined ? list.slice(0, 96) : list.filter((item) => item.id === id);
 }
 
-/** Snapshots with stored states after `from` up to and including `until`: the denominator of a run's snapshot count. */
+/** Snapshots taken after `from` up to and including `until`: the denominator of a run's snapshot count. */
 export async function snapshotsTaken(from: Date, until: Date): Promise<number> {
-  const database = await db();
-  const [row] = await database.select({ n: sql<number>`count(*)::int` }).from(snapshots)
-    .where(sql`${snapshots.asOf} > ${from} and ${snapshots.asOf} <= ${until} and exists (select 1 from token_states s where s.snapshot_id = ${snapshots.id})`);
-  return Number(row?.n ?? 0);
+  return (await timeline()).snapshots.filter(({ at }) => at > from.getTime() && at <= until.getTime()).length;
 }
 
 /** The methodology version recorded with the snapshot taken at `asOf`; null for snapshots taken before versions were recorded. */
 export async function snapshotVersion(asOf: Date): Promise<string | null> {
-  const database = await db();
-  const [row] = await database.select({ payload: snapshots.payload }).from(snapshots).where(eq(snapshots.asOf, asOf)).limit(1);
-  return row?.payload?.methodology ?? null;
+  return (await timeline()).snapshots.find(({ at }) => at === asOf.getTime())?.methodology ?? null;
 }
 
 /** Evidence stored with a move, or null. */
 export async function storedEvidence(mint: string, moveAt: Date) {
-  const database = await db();
-  const [row] = await database.select().from(eventEvidence).where(and(eq(eventEvidence.mint, mint), eq(eventEvidence.moveAt, moveAt))).limit(1);
-  return row ?? null;
+  const row = await evidence(mint, moveAt.toISOString());
+  return row && { ...row, readAt: new Date(row.readAt) };
 }
 
-/** Keeps the first read after a move; a later read never replaces it. */
-export async function storeEvidence(row: typeof eventEvidence.$inferInsert) {
-  const database = await db();
-  await database.insert(eventEvidence).values(row).onConflictDoNothing();
+/** Keeps the first read after a move; a later read never replaces it. A hosted deployment keeps none: its files are fixed. */
+export async function storeEvidence(row: StoredEvidence) {
+  const key = `${row.mint}|${row.moveAt}`;
+  if (!storeWritable() || (await readManifest()).evidence[key]) return;
+  await writeStore(async (draft) => {
+    draft.manifest.evidence[key] ??= await writeStored(`evidence/${row.mint}-${Date.parse(row.moveAt)}`, row);
+  });
 }
+
+const nearest = <T extends { asOf: Date }>(list: T[], target: number): T | null =>
+  [...list].sort((a, b) => Math.abs(a.asOf.getTime() - target) - Math.abs(b.asOf.getTime() - target) || a.asOf.getTime() - b.asOf.getTime())[0] ?? null;
 
 /** Snapshot closest to the target time among snapshots at least `minAgeMs` older than the reference. */
-export async function snapshotNear(target: Date, reference: Date, minAgeMs = 3600000): Promise<SnapshotRef | null> {
-  const database = await db();
-  const result = await database.execute<{ id: number; as_of: string; source: string }>(sql`
-    select id, as_of, source from snapshots where as_of <= ${new Date(reference.getTime() - minAgeMs)}
-      and exists (select 1 from token_states s where s.snapshot_id = snapshots.id)
-    order by abs(extract(epoch from (as_of - ${target}::timestamptz))), as_of, id limit 1`);
-  const row = result.rows[0];
-  return row ? { id: row.id, asOf: new Date(row.as_of), source: row.source } : null;
+export async function snapshotNear(target: Date, reference: Date, minAgeMs = hour): Promise<SnapshotRef | null> {
+  return nearest((await stored()).filter(({ asOf }) => asOf.getTime() <= reference.getTime() - minAgeMs), target.getTime());
 }
+
+/** The snapshot nearest `hours` before `asOf`, within `toleranceHours`: the earlier side of a 6h or 24h comparison. */
+const pairOf = (list: SnapshotRef[], asOf: Date, hours: number, toleranceHours: number) => nearest(
+  list.filter((item) => Math.abs(asOf.getTime() - item.asOf.getTime() - hours * hour) <= toleranceHours * hour), asOf.getTime() - hours * hour);
 
 /** Most recent earlier snapshot with a classified token whose pool reserve is readable against its nearest baseline. */
 export async function previousLiquiditySnapshot(asOf: Date): Promise<number | undefined> {
-  const database = await db();
   const { hours, toleranceHours } = methodology.liquidityFlow;
-  const { rows: [row] } = await database.execute<{ id: number }>(sql`
-    with recent as (
-      select id, as_of from snapshots where as_of < ${asOf}
-        and exists (select 1 from token_states where snapshot_id = snapshots.id)
-      order by as_of desc, id desc limit 96
-    )
-    select recent.id from recent
-    join lateral (
-      select id from snapshots
-      where as_of between recent.as_of - (${hours + toleranceHours} * interval '1 hour')
-        and recent.as_of - (${hours - toleranceHours} * interval '1 hour')
-        and exists (select 1 from token_states where snapshot_id = snapshots.id)
-      order by abs(extract(epoch from (as_of - (recent.as_of - ${hours} * interval '1 hour')))), as_of, id limit 1
-    ) baseline on true
-    where exists (
-      select 1 from token_states current_read
-      join token_states earlier_read on earlier_read.snapshot_id = baseline.id and earlier_read.mint = current_read.mint
-      join tokens on tokens.mint = current_read.mint
-      where current_read.snapshot_id = recent.id and current_read.state <> 'Unknown'
-        and current_read.metrics->>'reserveUsd' is not null and (earlier_read.metrics->>'reserveUsd')::float8 > 0
-        and coalesce(current_read.metrics->>'pool', tokens.pool) = coalesce(earlier_read.metrics->>'pool', tokens.pool)
-    )
-    order by recent.as_of desc, recent.id desc limit 1`);
-  return row?.id;
+  const [list, known] = await Promise.all([stored(), tokens()]);
+  for (const candidate of list.filter((item) => item.asOf < asOf).slice(0, 96)) {
+    const baseline = pairOf(list, candidate.asOf, hours, toleranceHours);
+    if (!baseline) continue;
+    const [now, then] = await Promise.all([readSnapshot(candidate.id), readSnapshot(baseline.id)]);
+    const earlier = new Map(then!.rows.map((row) => [row.mint, row]));
+    const readable = now!.rows.some((row) => {
+      const before = earlier.get(row.mint);
+      const pool = known.get(row.mint)?.pool;
+      return !!before && row.state !== 'Unknown' && row.metrics.reserveUsd != null && before.metrics.reserveUsd! > 0
+        && (row.metrics.pool ?? pool) === (before.metrics.pool ?? pool);
+    });
+    if (readable) return candidate.id;
+  }
 }
 
 /** The snapshot taken at an exact time, and how many snapshots were stored after it. */
 export async function snapshotAt(asOf: Date) {
-  const database = await db();
-  const result = await database.execute<{ id: number; as_of: string; source: string; later: number }>(sql`
-    select id, as_of, source, (select count(*)::int from snapshots later where later.as_of > snapshots.as_of) as later
-    from snapshots where as_of = ${asOf} limit 1`);
-  const row = result.rows[0];
-  return row ? { id: row.id, asOf: new Date(row.as_of), source: row.source, later: Number(row.later) } : null;
+  const at = asOf.getTime();
+  const [list, { snapshots }] = await Promise.all([stored(), timeline()]);
+  const found = snapshots.find((item) => item.at === at);
+  return found ? { id: found.id, asOf: new Date(at), source: list.find((item) => item.id === found.id)?.source ?? '', later: snapshots.filter((item) => item.at > at).length } : null;
 }
 
 export async function meta(snapshot: SnapshotRef | null): Promise<Meta> {
-  const database = await db();
-  const [{ count }] = await database.select({ count: sql<number>`count(*)::int` }).from(snapshots);
+  const { taken } = await readManifest();
   return {
     asOf: snapshot?.asOf.toISOString() ?? null,
     snapshotId: snapshot?.id,
     source: sourceMode(),
-    snapshots: count,
-    collecting: count < 2,
+    snapshots: taken,
+    collecting: taken < 2,
     methodology: methodology.version,
   };
 }
@@ -151,41 +136,33 @@ export async function rowsOf(snapshotId: number, until?: Date): Promise<Snapshot
 }
 
 async function loadRows(snapshotId: number, until?: Date): Promise<SnapshotRow[]> {
-  const database = await db();
-  const { info: _info, infoAt: _infoAt, ...metadata } = getTableColumns(tokens);
-  const last = database.select({ fromState: transitions.fromState, toState: transitions.toState, asOf: transitions.asOf })
-    .from(transitions)
-    .where(and(eq(transitions.mint, tokenStates.mint), until ? lte(transitions.asOf, until) : undefined))
-    .orderBy(desc(transitions.asOf)).limit(1).as('last_move');
-  const rows = await database.select({
-    state: getTableColumns(tokenStates), token: metadata,
-    change: { fromState: last.fromState, toState: last.toState, asOf: last.asOf },
-  })
-    .from(tokenStates).innerJoin(tokens, eq(tokens.mint, tokenStates.mint)).leftJoinLateral(last, sql`true`)
-    .where(eq(tokenStates.snapshotId, snapshotId));
-  return rows.map(({ state: s, token: t, change }) => {
+  const [snapshot, known, line] = await Promise.all([readSnapshot(snapshotId), tokens(), timeline()]);
+  if (!snapshot) return [];
+  return snapshot.rows.flatMap((s) => {
+    const t = known.get(s.mint);
+    if (!t) return [];
+    const change = line.lastMove(s.mint, until?.getTime());
     const row: TokenRow = {
       mint: t.mint, pool: t.pool, symbol: t.symbol, name: t.name, image: t.image, dex: t.dex, launchpad: t.launchpad,
-      sector: t.sector as Sector, poolCreatedAt: t.poolCreatedAt?.toISOString() ?? null, firstSeenAt: t.firstSeenAt.toISOString(),
-      sources: t.sources as Source[], trendingRank: s.trendingRank, metrics: s.metrics as Metrics, state: s.state as State,
-      previousState: (change?.fromState ?? null) as State | null, changedAt: change?.asOf?.toISOString() ?? null,
+      sector: t.sector as Sector, poolCreatedAt: t.poolCreatedAt, firstSeenAt: t.firstSeenAt,
+      sources: t.sources, trendingRank: s.trendingRank, metrics: s.metrics, state: s.state,
+      previousState: change?.from ?? null, changedAt: change ? iso(change.at) : null,
       score: s.score, signals: unpackSignals(s.signals), code: 'STATE_ALIVE', why: cleanArchivedEvidence(s.why), reason: '',
     };
     row.code = (s.code as StateCode | null) ?? legacyCode(row);
     // Rows stored before codes were persisted get their reason from the templates too.
-    if (!s.code) row.signals = zombieSignals(row.metrics, undefined, poolAge(row.poolCreatedAt, s.asOf.getTime()));
-    if (!s.code) row.why = stateReason({ ...row, previousState: null }, `${row.mint}|${s.asOf.toISOString()}`) || row.why;
+    if (!s.code) row.signals = zombieSignals(row.metrics, undefined, poolAge(row.poolCreatedAt, Date.parse(snapshot.asOf)));
+    if (!s.code) row.why = stateReason({ ...row, previousState: null }, `${row.mint}|${snapshot.asOf}`) || row.why;
     row.reason = stateShort(row);
-    return { ...row, transitionTo: (change?.toState ?? null) as State | null };
+    return [{ ...row, transitionTo: change?.to ?? null }];
   });
 }
 
+/** The newest snapshot stored in full that holds this token. */
 export async function latestTokenSnapshot(mint: string): Promise<SnapshotRef | null> {
-  const database = await db();
-  const [row] = await database.select({ id: snapshots.id, asOf: snapshots.asOf, source: snapshots.source })
-    .from(tokenStates).innerJoin(snapshots, eq(snapshots.id, tokenStates.snapshotId))
-    .where(eq(tokenStates.mint, mint)).orderBy(desc(tokenStates.asOf)).limit(1);
-  return row ?? null;
+  const [list, line] = await Promise.all([stored(), timeline()]);
+  const read = new Set(line.readings(mint).map(({ t }) => t));
+  return list.find((item) => read.has(item.asOf.getTime())) ?? null;
 }
 
 /** Before-and-after values of the metrics the lifecycle rules read, for a transition. A pair with a missing side is left out. */
@@ -201,142 +178,104 @@ function metricPairs(before: TransitionMetrics, after: TransitionMetrics, before
     .map(([label, a, b]) => ({ label, before: format(a), after: format(b) }));
 }
 
-/** `classified` keeps moves between two classified states: a first classification out of Unknown, or a fall into it, is a data gap, not a lifecycle move. */
-export async function recentTransitions(limit: number, since?: Date, mint?: string, until?: Date, classified = false): Promise<Transition[]> {
-  const database = await db();
-  const result = await database.execute<{
-    mint: string; from_state: State; to_state: State; as_of: string; reason: string;
-    symbol: string; name: string; image: string | null; pool_created_at: string | null;
-    metrics: TransitionMetrics | null; score: number | null;
-    before_at: string | null; before_metrics: TransitionMetrics | null; before_score: number | null;
-  }>(sql`
-    select tr.mint, tr.from_state, tr.to_state, tr.as_of, tr.reason, t.symbol, t.name, t.image, t.pool_created_at,
-      current.metrics, current.score, previous.as_of as before_at, previous.metrics as before_metrics, previous.score as before_score
-    from transitions tr join tokens t on t.mint = tr.mint
-    left join lateral (
-      select ${transitionMetrics} as metrics, score from token_states s where s.mint = tr.mint and s.as_of = tr.as_of limit 1
-    ) current on true
-    left join lateral (
-      select as_of, ${transitionMetrics} as metrics, score from token_states s where s.mint = tr.mint and s.as_of < tr.as_of order by s.as_of desc limit 1
-    ) previous on true
-    where ${since ? sql`tr.as_of >= ${since}` : sql`true`} and ${mint ? sql`tr.mint = ${mint}` : sql`true`}
-      and ${until ? sql`tr.as_of <= ${until}` : sql`true`}
-      and ${classified ? sql`tr.from_state <> 'Unknown' and tr.to_state <> 'Unknown'` : sql`true`}
-    order by tr.as_of desc limit ${limit}`);
-  return result.rows.map((row) => ({
-    mint: row.mint, symbol: row.symbol, name: row.name, image: row.image, from: row.from_state, to: row.to_state,
-    at: new Date(row.as_of).toISOString(), reason: cleanArchivedEvidence(row.reason),
-    detail: transitionDetail(row.from_state, row.to_state, new Date(row.as_of).toISOString(), cleanArchivedEvidence(row.reason),
-      row.before_at && row.before_metrics && row.before_score != null
-        ? { at: new Date(row.before_at).toISOString(), metrics: row.before_metrics, score: row.before_score } : null,
-      row.metrics && row.score != null ? { metrics: row.metrics, score: row.score } : null),
-    marketCapUsd: row.metrics?.marketCapUsd ?? row.metrics?.fdvUsd ?? null, volume24h: row.metrics?.volume?.h24 ?? null,
-    poolCreatedAt: row.pool_created_at ? new Date(row.pool_created_at).toISOString() : null,
-    changes: row.before_metrics && row.metrics && row.before_score != null && row.score != null
-      ? metricPairs(row.before_metrics, row.metrics, row.before_score, row.score) : [],
-  }));
+/** Moves newest first, read day by day, or from one token's history. */
+async function* storedMoves(since: number, until: number, mint?: string): AsyncGenerator<StoredMove> {
+  // Newest snapshot first; the moves of one snapshot keep their stored order (the sort is stable).
+  const newest = (moves: StoredMove[]) => moves.filter(inside).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const inside = (move: StoredMove) => Date.parse(move.at) >= since && Date.parse(move.at) <= until;
+  if (mint) { yield* newest((await history(mint)).moves); return; }
+  for (const day of Object.keys((await readManifest()).moves).sort().reverse()) {
+    if (Date.parse(day) > until || Date.parse(day) + 24 * hour <= since) continue;
+    yield* newest(await movesOn(day));
+  }
 }
 
-const transitionMetrics = sql`jsonb_build_object(
-  'reserveUsd', s.metrics->'reserveUsd', 'marketCapUsd', s.metrics->'marketCapUsd', 'fdvUsd', s.metrics->'fdvUsd',
-  'volume', jsonb_build_object('h6', s.metrics->'volume'->'h6', 'h24', s.metrics->'volume'->'h24'),
-  'trades', jsonb_build_object('h24', s.metrics->'trades'->'h24'),
-  'wallets', jsonb_build_object('h6', s.metrics->'wallets'->'h6', 'h24', s.metrics->'wallets'->'h24')
-)`;
+/** `classified` keeps moves between two classified states: a first classification out of Unknown, or a fall into it, is a data gap, not a lifecycle move. */
+export async function recentTransitions(limit: number, since?: Date, mint?: string, until?: Date, onlyClassified = false): Promise<Transition[]> {
+  const known = await tokens();
+  const list: Transition[] = [];
+  for await (const move of storedMoves(since?.getTime() ?? 0, until?.getTime() ?? Infinity, mint)) {
+    if (list.length >= limit) break;
+    const token = known.get(move.mint);
+    if (!token || (onlyClassified && !classified(move))) continue;
+    const { before, now } = move;
+    const reason = cleanArchivedEvidence(move.reason);
+    list.push({
+      mint: move.mint, symbol: token.symbol, name: token.name, image: token.image, from: move.from, to: move.to, at: move.at, reason,
+      detail: transitionDetail(move.from, move.to, move.at, reason, before, now),
+      marketCapUsd: now?.metrics.marketCapUsd ?? now?.metrics.fdvUsd ?? null, volume24h: now?.metrics.volume.h24 ?? null,
+      poolCreatedAt: token.poolCreatedAt,
+      changes: before && now ? metricPairs(before.metrics, now.metrics, before.score, now.score) : [],
+    });
+  }
+  return list;
+}
 
 export async function screenerTransitionCounts(since: Date, until?: Date) {
-  const database = await db();
-  const recent = database.select({
-    fromState: transitions.fromState,
-    toState: transitions.toState,
-  }).from(transitions).where(sql`${transitions.asOf} >= ${since} and ${until ? sql`${transitions.asOf} <= ${until}` : sql`true`}`)
-    .orderBy(desc(transitions.asOf)).limit(5000).as('recent');
-  const [counts] = await database.select({
-    total: sql<number>`count(*)::int`,
-    reviving: sql<number>`(count(*) filter (where ${recent.fromState} = 'Zombie' and ${recent.toState} = 'Reviving'))::int`,
-    classified: sql<number>`(count(*) filter (where ${recent.fromState} <> 'Unknown' and ${recent.toState} <> 'Unknown'))::int`,
-  }).from(recent);
-  return counts;
+  const moves = (await timeline()).moves().filter((move) => move.at >= since.getTime() && move.at <= (until?.getTime() ?? Infinity));
+  return {
+    total: moves.length,
+    reviving: moves.filter((move) => move.from === 'Zombie' && move.to === 'Reviving').length,
+    classified: moves.filter(classified).length,
+  };
 }
 
 /** The latest move per token between two classified states in a window, for the Market Pulse daily brief. */
 export async function lifecycleMoves(since: Date, until: Date, mints?: string[]) {
   if (mints?.length === 0) return [];
-  const database = await db();
-  const result = await database.execute<{ mint: string; from_state: State; to_state: State; as_of: string; reason: string }>(sql`
-    select distinct on (mint) mint, from_state, to_state, as_of, reason from transitions
-    where as_of > ${since} and as_of <= ${until} and from_state <> 'Unknown' and to_state <> 'Unknown'
-      ${mints ? sql`and mint in (${sql.join(mints.map((mint) => sql`${mint}`), sql`, `)})` : sql``}
-    order by mint, as_of desc`);
-  return result.rows.map((row) => ({ mint: row.mint, from: row.from_state, to: row.to_state, at: new Date(row.as_of).toISOString(), reason: cleanArchivedEvidence(row.reason) }));
+  const wanted = mints && new Set(mints);
+  const latest = new Map<string, { mint: string; from: State; to: State; at: string; reason: string }>();
+  for await (const move of storedMoves(since.getTime() + 1, until.getTime())) {
+    if (!classified(move) || latest.has(move.mint) || (wanted && !wanted.has(move.mint))) continue;
+    latest.set(move.mint, { mint: move.mint, from: move.from, to: move.to, at: move.at, reason: cleanArchivedEvidence(move.reason) });
+  }
+  return [...latest.values()].sort((a, b) => (a.mint < b.mint ? -1 : 1));
 }
 
 /** Each mint's stored observation nearest `target`, within `toleranceMs` of it: the earlier reading of a Liquidity Flow. */
 export async function observationsNear(mints: string[], target: Date, toleranceMs: number): Promise<Map<string, { asOf: Date; metrics: Metrics }>> {
-  if (!mints.length) return new Map();
-  const database = await db();
-  const list = sql.join(mints.map((mint) => sql`${mint}`), sql`, `);
-  const result = await database.execute<{ mint: string; as_of: string; metrics: Metrics }>(sql`
-    select distinct on (mint) mint, as_of, metrics from token_states
-    where mint in (${list}) and as_of between ${new Date(target.getTime() - toleranceMs)} and ${new Date(target.getTime() + toleranceMs)}
-    order by mint, abs(extract(epoch from (as_of - ${target}::timestamptz)))`);
-  return new Map(result.rows.map((row) => [row.mint, { asOf: new Date(row.as_of), metrics: row.metrics }]));
+  const found = new Map<string, { asOf: Date; metrics: Metrics }>();
+  if (!mints.length) return found;
+  const distance = (item: SnapshotRef) => Math.abs(item.asOf.getTime() - target.getTime());
+  const wanted = new Set(mints);
+  for (const item of (await stored()).filter((ref) => distance(ref) <= toleranceMs).sort((a, b) => distance(a) - distance(b))) {
+    for (const row of (await readSnapshot(item.id))!.rows) {
+      if (wanted.has(row.mint) && !found.has(row.mint)) found.set(row.mint, { asOf: item.asOf, metrics: row.metrics });
+    }
+  }
+  return found;
 }
 
+/** A token's readings with full metrics, oldest first: those of the snapshots stored in full, and its last one. */
 export async function tokenHistory(mint: string) {
-  const database = await db();
-  return database.select({ asOf: tokenStates.asOf, state: tokenStates.state, metrics: tokenStates.metrics, score: tokenStates.score, code: tokenStates.code })
-    .from(tokenStates).where(eq(tokenStates.mint, mint)).orderBy(tokenStates.asOf);
+  return (await history(mint)).readings.map((row) => ({ ...row, asOf: new Date(row.at) }));
 }
 
-/**
- * The picked reading of each token for Golden retention, by the rule of `holdPicks` in lifecycle/retention.ts, applied
- * inside the database: only the picks leave it, never the history. Same inputs as the JS rule: the stored Golden state,
- * the reserve read as float8, the first later reading at least `goldenHold.hours` on and within the tolerance.
- */
+/** A token's state at every snapshot of the last `history.days`, oldest first, also at the thinned ones. */
+export async function stateReadings(mint: string, until: Date): Promise<{ asOf: Date; state: State }[]> {
+  return (await timeline()).readings(mint, until.getTime()).map(({ t, state }) => ({ asOf: new Date(t), state }));
+}
+
+/** The picked reading of each token for Golden retention, by `holdPick` in lifecycle/retention.ts. */
 export async function goldenPicks(until: Date): Promise<HoldPick[]> {
-  const database = await db();
-  const span = methodology.goldenHold.hours * 3600000;
-  const tolerance = methodology.goldenHold.toleranceHours * 3600000;
-  const probe = methodology.positionProbeUsd;
-  const high = (column: string) => sql.raw(`coalesce(${column} > 0 and ${probe}::float8 / ${column} <= ${methodology.exit.high}::float8, false)`);
-  const result = await database.execute<{ golden: boolean; high: boolean; held: boolean; n: number }>(sql`
-    with alive as (
-      select mint, as_of, state, (metrics->>'reserveUsd')::float8 as reserve
-      from token_states where state in ('Alive', 'Golden') and as_of <= ${until}
-    ), readable as (
-      select a.mint, a.as_of, a.reserve, nxt.state in ('Alive', 'Golden') as held, a.state = 'Golden' as golden
-      from alive a
-      join lateral (
-        select n.state, n.as_of from token_states n
-        where n.mint = a.mint and n.as_of >= a.as_of + ${span} * interval '1 millisecond' and n.as_of <= ${until}
-        order by n.as_of limit 1
-      ) nxt on nxt.as_of <= a.as_of + ${span + tolerance} * interval '1 millisecond'
-    ), pick as (
-      select distinct on (mint) golden, reserve, held from readable order by mint, golden desc, as_of
-    )
-    select golden, ${high('reserve')} as high, held, count(*)::int as n from pick group by 1, 2, 3`);
-  return result.rows.flatMap((row) => Array.from({ length: Number(row.n) }, () => ({ golden: !!row.golden, high: !!row.high, held: !!row.held })));
+  const line = await timeline();
+  const picks: HoldPick[] = [];
+  for (const mint of line.tokens.keys()) {
+    const pick = holdPick(line.readings(mint, until.getTime()));
+    if (pick) picks.push(pick);
+  }
+  return picks;
 }
 
 /**
  * What came next, docs/METHODOLOGY.md#decision-strip: for every token and state, its first stored reading in that state
  * up to `strip.outcomeHours` before `until`, paired with its first reading at least `strip.outcomeHours` later and within
- * `strip.outcomeToleranceHours` of it. Counted inside the database by earlier state and later state; tokens are not weighted
- * by how often they were read. Cached per `until`, since stored history before it does not change.
+ * `strip.outcomeToleranceHours` of it. Counted by earlier state, depth band and later state; tokens are not weighted
+ * by how often they were read. Cached per data version and `until`.
  */
 export type OutcomePair = { from: State; band: ExitLevel; to: State; n: number; since: string | null };
-const outcomeCache = new Map<number, Promise<OutcomePair[]>>();
-export function stateOutcomes(until: Date) {
-  const key = until.getTime();
-  let entry = outcomeCache.get(key);
-  if (!entry) {
-    entry = loadOutcomes(until).catch((error) => { outcomeCache.delete(key); throw error; });
-    if (outcomeCache.size > 8) outcomeCache.delete(outcomeCache.keys().next().value!);
-    outcomeCache.set(key, entry);
-  }
-  return entry;
-}
+const outcomes = readCache<OutcomePair[]>(8, 30 * 60_000);
+export const stateOutcomes = (until: Date) => outcomes(String(until.getTime()), () => loadOutcomes(until.getTime()));
 
 /** The outcome table screens ship: what came next by first-reading state and depth band, with its earliest reading. */
 export async function outcomeTable(until: Date): Promise<OutcomeTable> {
@@ -348,39 +287,31 @@ export async function outcomeTable(until: Date): Promise<OutcomeTable> {
   };
 }
 
-async function loadOutcomes(until: Date): Promise<OutcomePair[]> {
-  const database = await db();
-  const span = methodology.strip.outcomeHours * 3600000;
-  const tolerance = methodology.strip.outcomeToleranceHours * 3600000;
-  const probe = methodology.positionProbeUsd;
-  // Depth band of the first reading: the `positionProbeUsd` reference position against the stored reserve, as Exit Capacity reads it.
-  const band = sql.raw(`case when f.reserve is null or f.reserve <= 0 then 'Unknown' when ${probe}::float8 / f.reserve <= ${methodology.exit.high}::float8 then 'High'
-    when ${probe}::float8 / f.reserve <= ${methodology.exit.medium}::float8 then 'Medium' else 'Low' end`);
-  const result = await database.execute<{ from_state: State; band: ExitLevel; to_state: State; n: number; since: string | null }>(sql`
-    with first as (
-      select distinct on (mint, state) mint, state, as_of, (metrics->>'reserveUsd')::float8 as reserve from token_states
-      where as_of <= ${new Date(until.getTime() - span)} order by mint, state, as_of
-    )
-    select f.state as from_state, ${band} as band, nxt.state as to_state, count(*)::int as n, min(f.as_of) as since
-    from first f
-    join lateral (
-      select n.state, n.as_of from token_states n
-      where n.mint = f.mint and n.as_of >= f.as_of + ${span} * interval '1 millisecond' and n.as_of <= ${until}
-      order by n.as_of limit 1
-    ) nxt on nxt.as_of <= f.as_of + ${span + tolerance} * interval '1 millisecond'
-    group by 1, 2, 3`);
-  return result.rows.map((row) => ({ from: row.from_state, band: row.band, to: row.to_state, n: Number(row.n), since: row.since ? new Date(row.since).toISOString() : null }));
+async function loadOutcomes(until: number): Promise<OutcomePair[]> {
+  const span = methodology.strip.outcomeHours * hour;
+  const tolerance = methodology.strip.outcomeToleranceHours * hour;
+  const line = await timeline();
+  const counts = new Map<string, OutcomePair & { first: number }>();
+  for (const mint of line.tokens.keys()) {
+    const seen = new Set<State>();
+    for (const { t, state, reserve } of line.readings(mint, until - span)) {
+      if (seen.has(state)) continue;
+      seen.add(state);
+      const next = line.next(mint, t + span - 1, until);
+      if (!next || next.t > t + span + tolerance) continue;
+      // Depth band of the first reading: the `positionProbeUsd` reference position against the stored reserve, as Exit Capacity reads it.
+      const band = probeExit(reserve).level;
+      const key = `${state}|${band}|${next.state}`;
+      const pair = counts.get(key);
+      if (pair) { pair.n++; pair.first = Math.min(pair.first, t); } else counts.set(key, { from: state, band, to: next.state, n: 1, since: null, first: t });
+    }
+  }
+  return [...counts.values()].sort((a, b) => (a.from + a.band + a.to < b.from + b.band + b.to ? -1 : 1)).map(({ first, ...pair }) => ({ ...pair, since: iso(first) }));
 }
 
-/** Sum of a metric over trending tokens for every snapshot in a window. */
+/** Sum of reserve and volume over trending tokens for every snapshot in a window. */
 export async function trendingSeries(since: Date) {
-  const database = await db();
-  const result = await database.execute<{ as_of: string; reserve: number; volume: number }>(sql`
-    select s.as_of, sum(coalesce((s.metrics->>'reserveUsd')::float8, 0)) as reserve,
-      sum(coalesce((s.metrics->'volume'->>'h24')::float8, 0)) as volume
-    from token_states s where s.trending_rank is not null and s.as_of >= ${since}
-    group by s.as_of order by s.as_of`);
-  return result.rows.map((row) => ({ t: new Date(row.as_of).getTime(), reserve: Number(row.reserve), volume: Number(row.volume) }));
+  return (await timeline()).snapshots.flatMap(({ at, trending }) => (trending && at >= since.getTime() ? [{ t: at, ...trending }] : []));
 }
 
 /**
@@ -389,38 +320,22 @@ export async function trendingSeries(since: Date) {
  */
 export async function moveChecks(since: Date, until: Date, mints?: string[]): Promise<{ mint: string; from: State; to: State; at: string; check: MoveCheck; nextAt: string | null }[]> {
   if (mints?.length === 0) return [];
-  const database = await db();
-  const result = await database.execute<{ mint: string; from_state: State; to_state: State; as_of: string; next_state: State | null; next_at: string | null }>(sql`
-    select tr.mint, tr.from_state, tr.to_state, tr.as_of, nxt.state as next_state, nxt.as_of as next_at from transitions tr
-    left join lateral (
-      select state, as_of from token_states s where s.mint = tr.mint and s.as_of > tr.as_of and s.as_of <= ${until} order by s.as_of limit 1
-    ) nxt on true
-    where tr.as_of > ${since} and tr.as_of <= ${until} and tr.from_state <> 'Unknown' and tr.to_state <> 'Unknown'
-      ${mints ? sql`and tr.mint in (${sql.join(mints.map((mint) => sql`${mint}`), sql`, `)})` : sql``}`);
-  return result.rows.map((row) => ({
-    mint: row.mint, from: row.from_state, to: row.to_state, at: new Date(row.as_of).toISOString(), check: moveCheck(row.from_state, row.to_state, row.next_state),
-    // The time of the first later observation: when the move was read again (an Unknown read leaves it pending).
-    nextAt: row.next_at && row.next_state && row.next_state !== 'Unknown' ? new Date(row.next_at).toISOString() : null,
-  }));
+  const wanted = mints && new Set(mints);
+  const line = await timeline();
+  return line.moves().filter((move) => move.at > since.getTime() && move.at <= until.getTime() && classified(move) && (!wanted || wanted.has(move.mint))).map((move) => {
+    const next = line.next(move.mint, move.at, until.getTime());
+    return {
+      mint: move.mint, from: move.from, to: move.to, at: iso(move.at), check: moveCheck(move.from, move.to, next?.state ?? null),
+      // The time of the first later observation: when the move was read again (an Unknown read leaves it pending).
+      nextAt: next && next.state !== 'Unknown' ? iso(next.t) : null,
+    };
+  });
 }
 
-/** Totals for one classified move pair across the history, keeping the first reread rule. */
+/** Totals for one classified move pair across the stored history, keeping the first reread rule. */
 export async function movePairTally(until: Date, from: State, to: State): Promise<MoveTally & { since: string | null }> {
-  const database = await db();
-  const { rows: [row] } = await database.execute<{ held: number; reverted: number; onward: number; pending: number; since: string | null }>(sql`
-    select min(tr.as_of) as since,
-      count(*) filter (where nxt.state = tr.to_state)::int as held,
-      count(*) filter (where nxt.state = tr.from_state)::int as reverted,
-      count(*) filter (where nxt.state not in ('Unknown', tr.from_state, tr.to_state))::int as onward,
-      count(*) filter (where nxt.state is null or nxt.state = 'Unknown')::int as pending
-    from transitions tr
-    left join lateral (
-      select state from token_states s where s.mint = tr.mint and s.as_of > tr.as_of and s.as_of <= ${until}
-      order by s.as_of limit 1
-    ) nxt on true
-    where tr.as_of > ${new Date(0)} and tr.as_of <= ${until}
-      and tr.from_state = ${from} and tr.to_state = ${to} and tr.from_state <> 'Unknown' and tr.to_state <> 'Unknown'`);
-  return { ...row, since: row.since ? new Date(row.since).toISOString() : null };
+  const checks = (await moveChecks(new Date(0), until)).filter((move) => move.from === from && move.to === to);
+  return { ...tally(checks.map((move) => move.check)), since: checks[0]?.at ?? null };
 }
 
 /**
@@ -428,20 +343,13 @@ export async function movePairTally(until: Date, from: State, to: State): Promis
  * when the token never moved. Same run as State Durability on Token Autopsy.
  */
 export async function heldSince(mints: string[], until: Date): Promise<Map<string, { since: string; snapshots: number }>> {
-  const database = await db();
+  const line = await timeline();
   const map = new Map<string, { since: string; snapshots: number }>();
-  for (let index = 0; index < mints.length; index += 500) {
-    const chunk = mints.slice(index, index + 500);
-    if (!chunk.length) continue;
-    const list = sql.join(chunk.map((mint) => sql`${mint}`), sql`, `);
-    // One pass over the tokens' observations instead of a count per token.
-    const result = await database.execute<{ mint: string; since: string; later: number }>(sql`
-      with obs as (select mint, as_of from token_states where mint in (${list}) and as_of <= ${until}),
-      moved as (select mint, max(as_of) as last from transitions where mint in (${list}) and as_of <= ${until} group by mint),
-      run as (select o.mint, coalesce(m.last, min(o.as_of)) as since from obs o left join moved m on m.mint = o.mint group by o.mint, m.last)
-      select run.mint, run.since, (count(*) filter (where obs.as_of > run.since))::int as later
-      from run join obs on obs.mint = run.mint group by run.mint, run.since`);
-    for (const row of result.rows) map.set(row.mint, { since: new Date(row.since).toISOString(), snapshots: Number(row.later) });
+  for (const mint of mints) {
+    const readings = line.readings(mint, until.getTime());
+    if (!readings.length) continue;
+    const since = line.lastMove(mint, until.getTime())?.at ?? readings[0].t;
+    map.set(mint, { since: iso(since), snapshots: readings.filter(({ t }) => t > since).length });
   }
   return map;
 }

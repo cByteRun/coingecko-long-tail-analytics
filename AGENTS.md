@@ -27,15 +27,15 @@ Wallet Check uses the public address from a read-only Wallet Standard connection
 
 Use the CoinGecko Pump.fun study as published, with its sample and cutoff. Keep Token Pulse cohort results tied to their own inputs and snapshot. Describe anomaly scores as counts of heuristic signals and state that manipulation is unproven. Reserve probability claims for calibrated models. Use Unknown for insufficient classification inputs. Real CoinGecko snapshots power the interface and exports. Clearly label synthetic examples in documentation.
 
-### Local database safety
+### Snapshot store safety
 
-`data/pglite` holds the only snapshot history, which the forward test grades against. PGlite allows one process per directory: a second process corrupts the WAL, and the database then stops opening.
+`data/store` holds the snapshot history as gzipped JSON files named by `manifest.json` ([Storage](docs/ARCHITECTURE.md#storage)). There is no database.
 
-- **Never open the live directory from a second process.** That includes a script, a test or a one-off `node` call while `pnpm dev` or `pnpm start` runs. `server/db/client.ts` writes `data/pglite.lock` with the owner's PID and refuses a second opener; do not delete a lock whose process is alive.
-- **Work on a copy.** Stop the server first, then copy, for example `cp -a data/pglite data/pglite-copy-$(date -u +%Y%m%dT%H%MZ)`, restart the server and run the script with `PGLITE_DIR=<copy>`. A copy taken while the server runs may not open.
-- **Back up before risky work.** Before a migration, a `--write` or `--fill` run, or any repair, take a stopped copy and keep it until the result is checked. Never edit, move or delete `data/pglite` itself without the owner's approval.
-- **When it will not open,** do not point `.env` at a new empty directory: the server would start a fresh history. Keep the damaged directory, repair a copy, and switch only after the copy opens and its snapshot, state and transition counts check out.
-- **`PGLITE_DIR` changes need a full restart** of `pnpm dev`. `node --watch` keeps the environment of its parent process.
+- **Write through `writeStore`** in `server/storage/store.ts`. It takes the lock, publishes the files with a new manifest and removes the old ones. Never edit a store file by hand, and do not delete `data/store.lock` while its process is alive. Reading beside a running server is safe.
+- **Back up before risky work.** Before a format change, an import or a repair, copy `data/store` and keep the copy until `pnpm storage:audit` passes. Try collection changes on a copy with `STORE_DIR=<copy>`.
+- **A format change** needs a new `storeFormat` and a converter in the same change.
+- **Publishing.** `pnpm store:push` replaces the public `snapshots` branch, which the hosted app is built from. Run it by hand only with the owner's approval. The store may hold public market data only: no wallet addresses a user entered, no keys.
+- **The earlier database.** `data/pglite` and its copies hold every snapshot of December 12–27, 2026 in full. Do not edit, move or delete them without the owner's approval. PGlite allows one process per directory, so read it only from a stopped copy.
 
 ## Analytics and product value
 
@@ -66,14 +66,14 @@ Use the CoinGecko Pump.fun study as published, with its sample and cutoff. Keep 
 
 1. Label blind, then append rows to [`validation/labels.csv`](validation/labels.csv). Never edit a hand label once the model columns are filled.
 2. Update the Labeled column of the sample plan, the Scoreboard row and the matrix for the current version. Write rates as `k of n`.
-3. Seven days after a row's `as_of`, run `pnpm validate:persistence --fill` against a copy of the database, then update the persistence column and State persistence results. Report shorter horizons with their length, never as seven days.
+3. Seven days after a row's `as_of`, run `pnpm validate:persistence --fill`, then update the persistence column and State persistence results. Report shorter horizons with their length, never as seven days.
 4. A new methodology version gets a new Scoreboard row. Old rows stay.
 5. Update At a glance and Log. Report the real status in the README, zero included.
-6. **Frozen cases.** Freeze real observations with `pnpm validate:freeze` against a copy of the database, within the snapshot interval. Each case needs a question, a sample-plan group and evidence links. Keep synthetic data out of `validation/cases/`.
+6. **Frozen cases.** Freeze real observations with `pnpm validate:freeze`, within the snapshot interval. Each case needs a question, a sample-plan group and evidence links. Keep synthetic data out of `validation/cases/`.
 7. A change that moves any case output fails `pnpm test`. When the change is intended, run `pnpm validate:replay --write`, then add the before and after to Discrepancies or the Log.
 8. Review state and text separately: read the evidence before the API output, then check that the text names the reason with its metric and window, or says what is missing. Mark an agent review as such. It never fills `labels.csv` or the Scoreboard.
 9. Run `pnpm validate:formats <mint>` on the demo case and on each new case before a release, and record the result in Format check.
-10. **Forward test.** Lock with `pnpm forward:lock` against a copy of the database within an hour of a snapshot, then commit and push `validation/forward/` at once. Grade with `pnpm forward:grade` inside each window and record every graded horizon in [Locks and grades](docs/VALIDATION_FORWARD.md#locks-and-grades), whatever it shows. Never edit a lock or grade file, and never change the F1 rules for an existing lock.
+10. **Forward test.** Lock with `pnpm forward:lock` within an hour of a snapshot, then commit and push `validation/forward/` at once. Grade with `pnpm forward:grade` inside each window and record every graded horizon in [Locks and grades](docs/VALIDATION_FORWARD.md#locks-and-grades), whatever it shows. Never edit a lock or grade file, and never change the F1 rules for an existing lock.
 
 ## Keeping the changelog
 
@@ -84,7 +84,7 @@ Use the CoinGecko Pump.fun study as published, with its sample and cutoff. Keep 
 3. **Groups.** Use `### Added`, `### Changed`, `### Fixed`, `### Removed`, in that order, and leave out an empty group. Added is a new screen, route, command, parameter or table. Changed is different behavior of something that exists, including speed and size. Fixed is wrong output or a failure corrected. Removed is something a reader or a script can no longer use.
 4. **Entry.** One bullet per change a reader would notice: `- **Short title** — what changed and what it means for the reader, in past tense or as a fact.` Use the UI names, API paths, commands and parameter keys as written in code. Group several commits for one change into one bullet.
 5. **Links.** In a dated block, end the bullet with its commits as short SHAs linked to the commit on GitHub: `([abc1234](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/abc1234))`. Entries under Unreleased have no links yet; add them when you date the block.
-6. **Required notes.** Name the methodology version when results move (`methodology v0.12`) and keep the figures in the Version history, not here. Name a new migration (`migration 0004`). Start the bullet with `**Breaking:**` when an API field, route, parameter or command is removed or renamed. Give before and after figures for performance and size changes, with what was measured.
+6. **Required notes.** Name the methodology version when results move (`methodology v0.12`) and keep the figures in the Version history, not here. Name a new store format (`store format 2`). Start the bullet with `**Breaking:**` when an API field, route, parameter or command is removed or renamed. Give before and after figures for performance and size changes, with what was measured.
 7. **Truth.** Describe what the code does now. Report validation results as they are, and do not announce planned work: it goes in when it ships.
 8. **Never rewrite a dated block** except to fix a wrong fact or a broken link.
 

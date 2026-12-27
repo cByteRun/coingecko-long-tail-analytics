@@ -8,12 +8,12 @@ Token Pulse collects Solana pool observations, stores explainable lifecycle stat
 | --- | --- | --- |
 | Runtime | Node.js 24, strict TypeScript and Hono | Shared types across the API and browser. Local Node runs server TypeScript directly. Vercel calls the same Hono app |
 | CoinGecko | Official `@coingecko/coingecko-typescript` SDK and public GeckoTerminal HTTP API | Analyst access when configured, with a keyless public fallback |
-| Storage | Drizzle and Postgres via Neon or embedded PGlite | Durable observations, transitions and reports with shared SQL migrations |
+| Storage | Gzipped JSON files named by one manifest | Observations, moves, reports and evidence without a database. The files ship with each deployment |
 | Client | React, React Router, Vite and TanStack Query | Routes, query state, polling and dev API proxy |
 | UI | Tailwind CSS, shadcn/ui, Radix and Recharts | Dashboard controls, tables and evidence charts. Cohort flows use SVG |
 | Media | Satori and `@resvg/resvg-js` | Server-rendered 1200 × 675 PNGs |
 | Validation | Zod | Base58-shaped Solana address inputs and report UUIDs |
-| Deployment | Vercel static output, Hono function, daily Vercel cron and an hourly GitHub Actions call | One deployment for browser, API and hosted snapshots |
+| Deployment | Vercel static output and Hono function, hourly GitHub Actions collection | One deployment holds the browser app, the API and the snapshot store it reads |
 
 ## Modules and business value
 
@@ -91,7 +91,7 @@ Components answer one part of the product question, **where is liquidity enterin
 | Wallet Check | Risk board, Liquidity risk to your holdings, graded holdings and their preview | [Wallet.tsx](../web/src/screens/Wallet.tsx) | Lead | A · 1 | Which holdings are at risk, which to watch and which hold up, and why: state, move, Liquidity Flow, exit and State Durability; gaining against slowing | `/api/wallet` `grades`, `trends`, `holdings[].flags` | Usefulness | Grades count readings; no forecast, no advice |
 | Wallet Check | Changed State and coverage | [Wallet.tsx](../web/src/screens/Wallet.tsx) | Lead | A · 1 | Which of my holdings changed state, and how much of my value is covered | `/api/wallet` | Usefulness, Solana integration | Route A from a holder's own tokens |
 | App shell | Key insights rail | [insights.tsx](../web/src/components/insights.tsx) | Context | A · all | Where am I on the route? On a token with a recorded move: Move → Why → Evidence → Outcome; without one: State → Signals → Trades & pools → History | pulse, autopsy query | Design | The route without repeating the page; market insights only on overview screens |
-| Proof & Trust | Forward Test and seals | [Proof.tsx](../web/src/screens/Proof.tsx), [forward-test.tsx](../web/src/components/forward-test.tsx) | Evidence | A · 4 | How did the locked states fare? | `GET /api/proof/forward` and CSV/lock downloads | Accuracy | Checks lock SHA-256 against the ledger without opening the snapshot database |
+| Proof & Trust | Forward Test and seals | [Proof.tsx](../web/src/screens/Proof.tsx), [forward-test.tsx](../web/src/components/forward-test.tsx) | Evidence | A · 4 | How did the locked states fare? | `GET /api/proof/forward` and CSV/lock downloads | Accuracy | Checks lock SHA-256 against the ledger without opening the snapshot store |
 | Proof & Trust | Spec map and fixtures | [export-proof.ts](../scripts/export-proof.ts), [evidence.json](../validation/evidence.json) | Evidence | — | Where did each result come from and which cases test its rules? | Build-time spec and Vitest JSON | Accuracy | Shared IDs with the interactive Guide |
 | App shell | Snapshot memory bar | [pulsebar.tsx](../web/src/components/pulsebar.tsx) | Context | — | Moves in 24h and how many held, Inflow, Outflow and LP removed over 6h, Golden, the trending Zombie share, each linking to its screen | pulse, liquidity, tokens | Usefulness | Counts only; under the header on every screen |
 | App shell | Market ticker | [ticker.tsx](../web/src/components/ticker.tsx) | Context | — | The snapshot's findings: Daily insight, Zombie share, state moves, Your watchlist (state, flow, wallets), Golden and setups, Liquidity entering and Liquidity leaving with LP removed, tokens to watch | pulse | Design | Left out of Token Autopsy, where it would compete with the evidence |
@@ -118,11 +118,12 @@ token-pulse/
 ├── package.json                    [implemented]  development and build commands
 ├── tsconfig.json                   [implemented]  strict types and import aliases
 ├── vite.config.ts                  [implemented]  Vite build and API proxy
-├── vercel.json                     [implemented]  build, rewrites, daily fallback cron and validation files for the function
-├── .github/workflows/snapshot.yml  [implemented]  hourly call to /api/cron/snapshot for the hosted app
+├── vercel.json                     [implemented]  install step that pulls the snapshot store, build, rewrites, and the store and validation files for the function
+├── .github/workflows/snapshot.yml  [implemented]  hourly collection: pull the store, take a snapshot, publish the store, deploy
 ├── .env.example                    [implemented]  local and hosted configuration
 ├── api/index.ts                    [implemented]  hosted Hono entry point
-├── drizzle/                        [implemented]  SQL migrations and metadata
+├── scripts/store-pull.ts, store-push.ts [implemented]  download and publish the snapshot store on the `snapshots` branch
+├── scripts/import-postgres.ts      [implemented]  one-time import of the earlier Postgres or PGlite history
 ├── scripts/
 │   ├── snapshot.ts                 [implemented]  manual snapshot
 │   ├── usage.ts                    [implemented]  Analyst quota inspection
@@ -157,8 +158,8 @@ token-pulse/
 │   ├── coingecko.ts                [implemented]  SDK, public fallback, queue and LRU
 │   ├── read-cache.ts               [implemented]  bounded process-local caches for application reads, dropped on data writes
 │   ├── snapshot.ts                 [implemented]  collection and persistence
-│   ├── store.ts                    [implemented]  database queries
-│   ├── db/                         [implemented]  database clients and schema
+│   ├── store.ts                    [implemented]  the questions screens ask of the snapshot store
+│   ├── storage/                    [implemented]  the store itself: files and lock (files.ts), file format and retention (format.ts), timeline (timeline.ts), reads and writes (store.ts), compact signals (signals.ts)
 │   ├── universe/pools.ts           [implemented]  pool normalization and labels
 │   ├── copy/                       [implemented]  template registry, slot formatter, checks, narratives and the lifecycle read (read.ts)
 │   ├── detectors/zombie.ts         [implemented]  signal calculations
@@ -211,6 +212,7 @@ token-pulse/
 ├── test/analytics-invariants.test.ts [implemented]  cross-module analytic invariants: margins against the classifier, churn window, move outcomes, sample named in every base rate, matrix totals, Exit over time, segment view totals, watch grade with the trade sample
 ├── test/wallet.test.ts             [implemented]  Wallet Check selection, Exit levels and text checks on synthetic holdings, liquidity risk to the holdings
 ├── test/links.test.tsx            [implemented]  link builder, dimmed buttons, link coverage of every real token in cases, controls and forward locks
+├── test/snapshot-store.test.ts     [implemented]  retention grid, 6h and 24h pairs, thinned history, atomic writes, lock, read-only hosting
 ├── test/security.test.ts           [implemented]  key, privacy, origin, rate-limit, header and icon-host invariants
 ├── test/pools.test.ts              [implemented]  main pool choice
 ├── test/methodology.test.ts        [implemented]  cutoffs at their parameters, state rule order, Exit limits, seeded random invariants
@@ -230,18 +232,18 @@ token-pulse/
 
 1. The collector pages through trending and new Solana pools. Analyst mode seeds age buckets through Megafilter. Batch pool reads refresh previously observed markets.
 2. The collector groups observations by mint, retains source labels and keeps the main pool among overlapping observations: the largest active pool with at least `mainPoolActiveShare` of the largest reserve, else the largest reserve. Metadata enrichment supplies sector and holder context.
-3. The lifecycle rules use pool metrics and previous observations for state, score and explanation. A changed state creates a transition row. The snapshot row, its states and its transitions are written in one transaction, so no reader sees a partial snapshot. The collector prunes token states older than `history.days` (35) and, on a hosted Postgres, keeps at most `history.hostedRows` (350,000), dropping whole snapshots, oldest first. Optional hosted daily retention keeps the newest snapshot of each older UTC day and all observations for at least the most recent 72 hours, subject to the cap. Refresh candidates are ordered in SQL, so only the chosen pools leave the database.
+3. The lifecycle rules use pool metrics and previous observations for state, score and explanation. A changed state creates a move with the metrics on both sides of it. The snapshot, its moves and its tokens are published by one manifest, so no reader sees a partial snapshot. The collector then thins the history by [the retention rule](#retention).
 4. Market Pulse, Token Screener and Survival Study aggregate saved data. Autopsy loads recent trades, candles and metadata on demand, with additional holder and liquidity evidence when available. Autopsy keeps the two sources apart in its response: `token.signals` and `snapshotScore` are stored with the snapshot and decide the state; `sample` recounts the signals on the trade sample read when the page opened, and `sources` gives the snapshot time, the read time, the sample size and interval, and generated lines (`autopsy_source`). A stored snapshot other than the newest reads nothing on open (`sources.archived`). Links from findings carry `?snapshot=&move=`; the response's `pin` names that move and any move recorded after it ([Pinned findings](AUTOPSY_ANSWER.md#pinned-findings)). See [Two sources on one page](AUTOPSY_ANSWER.md#two-sources-on-one-page).
 5. Wallet Check reads a wallet's balances on request, takes the state of each held token from the latest snapshot or a live read of its pools, and returns the summary without storing the address. The browser checks saved watchlist mints independently against the latest snapshot, even without an address.
 6. After each snapshot the collector writes a new Daily Research edition when the latest is `reportEditionHours` (6h) older; a snapshot gets at most one edition. Reading a report adds a "Since publication" block computed from the snapshots stored after it, never saved with the report. A report UUID refers to a stored payload, from which PNG artwork is rendered. Token and cohort cards produce both their text and artwork from the same current analysis.
 
-The local scheduler takes its interval from `SNAPSHOT_INTERVAL_MINUTES` in `.env` ahead of the inherited value. The default is 15 minutes. Set it to 0 to disable automatic collection. Restart the server after changing the value. It checks frequently and skips a snapshot if the last one is recent. On Vercel, `.github/workflows/snapshot.yml` calls `/api/cron/snapshot?scheduled=1` with `CRON_SECRET` at minutes 07 and 47 each hour. Scheduled calls skip if a snapshot is less than 50 minutes old, so the second slot can recover a missed run without collecting twice in a normal hour. A scheduled request retries a transient HTTP failure once; the Vercel cron in `vercel.json` runs once a day as a fallback, the most the Hobby plan allows. Concurrent collection calls in one process reuse the active snapshot task.
+The local scheduler takes its interval from `SNAPSHOT_INTERVAL_MINUTES` in `.env` ahead of the inherited value. The default is 15 minutes. Set it to 0 to disable automatic collection. Restart the server after changing the value. It checks frequently and skips a snapshot if the last one is recent. The hosted app does not collect. `.github/workflows/snapshot.yml` runs at minutes 07 and 47 each hour and skips when the newest snapshot is less than 50 minutes old, so the second slot recovers a missed run without collecting twice in a normal hour. Concurrent collection calls in one process reuse the active snapshot task.
 
-After collection, the workflow reads `/api/liquidity?snapshot=<id>` to log flow coverage and the number of qualifying hot pools. It warns when it cannot verify any reserve pairs for the collected snapshot. A valid reading can have zero qualifying hot pools.
+After collection, the workflow runs `pnpm storage:audit`: it checks every file against the manifest and prints the stored snapshots nearest 6h, 24h and 7 days before the newest one. A gap there means Liquidity Flow or a comparison has no earlier reading.
 
 ## CoinGecko API and caching
 
-Successful responses are held in a process-local LRU of up to 2,000 entries. The cache key is the API mode, upstream path and normalized query. Identical pending calls share a promise. Analyst has up to four requests in flight with 150 ms between starts. Public calls are serial with 2.6 seconds between starts. Both modes back off on rate limits. Runtime instances keep independent caches. Postgres persists product observations independently of the response TTLs. [Implementation](../server/coingecko.ts)
+Successful responses are held in a process-local LRU of up to 2,000 entries. The cache key is the API mode, upstream path and normalized query. Identical pending calls share a promise. Analyst has up to four requests in flight with 150 ms between starts. Public calls are serial with 2.6 seconds between starts. Both modes back off on rate limits. Runtime instances keep independent caches. The snapshot store keeps product observations independently of the response TTLs. [Implementation](../server/coingecko.ts)
 
 Successful collection records outbound CoinGecko attempts in snapshot `payload.requests` and returns `requests` from the collection endpoint. The count includes retries and enrichment and excludes cache hits and reads started by visitor requests. Older snapshots wrote a zero placeholder. `pnpm usage` reads account-wide CoinGecko credits across all keys and workloads.
 
@@ -284,11 +286,11 @@ Short paths in the table are relative to `/onchain/networks/solana`. Keyless mod
 | `GET /api/tokens/{mint}/icon` | Token icon: a 302 to an allowed image host, or an SVG monogram when the token has no image. See [Token icons](#token-icons) |
 | `POST /api/research` | Create a report from the latest snapshot, or return the edition already written for it |
 | `GET /api/liquidity?fallback=1` | Live market liquidity map. If the newest snapshot has no comparable reserves, returns a prior readable map with its source snapshot ID and UTC timestamp. A `snapshot` parameter pins the read |
-| `POST /api/snapshots/refresh`, `GET /api/cron/snapshot` | Trigger collection. Refresh is local only (403 on a hosted deployment) and limited to 4 an hour. The hosted cron requires `CRON_SECRET` and answers 503 without it |
+| `POST /api/snapshots/refresh` | Trigger collection. Local only (403 on a hosted deployment) and limited to 4 an hour |
 
-Write routes accept the app's own origin only. The shared snapshot JSON endpoints `/api/pulse`, `/api/tokens`, `/api/feed`, `/api/survival`, `/api/liquidity`, `/api/liquidity/pools` and `/api/research` use `Cache-Control: private, max-age=120` and `CDN-Cache-Control: public, s-maxage=1200, stale-while-revalidate=60`. Public token evidence (Autopsy, chart, depth and move read) and individual research editions use a 120-second edge TTL, the same 60-second stale window and browser `private, no-cache`. Personal query keys (`since`, `mints`, `movedSince`, `read`), authorized requests, errors and Wallet Check use `no-store`. Successful conditional GETs can return a weak-ETag 304. Responses are gzip-compressed where applicable and carry `Server-Timing`. Content-hashed assets and the edition PNG use a one-year immutable cache. The deployment workflow warms default shared reads, including `/api/tokens?view=compact`. Scheduled collection leaves regeneration to edge demand.
+Write routes accept the app's own origin only. The shared snapshot JSON endpoints `/api/pulse`, `/api/tokens`, `/api/feed`, `/api/survival`, `/api/liquidity`, `/api/liquidity/pools` and `/api/research` use `Cache-Control: private, max-age=120` and `CDN-Cache-Control: public, s-maxage=1200, stale-while-revalidate=60`. Public token evidence (Autopsy, chart, depth and move read) and individual research editions use a 120-second edge TTL, the same 60-second stale window and browser `private, no-cache`. Personal query keys (`since`, `mints`, `movedSince`, `read`), authorized requests, errors and Wallet Check use `no-store`. Successful conditional GETs can return a weak-ETag 304. Responses are gzip-compressed where applicable and carry `Server-Timing`. Content-hashed assets and the edition PNG use a one-year immutable cache. The deployment workflow warms default shared reads, including `/api/tokens?view=compact`. Each collection is a new deployment, so it also passes through this warm-up.
 
-`/api/tokens?view=compact` projects the fields used by the shell, memory bar, ticker, Feed lanes, flow badges, Survival Study and Autopsy picker. `view=lite` keeps its earlier fields, and `/api/tokens` keeps the full Screener view. The 1,337-token benchmark and storage measurements are in [Capacity audit](CAPACITY.md#production-cost-optimizations). The process-local [read cache](../server/read-cache.ts) and [view cache](../server/views/cached.ts) stay keyed by the database data version and snapshot ID. An origin request to a snapshot screen checks the version with one SQL query. Local startup and collection warm the default views. Token Autopsy keeps its 10-second process cache for live evidence.
+`/api/tokens?view=compact` projects the fields used by the shell, memory bar, ticker, Feed lanes, flow badges, Survival Study and Autopsy picker. `view=lite` keeps its earlier fields, and `/api/tokens` keeps the full Screener view. The 1,337-token benchmark and storage measurements are in [Capacity audit](CAPACITY.md#http-payloads). The process-local [read cache](../server/read-cache.ts) and [view cache](../server/views/cached.ts) stay keyed by the store version and snapshot ID. An origin request to a snapshot screen checks the manifest file, not the data. Local startup and collection warm the default views. Token Autopsy keeps its 10-second process cache for live evidence.
 
 TanStack Query reuses live snapshot queries for five minutes and keeps inactive entries for 30 minutes. Live queries poll every five minutes in active tabs. When the shell sees a new snapshot ID, it refreshes active queries marked for snapshot changes. Pinned queries skip regular polling. Market Pulse keys a qualifying personal window by the resolved public snapshot ID and previous-visit time. Wallet Check sends its address in a POST body. Screen modules load when their route opens, and React, React Router and TanStack Query ship in a separate `framework` chunk. [Route implementation](../server/app.ts) · [Client queries](../web/src/lib/api.ts)
 
@@ -324,10 +326,10 @@ The [track brief](BRIEF.md#what-to-submit) disqualifies leaked API keys, and its
 
 | Requirement | Control | Test |
 | --- | --- | --- |
-| Never commit API keys (brief) | `.env` and `/data/` are ignored. `.env.example` keeps `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET` empty. No tracked file holds a `CG-` key or a database URL with a password | `repository hygiene` |
+| Never commit API keys (brief) | `.env` and `/data/` are ignored. `.env.example` keeps `COINGECKO_API` empty. No tracked file holds a `CG-` key or a database URL with a password. The published store holds public market data only | `repository hygiene` |
 | The key stays private (access terms) | Only the server reads `COINGECKO_API`. Browser code reads no environment and calls no CoinGecko host. The browser talks to `/api` only (`connect-src 'self'`) | `keeps the key on the server` |
-| No one else spends the key (access terms) | Write routes accept the app's own origin only, matched exactly, so `localhost.example.com` fails. Wallet Check accepts `application/json` only, which other sites cannot send without a CORS preflight that fails. Limits: 6 checks a minute and 60 a day per connection, 2,000 a day overall. Hosted collection runs only on the cron with `CRON_SECRET`. All CoinGecko calls go through the shared, paced client, which requires Solana-scoped market paths or `networks=solana` for Pool Megafilter and wallet balances. Both upstream transports reject redirects | `API key protection` |
-| Wallet addresses stay private | The address travels in a POST body, never a URL. It is not returned, logged or stored in the database. Balances are read past the shared response cache and kept 10 minutes under a SHA-256 of the address, without the address. Upstream errors are reduced to their status. The connection asks only for the public address: no signature, no transaction, nothing in browser storage. Rate limits key on a hash of the IP | `wallet privacy` |
+| No one else spends the key (access terms) | Write routes accept the app's own origin only, matched exactly, so `localhost.example.com` fails. Wallet Check accepts `application/json` only, which other sites cannot send without a CORS preflight that fails. Limits: 6 checks a minute and 60 a day per connection, 2,000 a day overall. A hosted deployment cannot collect or write: collection runs in GitHub Actions with the key in a repository secret. All CoinGecko calls go through the shared, paced client, which requires Solana-scoped market paths or `networks=solana` for Pool Megafilter and wallet balances. Both upstream transports reject redirects | `API key protection` |
+| Wallet addresses stay private | The address travels in a POST body, never a URL. It is not returned, logged or stored. Balances are read past the shared response cache and kept 10 minutes under a SHA-256 of the address, without the address. Upstream errors are reduced to their status. The connection asks only for the public address: no signature, no transaction, nothing in browser storage. Rate limits key on a hash of the IP | `wallet privacy` |
 | No content from token creators runs in the app | The browser loads images only from CoinGecko and two platform CDNs (page CSP). The server reads metadata and images only from IPFS gateways, Arweave and Irys over https, without redirects, within 5 s, up to 64 KB of JSON or 256 KB of image. It serves only PNG, JPEG, WebP, GIF or AVIF, checked by their first bytes, never SVG. Monograms contain only letters and digits | `token icons` |
 | Pages resist injection and framing | Page CSP: scripts, styles, fonts and requests from the app only, images from the icon hosts. API responses: `nosniff`, `no-referrer`, `DENY` framing and `default-src 'none'` | `sends protective headers`, `allows page images from the icon hosts only` |
 
@@ -335,31 +337,59 @@ Not covered: in-memory limits and caches are per process, so several serverless 
 
 ## Storage
 
-| Table | Data |
+There is no database. The snapshot store is a directory of gzipped JSON files (`STORE_DIR`, default `data/store`) and one `manifest.json` that names them. The API reads the files it needs for a request and keeps the parsed ones in memory. [Files and lock](../server/storage/files.ts) · [Format](../server/storage/format.ts) · [Reads and writes](../server/storage/store.ts)
+
+| File | Data | Read by |
+| --- | --- | --- |
+| `manifest.json` | Store version, the list of full snapshots (ID, time, access mode, token count) and every file with its size and SHA-256 | Every request |
+| `snapshots/<time>-<id>` | One full snapshot: each token's state, rule code, score, trending rank, signal evidence, metric windows and reason, with upstream errors and the methodology version | Every screen. A comparison reads two of them: the snapshot shown and the one 6h, 24h or 7 days before it |
+| `timeline` | State and pool reserve of every token in every snapshot of the last `history.days`, every move, and the trending totals of each snapshot | What came next, Golden retention, move confirmation, State Durability, time in a state |
+| `history/<shard>` | The same readings by token with full metrics, in 64 shards by mint, and the token's moves | Token Autopsy, and the collector for the previous state |
+| `moves/<day>` | Moves of one UTC day with the reason and the metrics before and at the move | Lifecycle Feed, Market Pulse |
+| `tokens` | Mint, main pool, name, symbol, icon, launchpad, DEX, sector, first seen, sources | Every screen |
+| `info` | CoinGecko token info: categories, description, holders, links | Token Autopsy |
+| `reports` | Daily Research editions as published | Daily Research |
+| `evidence/<mint>-<move>` | The trade sample and pool candles first read after a move ([The event record](AUTOPSY_ANSWER.md#the-event-record)) | Token Autopsy |
+
+**Writes.** Every file name ends with a part of its own SHA-256, so a stored file never changes. A write adds the new files, replaces the manifest last and then deletes the files it no longer names. A reader sees the store before the write or after it. One process writes at a time: `<store>.lock` holds its PID, and a lock left by a process that is gone is taken over. Reading needs no lock.
+
+### Comparisons over 6h and 24h
+
+A comparison reads two snapshot files and never the whole history. The earlier side is the stored snapshot nearest the target time: for Liquidity Flow within `liquidityFlow.toleranceHours` of `liquidityFlow.hours` (6h ± 1h), for Market Pulse the newest snapshot at least the chosen number of days old. When there is none in the window, the reading is Unknown. Nothing is interpolated.
+
+### Retention
+
+| Age of a snapshot | Stored in full |
 | --- | --- |
-| `tokens` | Mint, main pool, name, symbol, launchpad, DEX, sector, timestamps, sources and optional metadata |
-| `snapshots` | Timestamp, access mode, trending mints, upstream errors and the methodology version that classified it (from migration `0002`; older rows have none) |
-| `token_states` | Snapshot ID, mint, state, rule code, score, trending rank, signal evidence, metric windows and generated reason |
-| `transitions` | Mint, timestamp, previous state, next state and reason |
-| `reports` | UUID, timestamp and saved research payload including findings, source numbers, series and post text |
-| `event_evidence` | Mint, move time (unique together), read time, the trade sample and the compared pools with hourly candles, as first read after the move ([The event record](AUTOPSY_ANSWER.md#the-event-record)) |
+| Up to `history.hotHours` (72h) | Every snapshot |
+| Up to `history.slotDays` (14 days) | The newest of each `history.slotHours` (6h) slot of the UTC day, so an older snapshot still has one about 6h and 24h before it |
+| Up to `history.days` (35 days) | The newest of each UTC day |
+| Older | Nothing. A token without a reading left is dropped with its metadata |
 
-**Hosted storage.** The historical sample averaged about 2.2 KB per token state with indexes. New signal evidence uses tuples, and historical JSON objects remain readable. `token_states` has indexes by snapshot, mint and time, and time alone. By default the collector keeps up to 350,000 states within 35 days. With `HOSTED_DAILY_HISTORY=1`, the collector also deletes states belonging to superseded UTC-day snapshots, anchored to the latest collection. It keeps snapshot headers, transitions, reports and metadata. Old comparisons and pinned evidence depend on which observations survive. The local PGlite path keeps its existing history policy. [Storage code](../server/db/history.ts) · [Audit and rollout](CAPACITY.md#production-cost-optimizations)
+The window ends at the newest snapshot, so an outage thins nothing. The timeline keeps state and reserve of thinned snapshots for the full 35 days, a move keeps the metrics on both sides of it, and a token always keeps its last full reading, since the next snapshot classifies against it. Reports stay as published. A link to a thinned snapshot answers 404, and "Since publication" is left out of an edition whose snapshot was thinned.
 
-The offline [CoinGecko source audit](SOURCE_AUDIT.md) stores captures, locks and digests in `validation/source-audit/`. [Source capture](../scripts/source-capture.ts) and [follow-up](../scripts/source-follow-up.ts) use the shared CoinGecko client without its response cache. The [Python reference](../scripts/source-audit.py) compares against a separate [production adapter](../scripts/source-observed.ts). [Panel capture](../scripts/source-panel.ts) freezes discovery pages, pinned pools and supplemental reads with a separate protocol digest. These commands require no database.
+### Hosted store
 
-See the [capacity audit](CAPACITY.md) for the December 16 storage and query measurements, API request budget and six- and twelve-month projections.
+1. The hourly GitHub Actions job runs `pnpm store:pull`, `pnpm snapshot`, `pnpm storage:audit` and `pnpm store:push`. The push replaces the only commit of the `snapshots` branch, so the repository does not grow. It is refused if the branch moved since the pull.
+2. The job calls the Vercel Deploy Hook. The install step in [vercel.json](../vercel.json) runs `scripts/store-pull.ts`, which checks every file against the manifest, and the function ships with `data/store`. A failed pull fails the build, and the previous deployment keeps serving.
+3. The function only reads. Refresh and new editions answer 403, Token Autopsy does not keep new evidence there, and a deployment without a store answers 503.
+
+Repository secrets: `COINGECKO_API`, `VERCEL_DEPLOY_HOOK` and `TOKEN_PULSE_URL`. The Vercel project needs `COINGECKO_API` for live reads. The `snapshots` branch carries its own `vercel.json` that turns off deployments for data commits.
+
+`pnpm store:import` converts an earlier database once: set `PGLITE_DIR` to a stopped copy or `DATABASE_URL` to the hosted Postgres, and `STORE_DIR` to a new directory. It only reads the database. [Sizes and limits](CAPACITY.md)
+
+The offline [CoinGecko source audit](SOURCE_AUDIT.md) stores captures, locks and digests in `validation/source-audit/`. [Source capture](../scripts/source-capture.ts) and [follow-up](../scripts/source-follow-up.ts) use the shared CoinGecko client without its response cache. The [Python reference](../scripts/source-audit.py) compares against a separate [production adapter](../scripts/source-observed.ts). [Panel capture](../scripts/source-panel.ts) freezes discovery pages, pinned pools and supplemental reads with a separate protocol digest. These commands do not read the snapshot store.
 
 ### Generated text storage
 
 | Text | Kept in | Written |
 | --- | --- | --- |
-| Signal evidence, state reason, rule code | `token_states` | At the snapshot |
-| Transition reason | `transitions` | At the snapshot |
-| Daily Research with post and card text | `reports.payload` | Once per edition, immutable. A new edition follows when the latest is `reportEditionHours` older than the newest snapshot; one edition per snapshot |
+| Signal evidence, state reason, rule code | `snapshots/` | At the snapshot |
+| Transition reason | `moves/`, `history/` | At the snapshot |
+| Daily Research with post and card text | `reports` | Once per edition, immutable. A new edition follows when the latest is `reportEditionHours` older than the newest snapshot; one edition per snapshot |
 | Daily Research "Since publication" | Not kept | On request: the report's snapshot against the newest one. Seed is report id + newest snapshot time |
 | Screener reason, Market Pulse, Survival Study, Autopsy, token and cohort cards | Not kept | On request from the stored snapshot. Autopsy adds the live trade sample. The seed is subject + snapshot time, so a repeat request reads the same |
 
 See [generated analytical text](GENERATED_TEXT.md) for rendering, template contexts and API fields.
 
-On Neon startup, one query checks the latest applied migration against the bundled journal. Drizzle runs the migrator when the journal is missing or behind. If hosted initialization fails, the API returns HTTP 503, closes the failed pool and retries initialization on a later request. Local PGlite runs the migrator on startup. PGlite has no lock of its own, and a second process on the same directory overwrites the first one's WAL, so the next start finds no valid checkpoint. [client.ts](../server/db/client.ts) writes `<directory>.lock` with the owner's PID and stops a second process with an error. Scripts take `PGLITE_DIR=<copy>` made while the server is stopped. On SIGINT or SIGTERM the server closes PGlite, which writes a shutdown checkpoint. The validation sample and forecast outcomes are planned. [Schema](../server/db/schema.ts) · [v0 methodology](METHODOLOGY.md) · [Validation](VALIDATION.md)
+The validation sample and forecast outcomes are planned. [Methodology](METHODOLOGY.md) · [Validation](VALIDATION.md)

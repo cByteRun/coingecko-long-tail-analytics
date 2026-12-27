@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../server/app.ts';
 import { CoinGeckoError } from '../server/coingecko.ts';
-import { DatabaseUnavailable } from '../server/db/client.ts';
+import { StoreUnavailable } from '../server/storage/files.ts';
 import { cachedAutopsy, syncReads } from '../server/views/cached.ts';
 
 vi.mock('../server/views/cached.ts', async (importOriginal) => ({
@@ -20,13 +20,13 @@ afterEach(() => {
 });
 
 describe('pinned Token Autopsy HTTP errors', () => {
-  it('returns an uncached 503 when the snapshot database is unavailable', async () => {
+  it('returns an uncached 503 when the snapshot store is unavailable', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.mocked(syncReads).mockRejectedValueOnce(new DatabaseUnavailable(new Error('quota exceeded')));
+    vi.mocked(syncReads).mockRejectedValueOnce(new StoreUnavailable('manifest missing'));
 
     const response = await app.request(path);
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ error: 'Snapshot database is temporarily unavailable. Try again shortly.' });
+    expect(await response.json()).toEqual({ error: 'Stored snapshots are temporarily unavailable. Try again shortly.' });
     expect(response.headers.get('cdn-cache-control')).toBeNull();
     expect(cachedAutopsy).not.toHaveBeenCalled();
   });

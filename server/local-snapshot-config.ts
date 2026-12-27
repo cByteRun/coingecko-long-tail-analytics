@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 
-// The local schedule is configured in .env. Keep other environment overrides, including database paths.
+// The local schedule is configured in .env. Keep other environment overrides, including the store path.
 // Load this before app.ts so Autopsy and the scheduler use the same interval.
 try {
   const local = parseEnv(readFileSync('.env', 'utf8')).SNAPSHOT_INTERVAL_MINUTES;

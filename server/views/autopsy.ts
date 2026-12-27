@@ -1,11 +1,9 @@
 import { solscanTx } from '../../shared/links.ts';
 import { stateGlossary, tokenRead } from '../copy/read.ts';
-import { eq } from 'drizzle-orm';
 import { methodology } from '../../shared/methodology.ts';
 import type { TokenDepth, Autopsy, AutopsyPin, Transition, Candle, EvidenceItem, LiquidityEvent, Metrics, State, TokenRow, Trade } from '../../shared/types.ts';
 import { cg, num, solana, sourceMode } from '../coingecko.ts';
-import { db } from '../db/client.ts';
-import { tokens } from '../db/schema.ts';
+import { tokenInfo as storedInfo } from '../storage/store.ts';
 import { poolAge, scoreOf, walletConcentration, zombieSignals } from '../detectors/zombie.ts';
 import { stateShort } from '../copy/narratives.ts';
 import { say, slot } from '../copy/render.ts';
@@ -29,7 +27,7 @@ import { goldenStage } from '../copy/watch.ts';
 import { stateOutcome, whoTrades } from '../lifecycle/strip.ts';
 import { fourReads } from '../../shared/regime.ts';
 import { categoryMap, poolDepth } from '../lifecycle/depth.ts';
-import { latestSnapshot, latestTokenSnapshot, meta, stateOutcomes, movePairTally, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, snapshotVersion, storedEvidence, storeEvidence, tokenHistory } from '../store.ts';
+import { latestSnapshot, latestTokenSnapshot, meta, stateOutcomes, movePairTally, recentTransitions, rowsOf, snapshotHistory, snapshotsTaken, snapshotVersion, stateReadings, storedEvidence, storeEvidence, tokenHistory } from '../store.ts';
 import { dexName, mainPool, launchpadOf, normalizeList, sectorOf } from '../universe/pools.ts';
 
 const usd = (value: number) => '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -234,8 +232,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const info = { ...await meta(snapshot), asOf: until.toISOString() };
   // Graded on the snapshot row, before the trade sample re-scores signals, so it matches Screener and Daily Research.
   const graded = snapshot ? tokenLens({ ...token }, rows.filter((row) => row.trendingRank != null), snapshot.asOf) : null;
-  const database = await db();
-  const [stored] = await database.select().from(tokens).where(eq(tokens.mint, mint));
+  const stored = await storedInfo(mint);
   const archived = !!observed && snapshot?.id !== latestId;
   const [tradeRead, candles, allHistory, moves, tokenInfo, topHolders, poolInputs, later, liquidityResponse, holdersResponse] = await Promise.all([
     archived ? { trades: [] as Trade[], read: null as TradeRead | null } : optionalEvidence<{ trades: Trade[]; read: TradeRead | null }>(tradesOf(token.pool, token.changedAt), { trades: [], read: null }),
@@ -274,7 +271,7 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
     poolInputs.push(...kept.pools);
   } else if (!archived && focus && !kept && trades.some((trade) => Date.parse(trade.at) < Date.parse(focus.at))
     && Date.now() - Date.parse(focus.at) <= methodology.pools.windowMaxHours * 3600000) {
-    void storeEvidence({ mint, moveAt: new Date(focus.at), readAt: new Date(), trades, pools: poolInputs }).catch(() => undefined);
+    void storeEvidence({ mint, moveAt: focus.at, readAt: new Date().toISOString(), trades, pools: poolInputs }).catch(() => undefined);
   }
   const attributes = tokenInfo?.data?.attributes;
   const details = (stored?.info ?? (attributes && {
@@ -356,12 +353,13 @@ export async function autopsy(mint: string, snapshotId?: number, pinnedMove?: st
   const lastClassified = classifiedMove(focus) ?? moves.find((move) => classifiedMove(move));
   // The run starts at the last move into the state read here, else at the first observation; snapshots taken since count gaps.
   const runStart = moves[0] && moves[0].to === token.state ? new Date(moves[0].at) : history[0]?.asOf ?? null;
-  const [baseTally, taken] = await Promise.all([
+  const [baseTally, taken, states] = await Promise.all([
     lastClassified ? movePairTally(until, lastClassified.from, lastClassified.to) : null,
     runStart ? snapshotsTaken(runStart, until) : null,
+    stateReadings(mint, until),
   ]);
   const durability = stateDurability({
-    state: token.state, history: history.map((row) => ({ asOf: row.asOf, state: row.state as State })), moves,
+    state: token.state, history: states, moves,
     base: baseTally,
     asOf: info.asOf, seed, focus: lastClassified ?? null, after: later, taken,
   });
@@ -579,7 +577,7 @@ export async function tokenDepth(mint: string, snapshotId?: number): Promise<Tok
   if (!found) return null;
   // The sector as Token Autopsy reads it: CoinGecko categories stored with the token fill an Unclassified row.
   const token = { ...found };
-  const [stored] = await (await db()).select().from(tokens).where(eq(tokens.mint, mint));
+  const stored = await storedInfo(mint);
   const live = (stored?.info as { categories?: string[] } | null)?.categories ? null
     : await optionalEvidence(cg(`${solana}/tokens/${mint}/info`, {}, 6 * 3600000), null) as { data?: { attributes?: { categories?: string[] } } } | null;
   const categories = (stored?.info as { categories?: string[] } | null)?.categories ?? live?.data?.attributes?.categories;

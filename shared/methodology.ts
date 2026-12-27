@@ -173,8 +173,12 @@ export const methodology = {
   feed: { hours: 24, limit: 60, scan: 5000 },
   /** Daily Research: a new immutable edition is written when the latest one is at least this many hours older than the snapshot. */
   reportEditionHours: 6,
-  /** Hosted daily retention keeps all observations for at least 72h and one snapshot per older UTC day. */
-  history: { days: 35, hostedRows: 350_000, hostedHotHours: 72 },
+  /**
+   * Snapshots stored in full, docs/METHODOLOGY.md#parameters: every one for `hotHours`, then the newest of each `slotHours`
+   * of the UTC day for `slotDays`, so an older snapshot keeps one about 6h and 24h before it, then the newest of each day.
+   * State and reserve of every snapshot stay in the timeline for `days`.
+   */
+  history: { days: 35, hotHours: 72, slotHours: 6, slotDays: 14 },
   /** Daily Research, the read of the newest snapshot: at most this many moves are listed as its evidence. */
   researchNow: { evidence: 3 },
   /** Watchlist: Alive tokens with at most this many signals. */

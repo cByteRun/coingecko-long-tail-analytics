@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Signal } from '../shared/types.ts';
-import { packSignals, unpackSignals } from '../server/db/signal-storage.ts';
+import { packSignals, unpackSignals } from '../server/storage/signals.ts';
 
 it('keeps stored signal values, historical labels, thresholds and evidence in both formats', () => {
   const signals: Signal[] = [

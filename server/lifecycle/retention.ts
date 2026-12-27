@@ -21,36 +21,36 @@ export function goldenHold(rows: HoldRow[], seed: string): GoldenHold {
   return holdSummary(holdPicks(rows), seed);
 }
 
-/** The picked reading of each token, from stored rows. `goldenPicks` in store.ts applies the same rule in SQL. */
+/** The picked reading of each token, from stored rows. */
 export function holdPicks(rows: HoldRow[]): HoldPick[] {
-  const h = 3600000;
-  const span = m.goldenHold.hours * h;
-  const tolerance = m.goldenHold.toleranceHours * h;
   const byMint = new Map<string, HoldRow[]>();
   for (const row of rows) {
     const list = byMint.get(row.mint) ?? [];
     list.push(row);
     byMint.set(row.mint, list);
   }
-  const picks: HoldPick[] = [];
-  for (const list of byMint.values()) {
-    list.sort((a, b) => a.t - b.t);
-    let later = 0;
-    // Alive readings that have a later reading at the horizon; the token's first Golden one is taken, else its first.
-    const readable: { row: HoldRow; next: HoldRow; golden: boolean }[] = [];
-    for (const row of list) {
-      // Golden is a stronger Alive since v0.13: both count as Alive here.
-      if (row.state !== 'Alive' && row.state !== 'Golden') continue;
-      while (later < list.length && list[later].t < row.t + span) later++;
-      const next = list[later];
-      if (!next || next.t > row.t + span + tolerance) continue;
-      readable.push({ row, next, golden: row.state === 'Golden' });
-    }
-    const pick = readable.find((entry) => entry.golden) ?? readable[0];
-    if (!pick) continue;
-    picks.push({ golden: pick.golden, high: probeExit(pick.row.reserve).level === 'High', held: pick.next.state === 'Alive' || pick.next.state === 'Golden' });
+  return [...byMint.values()].map((list) => holdPick(list.sort((a, b) => a.t - b.t))).filter((pick): pick is HoldPick => !!pick);
+}
+
+/** One token's picked reading, from its readings oldest first. */
+export function holdPick(list: Omit<HoldRow, 'mint'>[]): HoldPick | null {
+  const span = m.goldenHold.hours * 3600000;
+  const tolerance = m.goldenHold.toleranceHours * 3600000;
+  const alive = (state: State) => state === 'Alive' || state === 'Golden';
+  let later = 0;
+  let first: HoldPick | null = null;
+  for (const row of list) {
+    // Golden is a stronger Alive since v0.13: both count as Alive here.
+    if (!alive(row.state)) continue;
+    while (later < list.length && list[later].t < row.t + span) later++;
+    const next = list[later];
+    if (!next || next.t > row.t + span + tolerance) continue;
+    // The token's first Golden reading that has a later reading at the horizon is taken, else its first Alive one.
+    const golden = row.state === 'Golden';
+    if (golden || !first) first = { golden, high: probeExit(row.reserve).level === 'High', held: alive(next.state) };
+    if (golden) return first;
   }
-  return picks;
+  return first;
 }
 
 /** Groups, test and text from the picked readings. */

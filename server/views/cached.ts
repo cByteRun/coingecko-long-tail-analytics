@@ -84,7 +84,7 @@ export function cachedAutopsy(mint: string, snapshotId: number | undefined, move
 
 /**
  * Compute the default screens after a snapshot, so the first reader after collection does not wait for them.
- * Sequential on purpose: the embedded database runs one query at a time and visitors' requests share it.
+ * Sequential on purpose: the process runs one computation at a time and visitors' requests share it.
  */
 export async function warmReads() {
   const started = performance.now();

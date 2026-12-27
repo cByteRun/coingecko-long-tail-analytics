@@ -70,7 +70,7 @@ Written on 2026-12-15 before 02:30 UTC, before the first F3 lock, and committed 
 
 **Timestamp coverage.** The F1 lock commit (`46f2497`) was pushed after it was created. SHA-256 verifies the lock bytes against the ledger. These locks have no independent Solana timestamp attestation.
 
-**Grade schedule.** Both F1 horizons were graded in their registered windows. The F2 windows open at 19:49:54 UTC on December 15 and 16 and close 12 hours later. Proof & Trust labels each remaining window and serves the original lock bytes and a grade CSV by state and pool age. Its SHA-256 status checks the raw lock against the ledger. `pnpm forward:grade` reads the frozen lock files and CoinGecko and does not open the database.
+**Grade schedule.** Both F1 horizons were graded in their registered windows. The F2 windows open at 19:49:54 UTC on December 15 and 16 and close 12 hours later. Proof & Trust labels each remaining window and serves the original lock bytes and a grade CSV by state and pool age. Its SHA-256 status checks the raw lock against the ledger. `pnpm forward:grade` reads the frozen lock files and CoinGecko and does not read the snapshot store.
 
 **24h result.** Neither hypothesis holds on this lock: Alive tokens faded more often (181 of 273) than Zombie (6 of 13) or Declining (82 of 141). Of the 152 Alive tokens that turned Dormant, all 152 showed 0 trades in 24h at the grade; at the lock each had all of its 24h trades inside the last hour (h1 = h24), that is, pools in their first hour.
 

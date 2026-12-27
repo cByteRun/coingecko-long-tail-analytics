@@ -10,7 +10,7 @@ import { confirmation } from './confirm.ts';
 import { latestControls } from '../controls.ts';
 import { fourReads } from '../../shared/regime.ts';
 import { regimeSummary } from '../lifecycle/regime.ts';
-import { outcomeTable, lifecycleMoves, meta, moveChecks, movePairTally, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear, tokenHistory, goldenPicks } from '../store.ts';
+import { outcomeTable, lifecycleMoves, meta, moveChecks, movePairTally, recentTransitions, rowsOf, screenerTransitionCounts, snapshotHistory, snapshotNear, stateReadings, goldenPicks } from '../store.ts';
 import { stateDurability } from '../lifecycle/durability.ts';
 import { holdSummary } from '../lifecycle/retention.ts';
 import { probeExit } from '../exit.ts';
@@ -403,16 +403,15 @@ export async function pulse(compareDays = 7, scope: PulseScope = 'trending', sna
   const pick = featuredMove(windowMoves, (move) => outcomeOf.get(`${move.mint}|${new Date(move.at).toISOString()}`) ?? 'pending',
     new Map(rows.map((row) => [row.mint, row.metrics.reserveUsd ?? 0])));
   if (pick) {
-    const [history, tokenMoves, base] = await Promise.all([
-      tokenHistory(pick.mint), recentTransitions(20, undefined, pick.mint, snapshot.asOf),
+    const [states, tokenMoves, base] = await Promise.all([
+      stateReadings(pick.mint, snapshot.asOf), recentTransitions(20, undefined, pick.mint, snapshot.asOf),
       movePairTally(snapshot.asOf, pick.from, pick.to),
     ]);
-    const until = history.filter((row) => row.asOf <= snapshot.asOf);
-    const current = until.at(-1);
+    const current = states.at(-1);
     if (current) latestMove = {
       move: pick,
       durability: stateDurability({
-        state: current.state as State, history: until.map((row) => ({ asOf: row.asOf, state: row.state as State })), moves: tokenMoves,
+        state: current.state, history: states, moves: tokenMoves,
         base,
         asOf: snapshot.asOf.toISOString(), seed: `${pick.mint}|${snapshot.asOf.toISOString()}`,
         // The featured move is the one read, even when the token moved again after it.

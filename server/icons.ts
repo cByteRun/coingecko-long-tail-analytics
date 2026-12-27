@@ -1,10 +1,9 @@
-import { eq } from 'drizzle-orm';
 import { address, createSolanaRpc, getAddressEncoder, getProgramDerivedAddress } from '@solana/kit';
 import { LRUCache } from 'lru-cache';
 import { coingeckoImage } from '../shared/icons.ts';
 import { cg, solana } from './coingecko.ts';
-import { db } from './db/client.ts';
-import { tokens } from './db/schema.ts';
+import { tokens, writeStore } from './storage/store.ts';
+import { storeWritable } from './storage/files.ts';
 
 /**
  * Token icons. Every token gets one: the stored CoinGecko image, then CoinGecko's token record, then the token's
@@ -189,15 +188,18 @@ async function limited<T>(task: () => Promise<T>): Promise<T> {
 }
 
 async function lookup(mint: string): Promise<Icon | null> {
-  const database = await db();
-  const [row] = await database.select({ image: tokens.image }).from(tokens).where(eq(tokens.mint, mint)).limit(1);
+  const row = (await tokens()).get(mint);
   const stored = safeIconUrl(row?.image);
   if (stored) return { redirect: stored };
   try {
     const token = await cg(`${solana}/tokens/${mint}`, {}, 24 * 3600000);
     const found = safeIconUrl(token?.data?.attributes?.image_url);
     if (found) {
-      if (row) await database.update(tokens).set({ image: found }).where(eq(tokens.mint, mint));
+      if (row && storeWritable()) await writeStore(async (draft) => {
+        const known = await draft.tokens();
+        const token = known.get(mint);
+        if (token) known.set(mint, { ...token, image: found });
+      });
       return { redirect: found };
     }
   } catch { /* CoinGecko has no record: try onchain metadata. */ }
@@ -238,7 +240,5 @@ export function monogram(seed: string, label: string): string {
 
 /** The symbol stored for a mint, for the monogram. */
 export async function storedSymbol(mint: string): Promise<string> {
-  const database = await db();
-  const [row] = await database.select({ symbol: tokens.symbol }).from(tokens).where(eq(tokens.mint, mint)).limit(1);
-  return row?.symbol ?? '';
+  return (await tokens()).get(mint)?.symbol ?? '';
 }
