@@ -6,10 +6,6 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
-- **CoinGecko quota guard** — a snapshot is skipped while the CoinGecko account has used more credits than its monthly plan allows by that time: 90% of the credits, spread evenly over the month. Collection then slows down and does not use up the month. The screens keep the last snapshot with its time, and a manual refresh answers 429 with the figures.
-
-- **`format=packed` for `GET /api/tokens`** — the same token list with each key written once. The app reads its lists this way: 405 KB → 261 KB on the network for Token Screener and 183 KB → 149 KB for the shell, on the 1,341-token snapshot of 2026-12-27 19:49 UTC. Without the parameter the response keeps its fields.
-
 - **Snapshot store commands** — `pnpm store:pull` and `pnpm store:push` download and publish the history on the `snapshots` branch.
 
 - **Named local URL** — `pnpm dev:portless` starts the API and the web app through portless at `http://token-pulse.localhost:1355`. `pnpm dev` still serves 5173.
@@ -30,10 +26,6 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **How to use Token Pulse** — a new `/guide` screen, opened from the top of the left rail and the top-bar menu: the five-step daily routine (Market Pulse, Lifecycle Feed, Token Autopsy, Wallet Check, share), what to filter in Token Screener when you hold or trade a token, a path for writers, the seven states, and the notice that readings are signals, not advice.
 
 ### Changed
-
-- **Smaller snapshot store, format 2** — store files hold packed JSON compressed with Zstandard, with every value kept: 53 MB → 43 MB on the December 12–27 history. A format 1 store is read as it is and converted by its next write.
-
-- **Brotli responses** — the API compresses with Brotli where the client reads it, and streams a body over 4 MB to a client without compression, so the token list cannot reach Vercel's 4.5 MB response limit. Price paths in Token Screener rows have six significant digits.
 
 - **Shorter documentation** — the product rules are in `docs/CONCEPT.md`, the system in `docs/ARCHITECTURE.md` and measured results in `validation/README.md`. The other 21 files in `docs/` are gone and stay readable in Git history. The record now says that the second forward lock missed both grade windows.
 
@@ -101,8 +93,6 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **Edge cache for shared reads** — on Vercel, snapshot reads without a visit time, watchlist or window carry `CDN-Cache-Control: public, s-maxage=60, stale-while-revalidate=3600`, so Vercel can serve them from the edge. The hourly workflow requests the default reads twice after each successful snapshot and production deployment.
 ### Fixed
 
-- **Warm edge cache** — the hourly job warms the copy of each screen that browsers read. It used to warm one without compression, which no browser asks for.
-
 - **Move counts over 24h and 48h** — Market Pulse and Token Screener count every recorded move. The query stopped at 5,000 moves: at the snapshot of 2026-12-19 07:48 UTC it counted 1,787 moves between classified states in 48h instead of 9,314.
 
 - **Wallet check on a named local URL** — the dev proxy sent the wrong host, so a wallet check through portless was refused. It works on both local addresses.
@@ -149,8 +139,6 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Removed
 
-- **Database packages** — `pg`, `@electric-sql/pglite` and the one-time import script are gone. Nothing in the repository opens a database.
-
 - **Breaking: `GET /api/cron/snapshot`** — removed with its `vercel.json` cron. The GitHub Actions job collects instead.
 
 - **Breaking: `pnpm db:generate`** — removed with the SQL migrations.
@@ -158,6 +146,28 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 - **Breaking:** `GET /api/tokens/:mint` dropped the Autopsy `narrative` and `summary` fields. The recorded reason is available as `token.why`, the move reason as `lastMove.reason` and rule distances as `margins`.
 
 - **Breaking:** Proof & Trust retired the `/api/proof/forward/:id/ots` download and the `timestampReceipt` field. The Solana forward evidence still includes the original JSON, ledger and SHA-256 verification.
+
+## 2026-12-28
+
+### Added
+
+- **CoinGecko quota guard** — a snapshot is skipped while the CoinGecko account has used more credits than its monthly plan allows by that time: 90% of the credits, spread evenly over the month. Collection then slows down and does not use up the month. The screens keep the last snapshot with its time, and a manual refresh answers 429 with the figures ([6c1c4fd](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/6c1c4fd)).
+
+- **`format=packed` for `GET /api/tokens`** — the same token list with each key written once. The app reads its lists this way: 405 KB → 261 KB on the network for Token Screener and 183 KB → 149 KB for the shell, on the 1,341-token snapshot of 2026-12-27 19:49 UTC. Without the parameter the response keeps its fields ([4de75fe](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/4de75fe)).
+
+### Changed
+
+- **Smaller snapshot store, format 2** — store files hold packed JSON compressed with Zstandard, with every value kept: 53 MB → 43 MB on the December 12–27 history. A format 1 store is read as it is and converted by its next write ([4de75fe](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/4de75fe)).
+
+- **Brotli responses** — the API compresses with Brotli where the client reads it, and streams a body over 4 MB to a client without compression, so the token list cannot reach Vercel's 4.5 MB response limit. Price paths in Token Screener rows have six significant digits ([4de75fe](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/4de75fe)).
+
+### Fixed
+
+- **Warm edge cache** — the hourly job warms the copy of each screen that browsers read. It used to warm one without compression, which no browser asks for ([4de75fe](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/4de75fe)).
+
+### Removed
+
+- **Database packages** — `pg`, `@electric-sql/pglite` and the one-time import script are gone. Nothing in the repository opens a database ([4de75fe](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/4de75fe)).
 
 ## 2026-12-15
 
