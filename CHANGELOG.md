@@ -165,7 +165,7 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 - **Hosted snapshots about every five hours** — at most one in 300 minutes, 149 in a month. The local default is 300 minutes too, it was 15. Token Autopsy names the next snapshot by this interval ([f926d89](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/f926d89)).
 
-- **Published store in a release** — `pnpm store:pull` and `pnpm store:push` use the `store` release of the repository instead of the `snapshots` branch, so old copies are deleted and the repository stops growing ([f926d89](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/f926d89)).
+- **Published store in a release** — `pnpm store:pull` and `pnpm store:push` use the `store` release of the repository instead of the `snapshots` branch, so old copies are deleted and the repository stops growing. The branch is gone, and a build without a published store fails instead of reading an old one ([f926d89](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/f926d89)).
 
 - **Longer edge cache** — hosted snapshot responses and icons stay on the edge until the next deployment, at most 7 days, instead of 20 minutes. Token evidence stays 10 minutes instead of 2 ([f926d89](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/f926d89)).
 
