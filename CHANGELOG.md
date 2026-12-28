@@ -6,6 +6,8 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
+- **CoinGecko quota guard** — a snapshot is skipped while the CoinGecko account has used more credits than its monthly plan allows by that time: 90% of the credits, spread evenly over the month. Collection then slows down and does not use up the month. The screens keep the last snapshot with its time, and a manual refresh answers 429 with the figures.
+
 - **`format=packed` for `GET /api/tokens`** — the same token list with each key written once. The app reads its lists this way: 405 KB → 261 KB on the network for Token Screener and 183 KB → 149 KB for the shell, on the 1,341-token snapshot of 2026-12-27 19:49 UTC. Without the parameter the response keeps its fields.
 
 - **Snapshot store commands** — `pnpm store:pull` and `pnpm store:push` download and publish the history on the `snapshots` branch.

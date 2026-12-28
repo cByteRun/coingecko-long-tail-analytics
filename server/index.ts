@@ -7,6 +7,7 @@ import { app } from './app.ts';
 import { iconHosts } from './icons.ts';
 import { pageCsp } from './security.ts';
 import { latestSnapshot } from './store.ts';
+import { holdText, quotaHold } from './quota.ts';
 import { takeSnapshot } from './snapshot.ts';
 import { warmReads } from './views/cached.ts';
 
@@ -40,6 +41,13 @@ async function tick() {
     const last = await latestSnapshot();
     if (last && Date.now() - last.asOf.getTime() < interval * 0.9) {
       // A restart keeps the snapshot but not the caches: compute the default screens once.
+      if (!warmed) await warmReads();
+      warmed = true;
+      return;
+    }
+    const hold = await quotaHold();
+    if (hold) {
+      console.warn(holdText(hold));
       if (!warmed) await warmReads();
       warmed = true;
       return;

@@ -12,6 +12,7 @@ import { dexMapShare, editionFindingShare, marketShare, moveConfirmationShare, r
 import { marketShareTopics, researchPng, researchShareTopics, tokenShareTopics, type MarketShareTopic, type ResearchShareTopic, type TokenShareTopic } from '../shared/share.ts';
 import { createReport, editionLaunchpads, listReports, readReport, reportUpdate, withRead } from './media/daily.ts';
 import { rowsOf } from './store.ts';
+import { holdText, quotaHold } from './quota.ts';
 import { takeSnapshot } from './snapshot.ts';
 import { NotFound, tokenChart } from './views/autopsy.ts';
 import { readFileSync } from 'node:fs';
@@ -454,6 +455,8 @@ app.post('/api/snapshots/refresh', async (c) => {
   // A hosted deployment does not collect, so a visitor cannot spend the API key on collection.
   if (!storeWritable()) return c.json({ error: 'Snapshots run on the hourly schedule.' }, 403);
   if (!limiters.refresh.take('refresh')) return c.json({ error: 'A snapshot ran recently. Try again later.' }, 429);
+  const hold = await quotaHold();
+  if (hold) return c.json({ error: holdText(hold) }, 429);
   const result = await takeSnapshot();
   void warmReads();
   return c.json(result);

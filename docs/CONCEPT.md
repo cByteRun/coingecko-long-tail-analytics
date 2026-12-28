@@ -177,6 +177,7 @@ A PNG or an X draft carries one finding with its sample, UTC time and CoinGecko 
 | Tokens to watch | `watchScore` | 1 |
 | Cohorts | `cohortAges.min` | 10 |
 | Daily Research | `reportEditionHours` | 6h |
+| CoinGecko quota | `quota.collectShare` | 90% of the monthly credits for snapshots |
 | History | `history.days`, `history.hotHours`, `history.slotHours`, `history.slotDays` | 35 days, 72h, 6h, 14 days |
 
 ## Version history

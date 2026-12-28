@@ -179,6 +179,8 @@ export const methodology = {
    * State and reserve of every snapshot stay in the timeline for `days`.
    */
   history: { days: 35, hotHours: 72, slotHours: 6, slotDays: 14 },
+  /** Snapshots may use this share of the monthly CoinGecko credits, spread evenly over the month. The rest is for live reads. */
+  quota: { collectShare: 0.9 },
   /** Daily Research, the read of the newest snapshot: at most this many moves are listed as its evidence. */
   researchNow: { evidence: 3 },
   /** Watchlist: Alive tokens with at most this many signals. */

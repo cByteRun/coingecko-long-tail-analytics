@@ -26,6 +26,7 @@ flowchart LR
 | Path | Owns |
 | --- | --- |
 | [server/snapshot.ts](../server/snapshot.ts) | Collection: discover pools, pick the main pool, classify, store |
+| [server/quota.ts](../server/quota.ts) | Holds a snapshot while the CoinGecko account is ahead of its monthly plan |
 | [server/universe/](../server/universe/pools.ts), [server/detectors/](../server/detectors/zombie.ts) | Pool normalization and the Zombie signals |
 | [server/lifecycle/](../server/lifecycle/classify.ts) | State rules and every reading built on them: flow, heat, Golden, durability, outcomes |
 | [server/exit.ts](../server/exit.ts), [server/wallet.ts](../server/wallet.ts) | Exit Capacity and Wallet Check |
@@ -68,6 +69,8 @@ Every call goes through [server/coingecko.ts](../server/coingecko.ts). It accept
 | `/onchain/wallets/{address}/balances` | 10 min, without the address | Wallet Check. Analyst |
 
 One snapshot on December 27, 2026 took 531 requests, about 380,000 a month at one an hour. The Analyst plan includes 500,000 a month. `pnpm usage` prints the account's use.
+
+**Quota guard.** Before every snapshot, [server/quota.ts](../server/quota.ts) reads `/key` and compares the credits used this month with a plan: `quota.collectShare` (90%) of the monthly credits, spread evenly over the UTC month. Ahead of the plan the snapshot is skipped, the last one stays on the screens, and the next run asks again. The count is of the whole account, so another product on the same key slows collection here. The remaining 10% is for live reads, which the guard does not stop. If CoinGecko does not report the credits, the snapshot is taken with a warning.
 
 ## API
 
