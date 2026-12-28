@@ -2,9 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { methodology as m } from '../../shared/methodology.ts';
 import type { FileRef } from './files.ts';
-import { lockStore, manifestPath, manifestStamp, readStored, replaceFile, storeDir, storeWritable, StoreUnavailable, sweep, writeStored } from './files.ts';
+import { convertStored, lockStore, manifestPath, manifestStamp, readStored, replaceFile, storeDir, storeWritable, StoreUnavailable, sweep, writeStored } from './files.ts';
 import {
-  emptyManifest, keptSnapshots, manifestFiles, pack, shardOf, stateColumns, storeFormat, tokenColumns, transitionMetrics, unpack,
+  emptyManifest, keptSnapshots, manifestFiles, readableFormats, shardOf, storeFormat, transitionMetrics,
   type HistoryShard, type Manifest, type SnapshotPayload, type StoredEvidence, type StoredInfo, type StoredMove, type StoredReport,
   type StoredSnapshot, type StoredState, type StoredToken,
 } from './format.ts';
@@ -24,7 +24,7 @@ export async function readManifest(): Promise<Manifest> {
   if (current?.stamp !== stamp) {
     const manifest = readFile(manifestPath(), 'utf8').then((body) => {
       const value = JSON.parse(body) as Manifest;
-      if (value.format !== storeFormat) throw new StoreUnavailable(`The snapshot store has format ${value.format}; this version reads ${storeFormat}.`);
+      if (!readableFormats.includes(value.format)) throw new StoreUnavailable(`The snapshot store has format ${value.format}; this version reads ${readableFormats.join(' and ')}.`);
       return value;
     }).catch((error) => {
       if (current?.stamp === stamp) current = null;
@@ -36,7 +36,7 @@ export async function readManifest(): Promise<Manifest> {
 }
 
 const readTokens = (ref: FileRef | null): Promise<Map<string, StoredToken>> => ref
-  ? readStored('tokens', ref, (value) => new Map(unpack<StoredToken>(value).map((token) => [token.mint, token]))) : Promise.resolve(new Map());
+  ? readStored('tokens', ref, (value: StoredToken[]) => new Map(value.map((token) => [token.mint, token]))) : Promise.resolve(new Map());
 const readInfo = (ref: FileRef | null): Promise<Record<string, StoredInfo>> => (ref ? readStored('info', ref) : Promise.resolve({}));
 const readTimeline = (ref: FileRef | null): Promise<Timeline> => (ref ? readStored('timeline', ref, (value) => Timeline.read(value)) : Promise.resolve(new Timeline()));
 const readReports = (ref: FileRef | null): Promise<StoredReport[]> => (ref ? readStored('reports', ref) : Promise.resolve([]));
@@ -53,7 +53,7 @@ export async function tokenInfo(mint: string): Promise<StoredInfo | null> {
 }
 export async function snapshot(id: number): Promise<StoredSnapshot | null> {
   const ref = (await readManifest()).snapshots.find((entry) => entry.id === id);
-  return ref ? readStored('snapshots', ref, (value) => ({ ...value, rows: unpack<StoredState>(value.rows) })) : null;
+  return ref ? readStored('snapshots', ref) : null;
 }
 export async function history(mint: string) {
   return (await readShard((await readManifest()).history[shardOf(mint)]))[mint] ?? { readings: [], moves: [] };
@@ -160,10 +160,14 @@ export class Draft {
   async save() {
     const { tokens, info, timeline, reports } = this.dirty;
     const { files } = this.manifest;
-    if (tokens) files.tokens = await writeStored('tokens', pack([...tokens.values()], tokenColumns));
+    if (tokens) files.tokens = await writeStored('tokens', [...tokens.values()]);
     if (info) files.info = await writeStored('info', info);
     if (timeline) files.timeline = await writeStored('timeline', timeline);
     if (reports) files.reports = await writeStored('reports', reports);
+    if (this.manifest.format !== storeFormat) {
+      for (const ref of manifestFiles(this.manifest)) if (ref.file.endsWith('.json.gz')) Object.assign(ref, await convertStored(ref));
+      this.manifest.format = storeFormat;
+    }
     this.manifest.version++;
     this.manifest.writtenAt = new Date().toISOString();
     await replaceFile(manifestPath(), `${JSON.stringify(this.manifest, null, 1)}\n`);
@@ -189,7 +193,7 @@ export function timelineEntry(id: number, { asOf, payload, rows }: Pick<NewSnaps
 }
 export async function writeSnapshot(id: number, { asOf, source, payload, rows }: Pick<NewSnapshot, 'asOf' | 'source' | 'payload' | 'rows'>) {
   const at = asOf.toISOString();
-  const ref = await writeStored(`snapshots/${at.slice(0, 16).replace(':', '')}Z-${id}`, { id, asOf: at, source, payload, rows: pack(rows, stateColumns) });
+  const ref = await writeStored(`snapshots/${at.slice(0, 16).replace(':', '')}Z-${id}`, { id, asOf: at, source, payload, rows });
   return { id, asOf: at, source, tokens: rows.length, ...ref };
 }
 function group<T extends { mint: string }>(rows: T[]) {

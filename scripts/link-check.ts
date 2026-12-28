@@ -1,7 +1,7 @@
 /**
  * pnpm validate:links [api-url] — check that every external link Token Pulse offers for the newest snapshot opens the
  * token's own page. Reads the token list from a running server (default http://localhost:8787/api/tokens), so it never
- * opens the database. Each main pool is looked up in CoinGecko `onchain/networks/solana/pools/multi` (GeckoTerminal
+ * reads the store itself. Each main pool is looked up in CoinGecko `onchain/networks/solana/pools/multi` (GeckoTerminal
  * serves the same pool index): the pool must exist and its base or quote token must be the mint, or the GeckoTerminal
  * link would show another asset. Solscan links need a valid mint address. Exit code 1 on any failure.
  * validation/README.md#frozen-cases.

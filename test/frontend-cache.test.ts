@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const query = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-query', () => ({ useQuery: query, keepPreviousData: vi.fn() }));
 
+import { pack } from '../shared/pack.ts';
 import { useMarketPulse, usePulse, useTokenIndex } from '../web/src/lib/api.ts';
 
 beforeEach(() => query.mockReset());
@@ -34,11 +35,11 @@ it('enables a personal read only for a qualifying visit and keys it by the snaps
 });
 
 it('requests the compact projection for the token index', async () => {
-  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ tokens: [] }));
+  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(pack({ tokens: [] })));
   try {
     useTokenIndex();
-    await query.mock.lastCall?.[0].queryFn({});
-    expect(fetch).toHaveBeenCalledWith('/api/tokens?view=compact', expect.any(Object));
+    expect(await query.mock.lastCall?.[0].queryFn({})).toEqual({ tokens: [] });
+    expect(fetch).toHaveBeenCalledWith('/api/tokens?view=compact&format=packed', expect.any(Object));
   } finally {
     fetch.mockRestore();
   }

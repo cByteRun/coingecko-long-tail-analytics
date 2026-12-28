@@ -76,7 +76,7 @@ curl -fsS -X POST http://localhost:5173/api/snapshots/refresh
 | --- | --- |
 | `pnpm test`, `pnpm typecheck` | Rules, texts, frozen cases, exports and documentation checks |
 | `pnpm build && pnpm start` | Production build on port 8787 |
-| `pnpm dev:portless` | The same app at `http://token-pulse.localhost:1355` |
+| `pnpm dev:portless` | The same app at `http://token-pulse.localhost:1355`. Needs portless installed once per machine: `npm install -g portless@0.19.0` |
 | `pnpm validate:proof` | Runs the tests and exports the [calculation map with results](validation/evidence.json) |
 | `pnpm storage:audit` | Checks the snapshot store and prints its size |
 

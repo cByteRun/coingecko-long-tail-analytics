@@ -65,11 +65,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
+      # The edge keeps one copy per Accept-Encoding value, so the job sends the one browsers send.
       - name: Warm the edge cache
         env:
           URL: ${{ secrets.TOKEN_PULSE_URL }}
         run: |
-          for path in '/api/pulse?compare=7&scope=trending' '/api/liquidity?fallback=1' '/api/tokens?view=compact' '/api/tokens' \
+          for path in '/api/pulse?compare=7&scope=trending' '/api/liquidity?fallback=1' '/api/tokens?view=compact&format=packed' '/api/tokens?format=packed' \
             '/api/feed?scope=trending' '/api/research' '/api/survival?days=90' '/api/liquidity/pools'; do
-            curl -sS -o /dev/null --max-time 90 -w "%{http_code} %{time_total}s $path\n" "$URL$path" || true
+            curl -sS -o /dev/null --max-time 90 -H 'Accept: application/json' -H 'Accept-Encoding: gzip, deflate, br, zstd' -w "%{http_code} %{time_total}s $path\n" "$URL$path" || true
           done

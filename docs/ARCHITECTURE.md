@@ -17,7 +17,7 @@ flowchart LR
 | --- | --- |
 | Runtime | Node.js 24, strict TypeScript, Hono. The same app runs locally and on Vercel |
 | Data | Official CoinGecko TypeScript SDK with an Analyst key, public GeckoTerminal API without one |
-| Storage | Gzipped JSON files, no database |
+| Storage | Packed JSON files compressed with Zstandard, no database |
 | Client | React, React Router, TanStack Query, Vite, Tailwind CSS, Radix, Recharts |
 | Media | Satori and resvg, 1200 × 675 PNG |
 
@@ -74,7 +74,7 @@ One snapshot on December 27, 2026 took 531 requests, about 380,000 a month at on
 | Route | Returns |
 | --- | --- |
 | `GET /api/pulse` | Market Pulse. `scope` is `trending`, `all` or `watch`, `compare` is in days |
-| `GET /api/tokens` | Token Screener rows. `view=compact` is the small index for the shell, `view=lite` leaves out texts |
+| `GET /api/tokens` | Token Screener rows. `view=compact` is the small index for the shell, `view=lite` leaves out texts, `format=packed` sends any of them without repeated keys |
 | `GET /api/feed` | Moves with their reasons and outcomes |
 | `GET /api/liquidity`, `/api/liquidity/pools` | Liquidity map, reserve by venue and launchpad |
 | `GET /api/tokens/{mint}` | Token Autopsy. `snapshot` and `move` pin a finding |
@@ -89,11 +89,20 @@ One snapshot on December 27, 2026 took 531 requests, about 380,000 a month at on
 
 Snapshot routes accept `snapshot` with a stored ID. A thinned or unknown one answers 404.
 
-**HTTP caching.** Shared snapshot responses stay 20 minutes on the edge and 2 minutes in the browser, single-token evidence 2 minutes on the edge. Personal queries, errors and Wallet Check use `no-store`. The server also keeps built views in memory until the store changes. The browser polls every 5 minutes.
+**Response size.** Vercel allows 4.5 MB for a response sent in one piece, counted before its CDN compresses it. The function therefore sends Brotli, or gzip to a client without Brotli, and streams a body over 4 MB to a client that reads neither. The app asks for its token lists with `format=packed`, the form of [shared/pack.ts](../shared/pack.ts): each key is written once and `unpack` returns the same JSON. The price path in Token Screener rows has six significant digits, since it only draws a sparkline. Every other number is sent as stored.
+
+| Response, snapshot of December 27, 2026 19:49 UTC, 1,341 tokens | JSON | gzip | Brotli |
+| --- | ---: | ---: | ---: |
+| `/api/tokens` | 4,298 KB | 405 KB | 331 KB |
+| `/api/tokens?format=packed` | 2,987 KB | 431 KB | 261 KB |
+| `/api/tokens?view=compact` | 1,125 KB | 183 KB | 164 KB |
+| `/api/tokens?view=compact&format=packed` | 711 KB | 160 KB | 149 KB |
+
+**HTTP caching.** Shared snapshot responses stay 20 minutes on the edge and 2 minutes in the browser, single-token evidence 2 minutes on the edge. For 5 more minutes the edge answers with the old snapshot response while it reads a new one. The edge keeps one copy per `Accept-Encoding` value, so the job that warms it sends the value browsers send. Personal queries, errors and Wallet Check use `no-store`. The server also keeps built views in memory until the store changes. The browser polls every 5 minutes.
 
 ## Storage
 
-There is no database. The snapshot store is a directory of gzipped JSON files (`STORE_DIR`, default `data/store`) and one `manifest.json` that names them. The API reads the files it needs for a request and keeps the parsed ones in memory. [Files and lock](../server/storage/files.ts) · [Format](../server/storage/format.ts) · [Reads and writes](../server/storage/store.ts)
+There is no database. The snapshot store is a directory of compressed JSON files (`STORE_DIR`, default `data/store`) and one `manifest.json` that names them. A `.json.zst` file holds JSON packed by [shared/pack.ts](../shared/pack.ts), without repeated keys and with similar values together, compressed with Zstandard. No value is rounded or left out. The API reads the files it needs for a request and keeps the parsed ones in memory. [Files and lock](../server/storage/files.ts) · [Format](../server/storage/format.ts) · [Reads and writes](../server/storage/store.ts)
 
 | File | Data | Read by |
 | --- | --- | --- |
@@ -108,6 +117,8 @@ There is no database. The snapshot store is a directory of gzipped JSON files (`
 | `evidence/<mint>-<move>` | The trade sample and pool candles first read after a move ([The event record](CONCEPT.md#token-autopsy)) | Token Autopsy |
 
 **Writes.** Every file name ends with a part of its own SHA-256, so a stored file never changes. A write adds the new files, replaces the manifest last and then deletes the files it no longer names. A reader sees the store before the write or after it. One process writes at a time: `<store>.lock` holds its PID, and a lock left by a process that is gone is taken over. Reading needs no lock.
+
+**Formats.** The store is in format 2. Format 1 held gzipped JSON in `.json.gz` files and is still read. The first write to a format 1 store converts every file, reads it back and compares it with the original before the manifest names it. So the hosted store converts itself in the hourly job that follows a release.
 
 ### Comparisons over 6h and 24h
 
@@ -132,17 +143,15 @@ The window ends at the newest snapshot, so an outage thins nothing. The timeline
 
 Repository secrets: `COINGECKO_API`, `VERCEL_DEPLOY_HOOK` and `TOKEN_PULSE_URL`. The Vercel project needs `COINGECKO_API` for live reads. The `snapshots` branch carries its own `vercel.json` that turns off deployments for data commits.
 
-`pnpm store:import` converts an earlier database once: set `PGLITE_DIR` to a stopped copy or `DATABASE_URL` to the hosted Postgres, and `STORE_DIR` to a new directory. It only reads the database. 
-
 ### Sizes and limits
 
-Measured on December 28, 2026 with the history of December 12–27.
+Measured on December 28, 2026 with the history of December 12–27. The function and the projection are scaled from format 1.
 
 | | Size |
 | --- | ---: |
-| Store, 19 snapshots in full and 371 in the timeline | 53 MB |
-| Vercel function with the store | 59 MB of 250 MB allowed |
-| Projection for a full 35-day window | about 125 MB |
+| Store, 19 snapshots in full and 371 in the timeline | 43 MB, 53 MB in format 1 |
+| Vercel function with the store | about 49 MB of 250 MB allowed |
+| Projection for a full 35-day window | about 100 MB |
 
 Hourly collection makes up to 24 deployments a day, and Vercel Hobby allows 100. If `pnpm storage:audit` reports more than 180 MB, shorten `history.days`. The first hosted deployment of December 28, 2026 answered `/api/pulse` in 0.8 s.
 

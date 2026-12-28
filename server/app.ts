@@ -1,9 +1,11 @@
-import type { CompactTokenIndex, ResearchReport, ScreenerPage, ScreenerResponse, TokenIndex } from '../shared/types.ts';
+import type { CompactTokenIndex, Metrics, ResearchReport, ScreenerPage, ScreenerResponse, TokenIndex } from '../shared/types.ts';
 import { Hono } from 'hono';
 import { compress } from 'hono/compress';
 import { etag } from 'hono/etag';
 import { timing } from 'hono/timing';
 import { z } from 'zod';
+import { pack } from '../shared/pack.ts';
+import { brotli } from './brotli.ts';
 import { CoinGeckoError } from './coingecko.ts';
 import { StoreUnavailable, storeWritable } from './storage/files.ts';
 import { dexMapShare, editionFindingShare, marketShare, moveConfirmationShare, researchCard, researchPost, researchThread, survivalAgeShare, survivalShare, tokenShare } from './media/card.ts';
@@ -30,37 +32,39 @@ const snapshotId = z.coerce.number().int().positive().max(2147483647).optional()
 const tokenTopic = z.custom<TokenShareTopic>((topic) => typeof topic === 'string' && Object.hasOwn(tokenShareTopics, topic)).optional();
 const marketTopic = z.custom<MarketShareTopic>((topic) => typeof topic === 'string' && Object.hasOwn(marketShareTopics, topic));
 const readAutopsy = cachedAutopsy;
-/** `/api/tokens` without each row's signal evidence: Token Autopsy sends it, and each row's read says which signals fired. */
-const screenerPage = (data: ScreenerResponse): ScreenerPage => ({ ...data, tokens: data.tokens.map(({ signals: _signals, ...row }) => row) });
-/** `/api/tokens?view=lite`: the rows without their texts, kept per cached response so repeated reads cost no mapping. */
-const tokenIndexes = new WeakMap<ScreenerResponse, TokenIndex>();
-const tokenIndex = (data: ScreenerResponse): TokenIndex => {
-  let index = tokenIndexes.get(data);
-  if (!index) {
-    index = { meta: data.meta, snapshotId: data.snapshotId, tokens: data.tokens.map(({ signals: _s, read: _r, why: _w, reason: _e, metrics: { pricePath: _p, ...metrics }, ...row }) => ({ ...row, metrics })) };
-    tokenIndexes.set(data, index);
-  }
-  return index;
-};
-const compactTokenIndexes = new WeakMap<ScreenerResponse, CompactTokenIndex>();
-function compactTokenIndex(data: ScreenerResponse): CompactTokenIndex {
-  let index = compactTokenIndexes.get(data);
-  if (!index) {
-    index = {
-      meta: data.meta,
-      snapshotId: data.snapshotId,
-      tokens: data.tokens.map(({
-        mint, pool, symbol, name, image, launchpad, sector, trendingRank, state, score, held, durability, golden, liquidity,
-        metrics: { reserveUsd, volume, wallets },
-      }) => ({
-        mint, pool, symbol, name, image, launchpad, sector, trendingRank, state, score, held, durability, golden, liquidity,
-        metrics: { reserveUsd, volume: { h24: volume.h24 }, wallets: { h24: wallets.h24 } },
-      })),
-    };
-    compactTokenIndexes.set(data, index);
-  }
-  return index;
+/** A projection of a cached response, kept as long as that response is, so repeated reads cost no mapping. */
+function projection<T extends object, P>(project: (data: T) => P) {
+  const kept = new WeakMap<T, P>();
+  return (data: T): P => {
+    if (!kept.has(data)) kept.set(data, project(data));
+    return kept.get(data)!;
+  };
 }
+/** The path only draws a sparkline, so six significant digits are enough. Every other number is sent as stored. */
+const drawn = (path: Metrics['pricePath']) => path.map((price) => (price == null ? null : Number(price.toPrecision(6))));
+/** `/api/tokens` without each row's signal evidence: Token Autopsy sends it, and each row's read says which signals fired. */
+const screenerPage = projection((data: ScreenerResponse): ScreenerPage => ({
+  ...data, tokens: data.tokens.map(({ signals: _signals, metrics, ...row }) => ({ ...row, metrics: { ...metrics, pricePath: drawn(metrics.pricePath) } })),
+}));
+/** `/api/tokens?view=lite`: the rows without their texts. */
+const tokenIndex = projection((data: ScreenerResponse): TokenIndex => ({
+  meta: data.meta, snapshotId: data.snapshotId,
+  tokens: data.tokens.map(({ signals: _s, read: _r, why: _w, reason: _e, metrics: { pricePath: _p, ...metrics }, ...row }) => ({ ...row, metrics })),
+}));
+/** `/api/tokens?view=compact`: what the shell reads. */
+const compactTokenIndex = projection((data: ScreenerResponse): CompactTokenIndex => ({
+  meta: data.meta,
+  snapshotId: data.snapshotId,
+  tokens: data.tokens.map(({
+    mint, pool, symbol, name, image, launchpad, sector, trendingRank, state, score, held, durability, golden, liquidity,
+    metrics: { reserveUsd, volume, wallets },
+  }) => ({
+    mint, pool, symbol, name, image, launchpad, sector, trendingRank, state, score, held, durability, golden, liquidity,
+    metrics: { reserveUsd, volume: { h24: volume.h24 }, wallets: { h24: wallets.h24 } },
+  })),
+}));
+/** `format=packed`: the same response without repeated keys, shared/pack.ts. The app reads its token lists this way. */
+const packed = projection((data: object) => pack(data));
 /** Snapshot JSON and token evidence have distinct freshness windows. */
 const snapshotReadPath = /^\/api\/(pulse|tokens|feed|survival|research|liquidity)(\/|$)/;
 const sharedSnapshots = new Set(['/api/pulse', '/api/tokens', '/api/feed', '/api/survival', '/api/research', '/api/liquidity', '/api/liquidity/pools']);
@@ -71,8 +75,9 @@ export const app = new Hono();
 
 app.use('/api/*', timing({ total: true, enabled: true, autoEnd: true }));
 app.use('/api/*', securityHeaders);
-// JSON compresses about ninefold; images and small bodies pass through unchanged.
+// JSON compresses more than tenfold; images and small bodies pass through unchanged. Gzip serves clients without Brotli.
 app.use('/api/*', compress());
+app.use('/api/*', brotli);
 app.use('/api/*', async (c, next) => {
   await next();
   if (c.res.headers.has('cache-control')) return;
@@ -88,7 +93,7 @@ app.use('/api/*', async (c, next) => {
   c.header('cache-control', snapshot ? 'private, max-age=120' : 'private, no-cache');
   if (c.res.status === 200) {
     const ttl = snapshot ? 1200 : 120;
-    c.header('cdn-cache-control', `public, s-maxage=${ttl}, stale-while-revalidate=60`);
+    c.header('cdn-cache-control', `public, s-maxage=${ttl}, stale-while-revalidate=${snapshot ? 300 : 60}`);
   }
 });
 // A repeated read of an unchanged snapshot answers 304 without the body. Weak, because the body may be compressed.
@@ -159,8 +164,8 @@ app.get('/api/tokens', async (c) => {
       : await cachedScreener(selected.data, comparison);
     if (selected.data !== undefined && !data.meta.asOf) return c.json({ error: 'That snapshot is no longer available.' }, 404);
     const view = c.req.query('view');
-    if (view === 'compact') return c.json(compactTokenIndex(data));
-    return c.json(view === 'lite' ? tokenIndex(data) : screenerPage(data));
+    const body = view === 'compact' ? compactTokenIndex(data) : view === 'lite' ? tokenIndex(data) : screenerPage(data);
+    return c.json(c.req.query('format') === 'packed' ? packed(body) : body);
   } catch (error) {
     console.error('Token snapshot read failed:', error);
     return c.json({ error: 'The server could not read the saved token snapshot.' }, 503);

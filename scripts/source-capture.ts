@@ -1,4 +1,4 @@
-// Collect public market evidence through the shared client, without touching PGlite.
+// Collect public market evidence through the shared client, without touching the snapshot store.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cgUncached, solana, sourceMode } from '../server/coingecko.ts';
