@@ -10,7 +10,7 @@ import { readManifest, storePath, timeline } from '../server/storage/store.ts';
 
 const manifest = await readManifest();
 const latest = manifest.snapshots.at(-1);
-if (!latest) throw new Error('The snapshot store is empty. Take a snapshot, pull the published store or import the old database.');
+if (!latest) throw new Error('The snapshot store is empty. Take a snapshot, or pull the published store.');
 const broken: string[] = [];
 for (const ref of manifestFiles(manifest)) {
   const body = await readFile(storePath(ref)).catch(() => null);
@@ -27,7 +27,7 @@ const pair = (hours: number) => {
 };
 const line = await timeline();
 console.log(JSON.stringify({
-  version: manifest.version, latest: { id: latest.id, asOf: latest.asOf, tokens: latest.tokens },
+  format: manifest.format, version: manifest.version, latest: { id: latest.id, asOf: latest.asOf, tokens: latest.tokens },
   nearest: { '6h': pair(6), '24h': pair(24), '7d': pair(168) },
   snapshots: { full: manifest.snapshots.length, timeline: line.snapshots.length, taken: manifest.taken }, tokens: line.tokens.size, moves: line.moves().length,
   megabytes: {

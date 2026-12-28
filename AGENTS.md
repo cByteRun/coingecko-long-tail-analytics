@@ -37,13 +37,12 @@ Use Node.js 24 and pnpm 11.25.0 on Ubuntu. Run `pnpm install --frozen-lockfile`,
 
 ### Snapshot store safety
 
-`data/store` holds the snapshot history as gzipped JSON files named by `manifest.json` ([Storage](docs/ARCHITECTURE.md#storage)). There is no database.
+`data/store` holds the snapshot history as compressed JSON files named by `manifest.json` ([Storage](docs/ARCHITECTURE.md#storage)). There is no database.
 
 - **Write through `writeStore`** in `server/storage/store.ts`. Never edit a store file by hand, and do not delete `data/store.lock` while its process is alive. Reading beside a running server is safe.
 - **Back up before risky work.** Before a format change, an import or a repair, copy `data/store` and keep the copy until `pnpm storage:audit` passes. Try collection changes on a copy with `STORE_DIR=<copy>`.
 - **A format change** needs a new `storeFormat` and a converter in the same change.
 - **Publishing.** `pnpm store:push` replaces the public `snapshots` branch, which the hosted app is built from. Run it by hand only with the owner's approval. The store may hold public market data only: no wallet addresses a user entered, no keys.
-- **The earlier database.** `data/pglite` and its copies hold every snapshot of December 12–27, 2026 in full. Do not edit, move or delete them without the owner's approval. PGlite allows one process per directory, so read it only from a stopped copy.
 
 ## When a rule or a calculation changes
 

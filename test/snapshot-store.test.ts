@@ -1,10 +1,13 @@
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { gzipSync, zstdDecompressSync } from 'node:zlib';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { methodology as m } from '../shared/methodology.ts';
 import type { State } from '../shared/types.ts';
+import { unpack } from '../shared/pack.ts';
 import { lockStore } from '../server/storage/files.ts';
 import { keptSnapshots, manifestFiles } from '../server/storage/format.ts';
-import { readManifest, writeStore } from '../server/storage/store.ts';
+import { history, readManifest, snapshot, tokens, writeStore } from '../server/storage/store.ts';
 import { heldSince, moveChecks, observationsNear, recentTransitions, rowsOf, snapshotHistory, stateReadings, tokenHistory } from '../server/store.ts';
 import { payload, state, token, useTemporaryStore } from './helpers.ts';
 
@@ -100,6 +103,33 @@ describe('snapshot store', () => {
     const release = lockStore();
     expect(readFileSync(`${directory}.lock`, 'utf8')).toBe(String(process.pid));
     release();
+  });
+  it('reads a format 1 store, and the next write converts every file to the same values', async () => {
+    const manifest = structuredClone(await readManifest());
+    const columns = (rows: Record<string, unknown>[]) => ({ columns: Object.keys(rows[0]), rows: rows.map((row) => Object.values(row)) });
+    for (const ref of manifestFiles(manifest)) {
+      const path = `${directory}/${ref.file}`;
+      let value: any = unpack(JSON.parse(zstdDecompressSync(readFileSync(path)).toString()));
+      if (ref.file.startsWith('tokens')) value = columns(value);
+      if (ref.file.startsWith('snapshots')) value = { ...value, rows: columns(value.rows) };
+      const body = gzipSync(JSON.stringify(value));
+      const sha256 = createHash('sha256').update(body).digest('hex');
+      rmSync(path);
+      Object.assign(ref, { file: ref.file.replace(/-[0-9a-f]{12}\.json\.zst$/, `-${sha256.slice(0, 12)}.json.gz`), bytes: body.length, sha256 });
+      writeFileSync(`${directory}/${ref.file}`, body);
+    }
+    writeFileSync(`${directory}/manifest.json`, JSON.stringify({ ...manifest, format: 1 }));
+
+    const all = async () => JSON.stringify([[...await tokens()], await history('a'), await recentTransitions(10), await stateReadings('a', new Date(start + 200 * hour)),
+      await Promise.all((await readManifest()).snapshots.map(({ id }) => snapshot(id)))]);
+    const before = await all();
+    expect((await readManifest()).format).toBe(1);
+    await writeStore(async () => undefined);
+    const after = await readManifest();
+    expect(after.format).toBe(2);
+    expect(manifestFiles(after).every(({ file }) => file.endsWith('.json.zst'))).toBe(true);
+    expect(readdirSync(directory, { recursive: true }).filter((name) => String(name).endsWith('.gz'))).toEqual([]);
+    expect(await all()).toBe(before);
   });
   it('does not write on a hosted deployment', async () => {
     vi.stubEnv('VERCEL', '1');

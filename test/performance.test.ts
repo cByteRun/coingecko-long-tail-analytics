@@ -1,4 +1,6 @@
+import { brotliDecompressSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
+import { unpack } from '../shared/pack.ts';
 
 /** Load-time contracts for token projections, shared cache headers, personal reads and number formatting. */
 const row = (mint: string) => ({
@@ -61,6 +63,42 @@ describe('token index', () => {
     expect(body.tokens[0].metrics.pricePath).toHaveLength(24);
     expect(body.tokens[0]).not.toHaveProperty('signals');
   });
+
+  it('sends the same list packed, and smaller', async () => {
+    for (const path of ['/api/tokens?', '/api/tokens?view=compact&', '/api/tokens?view=lite&']) {
+      const plain = await (await app.request(path)).text();
+      const packed = await (await app.request(`${path}format=packed`)).text();
+      expect(JSON.stringify(unpack(JSON.parse(packed)))).toBe(plain);
+      expect(packed.length).toBeLessThan(plain.length);
+    }
+  });
+
+  it('answers in Brotli where the client reads it, in gzip where it does not, and as it is otherwise', async () => {
+    const read = (encoding?: string) => app.request('/api/tokens', { headers: encoding ? { 'accept-encoding': encoding } : {} });
+    const plain = await read();
+    expect(plain.headers.get('content-encoding')).toBeNull();
+    const browser = await read('gzip, deflate, br, zstd');
+    expect(browser.headers.get('content-encoding')).toBe('br');
+    expect(browser.headers.get('vary')).toBe('Accept-Encoding');
+    expect(browser.headers.get('etag')).toBe(plain.headers.get('etag'));
+    expect(brotliDecompressSync(Buffer.from(await browser.arrayBuffer())).toString()).toBe(await plain.text());
+    expect((await read('gzip')).headers.get('content-encoding')).toBe('gzip');
+    expect((await read('gzip, br;q=0')).headers.get('content-encoding')).toBe('gzip');
+  });
+});
+
+describe('response limit', () => {
+  it('streams a body over 4 MB to a client without compression, unchanged', async () => {
+    const { Hono } = await import('hono');
+    const { brotli } = await import('../server/brotli.ts');
+    const large = { text: 'é'.repeat(2_100_000) };
+    const server = new Hono().use(brotli).get('/large', (c) => c.json(large));
+    const reader = (await server.request('/large')).body!.getReader();
+    const chunks: Uint8Array[] = [];
+    for (let next = await reader.read(); !next.done; next = await reader.read()) chunks.push(next.value);
+    expect(chunks.length).toBeGreaterThan(60);
+    expect(Buffer.concat(chunks).toString()).toBe(JSON.stringify(large));
+  });
 });
 
 describe('edge cache', () => {
@@ -68,7 +106,7 @@ describe('edge cache', () => {
     for (const path of ['/api/tokens', '/api/tokens?view=lite', '/api/tokens?view=compact', '/api/liquidity']) {
       const response = await app.request(`http://app.test${path}`);
       expect(response.headers.get('cache-control'), path).toBe('private, max-age=120');
-      expect(response.headers.get('cdn-cache-control'), path).toBe('public, s-maxage=1200, stale-while-revalidate=60');
+      expect(response.headers.get('cdn-cache-control'), path).toBe('public, s-maxage=1200, stale-while-revalidate=300');
     }
   });
 

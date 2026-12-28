@@ -1,4 +1,5 @@
 import { methodology } from '@shared/methodology';
+import { unpack, type Packed } from '@shared/pack';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { Autopsy, Candle, CompactTokenIndex, LifecycleFeed, LifecycleRead, LiquidityMap, PoolFlowMap, Pulse, PulseScope, ResearchNow, ResearchReport, ResearchSummary, ScreenerPage, SurvivalStudy, TokenDepth, WalletCheck } from '@shared/types';
 
@@ -19,6 +20,9 @@ export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   }
   return await response.json() as T;
 }
+
+/** A token list in its packed form, a third smaller on the network. docs/ARCHITECTURE.md#api. */
+const getPacked = async <T>(path: string, signal?: AbortSignal): Promise<T> => unpack<T>(await get<Packed>(path, signal));
 
 export async function post<T>(path: string): Promise<T> {
   const response = await fetch(path, { method: 'POST' });
@@ -89,11 +93,11 @@ export const useTokens = (snapshot?: string, movedSince?: string, then?: string,
   queryFn: async ({ signal }) => {
     const timeout = AbortSignal.timeout(tokenLoadTimeoutSeconds * 1000);
     try {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({ format: 'packed' });
       if (snapshot) params.set('snapshot', snapshot);
       if (movedSince) params.set('movedSince', movedSince);
       if (then) for (const [key, value] of new URLSearchParams(then)) params.set(key, value);
-      const data = await get<ScreenerPage>(`/api/tokens${params.size ? `?${params}` : ''}`, AbortSignal.any([signal, timeout]));
+      const data = await getPacked<ScreenerPage>(`/api/tokens?${params}`, AbortSignal.any([signal, timeout]));
       if (!Array.isArray(data?.tokens) || !data.meta || !data.context) {
         throw new Error('The server returned an invalid token snapshot.');
       }
@@ -109,7 +113,7 @@ export const useTokens = (snapshot?: string, movedSince?: string, then?: string,
 /** Shared token projection for the shell, Feed lanes, filters and token picker. */
 export const useTokenIndex = (enabled = true) => useQuery({
   queryKey: ['tokens-index'], ...live, placeholderData: undefined, retry: 1, networkMode: 'always', enabled,
-  queryFn: ({ signal }) => get<CompactTokenIndex>('/api/tokens?view=compact', signal),
+  queryFn: ({ signal }) => getPacked<CompactTokenIndex>('/api/tokens?view=compact&format=packed', signal),
 });
 export const useAutopsy = (mint: string | undefined, snapshot?: string, move?: string) => useQuery({
   queryKey: ['autopsy', mint, snapshot, move], enabled: !!mint, ...(snapshot ? pinned : { ...live, staleTime: 120000, placeholderData: undefined }),

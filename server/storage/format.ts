@@ -5,7 +5,9 @@ import type { FileRef } from './files.ts';
 import type { StoredSignals } from './signals.ts';
 
 /** What each file of the snapshot store holds. docs/ARCHITECTURE.md#storage lists the files and who reads them. */
-export const storeFormat = 1;
+export const storeFormat = 2;
+/** Format 1 is read as it is, and the next write converts it (`Draft.save`). */
+export const readableFormats = [1, storeFormat];
 export const shards = 64;
 
 export interface SnapshotPayload { trending: string[]; requests: number; errors: string[]; methodology?: string; goldenReads?: number }
@@ -68,15 +70,14 @@ export const manifestFiles = (manifest: Manifest): FileRef[] => [
   ...Object.values(manifest.history), ...Object.values(manifest.moves), ...Object.values(manifest.evidence),
 ];
 
-/** Rows as one list of columns and arrays of values: a third smaller than repeated keys, and faster to parse. */
-export function pack<T extends object>(rows: T[], columns: (keyof T & string)[]) {
-  return { columns, rows: rows.map((row) => columns.map((column) => row[column] ?? null)) };
+/** Format 1 kept tokens and snapshot rows as one list of columns and arrays of values. Every other file held plain JSON. */
+export function fromFormat1(kind: string, value: any): unknown {
+  const records = ({ columns, rows }: { columns: string[]; rows: unknown[][] }) =>
+    rows.map((row) => Object.fromEntries(columns.map((column, index) => [column, row[index]])));
+  if (kind === 'tokens') return records(value);
+  if (kind === 'snapshots') return { ...value, rows: records(value.rows) };
+  return value;
 }
-export function unpack<T extends object>({ columns, rows }: { columns: string[]; rows: unknown[][] }): T[] {
-  return rows.map((row) => Object.fromEntries(columns.map((column, index) => [column, row[index]])) as T);
-}
-export const tokenColumns: (keyof StoredToken)[] = ['mint', 'pool', 'symbol', 'name', 'image', 'dex', 'launchpad', 'sector', 'poolCreatedAt', 'firstSeenAt', 'sources'];
-export const stateColumns: (keyof StoredState)[] = ['mint', 'state', 'score', 'trendingRank', 'signals', 'metrics', 'code', 'why'];
 
 /** Stable shard of a mint (FNV-1a). Changing it needs a new `storeFormat`. */
 export function shardOf(mint: string): number {

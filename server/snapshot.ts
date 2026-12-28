@@ -41,7 +41,6 @@ async function launchSamples() {
   for (const [min, max] of buckets) {
     const result = await pages('/onchain/pools/megafilter', 2, {
       networks: 'solana', pool_created_hour_min: min, pool_created_hour_max: max, sort: 'pool_created_at_desc',
-      include: 'base_token,quote_token,dex',
     });
     found.push(...result.found);
     errors.push(...result.errors);

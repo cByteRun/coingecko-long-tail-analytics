@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { lockStore, manifestPath, storeDir } from '../server/storage/files.ts';
-import { manifestFiles, storeFormat, type Manifest } from '../server/storage/format.ts';
+import { manifestFiles, readableFormats, type Manifest } from '../server/storage/format.ts';
 import { baseFile, branch, storeRemote } from './store-remote.ts';
 
 const target = storeDir();
@@ -23,7 +23,7 @@ try {
   execFileSync('git', ['clone', '--quiet', '--depth', '1', '--single-branch', '--branch', branch, storeRemote(), work], { stdio: ['ignore', 'inherit', 'inherit'] });
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: work, encoding: 'utf8' }).trim();
   const manifest = read(join(work, 'manifest.json'));
-  if (manifest.format !== storeFormat) throw new Error(`The published store has format ${manifest.format}; this version reads ${storeFormat}.`);
+  if (!readableFormats.includes(manifest.format)) throw new Error(`The published store has format ${manifest.format}; this version reads ${readableFormats.join(' and ')}.`);
   for (const ref of manifestFiles(manifest)) {
     const hash = createHash('sha256').update(readFileSync(join(work, ref.file))).digest('hex');
     if (hash !== ref.sha256) throw new Error(`${ref.file} does not match its checksum.`);
