@@ -30,6 +30,7 @@ Put new documentation in one of these files. Add another file only when the owne
 Use Node.js 24 and pnpm 11.25.0 on Ubuntu. Run `pnpm install --frozen-lockfile`, then `pnpm dev`. Run `pnpm test`, `pnpm typecheck` and `pnpm build` before a commit.
 
 - Route every CoinGecko call through [server/coingecko.ts](server/coingecko.ts).
+- Keep collection inside the [budget](docs/ARCHITECTURE.md#budget). A new call in a snapshot, a shorter interval or a new schedule needs its sum again, for the Analyst and the Demo plan.
 - Keep credentials in `.env` or deployment secrets. Keep `data/` out of Git.
 - Wallet Check requests no signature. Never log, store or return a wallet address, or put it in a URL. Never share a holding, a position value or a private grade.
 - Keep cutoffs in [shared/methodology.ts](shared/methodology.ts) and analytical wording in [server/copy/templates.ts](server/copy/templates.ts). React renders server findings and owns interface copy only.
@@ -42,7 +43,7 @@ Use Node.js 24 and pnpm 11.25.0 on Ubuntu. Run `pnpm install --frozen-lockfile`,
 - **Write through `writeStore`** in `server/storage/store.ts`. Never edit a store file by hand, and do not delete `data/store.lock` while its process is alive. Reading beside a running server is safe.
 - **Back up before risky work.** Before a format change, an import or a repair, copy `data/store` and keep the copy until `pnpm storage:audit` passes. Try collection changes on a copy with `STORE_DIR=<copy>`.
 - **A format change** needs a new `storeFormat` and a converter in the same change.
-- **Publishing.** `pnpm store:push` replaces the public `snapshots` branch, which the hosted app is built from. Run it by hand only with the owner's approval. The store may hold public market data only: no wallet addresses a user entered, no keys.
+- **Publishing.** `pnpm store:push` replaces the published store in the public `store` release, which the hosted app is built from. Run it by hand only with the owner's approval. The store may hold public market data only: no wallet addresses a user entered, no keys.
 
 ## When a rule or a calculation changes
 

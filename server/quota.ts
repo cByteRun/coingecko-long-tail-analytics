@@ -19,6 +19,8 @@ export function plannedCredits(included: number, at: Date): number {
 export async function quotaHold(at = new Date()): Promise<Quota | null> {
   if (sourceMode() !== 'pro') return null;
   const key = await cgUncached('/key').catch(() => null);
+  // CoinGecko refused the key: the snapshot is taken with the next access, which has its own ceiling.
+  if (sourceMode() !== 'pro') return null;
   const used = num(key?.current_total_monthly_calls);
   const included = num(key?.monthly_call_credit);
   if (used == null || !included) {

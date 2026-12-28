@@ -1,15 +1,17 @@
 import { methodology as m } from '../shared/methodology.ts';
 import type { GoldenEvidence, Metrics, State, StateCode, Trade } from '../shared/types.ts';
 import { cg, solana, sourceMode } from './coingecko.ts';
-import { goldenCandidate, holdEvidence, setupEvidence, tradeRow } from './lifecycle/flow.ts';
+import { goldenCandidate, holdEvidence, holderChange, setupEvidence, tradeRow } from './lifecycle/flow.ts';
 import { holdersSeries } from './lifecycle/holders.ts';
 import type { PriorMetrics } from './lifecycle/classify.ts';
 
 /**
  * Reads for the Golden rule at a snapshot, docs/CONCEPT.md#golden. Analyst key only.
  * A token that was a Golden setup or Golden gets a hold read: the trades since its previous read. A candidate that passes
- * the checks needing no trades gets a setup read: every trade of the last `golden.flowHours` and the holder series,
- * at most once every `golden.setupEveryMinutes`. At most `golden.candidates` tokens are read, hold reads first.
+ * the checks needing no trades gets a setup read, at most once every `golden.setupEveryMinutes`: the holder series, one
+ * request, and only when the holders grew enough every trade of the last `golden.flowHours`, up to `golden.pages` requests.
+ * A setup needs all six checks, so without that growth the trades could not change the state. At most `golden.candidates`
+ * tokens are read, hold reads first.
  */
 export interface GoldenInput {
   mint: string;
@@ -21,17 +23,22 @@ export interface GoldenInput {
 
 const minute = 60000;
 
-/** Every trade of the pool between two times (seconds), newest first, up to `golden.pages` pages. */
-async function rangeTrades(pool: string, from: number, to: number): Promise<{ trades: Trade[]; complete: boolean }> {
+/**
+ * Every trade of the pool between two times (seconds), newest first, up to `golden.pages` pages. `spent` counts the pages
+ * of the whole snapshot: past `golden.pagesTotal` a read stays incomplete, and an incomplete read never makes a token Golden.
+ */
+async function rangeTrades(pool: string, from: number, to: number, spent: { pages: number }): Promise<{ trades: Trade[]; complete: boolean }> {
   const trades: Trade[] = [];
   let cursor: string | null = null;
-  for (let page = 0; page < m.golden.pages; page++) {
+  let complete = false;
+  for (let page = 0; page < m.golden.pages && spent.pages < m.golden.pagesTotal; page++) {
+    spent.pages++;
     const response: any = await cg(`${solana}/pools/${pool}/trades/range`, { from, to, ...(cursor ? { cursor } : {}) }, 5 * minute);
     trades.push(...(response?.data ?? []).map(tradeRow));
     cursor = response?.meta?.next_cursor ?? null;
-    if (!cursor) break;
+    if (!cursor) { complete = true; break; }
   }
-  return { trades: trades.filter((trade) => !!trade.wallet && trade.usd > 0), complete: !cursor };
+  return { trades: trades.filter((trade) => !!trade.wallet && trade.usd > 0), complete };
 }
 
 /** Holds a setup or Golden from the previous observation. */
@@ -59,12 +66,13 @@ export async function readGolden(inputs: GoldenInput[], at: Date): Promise<{ evi
     if (!picked.includes(input) && last?.read === 'setup') evidence.set(input.mint, last);
   }
 
+  const spent = { pages: 0 };
   await Promise.all(picked.map(async (input) => {
     const previous = input.previous?.metrics.golden;
     try {
       if (holding(input) && previous) {
         const from = Math.floor(Date.parse(previous.to) / 1000);
-        const read = await rangeTrades(input.pool, from, to).catch(() => ({ trades: [] as Trade[], complete: false }));
+        const read = await rangeTrades(input.pool, from, to, spent).catch(() => ({ trades: [] as Trade[], complete: false }));
         const before = input.previous!.metrics.reserveUsd;
         const reserveChange = before && input.metrics.reserveUsd != null ? input.metrics.reserveUsd / before - 1 : null;
         evidence.set(input.mint, holdEvidence({
@@ -73,10 +81,9 @@ export async function readGolden(inputs: GoldenInput[], at: Date): Promise<{ evi
         return;
       }
       const from = to - m.golden.flowHours * 3600;
-      const [read, holders] = await Promise.all([
-        rangeTrades(input.pool, from, to),
-        cg(`${solana}/tokens/${input.mint}/holders_chart`, { days: m.holders.days }, m.holders.cacheMinutes * minute).then(holdersSeries).catch(() => null),
-      ]);
+      const holders = await cg(`${solana}/tokens/${input.mint}/holders_chart`, { days: m.holders.days }, m.holders.cacheMinutes * minute).then(holdersSeries).catch(() => null);
+      const growing = (holderChange(holders?.points ?? []).change ?? -1) >= m.golden.holderGrowth;
+      const read = growing ? await rangeTrades(input.pool, from, to, spent) : { trades: [] as Trade[], complete: false };
       evidence.set(input.mint, setupEvidence({
         trades: read.trades, complete: read.complete, from: new Date(from * 1000).toISOString(), to: iso,
         reserveUsd: input.metrics.reserveUsd, holders: holders?.points ?? null, at: iso,

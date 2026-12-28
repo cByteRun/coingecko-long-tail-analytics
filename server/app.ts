@@ -6,7 +6,7 @@ import { timing } from 'hono/timing';
 import { z } from 'zod';
 import { pack } from '../shared/pack.ts';
 import { brotli } from './brotli.ts';
-import { CoinGeckoError } from './coingecko.ts';
+import { CoinGeckoError, creditsPaused } from './coingecko.ts';
 import { StoreUnavailable, storeWritable } from './storage/files.ts';
 import { dexMapShare, editionFindingShare, marketShare, moveConfirmationShare, researchCard, researchPost, researchThread, survivalAgeShare, survivalShare, tokenShare } from './media/card.ts';
 import { marketShareTopics, researchPng, researchShareTopics, tokenShareTopics, type MarketShareTopic, type ResearchShareTopic, type TokenShareTopic } from '../shared/share.ts';
@@ -93,8 +93,9 @@ app.use('/api/*', async (c, next) => {
   }
   c.header('cache-control', snapshot ? 'private, max-age=120' : 'private, no-cache');
   if (c.res.status === 200) {
-    const ttl = snapshot ? 1200 : 120;
-    c.header('cdn-cache-control', `public, s-maxage=${ttl}, stale-while-revalidate=${snapshot ? 300 : 60}`);
+    // A hosted store changes only with a deployment, which starts with an empty edge cache, so the edge answers in between.
+    const [fresh, stale] = snapshot ? (storeWritable() ? [1200, 300] : [604800, 0]) : [600, 600];
+    c.header('cdn-cache-control', `public, s-maxage=${fresh}, stale-while-revalidate=${stale}`);
   }
 });
 // A repeated read of an unchanged snapshot answers 304 without the body. Weak, because the body may be compressed.
@@ -205,7 +206,12 @@ app.get('/api/tokens/:mint/icon', async (c) => {
   const id = mint.parse(c.req.param('mint'));
   if (!limiters.icon.take(clientKey(c))) return c.body(monogram(id, ''), 200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' });
   const icon = await iconFor(id);
-  if (icon && 'redirect' in icon) return c.redirect(icon.redirect, 302);
+  // The edge keeps an icon for a week and a monogram for a day, so a page of icons does not start a function for each.
+  c.header('cdn-cache-control', `public, s-maxage=${icon ? 604800 : 86400}`);
+  if (icon && 'redirect' in icon) {
+    c.header('cache-control', 'public, max-age=86400');
+    return c.redirect(icon.redirect, 302);
+  }
   if (icon) return c.body(new Uint8Array(icon.body), 200, { 'content-type': icon.type, 'cache-control': 'public, max-age=86400' });
   return c.body(monogram(id, await storedSymbol(id).catch(() => '')), 200, {
     'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
@@ -446,14 +452,14 @@ app.get('/api/research/:id/card.png', async (c) => {
 app.post('/api/research', async (c) => {
   if (!sameOrigin(c.req.header('origin'), c.req.url)) return c.json({ error: 'Open Token Pulse on its own origin.' }, 403);
   // A hosted deployment serves the editions it was shipped with; collection writes new ones.
-  if (!storeWritable()) return c.json({ error: 'Editions are written with the hourly snapshot.' }, 403);
+  if (!storeWritable()) return c.json({ error: 'Editions are written with a scheduled snapshot.' }, 403);
   const report = await createReport();
   return report ? c.json(report, 201) : c.json({ error: 'No snapshot yet.' }, 409);
 });
 app.post('/api/snapshots/refresh', async (c) => {
   if (!sameOrigin(c.req.header('origin'), c.req.url)) return c.json({ error: 'Open Token Pulse on its own origin.' }, 403);
   // A hosted deployment does not collect, so a visitor cannot spend the API key on collection.
-  if (!storeWritable()) return c.json({ error: 'Snapshots run on the hourly schedule.' }, 403);
+  if (!storeWritable()) return c.json({ error: 'Snapshots run on a schedule.' }, 403);
   if (!limiters.refresh.take('refresh')) return c.json({ error: 'A snapshot ran recently. Try again later.' }, 429);
   const hold = await quotaHold();
   if (hold) return c.json({ error: holdText(hold) }, 429);
@@ -489,6 +495,7 @@ app.onError((error, c) => {
     return c.json({ error: 'Stored snapshots are temporarily unavailable. Try again shortly.' }, 503);
   }
   if (error instanceof CoinGeckoError) {
+    if (error.message === creditsPaused) return c.json({ error: creditsPaused }, 503);
     if (error.status === 429) return c.json({ error: 'CoinGecko rate limit reached. Try again in a minute.' }, 429);
     return c.json({ error: 'Unable to retrieve CoinGecko data. Try again shortly.' }, 502);
   }

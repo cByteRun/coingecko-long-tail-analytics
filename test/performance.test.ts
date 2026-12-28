@@ -110,6 +110,16 @@ describe('edge cache', () => {
     }
   });
 
+  it('keeps them at the edge until the next deployment when the store ships with it', async () => {
+    vi.stubEnv('VERCEL', '1');
+    try {
+      const response = await app.request('http://app.test/api/tokens?view=compact');
+      expect(response.headers.get('cdn-cache-control')).toBe('public, s-maxage=604800, stale-while-revalidate=0');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('revalidates the lite response without a body and keeps a separate full-list ETag', async () => {
     const fullUrl = 'http://app.test/api/tokens';
     const liteUrl = fullUrl + '?view=lite';

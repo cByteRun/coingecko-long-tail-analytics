@@ -145,7 +145,7 @@ A PNG or an X draft carries one finding with its sample, UTC time and CoinGecko 
 - **Forward Test.** Neither registered F1 hypothesis was supported at 24h or 48h: Alive pools faded more often than Zombie ones. Many of them were less than a day old. The second lock was not graded in time.
 - **Cutoffs.** A reserve near the 30% drop can flip a token between Alive and Declining.
 - **Coverage.** Only observed tokens count. Exit Capacity reads one pool, so a token on several venues reads less liquid than it is.
-- **Keyless mode.** No Golden, no wallet balances, no top holders and no liquidity events.
+- **Demo key or no key.** No Golden, no launch samples, no wallet balances, no top holders and no liquidity events.
 
 ## Parameters
 
@@ -177,6 +177,7 @@ A PNG or an X draft carries one finding with its sample, UTC time and CoinGecko 
 | Tokens to watch | `watchScore` | 1 |
 | Cohorts | `cohortAges.min` | 10 |
 | Daily Research | `reportEditionHours` | 6h |
+| Collection | `collection.everyMinutes`, `golden.pagesTotal` | At most one hosted snapshot in 300 minutes, 120 pages of Golden trades |
 | CoinGecko quota | `quota.collectShare` | 90% of the monthly credits for snapshots |
 | History | `history.days`, `history.hotHours`, `history.slotHours`, `history.slotDays` | 35 days, 72h, 6h, 14 days |
 

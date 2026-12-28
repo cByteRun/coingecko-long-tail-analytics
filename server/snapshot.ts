@@ -1,6 +1,6 @@
 import { methodology as m } from '../shared/methodology.ts';
 import { coingeckoImage } from '../shared/icons.ts';
-import { cg, solana, sourceMode, trackCoinGeckoRequests } from './coingecko.ts';
+import { access, cg, solana, sourceMode, trackCoinGeckoRequests } from './coingecko.ts';
 import type { StoredInfo, StoredState, StoredToken } from './storage/format.ts';
 import { packSignals } from './storage/signals.ts';
 import { history, infoRead, timeline, tokens, writeStore, type Draft, type NewSnapshot } from './storage/store.ts';
@@ -39,7 +39,7 @@ async function launchSamples() {
   const found: PoolObservation[] = [];
   const errors: string[] = [];
   for (const [min, max] of buckets) {
-    const result = await pages('/onchain/pools/megafilter', 2, {
+    const result = await pages('/onchain/pools/megafilter', m.collection.samplePages / buckets.length, {
       networks: 'solana', pool_created_hour_min: min, pool_created_hour_max: max, sort: 'pool_created_at_desc',
     });
     found.push(...result.found);
@@ -48,11 +48,11 @@ async function launchSamples() {
   return { found, errors };
 }
 
-/** CoinGecko token info for the newest tokens that have none yet: sector, holders, links and a missing image. */
-async function readInfo(known: Iterable<StoredToken>, limit: number) {
+/** CoinGecko token info for tokens that have none yet, trending first, then the newest: sector, holders, links and a missing image. */
+async function readInfo(known: Iterable<StoredToken>, trending: Set<string>, limit: number) {
   const read = await infoRead();
   const pending = [...known].filter((token) => !read[token.mint])
-    .sort((a, b) => (a.firstSeenAt < b.firstSeenAt ? 1 : -1)).slice(0, limit);
+    .sort((a, b) => Number(trending.has(b.mint)) - Number(trending.has(a.mint)) || (a.firstSeenAt < b.firstSeenAt ? 1 : -1)).slice(0, limit);
   const found = new Map<string, { info: StoredInfo; sector?: string; image?: string }>();
   for (const { mint, launchpad } of pending) {
     const at = new Date().toISOString();
@@ -92,7 +92,7 @@ export function takeSnapshot() {
 
 async function collect(usage: { requests: number }) {
   const [known, line] = await Promise.all([tokens(), timeline()]);
-  const pro = sourceMode() === 'pro';
+  const plan = m.collection[access()];
   const now = new Date();
   const errors: string[] = [];
   const seen = new Map<string, { observation: PoolObservation; pools: PoolObservation[]; sources: Set<Source>; rank: number | null }>();
@@ -108,8 +108,8 @@ async function collect(usage: { requests: number }) {
     entry.observation = mainPool(entry.pools) ?? entry.observation;
   });
 
-  const trending = await pages(`${solana}/trending_pools`, 5, { duration: '24h' });
-  const fresh = await pages(`${solana}/new_pools`, pro ? 10 : 5);
+  const trending = await pages(`${solana}/trending_pools`, m.collection.trendingPages, { duration: '24h' });
+  const fresh = await pages(`${solana}/new_pools`, plan.newPages);
   const launches = await launchSamples();
   errors.push(...trending.errors, ...fresh.errors, ...launches.errors);
   // Trending ranks count unique tokens, so "of 100 trending pools" stays a count of distinct markets.
@@ -117,10 +117,10 @@ async function collect(usage: { requests: number }) {
   add(fresh.found, 'new');
   add(launches.found, 'launch');
 
-  // Refresh the rest of the observed cohort with pools/multi, 30 pools per call. Tracked validation tokens come first.
+  // Refresh the rest of the observed cohort with pools/multi, `batch` pools per call. Tracked validation tokens come first.
   // Half of the remaining budget keeps young tokens current, the other half revisits the tokens read longest ago,
   // so every known token is observed again and states can be compared over days.
-  const budget = pro ? 900 : 120;
+  const budget = plan.known;
   const chosen = new Map<string, StoredToken>();
   const take = (list: (StoredToken | undefined)[], limit: number) => {
     for (const token of list) {
@@ -136,8 +136,8 @@ async function collect(usage: { requests: number }) {
   const lastRead = (token: StoredToken) => line.tokens.get(token.mint)?.at.at(-1) ?? -1;
   take([...known.values()].sort((a, b) => lastRead(a) - lastRead(b) || byMint(a, b)), budget);
   const stale = [...chosen.values()];
-  for (let index = 0; index < stale.length; index += 30) {
-    const batch = stale.slice(index, index + 30);
+  for (let index = 0; index < stale.length; index += plan.batch) {
+    const batch = stale.slice(index, index + plan.batch);
     try {
       add(normalizeList(await cg(`${solana}/pools/multi/${batch.map((row) => row.pool).join(',')}`, { include }, 5 * 60000)), 'cohort');
     } catch (error) {
@@ -190,7 +190,7 @@ async function collect(usage: { requests: number }) {
     // The first name, sector and image stay; the main pool and the lists the token was found in follow the observation.
     observed.set(token.mint, before ? { ...before, pool: token.pool, dex: token.dex, image: before.image ?? token.image, sources: [...new Set([...before.sources, ...token.sources])] } : token);
   }
-  const info = await readInfo(observed.values(), pro ? 80 : 6);
+  const info = await readInfo(observed.values(), new Set(trending.found.map((pool) => pool.mint)), plan.info);
   // The snapshot, its moves and its tokens are published by one manifest, so no reader sees a snapshot without its rows.
   const payload = { trending: trending.found.map((pool) => pool.mint), requests: usage.requests, errors, methodology: m.version, goldenReads: golden.reads };
   const id = await writeStore(async (draft) => {
