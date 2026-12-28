@@ -151,9 +151,9 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Added
 
-- **Free CoinGecko Demo key** — with `COINGECKO_DEMO_API` a snapshot reads the public endpoints in at most 40 requests, 5,960 in a 31-day month of the 10,000 the plan includes. Snapshots move to it when CoinGecko refuses the Analyst key. Golden, launch samples, holders and Wallet Check still need an Analyst key.
+- **Free CoinGecko Demo key** — with `COINGECKO_DEMO_API` a snapshot reads the public endpoints in at most 40 requests, 5,960 in a 31-day month of the 10,000 the plan includes. Snapshots move to it when CoinGecko refuses the Analyst key. Golden, launch samples, holders and Wallet Check still need an Analyst key ([f926d89](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/f926d89)).
 
-- **Pause for live reads** — when only the credits for collection are left in the month, Token Autopsy's live evidence and Wallet Check pause until the quota renews, and snapshots go on.
+- **Pause for live reads** — when only the credits for collection are left in the month, Token Autopsy's live evidence and Wallet Check pause until the quota renews, and snapshots go on ([f926d89](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/f926d89)).
 
 - **CoinGecko quota guard** — a snapshot is skipped while the CoinGecko account has used more credits than its monthly plan allows by that time: 90% of the credits, spread evenly over the month. Collection then slows down and does not use up the month. The screens keep the last snapshot with its time, and a manual refresh answers 429 with the figures ([6c1c4fd](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/6c1c4fd)).
 
@@ -161,13 +161,13 @@ All notable changes to Token Pulse are recorded here, newest first, grouped by d
 
 ### Changed
 
-- **Fewer CoinGecko requests** — a snapshot took 173 requests on December 28, 2026 instead of 511 to 537. Golden reads the holder count first and the trades only where the holders grew enough, and known pools are read 50 at a time. No rule changed, so the methodology stays v0.14.
+- **Fewer CoinGecko requests** — a snapshot took 173 requests on December 28, 2026 instead of 511 to 537. Golden reads the holder count first and the trades only where the holders grew enough, and known pools are read 50 at a time. No rule changed, so the methodology stays v0.14 ([f926d89](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/f926d89)).
 
-- **Hosted snapshots about every five hours** — at most one in 300 minutes, 149 in a month. The local default is 300 minutes too, it was 15. Token Autopsy names the next snapshot by this interval.
+- **Hosted snapshots about every five hours** — at most one in 300 minutes, 149 in a month. The local default is 300 minutes too, it was 15. Token Autopsy names the next snapshot by this interval ([f926d89](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/f926d89)).
 
-- **Published store in a release** — `pnpm store:pull` and `pnpm store:push` use the `store` release of the repository instead of the `snapshots` branch, so old copies are deleted and the repository stops growing.
+- **Published store in a release** — `pnpm store:pull` and `pnpm store:push` use the `store` release of the repository instead of the `snapshots` branch, so old copies are deleted and the repository stops growing ([f926d89](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/f926d89)).
 
-- **Longer edge cache** — hosted snapshot responses and icons stay on the edge until the next deployment, at most 7 days, instead of 20 minutes. Token evidence stays 10 minutes instead of 2.
+- **Longer edge cache** — hosted snapshot responses and icons stay on the edge until the next deployment, at most 7 days, instead of 20 minutes. Token evidence stays 10 minutes instead of 2 ([f926d89](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/f926d89)).
 
 - **Smaller snapshot store, format 2** — store files hold packed JSON compressed with Zstandard, with every value kept: 53 MB → 43 MB on the December 12–27 history. A format 1 store is read as it is and converted by its next write ([4de75fe](https://github.com/cByteRun/coingecko-long-tail-analytics/commit/4de75fe)).
 
