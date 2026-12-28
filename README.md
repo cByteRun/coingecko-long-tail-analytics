@@ -5,7 +5,18 @@
   <p>Independent research project · <a href="https://www.coingecko.com/en/api">Powered by CoinGecko API</a></p>
   <a href="https://www.youtube.com/watch?v=BzXn4aBBIVw&amp;t=8s"><img src="docs/screenshots/token-pulse-demo-banner.jpg" width="100%" alt="Watch the Token Pulse demo: Solana long-tail research, lifecycle states and pool liquidity. Powered by CoinGecko API."></a>
   <p><strong><a href="https://www.youtube.com/watch?v=BzXn4aBBIVw&amp;t=8s">▶ Watch the product demo on YouTube</a></strong> · <a href="https://token-pulse-blue.vercel.app/pulse">Open Market Pulse</a></p>
-  <p>Where is liquidity entering and leaving Solana pools, which tokens changed lifecycle state on it and on whose trading, is my wallet exposed, and did yesterday’s signals hold?</p>
+  <p>Which changes in Solana pool activity persist beyond a single snapshot?</p>
+</div>
+
+## What held up in testing
+
+**1,457 of 2,131 state changes (68.4%)** persisted at the next observation in the December 12–13 sample. This measures short-term persistence. A separate forward test on 727 locked states supported neither hypothesis at 24 or 48 hours.
+
+[Inspect the validation files](validation/) · [Explore the latest published snapshot](https://token-pulse-blue.vercel.app/pulse)
+
+CoinGecko pool snapshots feed a set of lifecycle rules. The dashboard shows transitions, liquidity changes and wallet exposure. Check the snapshot timestamp before comparing tokens.
+
+<div align="center">
   <p>
     <a href="#judges"><img alt="Long Tail hackathon" src="https://img.shields.io/badge/Hackathon-Long%20Tail-27e38a?style=flat-square&amp;labelColor=08150f"></a>
     <a href="#how-coingecko-api-is-used"><img alt="CoinGecko Onchain API" src="https://img.shields.io/badge/Data-CoinGecko%20Onchain%20API-27e38a?style=flat-square&amp;labelColor=08150f"></a>
