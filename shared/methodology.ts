@@ -179,6 +179,16 @@ export const methodology = {
    * State and reserve of every snapshot stay in the timeline for `days`.
    */
   history: { days: 35, hotHours: 72, slotHours: 6, slotDays: 14 },
+  /**
+   * What one snapshot may read, by access, docs/ARCHITECTURE.md#budget: pages of the newest pools, known tokens read again,
+   * pools in one request and tokens whose info is asked for. The hosted job starts at most one snapshot in `everyMinutes`.
+   */
+  collection: {
+    everyMinutes: 300, trendingPages: 5, samplePages: 8,
+    analyst: { newPages: 10, known: 900, batch: 50, info: 80 },
+    demo: { newPages: 5, known: 600, batch: 30, info: 10 },
+    keyless: { newPages: 5, known: 120, batch: 30, info: 0 },
+  },
   /** Snapshots may use this share of the monthly CoinGecko credits, spread evenly over the month. The rest is for live reads. */
   quota: { collectShare: 0.9 },
   /** Daily Research, the read of the newest snapshot: at most this many moves are listed as its evidence. */
@@ -202,12 +212,13 @@ export const methodology = {
    * Golden (confirmed): at the next snapshot the large entries of the setup still hold (`holdConviction`, counted on the
    * trades since the setup) and the reserve is no more than `reserveDrop` below the previous reading. Each later snapshot
    * repeats that check; the first failure returns the token to Alive.
-   * Reads: Analyst key only. At most `candidates` tokens a snapshot, a token's setup read at most every `setupEveryMinutes`.
+   * Reads: Analyst key only. Holders first: trades are read only for a token whose holders grew enough, at most `pagesTotal`
+   * pages a snapshot. At most `candidates` tokens a snapshot, a token's setup read at most every `setupEveryMinutes`.
    * Uncalibrated: values set from the product brief, to be checked on validation/labels.csv.
    */
   golden: {
     maxSignals: 0, minReserve: 30000, flowHours: 6, flowEdge: 0.2, maxTwoWay: 0.3, entryShare: 0.015, minEntries: 2,
-    holdConviction: 0.85, holderGrowth: 0.03, holderHours: 6, reserveDrop: 0.05, pages: 20, candidates: 40, setupEveryMinutes: 60,
+    holdConviction: 0.85, holderGrowth: 0.03, holderHours: 6, reserveDrop: 0.05, pages: 20, pagesTotal: 120, candidates: 40, setupEveryMinutes: 60,
   },
   /** An active pool stands for the token only with at least this share of the token's largest pool reserve. */
   mainPoolActiveShare: 0.05,

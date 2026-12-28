@@ -13,6 +13,11 @@ export const limits = {
   wallet: { perMinute: 6, perDay: 60, globalPerDay: 2000 },
   icon: { perMinute: 240 },
   refresh: { perHour: 4 },
+  /**
+   * Monthly CoinGecko credits left for collection when visitors' live reads pause: the ceilings of Token Pulse (41,869)
+   * and of Haircut (60,000), which shares the account. docs/ARCHITECTURE.md#budget.
+   */
+  creditsForCollection: 102000,
   /** Largest JSON body a write route reads. */
   body: 512,
 };

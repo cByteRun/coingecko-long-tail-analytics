@@ -525,8 +525,8 @@ export function eventRecord(mint: string, move: Transition, version: string | nu
   };
 }
 
-// Snapshots are taken on this interval (server/index.ts); the next one is due about this long after the newest.
-const snapshotMinutes = Number(process.env.SNAPSHOT_INTERVAL_MINUTES ?? 15);
+// Snapshots are taken on this interval, locally by server/index.ts and hosted by the workflow; the next one is due about this long after the newest.
+const snapshotMinutes = Number((process.env.VERCEL ? undefined : process.env.SNAPSHOT_INTERVAL_MINUTES) ?? methodology.collection.everyMinutes);
 
 /**
  * The next stored observation after an archived view, or the next scheduled snapshot on the live view.

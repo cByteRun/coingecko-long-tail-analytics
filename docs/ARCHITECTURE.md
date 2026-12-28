@@ -4,7 +4,7 @@ How the system collects, stores and serves its findings. The product and its rul
 
 ```mermaid
 flowchart LR
-  CG[CoinGecko API] --> C[Hourly collector<br/>GitHub Actions]
+  CG[CoinGecko API] --> C[Collector<br/>GitHub Actions]
   C --> R[Lifecycle rules]
   R --> S[(JSON snapshot store)]
   S --> A[Hono API<br/>Vercel function]
@@ -16,7 +16,7 @@ flowchart LR
 | Layer | Implementation |
 | --- | --- |
 | Runtime | Node.js 24, strict TypeScript, Hono. The same app runs locally and on Vercel |
-| Data | Official CoinGecko TypeScript SDK with an Analyst key, public GeckoTerminal API without one |
+| Data | Official CoinGecko TypeScript SDK with an Analyst key or a free Demo key, public GeckoTerminal API without one |
 | Storage | Packed JSON files compressed with Zstandard, no database |
 | Client | React, React Router, TanStack Query, Vite, Tailwind CSS, Radix, Recharts |
 | Media | Satori and resvg, 1200 × 675 PNG |
@@ -49,11 +49,19 @@ flowchart LR
 3. Keep one main pool per mint, read the trades of Golden candidates, and classify each token against its previous reading.
 4. Write the snapshot, its moves and a Daily Research edition when one is due. Then thin the history by [retention](#retention).
 
-Locally a scheduler collects every `SNAPSHOT_INTERVAL_MINUTES` (15 by default, 0 turns it off). The hosted app does not collect, see [Hosted store](#hosted-store).
+Locally a scheduler collects every `SNAPSHOT_INTERVAL_MINUTES` (300 by default, 0 turns it off). The hosted app does not collect, see [Hosted store](#hosted-store).
 
 ## CoinGecko client
 
-Every call goes through [server/coingecko.ts](../server/coingecko.ts). It accepts Solana market paths, keeps up to 2,000 responses in memory and shares identical calls in flight. Starts are at least 150 ms apart with an Analyst key and 2.6 s without one. It backs off on rate limits and rejects redirects.
+Every call goes through [server/coingecko.ts](../server/coingecko.ts). It accepts Solana market paths, keeps up to 2,000 responses in memory and shares identical calls in flight. It backs off on rate limits and rejects redirects.
+
+| Access | Key | Used by | Between starts |
+| --- | --- | --- | --- |
+| Analyst | `COINGECKO_API` | Snapshots and visitors' live reads | 150 ms |
+| Demo, free | `COINGECKO_DEMO_API` | Snapshots only, so visitors cannot spend its credits | 700 ms |
+| Keyless | None | Visitors without an Analyst key, and snapshots without any key | 2.6 s, 12 s in a snapshot |
+
+When CoinGecko refuses a key, for example after a plan ended, the client uses the next access for an hour and then tries the key again. Endpoints marked Analyst below are then unavailable: Golden, launch samples, holders, liquidity events and Wallet Check.
 
 | Endpoint, under `/onchain/networks/solana` unless noted | Cache | Used for |
 | --- | --- | --- |
@@ -68,9 +76,26 @@ Every call goes through [server/coingecko.ts](../server/coingecko.ts). It accept
 | `tokens/{mint}` | 24 h | Missing token icons |
 | `/onchain/wallets/{address}/balances` | 10 min, without the address | Wallet Check. Analyst |
 
-One snapshot on December 27, 2026 took 531 requests, about 380,000 a month at one an hour. The Analyst plan includes 500,000 a month. `pnpm usage` prints the account's use.
+### Budget
 
-**Quota guard.** Before every snapshot, [server/quota.ts](../server/quota.ts) reads `/key` and compares the credits used this month with a plan: `quota.collectShare` (90%) of the monthly credits, spread evenly over the UTC month. Ahead of the plan the snapshot is skipped, the last one stays on the screens, and the next run asks again. The count is of the whole account, so another product on the same key slows collection here. The remaining 10% is for live reads, which the guard does not stop. If CoinGecko does not report the credits, the snapshot is taken with a warning.
+The hosted app has to run for years inside monthly quotas, so each one has a ceiling that the code enforces. A month below has 31 days and at most 149 snapshots, one in 300 minutes (`collection.everyMinutes`).
+
+| Quota | One snapshot | Usual month | Ceiling |
+| --- | --- | ---: | ---: |
+| CoinGecko Analyst, 500,000 credits | 173 requests measured on December 28, 2026, at most 281 | 25,777 | 41,869 |
+| CoinGecko Demo, 10,000 credits | at most 40 | 5,960 | 5,960 |
+| GitHub Actions, public repository | about 3 minutes | free | free |
+| Vercel Hobby, 100 deployments a day | 1 deployment | 4 a day | 5 a day |
+
+Retries are not counted: CoinGecko charges successful answers. A snapshot took 511 to 537 requests before December 28, 2026, and an hourly month would have taken about 395,000.
+
+- **What a snapshot reads.** `collection` in [shared/methodology.ts](../shared/methodology.ts) sets it for each access. With an Analyst key: 5 pages of trending pools, 10 of new pools, 8 of launch samples, 900 known tokens in requests of 50 pools, the info of 80 tokens and the Golden reads.
+- **Golden reads holders first.** One request tells whether the holders grew enough. Only then are the trades read, at most `golden.pagesTotal` (120) pages in a snapshot. Without that growth the trades cannot make a token Golden, so no state changes.
+- **Why 300 minutes.** Liquidity Flow needs a snapshot 6h ± 1h earlier. GitHub started 100 of about 580 scheduled runs between December 16 and 28, 2026. Applied to those starts, one snapshot in five hours leaves such a pair for 49% of snapshots, the earlier 50-minute rule for 53%, and one in 12 hours for none.
+- **Quota guard.** Before a snapshot with an Analyst key, [server/quota.ts](../server/quota.ts) reads `/key` and compares the credits used this month with a plan: `quota.collectShare` (90%) of the monthly credits, spread evenly over the UTC month. Ahead of the plan the snapshot is skipped, the last one stays on the screens, and the next run asks again. The count is of the whole account, so another product on the same key slows collection here. If CoinGecko does not report the credits, the snapshot is taken with a warning.
+- **Visitors cannot stop collection.** When 102,000 credits are left in the month (`limits.creditsForCollection`, the ceilings of Token Pulse and Haircut together), live reads and Wallet Check pause and say so. Stored snapshots still open.
+
+`pnpm usage` prints the account's use.
 
 ## API
 
@@ -101,7 +126,7 @@ Snapshot routes accept `snapshot` with a stored ID. A thinned or unknown one ans
 | `/api/tokens?view=compact` | 1,125 KB | 183 KB | 164 KB |
 | `/api/tokens?view=compact&format=packed` | 711 KB | 160 KB | 149 KB |
 
-**HTTP caching.** Shared snapshot responses stay 20 minutes on the edge and 2 minutes in the browser, single-token evidence 2 minutes on the edge. For 5 more minutes the edge answers with the old snapshot response while it reads a new one. The edge keeps one copy per `Accept-Encoding` value, so the job that warms it sends the value browsers send. Personal queries, errors and Wallet Check use `no-store`. The server also keeps built views in memory until the store changes. The browser polls every 5 minutes.
+**HTTP caching.** The hosted store changes only with a deployment, and a deployment starts with an empty edge cache. So shared snapshot responses stay on the edge for 7 days, icons for 7 days, monograms for 1 day and single-token evidence for 10 minutes, with 10 more while a new read runs. The browser keeps a snapshot response 2 minutes, asks again every 5 minutes and mostly meets the edge, so a visit seldom starts a function. The edge keeps one copy per `Accept-Encoding` value, so the job that warms it sends the value browsers send. Personal queries, errors and Wallet Check use `no-store`: a wallet address never reaches a shared cache. The server also keeps built views in memory until the store changes.
 
 ## Storage
 
@@ -121,7 +146,7 @@ There is no database. The snapshot store is a directory of compressed JSON files
 
 **Writes.** Every file name ends with a part of its own SHA-256, so a stored file never changes. A write adds the new files, replaces the manifest last and then deletes the files it no longer names. A reader sees the store before the write or after it. One process writes at a time: `<store>.lock` holds its PID, and a lock left by a process that is gone is taken over. Reading needs no lock.
 
-**Formats.** The store is in format 2. Format 1 held gzipped JSON in `.json.gz` files and is still read. The first write to a format 1 store converts every file, reads it back and compares it with the original before the manifest names it. So the hosted store converts itself in the hourly job that follows a release.
+**Formats.** The store is in format 2. Format 1 held gzipped JSON in `.json.gz` files and is still read. The first write to a format 1 store converts every file, reads it back and compares it with the original before the manifest names it. So the hosted store converts itself in the first job after a release.
 
 ### Comparisons over 6h and 24h
 
@@ -140,11 +165,13 @@ The window ends at the newest snapshot, so an outage thins nothing. The timeline
 
 ### Hosted store
 
-1. The hourly GitHub Actions job runs `pnpm store:pull`, `pnpm snapshot`, `pnpm storage:audit` and `pnpm store:push`. The push replaces the only commit of the `snapshots` branch, so the repository does not grow. It is refused if the branch moved since the pull.
-2. The job calls the Vercel Deploy Hook. The install step in [vercel.json](../vercel.json) runs `scripts/store-pull.ts`, which checks every file against the manifest, and the function ships with `data/store`. A failed pull fails the build, and the previous deployment keeps serving.
-3. The function only reads. Refresh and new editions answer 403, Token Autopsy does not keep new evidence there, and a deployment without a store answers 503.
+1. The [GitHub Actions job](../.github/workflows/snapshot.yml) starts twice an hour, because GitHub starts schedules late or drops them. It goes on when the last attempt is at least 300 minutes old, and a failed attempt counts too. Then it runs `pnpm store:pull`, `pnpm snapshot`, `pnpm storage:audit` and `pnpm store:push`.
+2. The store is published as one file, `store-<version>.bin`, in the [`store` release](https://github.com/cByteRun/coingecko-long-tail-analytics/releases/tag/store), and `latest.json` names it. The newest three files stay. A release file can be deleted for good, while each push to a branch left its old files in the repository. The push is refused if the release moved since the pull.
+3. The job calls the Vercel Deploy Hook. The install step in [vercel.json](../vercel.json) runs `scripts/store-pull.ts`, which checks every file against the manifest, and the function ships with `data/store`. A failed pull fails the build, and the previous deployment keeps serving.
+4. The function only reads. Refresh and new editions answer 403, Token Autopsy does not keep new evidence there, and a deployment without a store answers 503.
+5. GitHub turns off the schedule of a public repository after 60 days without activity. Each collection asks GitHub to keep it on. GitHub does not document what counts as activity, so if snapshots stop, open the workflow and enable it.
 
-Repository secrets: `COINGECKO_API`, `VERCEL_DEPLOY_HOOK` and `TOKEN_PULSE_URL`. The Vercel project needs `COINGECKO_API` for live reads. The `snapshots` branch carries its own `vercel.json` that turns off deployments for data commits.
+Repository secrets: `COINGECKO_API` or `COINGECKO_DEMO_API`, `VERCEL_DEPLOY_HOOK` and `TOKEN_PULSE_URL`. The Vercel project needs `COINGECKO_API` for Analyst live reads. It does not need the Demo key.
 
 ### Sizes and limits
 
@@ -156,9 +183,9 @@ Measured on December 28, 2026 with the history of December 12–27. The function
 | Vercel function with the store | about 49 MB of 250 MB allowed |
 | Projection for a full 35-day window | about 100 MB |
 
-Hourly collection makes up to 24 deployments a day, and Vercel Hobby allows 100. If `pnpm storage:audit` reports more than 180 MB, shorten `history.days`. The first hosted deployment of December 28, 2026 answered `/api/pulse` in 0.8 s.
+If `pnpm storage:audit` reports more than 180 MB, shorten `history.days`. The first hosted deployment of December 28, 2026 answered `/api/pulse` in 0.8 s.
 
-Vercel Blob was not used: its Hobby plan allows 2,000 writes a month and blocks access for 30 days after that. Hourly collection would pass the limit within two days.
+Vercel Blob was not used: its Hobby plan blocks access for 30 days once a limit is passed. The browser does not read the store itself either: it is about 43 MB, and the API sends the part a screen needs.
 
 ## External links
 

@@ -58,7 +58,7 @@ function Article({ report, onShare }: { report: ResearchReport; onShare: () => v
               {report.series.length > 1 && report.series[0].reserve > 0 && report.series[0].volume > 0 &&
                 <ResearchFindingShare reportId={report.id} topic="trend" label="Share liquidity trend" />}
             </span></div>
-          {report.series.length < 2 ? <Empty className="mt-3 min-h-[170px] flex-1">The chart fills with every hourly snapshot ({report.series.length} so far).</Empty> : (
+          {report.series.length < 2 ? <Empty className="mt-3 min-h-[170px] flex-1">The chart fills with every snapshot ({report.series.length} so far).</Empty> : (
             <ResponsiveContainer width="100%" height={190}>
               <ComposedChart data={report.series} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
                 <XAxis dataKey="t" tickFormatter={(t) => day(t)} tick={{ fill: '#93a89d', fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={40} />

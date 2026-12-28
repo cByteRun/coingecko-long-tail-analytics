@@ -37,7 +37,7 @@ describe('next reading', () => {
   it('names when the next snapshot is due and the nearest rule metric', () => {
     const read = revisitRead({ state: 'Declining', latest: true, asOf: at, check: 'pending', margins, seed: 's' })!;
     expect(read.nextAt).not.toBeNull();
-    expect(Date.parse(read.nextAt!) - Date.parse(at)).toBe(Number(process.env.SNAPSHOT_INTERVAL_MINUTES ?? 15) * 60000);
+    expect(Date.parse(read.nextAt!) - Date.parse(at)).toBe(Number(process.env.SNAPSHOT_INTERVAL_MINUTES ?? methodology.collection.everyMinutes) * 60000);
     expect(plain(read.text)).toContain('gives this move its first reading');
     expect(plain(read.text)).toContain('To leave Declining, Pool reserve has to cross $5K; it reads $4.1K now.');
     expect(plain(read.text)).not.toMatch(/likely|probab|will (rise|fall)/i);

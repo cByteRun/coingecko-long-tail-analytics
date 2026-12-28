@@ -3,7 +3,7 @@ import { isAddress } from '@solana/kit';
 import { LRUCache } from 'lru-cache';
 import { methodology as m, states } from '../shared/methodology.ts';
 import type { DurabilityLevel, ExitLevel, GoldenStage, LiquidityFlow, Meta, OutcomeTable, State, TokenRow, WalletCheck, WalletGrade, WalletHolding, WalletLiquidityRisk, WalletLiquidityRow } from '../shared/types.ts';
-import { cgUncached, num, sourceMode } from './coingecko.ts';
+import { cgUncached, creditsPaused, num, sourceMode } from './coingecko.ts';
 import { constants } from './copy/narratives.ts';
 import { format, say, slot, type Slots } from './copy/render.ts';
 import { heldSince, latestSnapshot, meta, moveChecks, observationsNear, outcomeTable, rowsOf } from './store.ts';
@@ -325,6 +325,7 @@ async function balances(address: string): Promise<Balances> {
     // The upstream error text can contain the request path, so only the status travels on.
     const status = (error as { status?: number }).status ?? 502;
     if (status === 404) throw new NotFound('CoinGecko lists no Solana holdings for this address.');
+    if ((error as Error).message === creditsPaused) throw new WalletUnavailable(503, creditsPaused);
     throw new WalletUnavailable(status === 429 ? 429 : 502, status === 429 ? 'CoinGecko rate limit reached. Try again in a minute.' : 'CoinGecko could not return this wallet\'s holdings. Try again shortly.');
   }
   const attributes = response?.data?.attributes ?? {};
